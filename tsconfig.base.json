@@ -24,6 +24,7 @@
       "@investflow/shared-infrastructure": [
         "./libs/shared/infrastructure/src/index.ts"
       ],
+      "@investflow/shared-mcp": ["./libs/shared/mcp/src/index.ts"],
       "@investflow/shared-types": ["./libs/shared/types/src/index.ts"],
       "@investflow/investment-simulator-domain": [
         "./libs/investment-simulator/domain/src/index.ts"
@@ -36,6 +37,9 @@
       ],
       "@investflow/investment-simulator-web": [
         "libs/investment-simulator/web/src/index.ts"
+      ],
+      "@investflow/investment-simulator-mcp": [
+        "./libs/investment-simulator/mcp/src/index.ts"
       ],
       "@investflow/market-data-domain": [
         "./libs/market-data/domain/src/index.ts"

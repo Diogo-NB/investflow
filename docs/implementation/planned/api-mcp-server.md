@@ -1,57 +1,80 @@
 # API MCP Server
 
-> **Status: pending, not started.** Registered 2026-10-30 as an idea; its
-> decisions are still open (see "Decisions needed first"). Delete this file
+> **Status: pending, approved 2026-12-21; step 1 of "Delivery" is
+> built locally, not deployed.** Delete this file
 > once it ships and its outcome is in [Current State](../current-state.md).
 
-An MCP (Model Context Protocol) server that lets an AI assistant such as
-Claude Code use the InvestFlow API on a user's behalf: list and create
-offers and curves, simulate investments, and compare simulations.
+An MCP (Model Context Protocol) server that lets an AI assistant use
+InvestFlow on the signed-in user's behalf, in natural language and from any
+device: read, simulate, compare, create, edit, and delete. It is a service of
+its own that evolves together with the web app, not a feature of the API.
 
-It is a thin host under `apps/` (for example `apps/mcp`) that calls the HTTP
-API, never the application layer, so authentication, validation, and
-per-user scoping stay in the API (see "Applications And Libraries" in
-[Project Structure](../../architecture/project-structure.md)).
+The first release supports Claude on the web, desktop, and mobile, which
+share one connector. Claude Code, ChatGPT, and Codex come later.
 
-## Decisions needed first
+## Decisions (2026-12-21)
 
-- **Transport and authentication.** Options discussed 2026-10-30:
-  - A local stdio server that gets a user token from Keycloak with the
-    password grant on the `investflow-api` client and refreshes it (leading
-    option to start; local use only).
-  - A remote Streamable HTTP server with the MCP authorization flow and
-    Keycloak as the authorization server: a dedicated MCP client in the
-    realm, redirect URIs, and an audience mapping so the API accepts its
-    tokens. Needed only if others use it.
-  - A service account does not fit: data is scoped to the token's `sub`, so
-    it would see its own empty data set unless it impersonates the user
-    (token exchange).
-- **Tool schemas.** The API has no OpenAPI document. Either hand-write the
-  tool schemas (leading option: fewer, task-shaped tools describe intent
-  better than one tool per route) or add `@nestjs/swagger` and generate
-  them. The offer terms are unions discriminated by `kind` and need explicit
-  JSON Schema and descriptions either way.
-- **Tool set.** Which tasks become tools (around ten to start, such as
-  creating an offer, simulating an investment in an offer, and comparing
-  simulations), and whether read models are also exposed as MCP resources.
+- **A client of the HTTP API.** `apps/mcp` calls the API as `apps/web` does,
+  so validation, per-user scoping, transactions, and event publishing stay
+  there. Importing the context modules instead would need less code, but
+  would give an internet-facing service the database credentials and leave
+  its events to the API's poller.
+- **Remote and stateless.** Claude connects from Anthropic's cloud, not from
+  the user's device, so the server must be public. It serves Streamable HTTP
+  with a new server object per request and does no work while idle.
+- **Token exchange.** The MCP specification forbids passing the client's
+  token to an upstream API. Assistants get a token whose audience is the
+  confidential client `investflow-mcp`, which exchanges it at Keycloak
+  (standard token exchange) for one whose audience is `investflow-api`.
+- **One pre-registered Keycloak client per assistant**, starting with
+  `investflow-mcp-claude` (redirect URI
+  `https://claude.ai/api/mcp/auth_callback`), so each is revoked alone. The
+  assistants are few and known. Client ID Metadata Documents, which let
+  unknown assistants connect, are experimental in Keycloak; revisit them if
+  the server opens to assistants we do not register.
+- **Long-lived sessions.** Assistant clients may request `offline_access`;
+  otherwise the realm's idle timeout would force frequent logins.
+- **One permission.** Signing in grants every tool. Separate read and write
+  scopes would allow read-only access at the cost of step-up handling.
+- **Hand-written, task-shaped tools** in `libs/investment-simulator/mcp`,
+  feature-first like the `web` project; what every context's tools need is in
+  `libs/shared/mcp`. Like `web`, they never import server internals: a tool
+  checks at run time only the fields it reads (tolerant reader). A renamed
+  field therefore fails in the tool, not in the build. A contracts project
+  would catch it earlier; if one is added, it should serve the web app too.
 
-## Scope
+## Tool behavior
 
-- Tools hide two API mechanics a model handles poorly:
-  - Edits send the revision they were loaded with and fail with `409` on a
-    conflict (see "Screen mechanics" in
-    [Frontend Patterns](../../architecture/frontend-patterns.md)); an edit
-    tool loads, applies the change, and retries once on a conflict.
-  - Simulations recalculate asynchronously after an offer or curve changes
-    ([Recalculation](../../architecture/recalculation.md)); a tool that
-    returns results reports a pending `calculationStatus` or waits for it to
-    settle, never presents stale results as current.
-- `AppError` codes and messages are passed through so the model can act on
-  them.
+- Simulation tools wait up to 15 seconds for a pending calculation, then
+  return the result marked provisional; they never present a stale result as
+  current ([Recalculation](../../architecture/recalculation.md)).
+- Edit tools take the `revision` the model read. A `409` tells it to read
+  again; retrying automatically could override a change made elsewhere.
+- Delete tools are marked destructive. It is a hint for the assistant to ask
+  for confirmation, not an enforcement.
+- `AppError` codes, messages, and details are passed through. Creations are
+  never retried automatically.
+
+## Delivery
+
+1. **Sign-in end to end:** the local realm clients, `apps/mcp`, token
+   exchange, and `get_simulation_options`. Built. The exchanged token keeps
+   the user's `sub`, also from an offline session, on Keycloak 26.5; check it
+   again on production's version, since all data scoping depends on it.
+2. **Simulate:** the simulation and comparison tools, and listing, reading,
+   and creating offers.
+3. **Production:** image, release workflow, compose service,
+   `mcp.investflow.diogo-nb.com.br`, and the production realm clients.
+   Claude can connect only from here on; until then an MCP client on the
+   local stack tests the server.
+4. **The rest:** editing and deleting offers, curves, and investment plans.
+
+Out of scope: self-registration, MCP resources and prompts, and a chat in the
+web app.
 
 ## Done when
 
-An MCP client registered against the local stack can, as the signed-in
-user, create an offer, simulate an investment in it, edit the offer, and
-read the recalculated result, with tests covering token refresh, the
-revision retry, and the pending-result case.
+Claude on the web and on mobile can, as the signed-in user, create an offer,
+simulate an investment in it, edit the offer, and read the recalculated
+result; another user sees none of it. Tests cover a token with the wrong
+audience, a failed exchange, a revision conflict, and a pending result.

@@ -52,7 +52,7 @@ The configs that exist, with their variables and owners, are listed in
 - Nest code never calls `ConfigService.get`, `getOrThrow`, or reads
   `process.env`; only `environmentConfig` does. Outside Nest, these read
   `process.env` directly: `libs/shared/infrastructure/prisma/prisma.config.ts`
-  (Prisma CLI), `infra/aws` (CDK), `apps/api/webpack.config.js`, and test
+  (Prisma CLI), `infra/aws` (CDK), `apps/mcp` (its own `server.config.ts`), `apps/api/webpack.config.js`, and test
   setup (`INTEGRATION_TEST_DATABASE_URL`, the clients a spec creates itself).
 - One config per capability, beside the module that imports it. A variable
   two capabilities read gets a capability of its own, as `AWS_REGION` has

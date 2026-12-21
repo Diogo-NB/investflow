@@ -1,0 +1,17 @@
+{
+  "name": "investment-simulator-mcp",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/investment-simulator/mcp/src",
+  "projectType": "library",
+  "tags": ["scope:investment-simulator", "platform:server", "type:mcp-feature"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "options": {
+        "command": "tsc -p libs/investment-simulator/mcp/tsconfig.spec.json --noEmit"
+      }
+    }
+  }
+}

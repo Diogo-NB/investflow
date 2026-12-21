@@ -15,8 +15,11 @@ must not seed this account.
 
 InvestFlow currently authenticates users without application roles. The local
 clients do not request Keycloak's roles scope, and seeded users must not define
-explicit realm or client role mappings. Keycloak's built-in management roles
-remain part of the realm because they are internal Keycloak resources.
+explicit realm or client role mappings, except `default-roles-investflow`:
+Keycloak gives it to every account it creates but not to imported ones, and
+without it an account cannot get the offline sessions MCP assistants use.
+Keycloak's built-in management roles remain part of the realm because they are
+internal Keycloak resources.
 
 Do not add tests that parse and assert the contents of the realm import file.
 Those tests duplicate Keycloak configuration without validating that Keycloak

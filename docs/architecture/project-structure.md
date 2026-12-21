@@ -43,6 +43,10 @@ apps/index-values-importer (one run per schedule, exits when done)
 └── ImporterModule
     ├── PrismaModule, ClockModule (no OutboxModule)
     └── PublishedIndexValuesImportModule
+
+apps/mcp (AI assistants' entry; a client of apps/api over HTTP)
+└── Keycloak authentication and token exchange
+    └── tools from libs/investment-simulator/mcp, over libs/shared/mcp
 ```
 
 `libs/market-data` is a second bounded context: what the market published,
@@ -51,6 +55,12 @@ as facts. `investment-simulator` knows it only through
 `layer:types`, and lint rejects any other import between the two. Market data
 has one Nest module per host, so the API never loads the import job and the
 importer never registers the endpoint.
+
+`apps/mcp` is not a Nest app: it serves one endpoint with the MCP SDK's own
+handler, and importing `shared-infrastructure` would load Prisma into a
+service that has no database access. Why it calls the API instead of the
+application layer is in
+[API MCP Server](../implementation/planned/api-mcp-server.md).
 
 `apps/api` is the system composition root. It chooses the contexts deployed in
 the process and configures global concerns. Each imported bounded-context Nest
@@ -117,7 +127,8 @@ skill.
 
 AWS credentials and `AWS_ENDPOINT_URL` are left to the AWS SDK's provider
 chain, which also resolves profiles and IAM Roles Anywhere. The Prisma CLI
-config, the CDK app, and the webpack config are not Nest code and read
+config, the CDK app, the webpack config, and `apps/mcp`
+(`src/app/server.config.ts`, under the same rules) are not Nest code and read
 `process.env` themselves.
 
 Rejected:
@@ -137,7 +148,7 @@ Rejected:
 ## Layer And Context Layout
 
 Bounded contexts live under `libs/<context>/` and are split into backend layer
-projects plus an optional browser presentation project:
+projects plus optional `web` and `mcp` projects:
 
 - `domain`: aggregates, entities, value objects, domain services, events, and
   domain errors.
@@ -147,6 +158,9 @@ projects plus an optional browser presentation project:
   query handlers, mappers, presenters, consumers, and logging adapters.
 - `web`: React routes, feature components and hooks, browser API clients, and display
   types. Its public API exposes route definitions for a browser app to compose.
+- `mcp`: the tools AI assistants use, which call the HTTP API. Its public API
+  registers them on the server `apps/mcp` creates. Like `web`, it never
+  imports the other layers.
 
 `apps/web` is the browser composition root. It owns authentication, the shell,
 and a welcome page. Simulation, offer, and curve screens belong in the
@@ -331,6 +345,7 @@ Use kebab-case filenames with a role suffix.
 | Type-only declaration  | `*.type.ts`                                                                     |
 | Base class             | `*.base.ts`                                                                     |
 | Registry               | `*.registry.ts`                                                                 |
+| MCP tool               | `*.tool.ts`                                                                     |
 | Context                | `*.context.ts`                                                                  |
 | Test                   | mirror the source suffix, for example `create-investment-plan.use-case.spec.ts` |
 

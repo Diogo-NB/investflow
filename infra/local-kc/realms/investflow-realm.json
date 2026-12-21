@@ -463,6 +463,9 @@
     {
       "id": "cf3bd428-79c2-4da4-b248-94896b00d4f8",
       "username": "investflow-dev",
+      "email": "investflow-dev@example.com",
+      "firstName": "InvestFlow",
+      "lastName": "Dev",
       "enabled": true,
       "emailVerified": true,
       "requiredActions": [],
@@ -473,6 +476,7 @@
           "temporary": false
         }
       ],
+      "realmRoles": ["default-roles-investflow"],
       "groups": []
     }
   ],
@@ -902,6 +906,84 @@
         "organization",
         "microprofile-jwt"
       ]
+    },
+    {
+      "id": "a8f05ee1-865d-4357-ab21-5eaa1a891bd7",
+      "clientId": "investflow-mcp",
+      "name": "InvestFlow MCP server",
+      "description": "Troca o token do assistente por um token da API.",
+      "rootUrl": "",
+      "baseUrl": "",
+      "surrogateAuthRequired": false,
+      "enabled": true,
+      "alwaysDisplayInConsole": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [],
+      "webOrigins": [],
+      "notBefore": 0,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "publicClient": false,
+      "frontchannelLogout": false,
+      "protocol": "openid-connect",
+      "attributes": {
+        "realm_client": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "standard.token.exchange.enabled": "true"
+      },
+      "authenticationFlowBindingOverrides": {},
+      "fullScopeAllowed": false,
+      "nodeReRegistrationTimeout": 0,
+      "defaultClientScopes": ["acr", "profile", "api-access", "basic", "email"],
+      "optionalClientScopes": [],
+      "secret": "investflow-mcp-dev"
+    },
+    {
+      "id": "b9aebe04-bafc-47af-827b-fc7229844fc6",
+      "clientId": "investflow-mcp-claude",
+      "name": "Claude",
+      "description": "Claude na web, no desktop e no celular.",
+      "rootUrl": "",
+      "baseUrl": "",
+      "surrogateAuthRequired": false,
+      "enabled": true,
+      "alwaysDisplayInConsole": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [
+        "https://claude.ai/api/mcp/auth_callback",
+        "http://localhost:6274/oauth/callback",
+        "http://localhost:6274/callback"
+      ],
+      "webOrigins": [],
+      "notBefore": 0,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "publicClient": false,
+      "frontchannelLogout": false,
+      "protocol": "openid-connect",
+      "attributes": {
+        "realm_client": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "pkce.code.challenge.method": "S256"
+      },
+      "authenticationFlowBindingOverrides": {},
+      "fullScopeAllowed": false,
+      "nodeReRegistrationTimeout": 0,
+      "defaultClientScopes": ["acr", "profile", "mcp-access", "basic", "email"],
+      "optionalClientScopes": ["offline_access"],
+      "secret": "investflow-mcp-claude-dev"
     }
   ],
   "clientScopes": [
@@ -1616,6 +1698,36 @@
             "access.token.claim": "true",
             "claim.name": "phone_number",
             "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "id": "34019c26-a2b2-46ae-8421-c3fbc85135db",
+      "name": "mcp-access",
+      "description": "",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "true",
+        "gui.order": "",
+        "consent.screen.text": "",
+        "include.in.openid.provider.metadata": "true"
+      },
+      "protocolMappers": [
+        {
+          "id": "268a2d95-3865-409e-9093-acf237e25763",
+          "name": "investflow-mcp-audience-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "investflow-mcp",
+            "id.token.claim": "false",
+            "lightweight.claim": "false",
+            "introspection.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
           }
         }
       ]
