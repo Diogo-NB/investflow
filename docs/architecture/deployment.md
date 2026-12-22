@@ -97,7 +97,7 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   `-web`, and `-index-values-importer`. The repository is public and the images hold no secret, so the
   VPS pulls without registry credentials; a private image would need a
   classic token that reads every package of the account.
-- **Base images** match `.nvmrc` (`node:22.22.1-bookworm-slim`, with
+- **Base images** match `.nvmrc` (`node:24.20.0-bookworm-slim`, with
   `openssl`, which Prisma probes to pick its engine) and run unprivileged
   (`nginxinc/nginx-unprivileged`).
 
@@ -121,8 +121,9 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   would never get its required check and the release would never deploy. A
   personal access token would work too, but expires and acts as its owner.
   A ruleset on `v*` tags lets only that App create, move, or delete them,
-  so nothing deploys outside Release Please. Before 1.0 a breaking change
-  bumps the minor version.
+  so nothing deploys outside Release Please. A breaking change
+  (`feat!`) raises the major version, also before 1.0; upgrading the major
+  version of Node.js or NestJS is one.
 - **Trigger.** A published `vX.Y.Z` release on `main` runs `release.yml`: one job checks,
   prunes, and pushes all images as `:vX.Y.Z` (one job, because artifact
   uploads drop the pruned output's empty `workspace_modules`), then

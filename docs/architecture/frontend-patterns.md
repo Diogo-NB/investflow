@@ -47,7 +47,7 @@ Form, Zod, Base UI, and react-day-picker arrived with the simulation workspace.
 | Tests                  | `vitest`, `jsdom`, `@testing-library/react`                                  | 4.x (keep `^4.0.8`), keep, 16.x   |
 | Lint                   | `eslint-plugin-react-hooks`, `eslint-plugin-react`, `eslint-plugin-jsx-a11y` | latest stable                     |
 
-TypeScript `~5.9`, Node 22 (`.nvmrc`), pnpm 10, and Nx 22.6.3 stay. The
+TypeScript `~5.9`, Node 24 (`.nvmrc`), pnpm 10, and Nx 22.6.3 stay. The
 `@nx/vite` 22.6.3 peer range accepts Vite 8 and Vitest 4. Vitest 5 and Nx 23
 aren't adopted.
 

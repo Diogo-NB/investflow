@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-InvestFlow is a NestJS 11 modular monolith managed with Nx and pnpm, with a
+InvestFlow is a NestJS 12 modular monolith managed with Nx and pnpm, with a
 React 19 + Vite SPA. Deployable hosts live under `apps/`. Business
 capabilities live under `libs/<context>/`, split into `domain`,
 `application`, and `infrastructure` Nx projects plus optional `web` and
@@ -100,7 +100,7 @@ are revisable; check that their premises still hold.
 
 ## Build, Test, and Development Commands
 
-Use Node.js 22.x LTS, pnpm 10, and Docker. Load Node first with
+Use Node.js 24.x LTS, pnpm 10, and Docker. Load Node first with
 `source "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use`; if pnpm is missing after
 installing a Node version, run `corepack enable`. Where Unix sockets are
 prohibited, prefix Nx commands with `NX_DAEMON=false`. Run tasks through
@@ -217,6 +217,8 @@ a check that did not run.
 Follow Conventional Commits (`feat: ...`, `fix: ...`), scoped and imperative.
 Pull requests are squash-merged, so the title is the commit Release Please
 reads for the version and changelog (`docs/architecture/deployment.md`).
+Upgrading the major version of Node.js or NestJS is a breaking change: use
+`feat!`, which raises the major version.
 Pull requests explain behavior changes, name the affected contexts, include
 validation commands and request/response examples for API changes, and call
 out schema migrations or configuration changes.
