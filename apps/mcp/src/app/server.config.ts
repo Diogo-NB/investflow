@@ -1,3 +1,4 @@
+import { registerAs, type ConfigType } from '@nestjs/config';
 import { z } from 'zod';
 
 const serverEnvironment = z.object({
@@ -14,23 +15,13 @@ const serverEnvironment = z.object({
   API_AUDIENCE: z.string().min(1),
 });
 
-export interface ServerConfig {
-  readonly port: number;
-  readonly publicOrigin: string;
-  readonly realmUrl: string;
-  readonly client: { readonly id: string; readonly secret: string };
-  readonly api: { readonly url: string; readonly audience: string };
-}
-
 // Not environmentConfig: importing it from shared-infrastructure would load
 // Prisma here. It shares its rules: an empty value counts as unset, and
 // errors never echo a value.
-export function readServerConfig(
-  variables: Readonly<Record<string, string | undefined>>,
-): ServerConfig {
+export const serverConfig = registerAs('mcp-server', () => {
   const parsed = serverEnvironment.safeParse(
     Object.fromEntries(
-      Object.entries(variables).filter(([, value]) => value !== ''),
+      Object.entries(process.env).filter(([, value]) => value !== ''),
     ),
   );
   if (!parsed.success) {
@@ -42,7 +33,8 @@ export function readServerConfig(
   const environment = parsed.data;
   return {
     port: environment.MCP_PORT,
-    publicOrigin: environment.MCP_PUBLIC_ORIGIN,
+    // The path McpModule serves by default.
+    mcpUrl: `${environment.MCP_PUBLIC_ORIGIN}/mcp`,
     realmUrl: `${environment.KEYCLOAK_URL}/realms/${environment.KEYCLOAK_REALM}`,
     client: {
       id: environment.MCP_CLIENT_ID,
@@ -50,4 +42,6 @@ export function readServerConfig(
     },
     api: { url: environment.API_URL, audience: environment.API_AUDIENCE },
   };
-}
+});
+
+export type ServerConfig = ConfigType<typeof serverConfig>;

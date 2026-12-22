@@ -21,6 +21,11 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 
+  // The API refused the request for a reason it explains, not a failure.
+  get isExpected(): boolean {
+    return this.code !== null && this.status < 500;
+  }
+
   static async from(response: Response): Promise<ApiError> {
     const body = errorBody.safeParse(await response.json().catch(() => null));
     return body.success

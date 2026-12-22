@@ -105,7 +105,7 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
 
 - **Pull requests only** (2026-10-31). A ruleset on `main` requires a pull
   request with a green **CI** check (`ci.yml`: `pnpm check` and the API
-  prune), linear history, and squash merges, and blocks force pushes and
+  and importer prunes), linear history, and squash merges, and blocks force pushes and
   deletion, with no bypass. It requires no approval: GitHub does not let
   authors approve their own pull requests, and with one collaborator a
   required approval would need a bypass that also skips CI. Require one

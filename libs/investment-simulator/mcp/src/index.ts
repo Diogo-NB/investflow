@@ -1,1 +1,1 @@
-export { registerInvestmentSimulatorTools } from './lib/investment-simulator-tools';
+export { InvestmentSimulatorMcpModule } from './lib/investment-simulator-mcp.module';

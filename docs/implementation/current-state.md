@@ -17,9 +17,10 @@ this file in the same change that ships or changes a built behavior.
   variables in a zod schema, checked when the host starts; providers get
   typed config objects. How it works is in
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
-- **MCP server:** `apps/mcp` lets an AI assistant sign in and read the
-  simulation options, on the local stack only. The remaining tools and the
-  deployment are in [API MCP Server](./planned/api-mcp-server.md).
+- **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
+  compare simulations, manage offers, and read the latest published CDI and
+  Selic, on the local stack only. The remaining tools and the deployment are
+  in [API MCP Server](./planned/api-mcp-server.md).
 - **Messaging:** runs end to end on EventBridge and SQS FIFO queues, emulated
   locally by Floci. Events are recorded in the unit of work, written to the
   outbox before commit, published right after commit by the relay, and

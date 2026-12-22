@@ -24,7 +24,9 @@
       "@investflow/shared-infrastructure": [
         "./libs/shared/infrastructure/src/index.ts"
       ],
+      "@investflow/market-data-mcp": ["./libs/market-data/mcp/src/index.ts"],
       "@investflow/shared-mcp": ["./libs/shared/mcp/src/index.ts"],
+      "@investflow/shared-mcp/testing": ["./libs/shared/mcp/src/testing.ts"],
       "@investflow/shared-types": ["./libs/shared/types/src/index.ts"],
       "@investflow/investment-simulator-domain": [
         "./libs/investment-simulator/domain/src/index.ts"

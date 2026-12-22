@@ -1,5 +1,6 @@
+import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { ServerConfig } from '../server.config';
+import { serverConfig, type ServerConfig } from '../server.config';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const ACCESS_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:access_token';
@@ -8,9 +9,10 @@ const tokenResponse = z.object({ access_token: z.string().min(1) });
 
 // OAuth 2.0 Token Exchange (RFC 8693). MCP forbids passing the assistant's
 // token to the API; Keycloak issues one for the same user meant for the API.
+@Injectable()
 export class ApiTokenExchange {
   constructor(
-    private readonly config: Pick<ServerConfig, 'realmUrl' | 'client' | 'api'>,
+    @Inject(serverConfig.KEY) private readonly config: ServerConfig,
   ) {}
 
   async exchange(assistantToken: string): Promise<string> {
