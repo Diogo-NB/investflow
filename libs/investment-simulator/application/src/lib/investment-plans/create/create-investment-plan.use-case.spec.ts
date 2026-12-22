@@ -7,7 +7,7 @@ import { CreateInvestmentPlanCommand } from './create-investment-plan.command';
 import { CreateInvestmentPlanUseCase } from './create-investment-plan.use-case';
 
 function setup() {
-  const fixture = investmentPlanFixture(jest.fn);
+  const fixture = investmentPlanFixture(vi.fn);
   return {
     ...fixture,
     useCase: new CreateInvestmentPlanUseCase(fixture.planRepository),
@@ -25,7 +25,7 @@ describe('CreateInvestmentPlanUseCase', () => {
       }),
     );
 
-    const [plan] = jest.mocked(planRepository.save).mock.calls[0];
+    const [plan] = vi.mocked(planRepository.save).mock.calls[0];
     expect(result.value).toEqual({ investmentPlanId: plan.id });
     expect(plan.ownerId).toBe(OWNER);
     expect(plan.description).toBe('Curto prazo');

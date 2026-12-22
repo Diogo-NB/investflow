@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { Clock } from '@investflow/shared-application';
 import { CalendarDate, UtcInstant } from '@investflow/shared-domain';
@@ -7,8 +8,6 @@ import type { OutboxPollSchedule } from '../outbox-poll-schedule';
 import { OutboxPublisher } from '../outbox-publisher';
 import { OutboxRelay } from '../outbox-relay';
 import type { OutboxRow } from '../outbox-writer';
-
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
 
 const startedAt = UtcInstant.ofIso('2026-01-02T03:04:05Z');
 
@@ -34,17 +33,19 @@ function createFixture() {
     now: () => now,
     today: () => CalendarDate.of('2026-01-02'),
   };
-  const publish = jest
+  const publish = vi
     .fn<
-      Promise<readonly RejectedMessage[]>,
-      [readonly { eventId: string }[], AbortSignal]
+      (
+        messages: readonly { eventId: string }[],
+        signal: AbortSignal,
+      ) => Promise<readonly RejectedMessage[]>
     >()
     .mockResolvedValue([]);
-  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const prisma = {
     client: { outboxEvent: { updateMany } },
   } as unknown as PrismaService;
-  const wakePollerAt = jest.fn<void, [UtcInstant]>();
+  const wakePollerAt = vi.fn<(instant: UtcInstant) => void>();
   const schedule = { wakePollerAt } as unknown as OutboxPollSchedule;
   const publisher = new OutboxPublisher(
     { publish } as unknown as MessageBroker,
@@ -63,13 +64,13 @@ function createFixture() {
   };
 }
 
-function publishedIds(publish: jest.Mock): string[] {
+function publishedIds(publish: Mock): string[] {
   return publish.mock.calls.flatMap(([messages]) =>
     messages.map((message: { eventId: string }) => message.eventId),
   );
 }
 
-function markedIds(updateMany: jest.Mock): string[] {
+function markedIds(updateMany: Mock): string[] {
   return updateMany.mock.calls
     .filter(([args]) => 'publishedAt' in args.data)
     .flatMap(([args]) => args.where.id.in);
@@ -83,10 +84,10 @@ async function settle(): Promise<void> {
 
 describe('OutboxRelay', () => {
   beforeEach(() => {
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('publishes committed rows on the next turn of the event loop and marks them', async () => {
     const { relay, publish, updateMany, wakePollerAt } = createFixture();
@@ -194,7 +195,7 @@ describe('OutboxRelay', () => {
 
   it('leaves commits to the poller while publishing is paused, without warning', async () => {
     const { relay, publisher, publish, wakePollerAt } = createFixture();
-    jest.spyOn(publisher, 'isPaused').mockReturnValue(true);
+    vi.spyOn(publisher, 'isPaused').mockReturnValue(true);
 
     relay.enqueue(rows(2));
     await settle();
@@ -208,7 +209,7 @@ describe('OutboxRelay', () => {
     const { relay, publisher, publish, wakePollerAt } = createFixture();
 
     relay.enqueue(rows(2));
-    jest.spyOn(publisher, 'isPaused').mockReturnValue(true);
+    vi.spyOn(publisher, 'isPaused').mockReturnValue(true);
     await settle();
 
     expect(publish).not.toHaveBeenCalled();

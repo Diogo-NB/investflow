@@ -3,8 +3,6 @@ import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import { ListSimulationMonthlyBalancesQueryHandler } from '../list-simulation-monthly-balances.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 function balance(
   date: string,
   gross: string,
@@ -20,7 +18,7 @@ function balance(
 }
 
 function setup(record: unknown) {
-  const findFirst = jest.fn().mockResolvedValue(record);
+  const findFirst = vi.fn().mockResolvedValue(record);
   return {
     findFirst,
     handler: new ListSimulationMonthlyBalancesQueryHandler({

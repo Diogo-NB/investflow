@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import {
   ESimulationCalculationCauseKind,
   ESimulationCalculationStatus,
@@ -16,9 +17,9 @@ function setup() {
   const simulation = ownedSimulation();
   simulation.markCalculationFailed(NOW);
   const simulations = {
-    findOwned: jest.fn().mockResolvedValue(Result.ok(simulation)),
-    save: jest.fn().mockResolvedValue(Result.ok(undefined)),
-  } as unknown as jest.Mocked<SimulationRepository>;
+    findOwned: vi.fn().mockResolvedValue(Result.ok(simulation)),
+    save: vi.fn().mockResolvedValue(Result.ok(undefined)),
+  } as unknown as Mocked<SimulationRepository>;
   const useCase = new RecalculateSimulationUseCase(simulations, {
     now: () => NOW,
   } as unknown as Clock);

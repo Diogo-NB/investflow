@@ -5,7 +5,7 @@ import { EditCurveCommand } from './edit-curve.command';
 import { EditCurveUseCase } from './edit-curve.use-case';
 
 function setup() {
-  const fixture = curveFixture(jest.fn);
+  const fixture = curveFixture(vi.fn);
   const useCase = new EditCurveUseCase(fixture.curveRepository, fixture.clock);
   return { ...fixture, useCase };
 }
@@ -32,7 +32,7 @@ describe('EditCurveUseCase', () => {
     const { useCase, given, curveRepository } = setup();
     const curve = given(USER);
     let events: unknown[] = [];
-    jest.mocked(curveRepository.save).mockImplementationOnce(async (saved) => {
+    vi.mocked(curveRepository.save).mockImplementationOnce(async (saved) => {
       events = saved.getDomainEvents();
       return Result.ok(undefined);
     });

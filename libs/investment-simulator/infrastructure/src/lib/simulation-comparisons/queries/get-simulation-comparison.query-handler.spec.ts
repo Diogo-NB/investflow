@@ -10,8 +10,6 @@ import { Prisma } from '@prisma/client';
 import { PrismaComparedSimulationReader } from '../persistence/prisma-compared-simulation-reader';
 import { GetSimulationComparisonQueryHandler } from './get-simulation-comparison.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 function result(overrides: Partial<Record<string, unknown>> = {}) {
@@ -88,8 +86,8 @@ function simulation(
 }
 
 function setup(records: unknown[]) {
-  const findMany = jest.fn().mockResolvedValue(records);
-  const today = jest.fn(() => CalendarDate.of('2026-10-16'));
+  const findMany = vi.fn().mockResolvedValue(records);
+  const today = vi.fn(() => CalendarDate.of('2026-10-16'));
   const prisma = {
     client: { simulation: { findMany } },
   } as unknown as PrismaService;

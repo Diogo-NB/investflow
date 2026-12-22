@@ -40,8 +40,6 @@ import { ListInvestmentPlansQueryHandler } from '../../queries/list-investment-p
 import { PrismaInvestmentPlanMemberReader } from '../prisma-investment-plan-member-reader';
 import { PrismaInvestmentPlanRepository } from '../prisma-investment-plan.repository';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
   throw new Error(

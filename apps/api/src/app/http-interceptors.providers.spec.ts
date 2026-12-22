@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ExternalContextCreator } from '@nestjs/core/helpers/external-context-creator';
 import { AppError, EAppErrorCode, Result } from '@investflow/shared-domain';
@@ -8,8 +9,6 @@ import {
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
 import { HTTP_INTERCEPTOR_PROVIDERS } from './http-interceptors.providers';
-
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
 
 class RouteFixture {
   response: unknown;
@@ -29,11 +28,11 @@ class RouteFixture {
 describe('API global HTTP interceptors', () => {
   let module: TestingModule;
   let fixture: RouteFixture;
-  let transaction: jest.Mock;
+  let transaction: Mock;
 
   beforeEach(async () => {
     fixture = new RouteFixture();
-    transaction = jest.fn(
+    transaction = vi.fn(
       async (work: (client: TransactionalPrismaClient) => Promise<unknown>) => {
         fixture.trace.push('begin');
         try {

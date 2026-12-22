@@ -65,13 +65,13 @@ function createSchedule(): OutboxPollSchedule {
 }
 
 describe('OutboxPollSchedule', () => {
-  beforeEach(() => jest.useFakeTimers({ now: startedAt.epochMilliseconds }));
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => vi.useFakeTimers({ now: startedAt.epochMilliseconds }));
+  afterEach(() => vi.useRealTimers());
 
   it('doubles the wait after each empty poll, from the minimum up to the maximum', async () => {
     const poller = drive(createSchedule());
 
-    await jest.advanceTimersByTimeAsync(39_000);
+    await vi.advanceTimersByTimeAsync(39_000);
 
     expect(poller.polls).toEqual([
       0, 1_000, 3_000, 7_000, 15_000, 23_000, 31_000, 39_000,
@@ -82,7 +82,7 @@ describe('OutboxPollSchedule', () => {
   it('returns to the minimum wait after a poll that claims rows', async () => {
     const poller = drive(createSchedule(), { claims: [0, 0, 0, 3] });
 
-    await jest.advanceTimersByTimeAsync(11_000);
+    await vi.advanceTimersByTimeAsync(11_000);
 
     expect(poller.polls).toEqual([
       0, 1_000, 3_000, 7_000, 8_000, 9_000, 11_000,
@@ -93,7 +93,7 @@ describe('OutboxPollSchedule', () => {
   it('polls again at once after a full batch', async () => {
     const poller = drive(createSchedule(), { claims: [100, 100] });
 
-    await jest.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
 
     expect(poller.polls).toEqual([0, 0, 0, 1_000]);
     await poller.stop();
@@ -104,7 +104,7 @@ describe('OutboxPollSchedule', () => {
       isPaused: () => elapsed() >= 2_500 && elapsed() < 3_500,
     });
 
-    await jest.advanceTimersByTimeAsync(8_000);
+    await vi.advanceTimersByTimeAsync(8_000);
 
     expect(poller.polls).toEqual([0, 1_000, 4_000, 8_000]);
     await poller.stop();
@@ -114,13 +114,13 @@ describe('OutboxPollSchedule', () => {
     const schedule = createSchedule();
     const poller = drive(schedule);
 
-    await jest.advanceTimersByTimeAsync(7_200);
+    await vi.advanceTimersByTimeAsync(7_200);
     schedule.wakePollerAt(inMs(0));
-    await jest.advanceTimersByTimeAsync(1_800);
+    await vi.advanceTimersByTimeAsync(1_800);
     expect(poller.polls).toEqual([0, 1_000, 3_000, 7_000, 8_000]);
 
     schedule.wakePollerAt(inMs(3_000));
-    await jest.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(3_000);
     expect(poller.polls).toEqual([0, 1_000, 3_000, 7_000, 8_000, 12_000]);
     await poller.stop();
   });
@@ -129,10 +129,10 @@ describe('OutboxPollSchedule', () => {
     const schedule = createSchedule();
     const poller = drive(schedule);
 
-    await jest.advanceTimersByTimeAsync(7_500);
+    await vi.advanceTimersByTimeAsync(7_500);
     schedule.wakePollerAt(inMs(3_500));
     schedule.wakePollerAt(inMs(1_500));
-    await jest.advanceTimersByTimeAsync(4_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     expect(poller.polls).toEqual([0, 1_000, 3_000, 7_000, 9_000, 11_000]);
     await poller.stop();
@@ -142,10 +142,10 @@ describe('OutboxPollSchedule', () => {
     const schedule = createSchedule();
     const poller = drive(schedule);
 
-    await jest.advanceTimersByTimeAsync(7_500);
+    await vi.advanceTimersByTimeAsync(7_500);
     schedule.wakePollerAt(inMs(1_700));
     schedule.wakePollerAt(inMs(2_100));
-    await jest.advanceTimersByTimeAsync(2_100);
+    await vi.advanceTimersByTimeAsync(2_100);
 
     expect(poller.polls).toEqual([0, 1_000, 3_000, 7_000, 9_600]);
     await poller.stop();
@@ -160,7 +160,7 @@ describe('OutboxPollSchedule', () => {
       },
     });
 
-    await jest.advanceTimersByTimeAsync(4_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     expect(poller.polls).toEqual([0, 1_000, 2_000, 3_000]);
     await poller.stop();
@@ -169,9 +169,9 @@ describe('OutboxPollSchedule', () => {
   it('stops waiting on shutdown', async () => {
     const poller = drive(createSchedule());
 
-    await jest.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(500);
     await poller.stop();
-    await jest.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(10_000);
 
     expect(poller.polls).toEqual([0]);
   });

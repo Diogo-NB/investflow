@@ -4,7 +4,7 @@ import { DuplicateOfferCommand } from './duplicate-offer.command';
 import { DuplicateOfferUseCase } from './duplicate-offer.use-case';
 
 function setup() {
-  const fixture = offerFixture(jest.fn);
+  const fixture = offerFixture(vi.fn);
   const useCase = new DuplicateOfferUseCase(
     fixture.offerRepository,
     fixture.clock,

@@ -1,7 +1,7 @@
 import { JwtStrategy } from '../jwt.strategy';
 
-jest.mock('jwks-rsa', () => ({
-  passportJwtSecret: jest.fn().mockReturnValue(jest.fn()),
+vi.mock('jwks-rsa', () => ({
+  passportJwtSecret: vi.fn().mockReturnValue(vi.fn()),
 }));
 
 describe('JwtStrategy', () => {

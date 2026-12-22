@@ -19,10 +19,10 @@ function createBroker() {
 }
 
 describe('EventBridgeMessageBroker', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('puts the batch in one call, routed by context and event type', async () => {
-    const send = jest
+    const send = vi
       .spyOn(EventBridgeClient.prototype, 'send')
       .mockResolvedValue({
         FailedEntryCount: 0,
@@ -49,7 +49,7 @@ describe('EventBridgeMessageBroker', () => {
   });
 
   it('reports the entries EventBridge rejected', async () => {
-    jest.spyOn(EventBridgeClient.prototype, 'send').mockResolvedValue({
+    vi.spyOn(EventBridgeClient.prototype, 'send').mockResolvedValue({
       FailedEntryCount: 1,
       Entries: [
         { EventId: 'eb-0' },
@@ -72,9 +72,9 @@ describe('EventBridgeMessageBroker', () => {
   });
 
   it('fails when the call fails', async () => {
-    jest
-      .spyOn(EventBridgeClient.prototype, 'send')
-      .mockRejectedValue(new Error('network down') as never);
+    vi.spyOn(EventBridgeClient.prototype, 'send').mockRejectedValue(
+      new Error('network down') as never,
+    );
 
     await expect(
       createBroker().publish(messages, new AbortController().signal),

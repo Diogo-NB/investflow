@@ -31,19 +31,19 @@ describe('CreateCurveUseCase', () => {
   it.each([USER, null])(
     'saves a curve owned by %s with its creation event',
     async (actorId) => {
-      const fixture = curveFixture(jest.fn);
+      const fixture = curveFixture(vi.fn);
       const useCase = new CreateCurveUseCase(
         fixture.curveRepository,
         fixture.clock,
       );
       const savedEvents: string[] = [];
-      jest
-        .mocked(fixture.curveRepository.save)
-        .mockImplementationOnce(async (curve) => {
+      vi.mocked(fixture.curveRepository.save).mockImplementationOnce(
+        async (curve) => {
           savedEvents.push(...curve.getDomainEvents().map((e) => e.eventType));
           fixture.curves.set(curve.id, curve);
           return Result.ok(undefined);
-        });
+        },
+      );
 
       const result = await useCase.execute(command({}, actorId));
 
@@ -58,7 +58,7 @@ describe('CreateCurveUseCase', () => {
   it.each([{ name: ' ' }, { intervals: [] }])(
     'saves nothing for invalid content %#',
     async (overrides) => {
-      const fixture = curveFixture(jest.fn);
+      const fixture = curveFixture(vi.fn);
       const useCase = new CreateCurveUseCase(
         fixture.curveRepository,
         fixture.clock,

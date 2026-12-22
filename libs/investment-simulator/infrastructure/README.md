@@ -187,5 +187,5 @@ Run `pnpm nx build investment-simulator-infrastructure` to build the library.
 
 ## Running unit tests
 
-Run `pnpm nx test investment-simulator-infrastructure` to execute its Jest
+Run `pnpm nx test investment-simulator-infrastructure` to execute its
 tests.

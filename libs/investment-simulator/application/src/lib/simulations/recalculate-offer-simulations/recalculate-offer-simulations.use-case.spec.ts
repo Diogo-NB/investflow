@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { SimulationCalculationRequested } from '@investflow/investment-simulator-domain';
 import { Clock } from '@investflow/shared-application';
 import {
@@ -15,9 +16,9 @@ const NOW = UtcInstant.ofIso('2026-10-10T12:00:00Z');
 
 function setup(ids: Result<string[], AppError>) {
   const simulations = {
-    findIdsByOffer: jest.fn().mockResolvedValue(ids),
-  } as unknown as jest.Mocked<SimulationRepository>;
-  const events = { record: jest.fn() } as jest.Mocked<DomainEventRecorder>;
+    findIdsByOffer: vi.fn().mockResolvedValue(ids),
+  } as unknown as Mocked<SimulationRepository>;
+  const events = { record: vi.fn() } as Mocked<DomainEventRecorder>;
   const useCase = new RecalculateOfferSimulationsUseCase(simulations, events, {
     now: () => NOW,
   } as unknown as Clock);

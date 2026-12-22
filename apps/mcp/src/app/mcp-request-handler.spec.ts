@@ -66,10 +66,10 @@ describe('createMcpRequestHandler', () => {
     exchanges = [];
     apiAuthorizations = [];
     handle = handlerFor(`${origin}/realms/investflow`);
-    jest.spyOn(console, 'error').mockImplementation();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   const handlerFor = (realmUrl: string) =>
     createMcpRequestHandler({

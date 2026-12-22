@@ -8,7 +8,7 @@ import { RemoveInvestmentPlanSimulationCommand } from './remove-investment-plan-
 import { RemoveInvestmentPlanSimulationUseCase } from './remove-investment-plan-simulation.use-case';
 
 function setup() {
-  const fixture = investmentPlanFixture(jest.fn);
+  const fixture = investmentPlanFixture(vi.fn);
   return {
     ...fixture,
     useCase: new RemoveInvestmentPlanSimulationUseCase(fixture.planRepository),

@@ -4,8 +4,6 @@ import { PrismaService } from '@investflow/shared-infrastructure';
 import { ListOffersQueryHandler } from './list-offers.query-handler';
 import { GetOfferQueryHandler } from './get-offer.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const VIEWER = 'user-1';
 const VISIBLE = {
   deletedAt: null,
@@ -42,9 +40,9 @@ const summary = {
 };
 
 function fixture() {
-  const findMany = jest.fn().mockResolvedValue([record]);
-  const count = jest.fn().mockResolvedValue(21);
-  const findFirst = jest.fn().mockResolvedValue(record);
+  const findMany = vi.fn().mockResolvedValue([record]);
+  const count = vi.fn().mockResolvedValue(21);
+  const findFirst = vi.fn().mockResolvedValue(record);
   const prisma = {
     client: { offer: { findMany, count, findFirst } },
   } as unknown as PrismaService;

@@ -46,7 +46,7 @@ function setup() {
     ),
   );
   const reader = {
-    findOwned: jest.fn(async (ownerId: string, ids: readonly string[]) =>
+    findOwned: vi.fn(async (ownerId: string, ids: readonly string[]) =>
       Result.ok(
         new Map(
           ownerId === OWNER

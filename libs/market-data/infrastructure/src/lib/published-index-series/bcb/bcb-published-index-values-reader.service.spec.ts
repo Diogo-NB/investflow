@@ -12,7 +12,7 @@ const range = CalendarDateRange.of(
 );
 
 function respondWith(status: number, body: unknown) {
-  return jest
+  return vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValue(new Response(JSON.stringify(body), { status }));
 }
@@ -20,7 +20,7 @@ function respondWith(status: number, body: unknown) {
 describe('BcbPublishedIndexValuesReader', () => {
   const reader = new BcbPublishedIndexValuesReader();
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it.each([
     [EPublishedIndex.CDI, 4389],
@@ -66,8 +66,7 @@ describe('BcbPublishedIndexValuesReader', () => {
     ['an unexpected body', () => respondWith(200, [{ data: '2026-11-03' }])],
     [
       'a network failure',
-      () =>
-        jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('down')),
+      () => vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('down')),
     ],
   ])('reports %s as a fetch failure', async (_, arrange) => {
     arrange();

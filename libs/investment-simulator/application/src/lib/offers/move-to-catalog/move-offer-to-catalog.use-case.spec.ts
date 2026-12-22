@@ -8,7 +8,7 @@ import { MoveOfferToCatalogCommand } from './move-offer-to-catalog.command';
 import { MoveOfferToCatalogUseCase } from './move-offer-to-catalog.use-case';
 
 function setup() {
-  const fixture = offerFixture(jest.fn);
+  const fixture = offerFixture(vi.fn);
   const useCase = new MoveOfferToCatalogUseCase(
     fixture.offerRepository,
     fixture.clock,
@@ -25,7 +25,7 @@ describe('MoveOfferToCatalogUseCase', () => {
     const { move, givenSimulationScoped, offerRepository } = setup();
     const offer = givenSimulationScoped(USER, 'base');
     let events: unknown[] = [];
-    jest.mocked(offerRepository.save).mockImplementationOnce(async (saved) => {
+    vi.mocked(offerRepository.save).mockImplementationOnce(async (saved) => {
       events = saved.getDomainEvents();
       return Result.ok(undefined);
     });

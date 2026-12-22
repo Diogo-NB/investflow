@@ -19,7 +19,7 @@ export const USER = 'user-1';
 export const OTHER_USER = 'user-2';
 export const NOW = UtcInstant.ofIso('2026-10-11T12:00:00Z');
 
-// Specs pass jest.fn, which the library build cannot reference.
+// Specs pass vi.fn, which the library build cannot reference.
 type Spy = <F extends (...args: never[]) => unknown>(implementation: F) => F;
 
 export function offerFixture(spy: Spy) {

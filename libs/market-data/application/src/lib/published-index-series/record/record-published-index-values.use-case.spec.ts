@@ -22,9 +22,9 @@ function published(date: string): PublishedIndexValue {
 }
 
 function createFixture(found: Result<PublishedIndexSeries, AppError>) {
-  const save = jest.fn().mockResolvedValue(Result.ok(undefined));
+  const save = vi.fn().mockResolvedValue(Result.ok(undefined));
   const repository = {
-    findByIndexAndYear: jest.fn().mockResolvedValue(found),
+    findByIndexAndYear: vi.fn().mockResolvedValue(found),
     save,
   } as unknown as PublishedIndexSeriesRepository;
   const clock: Clock = {

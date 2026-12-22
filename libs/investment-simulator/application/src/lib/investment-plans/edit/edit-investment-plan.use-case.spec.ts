@@ -8,7 +8,7 @@ import { EditInvestmentPlanCommand } from './edit-investment-plan.command';
 import { EditInvestmentPlanUseCase } from './edit-investment-plan.use-case';
 
 function setup() {
-  const fixture = investmentPlanFixture(jest.fn);
+  const fixture = investmentPlanFixture(vi.fn);
   return {
     ...fixture,
     useCase: new EditInvestmentPlanUseCase(fixture.planRepository),
@@ -39,7 +39,7 @@ describe('EditInvestmentPlanUseCase', () => {
     const { useCase, givenPlan, planRepository } = setup();
     const plan = givenPlan();
     await planRepository.save(plan.addSimulations(['simulation-1']).value);
-    jest.mocked(planRepository.save).mockClear();
+    vi.mocked(planRepository.save).mockClear();
 
     const result = await useCase.execute(
       edit(OWNER, plan.id, { revision: 1, name: 'Aposentadoria' }),

@@ -11,8 +11,6 @@ import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import { GetSimulationWorkspaceQueryHandler } from '../get-simulation-workspace.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 const fingerprint = (simulationRevision: number) =>
@@ -64,7 +62,7 @@ function setup(
     validity = settled as SimulationResultValidity | null,
   } = {},
 ) {
-  const findFirst = jest.fn().mockResolvedValue(record);
+  const findFirst = vi.fn().mockResolvedValue(record);
   const prisma = {
     client: { simulation: { findFirst } },
   } as unknown as PrismaService;

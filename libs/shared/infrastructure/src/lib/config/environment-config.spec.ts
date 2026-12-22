@@ -53,7 +53,7 @@ describe('environmentConfig', () => {
   it('hands the mapping only the variables its schema declares', () => {
     process.env['TEST_SERVICE_URL'] = 'https://service.example.com';
     process.env['TEST_UNRELATED'] = 'ignored';
-    const toConfig = jest.fn().mockReturnValue({});
+    const toConfig = vi.fn().mockReturnValue({});
 
     environmentConfig('test', testEnvironment, toConfig)();
 

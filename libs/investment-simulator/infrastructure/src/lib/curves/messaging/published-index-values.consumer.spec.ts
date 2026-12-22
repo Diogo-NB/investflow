@@ -7,7 +7,7 @@ import {
 } from '@investflow/shared-domain';
 import { PublishedIndexValuesConsumer } from './published-index-values.consumer';
 
-jest.mock('@investflow/shared-infrastructure', () => ({
+vi.mock('@investflow/shared-infrastructure', () => ({
   OnEvent: () => () => undefined,
 }));
 
@@ -18,7 +18,7 @@ const payload = {
 };
 
 function setup(result: Result<void, AppError> = Result.ok(undefined)) {
-  const useCase = { execute: jest.fn().mockResolvedValue(result) };
+  const useCase = { execute: vi.fn().mockResolvedValue(result) };
   return {
     useCase,
     consumer: new PublishedIndexValuesConsumer(useCase as never),

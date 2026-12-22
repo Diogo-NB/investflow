@@ -38,11 +38,7 @@ import { OutboxPublisher } from './outbox/outbox-publisher';
 import { OutboxRetentionService } from './outbox/outbox-retention.service';
 import { SqsConsumersModule } from './sqs/sqs-consumers.module';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
-// Also needs the local Floci container (`pnpm db:up`). The `integration`
-// target sets NODE_OPTIONS=--experimental-vm-modules because the AWS SDK HTTP
-// handler imports `node:http` dynamically.
+// Also needs the local Floci container (`pnpm db:up`).
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
   throw new Error(
@@ -213,7 +209,7 @@ describe('Messaging through EventBridge and SQS', () => {
     const aggregate = TestAggregate.happen();
     const [event] = aggregate.getDomainEvents();
     const consumer = app.get(TestConsumer);
-    const dispatch = jest.spyOn(
+    const dispatch = vi.spyOn(
       app.get(EventDispatcher, { strict: false }),
       'dispatch',
     );

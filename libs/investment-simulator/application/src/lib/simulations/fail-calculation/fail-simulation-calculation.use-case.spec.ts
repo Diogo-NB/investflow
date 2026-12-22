@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import {
   ESimulationCalculationCauseKind,
   ESimulationCalculationStatus,
@@ -34,15 +35,15 @@ function setup() {
   const offer = catalogOffer();
   const simulation = ownedSimulation(offer.id);
   const simulations = {
-    findById: jest.fn().mockResolvedValue(Result.ok(simulation)),
-    save: jest.fn().mockResolvedValue(Result.ok(undefined)),
-  } as unknown as jest.Mocked<SimulationRepository>;
+    findById: vi.fn().mockResolvedValue(Result.ok(simulation)),
+    save: vi.fn().mockResolvedValue(Result.ok(undefined)),
+  } as unknown as Mocked<SimulationRepository>;
   const offers = {
-    findById: jest.fn().mockResolvedValue(Result.ok(offer)),
-  } as unknown as jest.Mocked<OfferRepository>;
+    findById: vi.fn().mockResolvedValue(Result.ok(offer)),
+  } as unknown as Mocked<OfferRepository>;
   const curves = {
-    findById: jest.fn(),
-  } as unknown as jest.Mocked<CurveRepository>;
+    findById: vi.fn(),
+  } as unknown as Mocked<CurveRepository>;
   const useCase = new FailSimulationCalculationUseCase(
     simulations,
     offers,

@@ -16,7 +16,7 @@ const TERMS = {
 };
 
 function setup() {
-  const fixture = offerFixture(jest.fn);
+  const fixture = offerFixture(vi.fn);
   const useCase = new CreateSimulationScopedOfferUseCase(
     fixture.offerRepository,
     fixture.clock,
@@ -50,7 +50,7 @@ describe('CreateSimulationScopedOfferUseCase', () => {
   it('saves own terms typed from scratch without a base', async () => {
     const { create, offerRepository, offers } = setup();
     let events: unknown[] = [];
-    jest.mocked(offerRepository.save).mockImplementationOnce(async (saved) => {
+    vi.mocked(offerRepository.save).mockImplementationOnce(async (saved) => {
       events = saved.getDomainEvents();
       offers.set(saved.id, saved);
       return Result.ok(undefined);
@@ -63,7 +63,10 @@ describe('CreateSimulationScopedOfferUseCase', () => {
   });
 
   it.each([
-    ["another user's offer", (f: ReturnType<typeof setup>) => f.given(OTHER_USER)],
+    [
+      "another user's offer",
+      (f: ReturnType<typeof setup>) => f.given(OTHER_USER),
+    ],
     [
       "another simulation's own terms",
       (f: ReturnType<typeof setup>) => f.givenSimulationScoped(USER, null),

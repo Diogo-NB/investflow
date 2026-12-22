@@ -2,8 +2,6 @@ import { PrismaService } from '@investflow/shared-infrastructure';
 import { randomUUID } from 'node:crypto';
 import { GetLatestPublishedIndexValuesQueryHandler } from './get-latest-published-index-values.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
   throw new Error(

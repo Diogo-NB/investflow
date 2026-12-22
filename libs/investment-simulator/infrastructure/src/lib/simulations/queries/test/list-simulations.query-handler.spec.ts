@@ -13,8 +13,6 @@ import {
   ListSimulationsQueryHandler,
 } from '../list-simulations.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const OWNER = 'user-1';
 const OWNED = { ownerId: OWNER, deletedAt: null };
 const OFFER_ID = 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c';
@@ -43,7 +41,7 @@ const validity = (
 function validityReader(
   byId: Record<string, SimulationResultValidity | null> = {},
 ) {
-  const findOwned = jest.fn(async (_: string, ids: readonly string[]) =>
+  const findOwned = vi.fn(async (_: string, ids: readonly string[]) =>
     Result.ok(
       new Map(
         ids.flatMap((id) => {
@@ -60,8 +58,8 @@ function validityReader(
 }
 
 function fixture() {
-  const findMany = jest.fn().mockResolvedValue([]);
-  const count = jest.fn().mockResolvedValue(41);
+  const findMany = vi.fn().mockResolvedValue([]);
+  const count = vi.fn().mockResolvedValue(41);
   const prisma = {
     client: { simulation: { findMany, count } },
   } as unknown as PrismaService;
@@ -189,8 +187,8 @@ describe('ListSimulationsQueryHandler', () => {
 
     // 25 simulations have a result; 41 match in all.
     function sortedFixture(validities = validityReader()) {
-      const findMany = jest.fn();
-      const count = jest.fn(({ where }) =>
+      const findMany = vi.fn();
+      const count = vi.fn(({ where }) =>
         Promise.resolve(where.AND?.[1]?.result ? 25 : 41),
       );
       const prisma = {

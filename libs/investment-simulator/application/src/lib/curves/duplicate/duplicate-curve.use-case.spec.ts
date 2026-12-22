@@ -4,7 +4,7 @@ import { DuplicateCurveCommand } from './duplicate-curve.command';
 import { DuplicateCurveUseCase } from './duplicate-curve.use-case';
 
 function setup() {
-  const fixture = curveFixture(jest.fn);
+  const fixture = curveFixture(vi.fn);
   const useCase = new DuplicateCurveUseCase(
     fixture.curveRepository,
     fixture.clock,

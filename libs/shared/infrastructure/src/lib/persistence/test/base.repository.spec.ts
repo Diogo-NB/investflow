@@ -34,7 +34,8 @@ class TestAggregate extends AggregateRoot {
 }
 
 class TestRepository extends BaseRepository<TestAggregate> {
-  readonly persistAggregateMock = jest.fn<Promise<void>, [TestAggregate]>();
+  readonly persistAggregateMock =
+    vi.fn<(aggregate: TestAggregate) => Promise<void>>();
 
   protected persistAggregate(
     aggregate: TestAggregate,
@@ -45,7 +46,7 @@ class TestRepository extends BaseRepository<TestAggregate> {
 }
 
 function setup() {
-  const record = jest.fn();
+  const record = vi.fn();
   const events = { record } as unknown as DomainEventRecorder;
   const repository = new TestRepository(
     { client: {} } as unknown as PrismaService,

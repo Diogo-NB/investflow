@@ -4,7 +4,7 @@ import { DeleteOfferCommand } from './delete-offer.command';
 import { DeleteOfferUseCase } from './delete-offer.use-case';
 
 function setup() {
-  const fixture = offerFixture(jest.fn);
+  const fixture = offerFixture(vi.fn);
   const useCase = new DeleteOfferUseCase(
     fixture.offerRepository,
     fixture.clock,

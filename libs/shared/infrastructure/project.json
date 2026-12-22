@@ -47,7 +47,7 @@
         }
       ],
       "options": {
-        "command": "env -u AWS_PROFILE NODE_OPTIONS=--experimental-vm-modules pnpm exec jest --config libs/shared/infrastructure/jest.config.cts --testPathIgnorePatterns=/node_modules/ --testMatch='**/*.integration.spec.ts'"
+        "command": "env -u AWS_PROFILE pnpm exec vitest run --mode integration --config libs/shared/infrastructure/vitest.config.mts"
       }
     },
     "typecheck": {

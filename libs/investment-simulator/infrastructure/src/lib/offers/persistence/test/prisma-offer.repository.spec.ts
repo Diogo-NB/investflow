@@ -25,18 +25,16 @@ import {
 } from '@prisma/client';
 import { PrismaOfferRepository } from '../prisma-offer.repository';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const ID = 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c';
 const AT = UtcInstant.ofIso('2026-10-11T12:00:00Z');
 
 function fixture() {
   const offer = {
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
-  const events = { record: jest.fn() };
+  const events = { record: vi.fn() };
   return {
     offer,
     events,

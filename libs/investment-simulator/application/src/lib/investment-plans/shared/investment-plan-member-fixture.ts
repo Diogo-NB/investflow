@@ -45,7 +45,7 @@ export function planMember({
   });
 }
 
-// Specs pass jest.fn, which the library build cannot reference.
+// Specs pass vi.fn, which the library build cannot reference.
 type Spy = <F extends (...args: never[]) => unknown>(implementation: F) => F;
 
 // Each plan's members by owner and plan id.

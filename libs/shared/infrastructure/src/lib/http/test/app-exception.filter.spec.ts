@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ArgumentsHost, HttpStatus } from '@nestjs/common';
 import {
   AppError,
@@ -9,29 +10,29 @@ import {
 import { AppExceptionFilter } from '../app-exception.filter';
 
 interface ResponseMock {
-  status: jest.Mock<{ json: jest.Mock<void, [unknown]> }, [number]>;
-  json: jest.Mock<void, [unknown]>;
+  status: Mock<(status: number) => { json: Mock<(body: unknown) => void> }>;
+  json: Mock<(body: unknown) => void>;
 }
 
 function createHost(response: ResponseMock): ArgumentsHost {
   return {
     switchToHttp: () => ({
-      getResponse: jest.fn().mockReturnValue(response),
-      getRequest: jest.fn(),
-      getNext: jest.fn(),
+      getResponse: vi.fn().mockReturnValue(response),
+      getRequest: vi.fn(),
+      getNext: vi.fn(),
     }),
-    getArgs: jest.fn(),
-    getArgByIndex: jest.fn(),
-    switchToRpc: jest.fn(),
-    switchToWs: jest.fn(),
-    getType: jest.fn(),
+    getArgs: vi.fn(),
+    getArgByIndex: vi.fn(),
+    switchToRpc: vi.fn(),
+    switchToWs: vi.fn(),
+    getType: vi.fn(),
   } satisfies ArgumentsHost;
 }
 
 function createResponse(): ResponseMock {
   const response = {
-    status: jest.fn(),
-    json: jest.fn(),
+    status: vi.fn(),
+    json: vi.fn(),
   } as ResponseMock;
 
   response.status.mockReturnValue({ json: response.json });

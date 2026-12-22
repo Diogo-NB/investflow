@@ -15,8 +15,8 @@ function eventBridgeBody(eventDetail: unknown = detail) {
 }
 
 function createFixture() {
-  const send = jest.fn().mockResolvedValue({});
-  const dispatch = jest.fn().mockResolvedValue(undefined);
+  const send = vi.fn().mockResolvedValue({});
+  const dispatch = vi.fn().mockResolvedValue(undefined);
   const listener = new SqsEventListener(
     { send } as unknown as SQSClient,
     'queue-url',
@@ -27,7 +27,7 @@ function createFixture() {
 }
 
 describe('SqsEventListener', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('dispatches the EventBridge detail and deletes the message', async () => {
     const { listener, send, dispatch } = createFixture();
@@ -56,7 +56,7 @@ describe('SqsEventListener', () => {
   });
 
   it('resolves when deleting a handled message fails, leaving it to redelivery', async () => {
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { listener, send } = createFixture();
     send.mockRejectedValueOnce(new Error('delete failed'));
 

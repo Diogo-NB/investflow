@@ -179,7 +179,7 @@ O desenho completo, com os limites e as alternativas descartadas, está em
 | Frontend   | React 19, React Router (Data mode), TanStack Query, React Hook Form, Base UI, Tailwind CSS, Recharts |
 | Identidade | Keycloak 26 (Authorization Code + PKCE)                                                              |
 | Monorepo   | Nx, pnpm, ESLint com fronteiras entre projetos, Prettier                                             |
-| Testes     | Jest (backend), Vitest (frontend), testes de integração contra PostgreSQL e Floci                    |
+| Testes     | Vitest, testes de integração contra PostgreSQL e Floci                                               |
 
 ## Como executar
 

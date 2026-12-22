@@ -21,8 +21,6 @@ import { GetOfferQueryHandler } from '../../queries/get-offer.query-handler';
 import { ListOffersQueryHandler } from '../../queries/list-offers.query-handler';
 import { PrismaOfferRepository } from '../prisma-offer.repository';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
   throw new Error(

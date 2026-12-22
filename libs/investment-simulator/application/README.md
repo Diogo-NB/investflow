@@ -43,4 +43,4 @@ Run `pnpm nx build investment-simulator-application` to build the library.
 
 ## Running unit tests
 
-Run `pnpm nx test investment-simulator-application` to execute its Jest tests.
+Run `pnpm nx test investment-simulator-application` to execute its tests.

@@ -3,8 +3,6 @@ import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import { GetSimulationOptionsQueryHandler } from '../get-simulation-options.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const VIEWER = 'viewer-id';
 
 const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -54,8 +52,8 @@ function setup() {
     offer('lci', 'LCI', 'PREFIXED'),
   ];
   const client = {
-    curve: { findMany: jest.fn().mockResolvedValue(curves) },
-    offer: { findMany: jest.fn().mockResolvedValue(offers) },
+    curve: { findMany: vi.fn().mockResolvedValue(curves) },
+    offer: { findMany: vi.fn().mockResolvedValue(offers) },
   };
   return {
     client,

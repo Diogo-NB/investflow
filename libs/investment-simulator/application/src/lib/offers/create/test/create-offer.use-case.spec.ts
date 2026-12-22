@@ -20,7 +20,7 @@ function command(
 }
 
 function setup() {
-  const fixture = offerFixture(jest.fn);
+  const fixture = offerFixture(vi.fn);
   const useCase = new CreateOfferUseCase(
     fixture.offerRepository,
     fixture.clock,
@@ -34,13 +34,11 @@ describe('CreateOfferUseCase', () => {
     async (actorId) => {
       const { useCase, offers, offerRepository } = setup();
       const savedEvents: string[] = [];
-      jest
-        .mocked(offerRepository.save)
-        .mockImplementationOnce(async (offer) => {
-          savedEvents.push(...offer.getDomainEvents().map((e) => e.eventType));
-          offers.set(offer.id, offer);
-          return Result.ok(undefined);
-        });
+      vi.mocked(offerRepository.save).mockImplementationOnce(async (offer) => {
+        savedEvents.push(...offer.getDomainEvents().map((e) => e.eventType));
+        offers.set(offer.id, offer);
+        return Result.ok(undefined);
+      });
 
       const result = await useCase.execute(command({}, actorId));
 

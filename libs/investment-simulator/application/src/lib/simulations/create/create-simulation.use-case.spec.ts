@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import {
   ESimulationCalculationCauseKind,
   ESimulationCalculationStatus,
@@ -35,17 +36,17 @@ const NOW = UtcInstant.ofIso('2026-10-10T12:00:00Z');
 function setup() {
   const offer = catalogOffer();
   const simulations = {
-    findOwned: jest.fn(),
-    findIdsByOffer: jest.fn().mockResolvedValue(Result.ok([])),
-    save: jest.fn().mockResolvedValue(Result.ok(undefined)),
-  } as unknown as jest.Mocked<SimulationRepository>;
+    findOwned: vi.fn(),
+    findIdsByOffer: vi.fn().mockResolvedValue(Result.ok([])),
+    save: vi.fn().mockResolvedValue(Result.ok(undefined)),
+  } as unknown as Mocked<SimulationRepository>;
   const offers = {
-    findById: jest.fn().mockResolvedValue(Result.ok(offer)),
-  } as unknown as jest.Mocked<OfferRepository>;
+    findById: vi.fn().mockResolvedValue(Result.ok(offer)),
+  } as unknown as Mocked<OfferRepository>;
   const curves = {
-    findById: jest.fn(),
-    save: jest.fn(),
-  } as unknown as jest.Mocked<CurveRepository>;
+    findById: vi.fn(),
+    save: vi.fn(),
+  } as unknown as Mocked<CurveRepository>;
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new CreateSimulationUseCase(
     simulations,
