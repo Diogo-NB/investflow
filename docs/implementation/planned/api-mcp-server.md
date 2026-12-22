@@ -1,6 +1,6 @@
 # API MCP Server
 
-> **Status: pending, approved 2026-12-21; steps 1 to 4 of "Delivery" are
+> **Status: pending, approved 2026-12-21; steps 1 to 5 of "Delivery" are
 > built locally, not deployed.** Delete this file
 > once it ships and its outcome is in [Current State](../current-state.md).
 
@@ -101,14 +101,17 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
    of their own as the web app does, and `save_terms_as_offer` moves them to
    the catalog, named in the same request. Going back to the original offer or applying the terms to it
    takes `edit_simulation` and `edit_offer`. Built.
-5. **Contracts project** shared by the API, the web app, and the tools, so a
+5. **Investment plans:** listing, reading with their totals, creating with
+   their simulations in one request, editing, changing their simulations, and
+   deleting. Changing the simulations is a tool of its own because it needs no
+   revision. Built.
+6. **Contracts project** shared by the API, the web app, and the tools, so a
    renamed field fails the build.
-6. **Production:** image, release workflow, compose service,
+7. **Production:** image, release workflow, compose service,
    `mcp.investflow.diogo-nb.com.br`, and the production realm clients.
    Claude can connect only from here on; until then an MCP client on the
    local stack tests the server. `@nestjs/mcp` refuses browser requests from
    origins other than localhost; check that Claude's send none.
-7. **Investment plans.**
 
 Out of scope: self-registration, MCP resources and prompts, and a chat in the
 web app.

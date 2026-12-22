@@ -1,5 +1,6 @@
 export const SIMULATION_ID = '0191d3a0-0000-7000-8000-000000000001';
 export const OFFER_ID = '0191d3a0-0000-7000-8000-000000000002';
+export const PLAN_ID = '0191d3a0-0000-7000-8000-000000000003';
 
 // What the API answers for one simulation.
 export function simulationAnswer({

@@ -29,6 +29,7 @@ export interface SimulationSearch {
   readonly calculationStatus?: z.infer<typeof calculationStatus>;
   readonly offerId?: string;
   readonly curveId?: string;
+  readonly investmentPlanId?: string;
   readonly sort?: 'netAnnualReturn';
 }
 

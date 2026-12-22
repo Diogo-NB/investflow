@@ -2,6 +2,7 @@ import { ToolTestBench } from '@investflow/shared-mcp/testing';
 import { InvestmentSimulatorMcpModule } from '../investment-simulator-mcp.module';
 import {
   OFFER_ID,
+  PLAN_ID,
   SIMULATION_ID,
   simulationAnswer,
 } from './simulation-answer.fixture';
@@ -294,5 +295,70 @@ describe('InvestmentSimulatorMcpModule', () => {
     });
 
     expect(isError).toBe(false);
+  });
+
+  const PLAN = `${BASE}/investment-plans/${PLAN_ID}`;
+  const planAnswer = (status = {}) => ({
+    id: PLAN_ID,
+    name: 'Reserva',
+    description: null,
+    revision: 2,
+    simulationCount: 2,
+    availableSimulationSlots: 48,
+    status: {
+      calculatingCount: 0,
+      pendingIssueCount: 0,
+      outdatedResultCount: 0,
+      isSettled: true,
+      ...status,
+    },
+    totals: null,
+  });
+
+  it('removes simulations one by one before adding others', async () => {
+    const added = [OFFER_ID];
+    await bench({
+      [`DELETE ${PLAN}/simulations/${SIMULATION_ID}`]: {},
+      [`DELETE ${PLAN}/simulations/${PLAN_ID}`]: {},
+      [`POST ${PLAN}/simulations`]: {},
+      [`GET ${PLAN}`]: { body: planAnswer() },
+    });
+
+    const { answer } = await tools.call('change_plan_simulations', {
+      investmentPlanId: PLAN_ID,
+      add: added,
+      remove: [SIMULATION_ID, PLAN_ID],
+    });
+
+    expect(answer).toMatchObject({ state: 'DONE', outcome: { warnings: [] } });
+    expect(tools.requests).toEqual([
+      { route: `DELETE ${PLAN}/simulations/${SIMULATION_ID}`, body: null },
+      { route: `DELETE ${PLAN}/simulations/${PLAN_ID}`, body: null },
+      { route: `POST ${PLAN}/simulations`, body: { simulationIds: added } },
+      { route: `GET ${PLAN}`, body: null },
+    ]);
+  });
+
+  it('answers a plan with outdated results at once, with warnings', async () => {
+    await bench({
+      [`GET ${PLAN}`]: {
+        body: planAnswer({ outdatedResultCount: 1, isSettled: false }),
+      },
+    });
+
+    const { answer } = await tools.call('get_investment_plan', {
+      investmentPlanId: PLAN_ID,
+    });
+
+    expect(answer).toMatchObject({
+      state: 'DONE',
+      outcome: {
+        warnings: [
+          expect.stringContaining('provisional'),
+          expect.stringContaining('outdated result: 1'),
+        ],
+      },
+    });
+    expect(tools.requests).toHaveLength(1);
   });
 });

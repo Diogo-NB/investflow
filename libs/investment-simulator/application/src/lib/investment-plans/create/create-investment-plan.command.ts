@@ -5,6 +5,7 @@ export class CreateInvestmentPlanCommand {
     readonly ownerId: string,
     readonly name: string,
     readonly description: string | null,
+    readonly simulationIds: readonly string[],
   ) {}
 
   static fromRequest(
@@ -15,6 +16,7 @@ export class CreateInvestmentPlanCommand {
       ownerId,
       request.name,
       request.description ?? null,
+      request.simulationIds ?? [],
     );
   }
 }

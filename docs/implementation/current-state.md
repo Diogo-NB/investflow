@@ -18,9 +18,10 @@ this file in the same change that ships or changes a built behavior.
   typed config objects. How it works is in
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
-  compare simulations, also with their own terms, manage offers and curves,
-  and read the latest published CDI and Selic, on the local stack only. The
-  remaining tools and the deployment are in [API MCP Server](./planned/api-mcp-server.md).
+  compare simulations, also with their own terms, manage offers, curves, and
+  investment plans, and read the latest published CDI and Selic, on the local
+  stack only. The deployment is in
+  [API MCP Server](./planned/api-mcp-server.md).
 - **Messaging:** runs end to end on EventBridge and SQS FIFO queues, emulated
   locally by Floci. Events are recorded in the unit of work, written to the
   outbox before commit, published right after commit by the relay, and
@@ -162,7 +163,8 @@ this file in the same change that ships or changes a built behavior.
   instead of passing the limit. Members whose simulation was deleted are
   never loaded: they leave the plan and free their slot without a write. The
   API under `investment-simulator/investment-plans` lists (by name,
-  paginated, optionally the plans of a `simulationId`), reads, creates,
+  paginated, optionally the plans of a `simulationId`), reads, creates
+  (optionally with its simulations, saved together or not at all),
   edits the name and description (revision check, `409` on mismatch),
   deletes, adds simulations (`POST …/simulations`, 1 to 50 of the owner's
   live simulations, safe to repeat; another owner's or a deleted one is
