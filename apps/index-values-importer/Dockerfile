@@ -3,7 +3,7 @@
 
 # Prisma picks its schema engine by the OpenSSL it detects, at download and at
 # run time; the slim image has the library but not the binary it probes.
-FROM node:22.22.1-bookworm-slim AS base
+FROM node:24.20.0-bookworm-slim AS base
 RUN apt-get update && \
   apt-get install -y --no-install-recommends openssl && \
   rm -rf /var/lib/apt/lists/*

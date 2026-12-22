@@ -10,7 +10,7 @@
     "@investflow/market-data-domain": "*",
     "@investflow/shared-domain": "*",
     "@investflow/shared-infrastructure": "*",
-    "@nestjs/common": "^11.0.0",
+    "@nestjs/common": "^12.7.4",
     "@prisma/client": "^7.6.0",
     "decimal.js": "^10.6.0",
     "tslib": "^2.3.0",

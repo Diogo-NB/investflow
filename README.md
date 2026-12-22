@@ -8,9 +8,9 @@ LCI e LCA.**
 Construído como exemplo de Event-Driven Architecture e DDD em escala de
 produção.
 
-[![Node.js 22](https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Node.js 24](https://img.shields.io/badge/Node.js-24-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
+[![NestJS 12](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Nx](https://img.shields.io/badge/monorepo-Nx-143055?logo=nx&logoColor=white)](https://nx.dev/)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
@@ -174,7 +174,7 @@ O desenho completo, com os limites e as alternativas descartadas, está em
 
 | Camada     | Tecnologias                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------------------------- |
-| Backend    | NestJS 11, Prisma 7, PostgreSQL 17, decimal.js                                                       |
+| Backend    | NestJS 12, Prisma 7, PostgreSQL 17, decimal.js                                                       |
 | Mensageria | Amazon EventBridge e SQS FIFO, emulados localmente pelo [Floci](https://github.com/floci-io/floci)   |
 | Frontend   | React 19, React Router (Data mode), TanStack Query, React Hook Form, Base UI, Tailwind CSS, Recharts |
 | Identidade | Keycloak 26 (Authorization Code + PKCE)                                                              |
@@ -183,7 +183,7 @@ O desenho completo, com os limites e as alternativas descartadas, está em
 
 ## Como executar
 
-**Pré-requisitos:** Node.js 22 LTS, pnpm 10 e Docker.
+**Pré-requisitos:** Node.js 24 LTS, pnpm 10 e Docker.
 
 ```bash
 git clone git@github.com:Diogo-NB/investflow.git

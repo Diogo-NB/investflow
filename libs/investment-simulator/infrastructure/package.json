@@ -12,7 +12,7 @@
     "@investflow/investment-simulator-domain": "*",
     "@investflow/shared-domain": "*",
     "@investflow/shared-infrastructure": "*",
-    "@nestjs/common": "^11.0.0",
+    "@nestjs/common": "^12.7.4",
     "@prisma/client": "^7.6.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
