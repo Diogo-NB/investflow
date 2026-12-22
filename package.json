@@ -11,7 +11,7 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:setup": "docker compose down -v && docker compose up -d --wait && nx run shared-infrastructure:prisma-migrate-deploy && pnpm db:seed",
-    "start": "pnpm db:up && nx run-many -t serve -p api web --parallel=2",
+    "start": "pnpm db:up && nx run-many -t serve -p api web mcp --parallel=3",
     "start:api": "nx serve api",
     "build:api": "nx build api",
     "start:web": "nx serve web",

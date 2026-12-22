@@ -111,8 +111,7 @@ prohibited, prefix Nx commands with `NX_DAEMON=false`. Run tasks through
 - `pnpm db:setup`: delete local PostgreSQL and Keycloak state, recreate the services, migrate, import the realm, and seed.
 - `pnpm db:migrate`: create and apply a Prisma migration after a schema change.
 - `pnpm db:generate`: regenerate the Prisma client.
-- `pnpm start`: start the containers, then serve the API and web app (`start:api`, `start:web` for one).
-- `pnpm start:mcp`: serve the MCP server; needs the API running.
+- `pnpm start`: start the containers, then serve the API, web app, and MCP server (`start:api`, `start:web`, `start:mcp` for one; the MCP server needs the API running).
 - `pnpm test`: all unit tests (Jest for backend, Vitest for frontend).
 - `pnpm check`: lint, unit test, typecheck, and build every project. Needs nothing but the repository, so it runs anywhere, including CI.
 - `pnpm check:integration`: `pnpm check`, then the integration tests (`*.integration.spec.ts`) against a migrated test database (`INTEGRATION_TEST_DATABASE_URL`) and Floci. Needs `pnpm db:up`; fails, never skips.

@@ -123,7 +123,8 @@ As regras de negócio completas estão no
 
 Um **monólito modular** em NestJS: cada bounded context vive em
 `libs/<contexto>/` dividido em projetos Nx `domain`, `application` e
-`infrastructure` (mais `web`, para as telas), e o lint impede que o domínio
+`infrastructure` (mais `web`, para as telas, e `mcp`, para as ferramentas de
+assistentes de IA), e o lint impede que o domínio
 dependa de framework ou que um contexto importe o interior de outro. Os apps
 em `apps/` são só raízes de composição, o que permite levar um contexto para
 outro host (um serviço ou uma Lambda) sem mover seu código.
@@ -192,13 +193,14 @@ corepack enable       # disponibiliza o pnpm
 pnpm install
 cp .env.example .env  # valores de desenvolvimento local
 pnpm db:setup         # sobe PostgreSQL, Keycloak e Floci, migra e popula
-pnpm start            # API e web
+pnpm start            # API, web e servidor MCP
 ```
 
 | Serviço           | Endereço                                   |
 | ----------------- | ------------------------------------------ |
 | Aplicativo web    | http://localhost:4200                      |
 | API               | http://localhost:3000/api                  |
+| Servidor MCP      | http://localhost:3100/mcp                  |
 | Keycloak (admin)  | http://localhost:8080 (`admin` / `admin`)  |
 | PostgreSQL        | `localhost:5432` (`postgres` / `postgres`) |
 | Floci (AWS local) | http://localhost:4566                      |
@@ -216,7 +218,7 @@ sistema; as simulações e os planos são seus.
 
 | Comando                  | O que faz                                                                                                |
 | ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `pnpm start`             | Sobe os contêineres e serve API e web (`start:api` e `start:web` para um só)                             |
+| `pnpm start`             | Sobe os contêineres e serve API, web e servidor MCP (`start:api`, `start:web` ou `start:mcp` para um só) |
 | `pnpm test`              | Testes unitários de todos os projetos                                                                    |
 | `pnpm check`             | Lint, testes, verificação de tipos e build de todos os projetos; roda em qualquer lugar, inclusive na CI |
 | `pnpm check:integration` | `pnpm check` e os testes de integração contra o banco e o Floci (requer `pnpm db:up`)                    |
@@ -229,12 +231,14 @@ sistema; as simulações e os planos são seus.
 ```text
 apps/
 ├── api/                       # host NestJS: composição, sem regra de negócio
+├── mcp/                       # servidor MCP: acesso de assistentes de IA pela API (em construção)
 └── web/                       # SPA React: autenticação e estrutura do app
 libs/
 ├── investment-simulator/      # bounded context do simulador
 │   ├── domain/                # agregados, objetos de valor, eventos; sem framework
 │   ├── application/           # casos de uso e portas
 │   ├── infrastructure/        # HTTP, Prisma, consumidores, consultas de tela
+│   ├── mcp/                   # ferramentas para assistentes de IA
 │   └── web/                   # telas de simulações, planos, ofertas e curvas
 └── shared/                    # blocos comuns: datas, taxas, mensageria, persistência
 infra/
