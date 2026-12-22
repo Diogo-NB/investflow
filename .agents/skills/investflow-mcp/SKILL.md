@@ -10,26 +10,32 @@ pending work are in `docs/implementation/planned/api-mcp-server.md`.
 
 ## Boundaries
 
-- `apps/mcp` owns HTTP, authentication, token exchange, and which contexts'
-  tools are served. Tools live in `libs/<context>/mcp`, feature-first, one
-  `*.tool.ts` per tool, registered in the context's `*-tools.ts`.
+- `apps/mcp` is a thin Nest app on `@nestjs/mcp`: it owns authentication,
+  token exchange, and which contexts' tools are served.
+- Tools live in `libs/<context>/mcp`, feature-first and laid out like the
+  API's controllers: `<feature>/tools` holds one class per feature
+  (`offer.tools.ts`) with a method per tool, and its inputs in `requests/`;
+  `<feature>/api` the client and zod schemas of the endpoints they call. The
+  context's `*-mcp.module.ts` lists them and is its only export.
 - `libs/shared/mcp` holds what every context's tools need: `InvestFlowApi`,
-  its errors, and `toolResult`. Nothing about one context goes there.
+  `@InvestFlowTool()`, `CurrentToolCall`, `PendingWorkWaiter`, and common
+  fields. Nothing about one context goes there.
 - Tools call the API through `InvestFlowApi` and hold no business rule. MCP
   projects never import a domain, application, or infrastructure project, not
   even a type; lint enforces it.
-- API answers are `unknown`. A tool that reads fields parses only those with
-  a loose zod schema and passes the rest on (tolerant reader); one that reads
-  none passes the answer through.
-- The server is not a Nest app and never imports `shared-infrastructure`,
-  which would bring Prisma into a service without database access. Its
-  variables are in `apps/mcp/src/app/server.config.ts`.
+- API answers are `unknown`: the client parses them with a zod schema of the
+  fields the tools need, which drops the rest (tolerant reader).
+- It never imports `shared-infrastructure`, which would bring Prisma into a
+  service without database access. Its variables are in
+  `apps/mcp/src/app/server.config.ts`.
 - It keeps no state between requests and does no work while idle.
 
 ## Authentication
 
 - Accept only tokens whose audience is `investflow-mcp`, and never send one
   to the API: `ApiTokenExchange` swaps it for the same user's API token.
+- Providers serve every user at once. Never keep a user's token or data in a
+  field; `CurrentToolCall` says whose call it is.
 - Answer `401` only for a bad token. A Keycloak outage is a `500`: assistants
   discard their login on a `401`.
 - Each assistant is its own Keycloak client, with the `mcp-access` scope.
@@ -40,12 +46,24 @@ pending work are in `docs/implementation/planned/api-mcp-server.md`.
 - The description is the model's only documentation: say what the tool is
   for, the units and formats, and which tool provides the ids it takes. Write
   descriptions in English and the `title`, which users see, in pt-BR.
-- Set `readOnlyHint` or `destructiveHint` truthfully; they are hints, so the
-  API still enforces every rule.
-- Return through `toolResult`: it passes the API's expected errors on and
-  hides everything else. Never put an unexpected error's message in an answer.
+- Declare every tool with `@InvestFlowTool()`, never Nest's `@Tool()`: it
+  checks what the method returns when compiling, answers errors safely, and
+  logs the call without its input. Set `effect` truthfully; it is
+  a hint to the assistant, so the API still enforces every rule.
+- A method's parameter is a request class,
+  `class OfferIdRequest extends ToolRequest({ ... }) {}`, which gives the tool
+  its input schema. Write it in zod, not class-validator: assistants need the
+  JSON Schema and each field's `describe()`, which class-validator lacks.
+- Work the API finishes later goes through `PendingWorkWaiter`, with
+  `pendingWorkAnswer()` as its output, never a loop in the tool. After a save
+  use `answerAfterSaving()`, so a failed read does not look like a failed
+  save and get repeated.
 - Edits take the `revision` the model read; do not retry a `409`. Never retry
-  a creation automatically.
+  a creation automatically. Require every field an omission would clear.
+- Show a simulation's result through `SimulationResultReader`, which waits and
+  adds a warning when it is not current.
+- State the unit of every rate: a fraction (`"0.12"`), never a percentage.
+- Leave out rows a question rarely needs, such as daily balances.
 
 ## Before finishing
 
@@ -55,6 +73,8 @@ pending work are in `docs/implementation/planned/api-mcp-server.md`.
 
 ## Tests
 
-Cover the server through `createMcpRequestHandler` with the MCP client, as
-`mcp-request-handler.spec.ts` does. Test a tool alone only when it has logic
-of its own.
+- Test a context's tools through its module with `ToolTestBench`
+  (`@investflow/shared-mcp/testing`), which connects an MCP client over a fake
+  API. Cover only what the tool decides, not pass-through fields.
+- `app.module.spec.ts` covers sign-in, token exchange, and isolation between
+  users; `investflow-tool.spec.ts` the rules every tool shares.

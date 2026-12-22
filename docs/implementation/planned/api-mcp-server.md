@@ -1,6 +1,6 @@
 # API MCP Server
 
-> **Status: pending, approved 2026-12-21; step 1 of "Delivery" is
+> **Status: pending, approved 2026-12-21; steps 1 and 2 of "Delivery" are
 > built locally, not deployed.** Delete this file
 > once it ships and its outcome is in [Current State](../current-state.md).
 
@@ -34,9 +34,18 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
   the server opens to assistants we do not register.
 - **Long-lived sessions.** Assistant clients may request `offline_access`;
   otherwise the realm's idle timeout would force frequent logins.
+- **A Nest app on `@nestjs/mcp`** (2026-12-21), Nest's official package, so
+  a feature's tools are the methods of one class, as endpoints are of a
+  controller, and take request classes. It replaced the hand-written server
+  of step 1.
+- **zod for tool requests, class-validator for HTTP ones** (2026-12-21).
+  Assistants are sent each input's JSON Schema with its descriptions, which
+  `@nestjs/mcp` reads from zod; class-validator has none, so it would need
+  another library and every field described twice. Moving the API to zod is
+  possible on Nest 12, but gains nothing here.
 - **One permission.** Signing in grants every tool. Separate read and write
   scopes would allow read-only access at the cost of step-up handling.
-- **Hand-written, task-shaped tools** in `libs/investment-simulator/mcp`,
+- **Hand-written, task-shaped tools** in each context's `libs/<context>/mcp`,
   feature-first like the `web` project; what every context's tools need is in
   `libs/shared/mcp`. Like `web`, they never import server internals: a tool
   checks at run time only the fields it reads (tolerant reader). A renamed
@@ -45,13 +54,23 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 
 ## Tool behavior
 
-- Simulation tools wait up to 15 seconds for a pending calculation, then
-  return the result marked provisional; they never present a stale result as
-  current ([Recalculation](../../architecture/recalculation.md)).
+- **Asynchronous work has one shape.** A tool describes the work (what to
+  read, and when it is done) and `PendingWorkWaiter` decides how to deliver
+  it: it reads every second for up to 15 seconds, then answers `DONE`, or
+  `PENDING` with the tool to call later. MCP tasks could replace the waiting
+  there without touching a tool; the SDK still marks them experimental, and
+  not every client supports them.
+- A result that is not current always carries a warning
+  ([Recalculation](../../architecture/recalculation.md)).
 - Edit tools take the `revision` the model read. A `409` tells it to read
-  again; retrying automatically could override a change made elsewhere.
-- Delete tools are marked destructive. It is a hint for the assistant to ask
-  for confirmation, not an enforcement.
+  again; retrying automatically could override a change made elsewhere. They
+  take every field, since the API clears an omitted curve.
+- What was saved but could not be read back is answered as `UNREADABLE`, not
+  as an error, so the assistant does not create it twice.
+- `list_monthly_balances` leaves out the daily balances, which would fill the
+  assistant's context.
+- Edit and delete tools are marked destructive. It is a hint for the assistant to
+  ask for confirmation, not an enforcement.
 - `AppError` codes, messages, and details are passed through. Creations are
   never retried automatically.
 
@@ -61,13 +80,22 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
    exchange, and `get_simulation_options`. Built. The exchanged token keeps
    the user's `sub`, also from an offline session, on Keycloak 26.5; check it
    again on production's version, since all data scoping depends on it.
-2. **Simulate:** the simulation and comparison tools, and listing, reading,
-   and creating offers.
-3. **Production:** image, release workflow, compose service,
+2. **Simulate:** listing, reading, creating, editing, and deleting simulations
+   and offers, comparing simulations, their monthly balances, and the latest
+   published CDI and Selic. Built.
+3. **Pending state from the API:** the server says whether a calculation is
+   pending, which the tools now derive from `isSettled` and the status. Right
+   after its offer is deleted or fixed, a simulation still shows its earlier
+   state.
+4. **Contracts project** shared by the API, the web app, and the tools, so a
+   renamed field fails the build.
+5. **Curves:** listing, reading, creating, editing, and deleting them.
+6. **Production:** image, release workflow, compose service,
    `mcp.investflow.diogo-nb.com.br`, and the production realm clients.
    Claude can connect only from here on; until then an MCP client on the
-   local stack tests the server.
-4. **The rest:** editing and deleting offers, curves, and investment plans.
+   local stack tests the server. `@nestjs/mcp` refuses browser requests from
+   origins other than localhost; check that Claude's send none.
+7. **Investment plans.**
 
 Out of scope: self-registration, MCP resources and prompts, and a chat in the
 web app.

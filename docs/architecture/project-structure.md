@@ -45,8 +45,11 @@ apps/index-values-importer (one run per schedule, exits when done)
     └── PublishedIndexValuesImportModule
 
 apps/mcp (AI assistants' entry; a client of apps/api over HTTP)
-└── Keycloak authentication and token exchange
-    └── tools from libs/investment-simulator/mcp, over libs/shared/mcp
+└── AppModule
+    ├── McpModule (@nestjs/mcp: the endpoint, protocol, and sign-in metadata)
+    ├── AuthenticationModule, InvestFlowApiModule (Keycloak, token exchange, API client)
+    ├── ToolCallsModule (libs/shared/mcp)
+    └── InvestmentSimulatorMcpModule, MarketDataMcpModule (each context's tools)
 ```
 
 `libs/market-data` is a second bounded context: what the market published,
@@ -56,9 +59,9 @@ as facts. `investment-simulator` knows it only through
 has one Nest module per host, so the API never loads the import job and the
 importer never registers the endpoint.
 
-`apps/mcp` is not a Nest app: it serves one endpoint with the MCP SDK's own
-handler, and importing `shared-infrastructure` would load Prisma into a
-service that has no database access. Why it calls the API instead of the
+`apps/mcp` is a Nest app on the official `@nestjs/mcp`, but never imports
+`shared-infrastructure`, which would load Prisma into a service that has no
+database access. Why it calls the API instead of the
 application layer is in
 [API MCP Server](../implementation/planned/api-mcp-server.md).
 
@@ -124,12 +127,14 @@ skill.
 | `outbox`      | `OUTBOX_POLL_MIN_INTERVAL_SECONDS`, `OUTBOX_POLL_MAX_INTERVAL_SECONDS`, `OUTBOX_RETENTION_INTERVAL_SECONDS`, `OUTBOX_RETENTION_DAYS` | `messaging/outbox` (`OutboxModule`)      |
 | `sqsQueues`   | the queue URL variables named by the host's consumer bindings                                                                        | `messaging/sqs` (`SqsConsumersModule`)   |
 | `server`      | `PORT` (default 3000), `LOG_LEVEL` (default `log`)                                                                                   | `apps/api`                               |
+| `mcp-server`  | `MCP_*`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `API_URL`, `API_AUDIENCE`                                                                 | `apps/mcp`                               |
 
 AWS credentials and `AWS_ENDPOINT_URL` are left to the AWS SDK's provider
 chain, which also resolves profiles and IAM Roles Anywhere. The Prisma CLI
-config, the CDK app, the webpack config, and `apps/mcp`
-(`src/app/server.config.ts`, under the same rules) are not Nest code and read
-`process.env` themselves.
+config, the CDK app, and the webpack config are not Nest code and read
+`process.env` themselves. `apps/mcp` follows the same rules in its own
+`src/app/server.config.ts`, because `environmentConfig` lives in
+`shared-infrastructure`.
 
 Rejected:
 
@@ -159,7 +164,7 @@ projects plus optional `web` and `mcp` projects:
 - `web`: React routes, feature components and hooks, browser API clients, and display
   types. Its public API exposes route definitions for a browser app to compose.
 - `mcp`: the tools AI assistants use, which call the HTTP API. Its public API
-  registers them on the server `apps/mcp` creates. Like `web`, it never
+  is a Nest module `apps/mcp` imports. Like `web`, it never
   imports the other layers.
 
 `apps/web` is the browser composition root. It owns authentication, the shell,
@@ -318,7 +323,7 @@ Use kebab-case filenames with a role suffix.
 | Nest module            | `*.module.ts`                                                                   |
 | Listener or consumer   | `*.listener.ts`                                                                 |
 | DTO                    | `*.dto.ts`                                                                      |
-| HTTP request DTO       | `*.request.ts`                                                                  |
+| HTTP or tool request   | `*.request.ts`                                                                  |
 | Guard                  | `*.guard.ts`                                                                    |
 | Decorator              | `*.decorator.ts`                                                                |
 | Filter                 | `*.filter.ts`                                                                   |
@@ -345,7 +350,7 @@ Use kebab-case filenames with a role suffix.
 | Type-only declaration  | `*.type.ts`                                                                     |
 | Base class             | `*.base.ts`                                                                     |
 | Registry               | `*.registry.ts`                                                                 |
-| MCP tool               | `*.tool.ts`                                                                     |
+| MCP tools of a feature | `*.tools.ts`                                                                    |
 | Context                | `*.context.ts`                                                                  |
 | Test                   | mirror the source suffix, for example `create-investment-plan.use-case.spec.ts` |
 

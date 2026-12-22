@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { OfferApi } from './offers/api/offer-api';
+import { OfferTools } from './offers/tools/offer.tools';
+import { SimulationComparisonApi } from './simulation-comparisons/api/simulation-comparison-api';
+import { SimulationComparisonTools } from './simulation-comparisons/tools/simulation-comparison.tools';
+import { SimulationApi } from './simulations/api/simulation-api';
+import { SimulationResultReader } from './simulations/calculation/simulation-result-reader';
+import { SimulationTools } from './simulations/tools/simulation.tools';
+
+@Module({
+  providers: [
+    OfferApi,
+    OfferTools,
+    SimulationApi,
+    SimulationResultReader,
+    SimulationTools,
+    SimulationComparisonApi,
+    SimulationComparisonTools,
+  ],
+})
+export class InvestmentSimulatorMcpModule {}

@@ -1,0 +1,21 @@
+{
+  "name": "market-data-mcp",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/market-data/mcp/src",
+  "projectType": "library",
+  "tags": ["scope:market-data", "platform:server", "type:mcp-feature"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "options": {
+        "commands": [
+          "tsc -p libs/market-data/mcp/tsconfig.lib.json --noEmit",
+          "tsc -p libs/market-data/mcp/tsconfig.spec.json --noEmit"
+        ],
+        "parallel": true
+      }
+    }
+  }
+}

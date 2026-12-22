@@ -10,7 +10,11 @@
       "cache": true,
       "inputs": ["default", "^production"],
       "options": {
-        "command": "tsc -p libs/shared/mcp/tsconfig.spec.json --noEmit"
+        "commands": [
+          "tsc -p libs/shared/mcp/tsconfig.lib.json --noEmit",
+          "tsc -p libs/shared/mcp/tsconfig.spec.json --noEmit"
+        ],
+        "parallel": true
       }
     }
   }

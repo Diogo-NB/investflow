@@ -2,10 +2,12 @@ import {
   OAuthError,
   OAuthErrorCode,
   type AuthInfo,
-  type OAuthTokenVerifier,
 } from '@modelcontextprotocol/server';
+import { Inject, Injectable } from '@nestjs/common';
+import type { McpTokenVerifier } from '@nestjs/mcp';
 import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
 import { z } from 'zod';
+import { serverConfig, type ServerConfig } from '../server.config';
 
 const accessTokenClaims = z.object({
   sub: z.string().min(1),
@@ -25,15 +27,13 @@ const INVALID_TOKEN_ERRORS = [
   z.ZodError,
 ];
 
-export class KeycloakTokenVerifier implements OAuthTokenVerifier {
+@Injectable()
+export class KeycloakTokenVerifier implements McpTokenVerifier {
   private readonly signingKeys: ReturnType<typeof createRemoteJWKSet>;
 
-  constructor(
-    private readonly realmUrl: string,
-    private readonly audience: string,
-  ) {
+  constructor(@Inject(serverConfig.KEY) private readonly config: ServerConfig) {
     this.signingKeys = createRemoteJWKSet(
-      new URL(`${realmUrl}/protocol/openid-connect/certs`),
+      new URL(`${config.realmUrl}/protocol/openid-connect/certs`),
     );
   }
 
@@ -42,8 +42,8 @@ export class KeycloakTokenVerifier implements OAuthTokenVerifier {
   async verifyAccessToken(token: string): Promise<AuthInfo> {
     try {
       const { payload } = await jwtVerify(token, this.signingKeys, {
-        issuer: this.realmUrl,
-        audience: this.audience,
+        issuer: this.config.realmUrl,
+        audience: this.config.client.id,
         algorithms: ['RS256'],
       });
       const claims = accessTokenClaims.parse(payload);
@@ -52,6 +52,8 @@ export class KeycloakTokenVerifier implements OAuthTokenVerifier {
         clientId: claims.azp,
         scopes: claims.scope.split(' ').filter(Boolean),
         expiresAt: claims.exp,
+        // Checked above: this server's audience in Keycloak is its client id.
+        resource: new URL(this.config.mcpUrl),
       };
     } catch (error: unknown) {
       if (INVALID_TOKEN_ERRORS.some((type) => error instanceof type)) {
