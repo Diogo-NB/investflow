@@ -38,12 +38,6 @@ export class CurveApi {
     return savedCurve.parse(await this.api.post(PATH, input));
   }
 
-  async duplicate(curveId: string) {
-    return savedCurve.parse(
-      await this.api.post(`${PATH}/${curveId}/duplicates`, {}),
-    );
-  }
-
   // Fields left out keep their values.
   async edit(
     curveId: string,

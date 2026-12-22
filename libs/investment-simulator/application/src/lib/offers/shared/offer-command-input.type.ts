@@ -26,8 +26,9 @@ export interface CreateSimulationScopedOfferCommandInput
   readonly basedOnOfferId?: string | null;
 }
 
-export interface OfferRevisionCommandInput {
+export interface MoveOfferToCatalogCommandInput {
   readonly revision: number;
+  readonly name?: string | null;
 }
 
 export interface EditOfferCommandInput {

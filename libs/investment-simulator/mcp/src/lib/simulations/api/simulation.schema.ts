@@ -1,6 +1,13 @@
-import { amount, calendarDate, fraction, pageOf } from '@investflow/shared-mcp';
+import {
+  amount,
+  calendarDate,
+  fraction,
+  pageOf,
+  roundedAmount,
+  roundedFraction,
+} from '@investflow/shared-mcp';
 import { z } from 'zod';
-import { curve, economicIndex } from '../../curves/api/curve.schema';
+import { economicIndex } from '../../curves/api/curve.schema';
 import {
   offer,
   remunerationKind,
@@ -34,8 +41,8 @@ export const simulationListItem = z.object({
   result: z
     .object({
       calculatedAt: z.string(),
-      netBalance: amount,
-      netAnnualReturn: fraction,
+      netBalance: roundedAmount,
+      netAnnualReturn: roundedFraction,
     })
     .nullable(),
 });
@@ -43,19 +50,19 @@ export const simulationListItem = z.object({
 export const simulationPage = pageOf(simulationListItem);
 
 const maturityOutcome = z.object({
-  finalBalance: amount,
-  earnings: amount,
+  finalBalance: roundedAmount,
+  earnings: roundedAmount,
   rateOfReturn: z.object({
-    forPeriod: fraction,
-    annual: fraction,
-    monthly: fraction,
+    forPeriod: roundedFraction,
+    annual: roundedFraction,
+    monthly: roundedFraction,
   }),
 });
 
 const tax = z.object({
-  base: amount,
+  base: roundedAmount,
   rate: fraction.nullable().describe('Null when exempt'),
-  amount,
+  amount: roundedAmount,
   formula: z.string(),
 });
 
@@ -74,7 +81,10 @@ export const simulation = z.object({
     scope: z
       .enum(['CATALOG', 'SIMULATION'])
       .describe("SIMULATION: the simulation's own terms, not in the catalog"),
-    basedOn: offer.extend({ deleted: z.boolean() }).nullable(),
+    basedOn: offer
+      .extend({ deleted: z.boolean() })
+      .nullable()
+      .describe('The offer its own terms came from'),
   }),
   curve: z
     .object({
@@ -116,7 +126,7 @@ export const simulation = z.object({
       }),
       gross: maturityOutcome,
       net: maturityOutcome,
-      taxes: z.object({ iof: tax, incomeTax: tax, total: amount }),
+      taxes: z.object({ iof: tax, incomeTax: tax, total: roundedAmount }),
     })
     .nullable(),
 });
@@ -126,12 +136,12 @@ export type Simulation = z.output<typeof simulation>;
 export const monthlyBalance = z.object({
   month: z.string().describe('YYYY-MM'),
   businessDays: z.int(),
-  monthGrossEarnings: amount,
-  accumulatedGrossEarnings: amount,
-  closingGrossBalance: amount,
+  monthGrossEarnings: roundedAmount,
+  accumulatedGrossEarnings: roundedAmount,
+  closingGrossBalance: roundedAmount,
 });
 
-export const simulationOptions = z.object({
+export const simulationRules = z.object({
   titleTypes: z.array(
     z.object({
       titleType,
@@ -144,7 +154,6 @@ export const simulationOptions = z.object({
       kind: remunerationKind,
       index: economicIndex.nullable(),
       unsupportedReason: z.string().nullable(),
-      curves: z.array(curve),
     }),
   ),
   taxRules: z.object({
@@ -162,5 +171,4 @@ export const simulationOptions = z.object({
       ),
     }),
   }),
-  offers: z.array(offer.extend({ unsupportedReason: z.string().nullable() })),
 });

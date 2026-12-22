@@ -1,31 +1,31 @@
-import { amount, fraction, InvestFlowApi } from '@investflow/shared-mcp';
+import {
+  InvestFlowApi,
+  roundedAmount,
+  roundedFraction,
+} from '@investflow/shared-mcp';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { simulation } from '../../simulations/api/simulation.schema';
 
 export const simulationComparison = z.object({
-  isSettled: z
-    .boolean()
-    .describe(
-      'The ranking is final; otherwise tell the user it is provisional',
-    ),
-  areAmountsComparable: z
-    .boolean()
-    .describe('Whether net balances can be compared directly'),
+  isSettled: z.boolean(),
+  areAmountsComparable: z.boolean(),
   simulations: z.array(
     simulation.extend({
       standing: z
         .object({
           position: z.int(),
           isLeader: z.boolean(),
-          netAnnualReturnGap: fraction,
-          netBalanceGap: amount.nullable(),
+          netAnnualReturnGap: roundedFraction,
+          netBalanceGap: roundedAmount.nullable(),
         })
         .nullable()
         .describe('By net annual return; null without a result'),
     }),
   ),
 });
+
+export type SimulationComparison = z.output<typeof simulationComparison>;
 
 @Injectable()
 export class SimulationComparisonApi {

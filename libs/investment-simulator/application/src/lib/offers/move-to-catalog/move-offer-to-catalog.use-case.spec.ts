@@ -13,9 +13,9 @@ function setup() {
     fixture.offerRepository,
     fixture.clock,
   );
-  const move = (actor: string, offerId: string, revision = 1) =>
+  const move = (actor: string, offerId: string, revision = 1, name?: string) =>
     useCase.execute(
-      MoveOfferToCatalogCommand.fromRequest(actor, offerId, { revision }),
+      MoveOfferToCatalogCommand.fromRequest(actor, offerId, { revision, name }),
     );
   return { ...fixture, move };
 }
@@ -36,6 +36,17 @@ describe('MoveOfferToCatalogUseCase', () => {
     expect(offer.scope).toBe(EOfferScope.CATALOG);
     expect(offer.basedOnOfferId).toBeNull();
     expect(events).toEqual([expect.any(OfferMovedToCatalog)]);
+  });
+
+  it('names the offer in the same revision', async () => {
+    const { move, givenSimulationScoped } = setup();
+    const offer = givenSimulationScoped(USER, null);
+
+    const result = await move(USER, offer.id, 1, 'CDB do banco');
+
+    expect(result.isOk()).toBe(true);
+    expect(offer.name).toBe('CDB do banco');
+    expect(offer.revision).toBe(2);
   });
 
   it.each([

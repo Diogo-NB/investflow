@@ -42,10 +42,8 @@ pending work are in `docs/implementation/planned/api-mcp-server.md`.
 
 ## Tools
 
-- Shape tools by task, not by endpoint. Name them `verb_noun` in snake case.
-- The description is the model's only documentation: say what the tool is
-  for, the units and formats, and which tool provides the ids it takes. Write
-  descriptions in English and the `title`, which users see, in pt-BR.
+- Name them `verb_noun` in snake case. Clients add the server's name, so no
+  `investflow_` prefix.
 - Declare every tool with `@InvestFlowTool()`, never Nest's `@Tool()`: it
   checks what the method returns when compiling, answers errors safely, and
   logs the call without its input. Set `effect` truthfully; it is
@@ -62,14 +60,50 @@ pending work are in `docs/implementation/planned/api-mcp-server.md`.
   a creation automatically. Require every field an omission would clear.
 - Show a simulation's result through `SimulationResultReader`, which waits and
   adds a warning when it is not current.
-- State the unit of every rate: a fraction (`"0.12"`), never a percentage.
-- Leave out rows a question rarely needs, such as daily balances.
+
+## Writing for the model
+
+The model sees only names, descriptions, input schemas, and answers. These
+rules follow Anthropic's
+[Writing tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)
+and [Define tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools);
+read them before designing a new group of tools.
+
+- **One user question, as few calls as possible.** Shape tools by task, not by
+  endpoint. When one call is always followed by another, merge them:
+  `create_simulation` takes the terms and saves them itself. Keep reading,
+  creating, and changing apart, because `effect` applies to the whole tool.
+- **Describe when, not only what.** Aim for three or four sentences: what it
+  answers, when to use it, when to use another tool instead (by name), and
+  what to tell the user. If the model could do the work itself and get it
+  wrong, say so, as `compare_simulations` does.
+- **Describe every input field:** its unit and format, and every tool its id
+  comes from. A rate is a fraction (`"0.12"`), never a percentage. Use enums
+  and unions so an invalid combination cannot be sent.
+- **Never rely on an output schema's `describe()`.** Clients may not show it to
+  the model. Put what it must know in the description or in the answer, as a
+  `warning` or `nextStep`.
+- **Answer little.** Leave out rows a question rarely needs, such as daily
+  balances. Calculated values use `roundedAmount` and `roundedFraction`; use
+  `amount` and `fraction` for values the model may send back. Pair every id
+  with a name, and page every list that grows.
+- **Errors say what to do next.** A code the model must react to is explained in
+  the description of the tool that answers it.
+- **`server-instructions.ts` says only how tools combine.** Not every client
+  shows it, so a rule that must hold is also in the tool. Keep it short; it is
+  sent with every conversation.
+- Write descriptions in English and the `title`, which users see, in pt-BR.
 
 ## Before finishing
 
 - The tool was called on the local stack with a real Keycloak login.
 - The tool's description, and the fields its schema reads, still match the
   API's answer. No build catches a renamed field.
+- A new or reshaped tool was tried with a real model, in the words a user would
+  use and without naming the tool: check which tools it chose, what it sent,
+  how many calls it took, and what it told the user. Use a cheap model and a
+  temporary user, ask first because it spends the user's plan, and keep the
+  scripts out of the repository.
 
 ## Tests
 

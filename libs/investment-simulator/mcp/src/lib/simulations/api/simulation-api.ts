@@ -8,7 +8,7 @@ import type {
 import {
   monthlyBalance,
   simulation,
-  simulationOptions,
+  simulationRules,
   simulationPage,
   type calculationStatus,
 } from './simulation.schema';
@@ -45,8 +45,10 @@ export interface SimulationInput {
 export class SimulationApi {
   constructor(private readonly api: InvestFlowApi) {}
 
-  async getOptions() {
-    return simulationOptions.parse(
+  // The offers and curves it also answers are left to their own tools, which
+  // can page and filter them.
+  async getRules() {
+    return simulationRules.parse(
       await this.api.get(`${BASE}/simulation-options`),
     );
   }

@@ -1,10 +1,8 @@
 import { ToolRequest } from '@investflow/shared-mcp';
-import { z } from 'zod';
 import { InvestmentRequest } from './investment.request';
+import { simulationTerms } from './simulation-terms';
 
 export class CreateSimulationRequest extends ToolRequest({
-  offerId: z
-    .uuid()
-    .describe('From list_offers, get_simulation_options, or create_offer'),
+  terms: simulationTerms,
   investment: InvestmentRequest.schema,
 }) {}

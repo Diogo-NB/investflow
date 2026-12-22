@@ -40,7 +40,7 @@ import { CreateSimulationScopedOfferRequest } from './requests/create-simulation
 import { EditOfferRequest } from './requests/edit-offer.request';
 import { ListOffersRequest } from './requests/list-offers.request';
 import { OfferIdRequest } from './requests/offer-id.request';
-import { OfferRevisionRequest } from './requests/offer-revision.request';
+import { MoveOfferToCatalogRequest } from './requests/move-offer-to-catalog.request';
 
 @Controller('investment-simulator/offers')
 export class OfferController {
@@ -96,7 +96,7 @@ export class OfferController {
   moveToCatalog(
     @CurrentUser() user: AuthenticatedUser,
     @Param() params: OfferIdRequest,
-    @Body() request: OfferRevisionRequest,
+    @Body() request: MoveOfferToCatalogRequest,
   ): Promise<Result<void, AppError>> {
     return this.moveOfferToCatalog.execute(
       MoveOfferToCatalogCommand.fromRequest(

@@ -8,7 +8,12 @@ export class ListOffersRequest extends ToolRequest({
     .max(100)
     .optional()
     .describe('Part of the offer or issuer name'),
-  titleType: titleType.optional(),
-  origin: z.enum(['SYSTEM', 'OWN']).optional(),
+  titleType: titleType
+    .optional()
+    .describe('LCI and LCA are exempt from income tax; CDB is not'),
+  origin: z
+    .enum(['SYSTEM', 'OWN'])
+    .optional()
+    .describe("OWN: only the user's; SYSTEM: only the shared ones"),
   ...pageRequest,
 }) {}

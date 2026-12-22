@@ -32,7 +32,8 @@ export class MoveOfferToCatalogUseCase
     const current = offer.assertRevision(command.revision);
     if (current.isErr()) return current;
 
-    offer.moveToCatalog(this.clock.now());
+    const now = this.clock.now();
+    offer.moveToCatalog(now).edit({ name: command.name }, now);
     return this.offerRepository.save(offer);
   }
 }

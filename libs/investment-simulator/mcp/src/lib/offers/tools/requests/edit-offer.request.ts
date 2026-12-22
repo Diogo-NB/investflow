@@ -3,11 +3,16 @@ import { z } from 'zod';
 import { redemptionTerms, remunerationTerms } from '../../api/offer.schema';
 
 export class EditOfferRequest extends ToolRequest({
-  offerId: z.uuid().describe('From list_offers, with origin OWN'),
+  offerId: z
+    .uuid()
+    .describe(
+      'From list_offers, with origin OWN, or offer.id from get_simulation when its scope is ' +
+        'SIMULATION',
+    ),
   revision: z
     .int()
     .min(1)
-    .describe('As last read with get_offer or list_offers'),
+    .describe('Of the offer, as last read where its id came from'),
   name: z.string().max(100).nullish().describe('Null clears it'),
   issuerName: z
     .string()

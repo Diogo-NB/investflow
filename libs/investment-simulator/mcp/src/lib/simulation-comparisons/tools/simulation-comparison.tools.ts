@@ -4,10 +4,12 @@ import {
   pendingWorkAnswer,
 } from '@investflow/shared-mcp';
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import { isCalculationPending } from '../../simulations/calculation/simulation-calculation';
 import {
   simulationComparison,
   SimulationComparisonApi,
+  type SimulationComparison,
 } from '../api/simulation-comparison-api';
 import { SimulationComparisonRequest } from './requests/simulation-comparison.request';
 
@@ -22,10 +24,15 @@ export class SimulationComparisonTools {
     name: 'compare_simulations',
     title: 'Comparar simulações',
     description:
-      'Compares 2 to 6 saved simulations and ranks them by net annual return, which is fair ' +
-      'across different terms and amounts.',
+      'Compares 2 to 6 saved simulations, including ones just created, and ranks them by net ' +
+      'annual return. Use it whenever the user asks which investment is better or pays more, ' +
+      'instead of comparing their results yourself: a longer term or a larger amount ends ' +
+      'with more money even at a worse rate. standing holds the position of each and how far ' +
+      'it is from the first. Tell the user what its warnings say.',
     effect: 'read',
-    output: pendingWorkAnswer(simulationComparison),
+    output: pendingWorkAnswer(
+      simulationComparison.extend({ warnings: z.array(z.string()) }),
+    ),
   })
   compare({ simulationIds }: SimulationComparisonRequest) {
     return this.pendingWork.answer({
@@ -33,7 +40,30 @@ export class SimulationComparisonTools {
       readLaterWith: 'compare_simulations',
       read: () => this.comparisons.compare(simulationIds),
       isPending: ({ simulations }) => simulations.some(isCalculationPending),
-      toOutcome: (comparison) => comparison,
+      toOutcome: (comparison) => ({
+        warnings: comparisonWarnings(comparison),
+        ...comparison,
+      }),
     });
   }
+}
+
+// In the answer because assistants may not be shown the output schema.
+function comparisonWarnings({
+  isSettled,
+  areAmountsComparable,
+}: SimulationComparison): string[] {
+  const warnings: string[] = [];
+  if (!isSettled) {
+    warnings.push(
+      'The ranking is provisional: the result of at least one simulation is missing or outdated.',
+    );
+  }
+  if (!areAmountsComparable) {
+    warnings.push(
+      'The simulations differ in amount or dates: compare their annual returns, not their ' +
+        'balances or earnings.',
+    );
+  }
+  return warnings;
 }

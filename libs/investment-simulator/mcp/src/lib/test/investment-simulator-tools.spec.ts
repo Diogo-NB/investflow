@@ -34,7 +34,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     });
 
     const { answer } = await tools.call('create_simulation', {
-      offerId: OFFER_ID,
+      terms: { kind: 'OFFER', offerId: OFFER_ID },
       investment,
     });
 
@@ -103,7 +103,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     const { isError, text } = await tools.call('edit_simulation', {
       simulationId: SIMULATION_ID,
       revision: 1,
-      offerId: OFFER_ID,
+      terms: { kind: 'OFFER', offerId: OFFER_ID },
       investment,
     });
 
@@ -118,7 +118,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     const { isError, text } = await tools.call('edit_simulation', {
       simulationId: SIMULATION_ID,
       revision: 1,
-      offerId: OFFER_ID,
+      terms: { kind: 'OFFER', offerId: OFFER_ID },
       investment: { principal: '1.00', investmentDate: '2026-12-21' },
     });
 
@@ -131,9 +131,9 @@ describe('InvestmentSimulatorMcpModule', () => {
     const month = {
       month: '2027-01',
       businessDays: 20,
-      monthGrossEarnings: '1',
-      accumulatedGrossEarnings: '2',
-      closingGrossBalance: '3',
+      monthGrossEarnings: '1.00',
+      accumulatedGrossEarnings: '2.00',
+      closingGrossBalance: '3.00',
     };
     await bench({
       [WORKSPACE]: { body: simulationAnswer() },
@@ -176,9 +176,62 @@ describe('InvestmentSimulatorMcpModule', () => {
 
     expect(answer).toMatchObject({
       state: 'DONE',
-      outcome: { isSettled: false },
+      outcome: {
+        isSettled: false,
+        warnings: [
+          expect.stringContaining('provisional'),
+          expect.stringContaining('annual returns'),
+        ],
+      },
     });
     expect(tools.requests).toHaveLength(1);
+  });
+
+  it('saves own terms apart from the offers, then the simulation that uses them', async () => {
+    const terms = {
+      titleType: 'CDB',
+      maturityDate: '2028-12-21',
+      redemptionTerms: { kind: 'AT_MATURITY' },
+      remunerationTerms: { kind: 'PREFIXED', rate: '0.12' },
+    };
+    await bench({
+      [`POST ${BASE}/offers/simulation-scoped`]: {
+        body: { offerId: OFFER_ID },
+      },
+      [`POST ${BASE}/simulations`]: { body: { simulationId: SIMULATION_ID } },
+      [WORKSPACE]: { body: simulationAnswer() },
+    });
+
+    const { answer } = await tools.call('create_simulation', {
+      terms: { kind: 'OWN', ...terms },
+      investment,
+    });
+
+    expect(answer).toMatchObject({ state: 'DONE' });
+    expect(tools.requests).toEqual([
+      { route: `POST ${BASE}/offers/simulation-scoped`, body: terms },
+      {
+        route: `POST ${BASE}/simulations`,
+        body: { offerId: OFFER_ID, investment },
+      },
+      { route: WORKSPACE, body: null },
+    ]);
+  });
+
+  it('saves and names terms as an offer in one request', async () => {
+    const route = `POST ${BASE}/offers/${OFFER_ID}/move-to-catalog`;
+    await bench({ [route]: {} });
+
+    const { answer } = await tools.call('save_terms_as_offer', {
+      offerId: OFFER_ID,
+      revision: 1,
+      name: 'CDB do banco',
+    });
+
+    expect(answer).toEqual({ offerId: OFFER_ID });
+    expect(tools.requests).toEqual([
+      { route, body: { revision: 1, name: 'CDB do banco' } },
+    ]);
   });
 
   it('sends only the offer fields that change, and null to clear one', async () => {

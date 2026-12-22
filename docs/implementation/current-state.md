@@ -18,9 +18,9 @@ this file in the same change that ships or changes a built behavior.
   typed config objects. How it works is in
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
-  compare simulations, manage offers and curves, and read the latest published CDI and
-  Selic, on the local stack only. The remaining tools and the deployment are
-  in [API MCP Server](./planned/api-mcp-server.md).
+  compare simulations, also with their own terms, manage offers and curves,
+  and read the latest published CDI and Selic, on the local stack only. The
+  remaining tools and the deployment are in [API MCP Server](./planned/api-mcp-server.md).
 - **Messaging:** runs end to end on EventBridge and SQS FIFO queues, emulated
   locally by Floci. Events are recorded in the unit of work, written to the
   outbox before commit, published right after commit by the relay, and
@@ -76,7 +76,8 @@ this file in the same change that ships or changes a built behavior.
   (`POST /offers/simulation-scoped`, a `SIMULATION`-scoped offer with its
   base) and edited in place afterwards (`PATCH /offers/:id`), then the
   simulation is saved. Own terms offer "Voltar à oferta", "Aplicar à oferta",
-  and "Salvar como oferta" (`POST /offers/:id/move-to-catalog`); Ofertas, the
+  and "Salvar como oferta" (`POST /offers/:id/move-to-catalog`, with an
+  optional name); Ofertas, the
   offer pickers, and `GET /offers/:id` read the `CATALOG` scope only, and a
   simulation-scoped offer is accepted for one simulation only. "Duplicar"
   opens a new simulation with the same choices, own terms based on the same
