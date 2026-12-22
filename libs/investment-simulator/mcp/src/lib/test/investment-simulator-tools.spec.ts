@@ -197,6 +197,38 @@ describe('InvestmentSimulatorMcpModule', () => {
     ]);
   });
 
+  it('lists curves, dropping an index that was not given', async () => {
+    const curve = {
+      id: OFFER_ID,
+      index: 'CDI',
+      name: 'CDI',
+      description: null,
+      origin: 'SYSTEM',
+      revision: 1,
+      coverage: { startDate: '2026-01-01', endDate: '2026-12-31' },
+    };
+    await bench({ [`GET ${BASE}/curves`]: { body: [curve] } });
+
+    const { answer } = await tools.call('list_curves');
+
+    expect(answer).toEqual({ items: [curve] });
+  });
+
+  it('keeps the curve intervals when an edit leaves them out', async () => {
+    const route = `PATCH ${BASE}/curves/${OFFER_ID}`;
+    await bench({ [route]: {} });
+
+    await tools.call('edit_curve', {
+      curveId: OFFER_ID,
+      revision: 2,
+      name: 'CDI pessimista',
+    });
+
+    expect(tools.requests).toEqual([
+      { route, body: { revision: 2, name: 'CDI pessimista' } },
+    ]);
+  });
+
   it('sends only the filters given', async () => {
     const route = `GET ${BASE}/offers?q=Banco+%26+Cia&page=2&pageSize=20`;
     await bench({

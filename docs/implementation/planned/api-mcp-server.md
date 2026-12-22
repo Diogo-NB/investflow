@@ -1,6 +1,6 @@
 # API MCP Server
 
-> **Status: pending, approved 2026-12-21; steps 1 and 2 of "Delivery" are
+> **Status: pending, approved 2026-12-21; steps 1 to 3 of "Delivery" are
 > built locally, not deployed.** Delete this file
 > once it ships and its outcome is in [Current State](../current-state.md).
 
@@ -86,9 +86,10 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 2. **Simulate:** listing, reading, creating, editing, and deleting simulations
    and offers, comparing simulations, their monthly balances, and the latest
    published CDI and Selic. Built.
-3. **Contracts project** shared by the API, the web app, and the tools, so a
+3. **Curves:** listing, reading, creating, duplicating, editing, and deleting
+   them. Built.
+4. **Contracts project** shared by the API, the web app, and the tools, so a
    renamed field fails the build.
-4. **Curves:** listing, reading, creating, editing, and deleting them.
 5. **Production:** image, release workflow, compose service,
    `mcp.investflow.diogo-nb.com.br`, and the production realm clients.
    Claude can connect only from here on; until then an MCP client on the

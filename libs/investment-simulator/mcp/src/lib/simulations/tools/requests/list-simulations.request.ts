@@ -19,7 +19,7 @@ export class ListSimulationsRequest extends ToolRequest({
   curveId: z
     .uuid()
     .optional()
-    .describe('Only simulations using this curve, from get_simulation_options'),
+    .describe('Only simulations using this curve, from list_curves'),
   sort: z
     .enum(['netAnnualReturn'])
     .optional()

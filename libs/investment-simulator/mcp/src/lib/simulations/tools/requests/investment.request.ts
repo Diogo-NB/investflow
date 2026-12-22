@@ -11,7 +11,7 @@ export class InvestmentRequest extends ToolRequest({
     .uuid()
     .nullable()
     .describe(
-      "Curve with the index values to assume, from the remuneration kind's curves in " +
-        'get_simulation_options. Null for PREFIXED, required for the other kinds',
+      "Curve with the values to assume for the offer's index, from list_curves or " +
+        'create_curve. Null for PREFIXED, required for the other kinds',
     ),
 }) {}
