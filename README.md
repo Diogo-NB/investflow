@@ -231,7 +231,7 @@ sistema; as simulações e os planos são seus.
 ```text
 apps/
 ├── api/                       # host NestJS: composição, sem regra de negócio
-├── mcp/                       # servidor MCP: acesso de assistentes de IA pela API (em construção)
+├── mcp/                       # servidor MCP: acesso de assistentes de IA pela API
 └── web/                       # SPA React: autenticação e estrutura do app
 libs/
 ├── investment-simulator/      # bounded context do simulador

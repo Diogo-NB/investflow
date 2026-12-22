@@ -6,7 +6,7 @@ description: Implement, review, or refactor InvestFlow's MCP server and its tool
 # InvestFlow MCP
 
 `apps/mcp` is a client of the HTTP API, a peer of `apps/web`. Decisions and
-pending work are in `docs/implementation/planned/api-mcp-server.md`.
+tool behavior are in `docs/architecture/mcp-server.md`.
 
 ## Boundaries
 

@@ -78,7 +78,8 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   public, since Claude connects from Anthropic's cloud, and holds one secret,
   its Keycloak client's. It calls the API at `http://investflow-api:3000/api`,
   inside `dokploy-network`, and Keycloak at its public address, which tokens
-  carry as their issuer. The library's default `Origin` rule stays: requests
+  carry as their issuer. What it does is in [MCP Server](./mcp-server.md).
+  The library's default `Origin` rule stays: requests
   without the header, as hosted assistants send them, pass, and web pages are
   refused.
 
@@ -141,8 +142,7 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   prunes, and pushes all images as `:vX.Y.Z` (one job, because artifact
   uploads drop the pruned output's empty `workspace_modules`), then
   `deploy-production.yml` deploys. `rollback.yml` deploys an earlier
-  version, but not one older than the MCP server image, whose tag would be
-  missing; it then fails before moving any tag. Both share one non-cancelling concurrency group, so deploys never
+  version, but not one older than `v1.0.0`, which has no MCP server image; it then fails before moving any tag. Both share one non-cancelling concurrency group, so deploys never
   overlap. Actions are pinned to commit SHAs.
 - **Source archive** (2026-11-03). A published release also runs
   `source-archive.yml`, which attaches `investflow-vX.Y.Z-source.zip`

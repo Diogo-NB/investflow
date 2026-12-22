@@ -91,8 +91,11 @@ later value was already applied (see "Published index values" in
 
 ## Set up the MCP server
 
-Once, in this order. Do steps 1 to 3 before the first deploy that includes
-`investflow-mcp`: without `MCP_CLIENT_SECRET`, Dokploy deploys no service.
+Done on 2026-12-22 for `v1.0.0`; repeat it only to rebuild the setup, in this
+order. Do steps 1 to 3 before the first deploy that includes
+`investflow-mcp`: without `MCP_CLIENT_SECRET`, Dokploy deploys no service. For
+another assistant, create a client like `investflow-mcp-claude` with that
+assistant's redirect URI; nothing needs a deploy.
 
 1. **DNS.** In personal-platform, add `"mcp.investflow"` to
    `vpsServiceNames` in `infra/aws/dns/stack.go` and to the list in
@@ -121,10 +124,10 @@ Once, in this order. Do steps 1 to 3 before the first deploy that includes
 3. **Dokploy.** Add `MCP_CLIENT_SECRET`, the secret of `investflow-mcp` (not
    Claude's), and the domain in "Dokploy setup".
 4. **Release** (see above). The first one creates the
-   `investflow-mcp` package as private, so its deploy fails to pull the image
-   and the running containers stay as they are. Make the package public in its
-   GitHub settings, then deploy again with the **Rollback** workflow and the
-   same version.
+   `investflow-mcp` package as private, and Dokploy cannot pull it. Make it
+   public in its GitHub settings as soon as it appears, before the workflow's
+   deploy job starts, or deploy again afterwards with the **Rollback**
+   workflow and the same version.
 5. **Check:** `https://mcp.investflow.diogo-nb.com.br/health-check` answers
    `{"status":"ok"}`, and a request without a login answers 401 naming the
    metadata:

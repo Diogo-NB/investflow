@@ -7,7 +7,7 @@ this file in the same change that ships or changes a built behavior.
 ## Built
 
 - **Production:** runs at `https://investflow.diogo-nb.com.br` since
-  `v0.1.0` (2026-10-31): the API, its migrations, and the web app as one
+  `v0.1.0` (2026-10-31): the API, its migrations, the web app, and the MCP server as one
   Dokploy compose service on the shared VPS, released through pull
   requests and Release Please with GitHub Actions, with EventBridge and SQS on AWS provisioned by
   CDK. How and why is in
@@ -19,11 +19,9 @@ this file in the same change that ships or changes a built behavior.
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
   compare simulations, also with their own terms, manage offers, curves, and
-  investment plans, and read the latest published CDI and Selic. Its image,
-  release, and compose service are built; it is not deployed until the manual
-  steps in the [runbook](../../infra/dokploy/README.md#set-up-the-mcp-server)
-  are done. What remains is in
-  [API MCP Server](./planned/api-mcp-server.md).
+  investment plans, and read the latest published CDI and Selic. In production since
+  `v1.0.0` (2026-12-22), used from Claude on the web and on mobile. How and
+  why is in [MCP Server](../architecture/mcp-server.md).
 - **Messaging:** runs end to end on EventBridge and SQS FIFO queues, emulated
   locally by Floci. Events are recorded in the unit of work, written to the
   outbox before commit, published right after commit by the relay, and
