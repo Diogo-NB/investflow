@@ -574,6 +574,30 @@ describe('Simulation PostgreSQL persistence', () => {
     ).toBe(EAppErrorCode.SIMULATION_NOT_FOUND);
   });
 
+  it.each(['offer', 'curve'] as const)(
+    'reads the result as unsettled as soon as its %s is deleted',
+    async (premise) => {
+      const { simulation, offer, curve } = await savedSimulation();
+      const saved =
+        premise === 'offer'
+          ? await offers.save(offer.delete(at('2026-10-10')))
+          : await curves.save(curve.delete(at('2026-10-10')));
+      expect(saved.isOk()).toBe(true);
+
+      const validity = (
+        await new PrismaSimulationResultValidityReader(prisma).findOwned(
+          ownerId,
+          [simulation.id],
+        )
+      ).value.get(simulation.id);
+
+      expect(validity).toMatchObject({
+        calculationStatus: ESimulationCalculationStatus.CALCULATED,
+        isSettled: false,
+      });
+    },
+  );
+
   it("reads the result validity of the owner's live simulations only", async () => {
     const { simulation, offer, curve } = await savedSimulation();
     const deleted = Simulation.create(

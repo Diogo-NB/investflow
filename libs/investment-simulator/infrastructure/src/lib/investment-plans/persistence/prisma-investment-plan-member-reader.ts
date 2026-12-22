@@ -2,10 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InvestmentPlanMemberReader } from '@investflow/investment-simulator-application';
 import {
   ESimulationCalculationStatus,
-  ETitleType,
   InvestmentPlanMember,
   RedemptionTerms,
-  SimulationResult,
 } from '@investflow/investment-simulator-domain';
 import {
   CalendarDate,
@@ -15,16 +13,22 @@ import {
 } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
+import {
+  inputFingerprintSelect,
+  SimulationInputFingerprintMapper,
+} from '../../simulations/persistence/simulation-input-fingerprint.mapper';
 import { InvestmentPlanQueryError } from '../queries/investment-plan-query.error';
 
 const memberSelect = {
   simulation: {
     select: {
-      revision: true,
+      ...inputFingerprintSelect,
       offer: {
-        select: { titleType: true, termsRevision: true, redemptionType: true },
+        select: {
+          ...inputFingerprintSelect.offer.select,
+          redemptionType: true,
+        },
       },
-      curve: { select: { valuesRevision: true } },
       calculation: { select: { status: true } },
       result: {
         select: {
@@ -89,20 +93,14 @@ export class PrismaInvestmentPlanMemberReader
   }
 
   private toDomain({ simulation }: MemberRecord): InvestmentPlanMember {
-    const { offer, curve, calculation, result } = simulation;
+    const { offer, calculation, result } = simulation;
     if (!calculation) {
       throw new Error('A plan member without a calculation row');
     }
     return InvestmentPlanMember.create({
       calculationStatus: calculation.status as ESimulationCalculationStatus,
-      currentInputFingerprint: SimulationResult.inputFingerprintFor({
-        simulationRevision: simulation.revision,
-        offer: {
-          titleType: offer.titleType as ETitleType,
-          termsRevision: offer.termsRevision,
-        },
-        curveValuesRevision: curve?.valuesRevision ?? null,
-      }),
+      currentInputFingerprint:
+        SimulationInputFingerprintMapper.toDomain(simulation),
       redemptionTerms: RedemptionTerms.create(offer.redemptionType),
       lastResult: result && {
         inputFingerprint: InputFingerprint.restore(result.inputFingerprint),

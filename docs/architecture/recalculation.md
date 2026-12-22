@@ -127,7 +127,9 @@ calculation `CALCULATED`. One factory on the owner builds it,
 `SimulationResult.inputFingerprintFor()` for simulations, from the
 simulation revision, the offer's `termsRevision`, the curve's
 `valuesRevision`, and the title type's methodology version (`null` for a
-premise that could not be read).
+premise that could not be read). A deleted offer or curve makes both premises
+`null`, for the calculation and for every reader, so a result stops being
+current at the deletion.
 
 - **Compared, never parsed.** Nothing reads an input back out of a
   fingerprint, so its encoding can change; a new input or a changed meaning

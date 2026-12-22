@@ -2,20 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { SimulationResultValidityReader } from '@investflow/investment-simulator-application';
 import {
   ESimulationCalculationStatus,
-  ETitleType,
-  SimulationResult,
   SimulationResultValidity,
 } from '@investflow/investment-simulator-domain';
 import { InputFingerprint, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import { SimulationQueryError } from '../queries/simulation-query.error';
+import {
+  inputFingerprintSelect,
+  SimulationInputFingerprintMapper,
+} from './simulation-input-fingerprint.mapper';
 
 const resultValiditySelect = {
   id: true,
-  revision: true,
-  offer: { select: { titleType: true, termsRevision: true } },
-  curve: { select: { valuesRevision: true } },
+  ...inputFingerprintSelect,
   calculation: { select: { status: true } },
   result: { select: { inputFingerprint: true } },
 } satisfies Prisma.SimulationSelect;
@@ -51,27 +51,15 @@ export class PrismaSimulationResultValidityReader
     );
   }
 
-  private toDomain({
-    id,
-    revision,
-    offer,
-    curve,
-    calculation,
-    result,
-  }: ResultValidityRecord): SimulationResultValidity {
+  private toDomain(record: ResultValidityRecord): SimulationResultValidity {
+    const { id, calculation, result } = record;
     if (!calculation) {
       throw new Error(`Simulation ${id} without a calculation row`);
     }
     return SimulationResultValidity.create({
       calculationStatus: calculation.status as ESimulationCalculationStatus,
-      currentInputFingerprint: SimulationResult.inputFingerprintFor({
-        simulationRevision: revision,
-        offer: {
-          titleType: offer.titleType as ETitleType,
-          termsRevision: offer.termsRevision,
-        },
-        curveValuesRevision: curve?.valuesRevision ?? null,
-      }),
+      currentInputFingerprint:
+        SimulationInputFingerprintMapper.toDomain(record),
       resultInputFingerprint: result
         ? InputFingerprint.restore(result.inputFingerprint)
         : null,

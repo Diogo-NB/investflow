@@ -18,7 +18,7 @@ this file in the same change that ships or changes a built behavior.
   typed config objects. How it works is in
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
-  compare simulations, manage offers, and read the latest published CDI and
+  compare simulations, manage offers and curves, and read the latest published CDI and
   Selic, on the local stack only. The remaining tools and the deployment are
   in [API MCP Server](./planned/api-mcp-server.md).
 - **Messaging:** runs end to end on EventBridge and SQS FIFO queues, emulated

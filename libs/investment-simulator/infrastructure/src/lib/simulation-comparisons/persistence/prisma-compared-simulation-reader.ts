@@ -3,8 +3,6 @@ import { ComparedSimulationReader } from '@investflow/investment-simulator-appli
 import {
   ComparedSimulation,
   ESimulationCalculationStatus,
-  ETitleType,
-  SimulationResult,
 } from '@investflow/investment-simulator-domain';
 import {
   CalendarDate,
@@ -15,13 +13,15 @@ import {
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import Decimal from 'decimal.js';
+import {
+  inputFingerprintSelect,
+  SimulationInputFingerprintMapper,
+} from '../../simulations/persistence/simulation-input-fingerprint.mapper';
 import { SimulationComparisonQueryError } from '../queries/simulation-comparison-query.error';
 
 const comparedSimulationSelect = {
   id: true,
-  revision: true,
-  offer: { select: { titleType: true, termsRevision: true } },
-  curve: { select: { valuesRevision: true } },
+  ...inputFingerprintSelect,
   calculation: { select: { status: true } },
   result: {
     select: {
@@ -70,28 +70,16 @@ export class PrismaComparedSimulationReader
     );
   }
 
-  private toDomain({
-    id,
-    revision,
-    offer,
-    curve,
-    calculation,
-    result,
-  }: ComparedSimulationRecord): ComparedSimulation {
+  private toDomain(record: ComparedSimulationRecord): ComparedSimulation {
+    const { id, calculation, result } = record;
     if (!calculation) {
       throw new Error(`Simulation ${id} without a calculation row`);
     }
     return ComparedSimulation.create({
       id,
       calculationStatus: calculation.status as ESimulationCalculationStatus,
-      currentInputFingerprint: SimulationResult.inputFingerprintFor({
-        simulationRevision: revision,
-        offer: {
-          titleType: offer.titleType as ETitleType,
-          termsRevision: offer.termsRevision,
-        },
-        curveValuesRevision: curve?.valuesRevision ?? null,
-      }),
+      currentInputFingerprint:
+        SimulationInputFingerprintMapper.toDomain(record),
       lastResult: result && {
         inputFingerprint: InputFingerprint.restore(result.inputFingerprint),
         principal: Money.of(result.principal.toFixed()),

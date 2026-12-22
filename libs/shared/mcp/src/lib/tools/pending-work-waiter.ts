@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { CurrentToolCall } from './current-tool-call';
 
 const READ_INTERVAL_MS = 1_000;
-// Long enough for what the API usually finishes in a second or two, and far
-// from the 240 seconds after which Claude gives up on a call.
-const WAIT_LIMIT_MS = 15_000;
+// Long enough for what the API usually finishes in a second or two; slower work
+// is answered as pending, so the user is not left waiting.
+const WAIT_LIMIT_MS = 5_000;
 
 export function pendingWorkAnswer<Outcome extends z.ZodObject>(
   outcome: Outcome,

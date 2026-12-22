@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { CurveApi } from './curves/api/curve-api';
+import { CurveTools } from './curves/tools/curve.tools';
 import { OfferApi } from './offers/api/offer-api';
 import { OfferTools } from './offers/tools/offer.tools';
 import { SimulationComparisonApi } from './simulation-comparisons/api/simulation-comparison-api';
@@ -9,6 +11,8 @@ import { SimulationTools } from './simulations/tools/simulation.tools';
 
 @Module({
   providers: [
+    CurveApi,
+    CurveTools,
     OfferApi,
     OfferTools,
     SimulationApi,
