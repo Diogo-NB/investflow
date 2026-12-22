@@ -33,11 +33,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # The compose file deploys :production, so moving the tag selects the
-      # version. Fails when the version was never built.
+      # version. Fails when the version was never built. The image added last
+      # comes first, so an older version fails before any tag moves.
       - name: Point :production at ${{ inputs.version }}
         run: |
           set -euo pipefail
-          for image in api web index-values-importer; do
+          for image in mcp index-values-importer api web; do
             docker buildx imagetools create \
               --tag "$IMAGE_PREFIX-$image:production" \
               "$IMAGE_PREFIX-$image:$VERSION"

@@ -12,11 +12,12 @@ What runs where, and why, is in
 2. Release Please keeps a `chore(main): release X.Y.Z` pull request open
    with the version bump and `CHANGELOG.md`. Merge it once CI is green to
    release; it publishes the GitHub release `vX.Y.Z`.
-3. The **Release** workflow checks, publishes both images as `:vX.Y.Z`,
+3. The **Release** workflow checks, publishes the images as `:vX.Y.Z`,
    points `:production` at them, and asks Dokploy to deploy. A green run
    means Dokploy queued the deploy; whether it succeeded is in the compose
    service's **Deployments** tab in Dokploy.
-4. Check `https://investflow.diogo-nb.com.br/api/health-check`.
+4. Check `https://investflow.diogo-nb.com.br/api/health-check` and
+   `https://mcp.investflow.diogo-nb.com.br/health-check`.
 
 ## Roll back
 
@@ -88,6 +89,60 @@ back with an SQS redrive within its 14-day retention, but changes nothing if a
 later value was already applied (see "Published index values" in
 [Messaging Transport](../../docs/architecture/messaging.md)).
 
+## Set up the MCP server
+
+Once, in this order. Do steps 1 to 3 before the first deploy that includes
+`investflow-mcp`: without `MCP_CLIENT_SECRET`, Dokploy deploys no service.
+
+1. **DNS.** In personal-platform, add `"mcp.investflow"` to
+   `vpsServiceNames` in `infra/aws/dns/stack.go` and to the list in
+   `stack_test.go`, and deploy the DNS stack. The name must resolve before the
+   deploy, or Let's Encrypt cannot issue its certificate.
+2. **Keycloak.** In the production `investflow` realm, create two OpenID
+   Connect clients. On both, turn on **Client authentication**, let Keycloak
+   generate the secret, turn off **Full scope allowed** (Client scopes →
+   the dedicated scope → Scope), and keep only the default client scopes
+   `basic`, `profile`, `email`, and `acr`.
+
+   | Setting                                     | `investflow-mcp`                                             | `investflow-mcp-claude`                                      |
+   | ------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+   | Purpose                                     | The server; swaps an assistant's token for an API token      | Claude's login                                               |
+   | Name                                        | `InvestFlow MCP server`                                      | `Claude`                                                     |
+   | Authentication flows                        | **Standard Token Exchange** only                             | **Standard flow** only                                       |
+   | Valid redirect URIs                         | none                                                         | `https://claude.ai/api/mcp/auth_callback`                    |
+   | PKCE method                                 | none                                                         | `S256`                                                       |
+   | Optional client scopes                      | none                                                         | `offline_access`                                             |
+   | **Audience** mapper, in the dedicated scope | `investflow-api-audience`, including client `investflow-api` | `investflow-mcp-audience`, including client `investflow-mcp` |
+
+   Add both mappers to the access token and to token introspection only. Users
+   need the `offline_access` realm role, part of `default-roles-investflow`;
+   without it Claude's login fails.
+
+3. **Dokploy.** Add `MCP_CLIENT_SECRET`, the secret of `investflow-mcp` (not
+   Claude's), and the domain in "Dokploy setup".
+4. **Release** (see above). The first one creates the
+   `investflow-mcp` package as private, so its deploy fails to pull the image
+   and the running containers stay as they are. Make the package public in its
+   GitHub settings, then deploy again with the **Rollback** workflow and the
+   same version.
+5. **Check:** `https://mcp.investflow.diogo-nb.com.br/health-check` answers
+   `{"status":"ok"}`, and a request without a login answers 401 naming the
+   metadata:
+
+   ```sh
+   curl -si -X POST https://mcp.investflow.diogo-nb.com.br/mcp | grep -iE '^HTTP|www-authenticate'
+   ```
+
+6. **Claude.** On the web, under Customize → Connectors, add a custom
+   connector with the URL `https://mcp.investflow.diogo-nb.com.br/mcp`, the
+   sign-in method OAuth with your own client, the ID `investflow-mcp-claude`,
+   and that client's secret. Then sign in with an InvestFlow account. Claude
+   Desktop and the mobile app use the same account's connectors.
+
+To replace the server's secret, regenerate it in Keycloak, put it in Dokploy,
+and redeploy; assistants fail in between, but stay signed in. To cut off
+Claude, disable `investflow-mcp-claude`.
+
 ## Dokploy setup
 
 The `investflow` project holds one **Compose** service (type Docker
@@ -99,14 +154,15 @@ Compose, not Stack):
 - **Environment:** `DATABASE_URL`
   (`postgresql://investflow:<password>@<internal host>:5432/investflow?schema=public`,
   the internal host from the PostgreSQL service in the `platform` project),
-  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ACCOUNT_ID`.
-- **Domains**, both on `investflow.diogo-nb.com.br` with HTTPS and Let's
-  Encrypt:
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ACCOUNT_ID`,
+  `MCP_CLIENT_SECRET` (the `investflow-mcp` client's, from Keycloak).
+- **Domains**, with HTTPS and Let's Encrypt:
 
-  | Service          | Path   | Internal path | Port | Strip path |
-  | ---------------- | ------ | ------------- | ---- | ---------- |
-  | `investflow-web` | `/`    | `/`           | 8080 | off        |
-  | `investflow-api` | `/api` | `/`           | 3000 | off        |
+  | Service          | Host                             | Path   | Internal path | Port | Strip path |
+  | ---------------- | -------------------------------- | ------ | ------------- | ---- | ---------- |
+  | `investflow-web` | `investflow.diogo-nb.com.br`     | `/`    | `/`           | 8080 | off        |
+  | `investflow-api` | `investflow.diogo-nb.com.br`     | `/api` | `/`           | 3000 | off        |
+  | `investflow-mcp` | `mcp.investflow.diogo-nb.com.br` | `/`    | `/`           | 3100 | off        |
 
   An internal path of `/api` on the API domain doubles the prefix: Nest
   then receives `/api/api/...` and answers 404.
@@ -133,7 +189,8 @@ Domain and environment changes take effect on the next deploy.
 The `production` environment, limited to `v*` tags, holds the variables
 `DOKPLOY_URL` (`https://dokploy.diogo-nb.com.br`) and `DOKPLOY_COMPOSE_ID`
 (the last part of the compose service's URL in Dokploy) and the secret
-`DOKPLOY_API_KEY`. Both GHCR packages must be public.
+`DOKPLOY_API_KEY`. Every GHCR package must be public; GitHub
+creates a new one as private.
 
 ## AWS
 
