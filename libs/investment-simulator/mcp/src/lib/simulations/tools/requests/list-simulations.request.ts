@@ -20,6 +20,10 @@ export class ListSimulationsRequest extends ToolRequest({
     .uuid()
     .optional()
     .describe('Only simulations using this curve, from list_curves'),
+  investmentPlanId: z
+    .uuid()
+    .optional()
+    .describe('Only simulations of this plan, from list_investment_plans'),
   sort: z
     .enum(['netAnnualReturn'])
     .optional()

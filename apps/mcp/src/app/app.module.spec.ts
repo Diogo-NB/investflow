@@ -226,4 +226,14 @@ describe('AppModule', () => {
       expect.arrayContaining(['create_simulation', 'get_latest_index_values']),
     );
   });
+
+  it('names only tools it serves in its instructions', async () => {
+    const client = await connect(await token());
+
+    const names = (await client.listTools()).tools.map(({ name }) => name);
+    const mentioned = client.getInstructions()?.match(/\b[a-z]+(_[a-z]+)+\b/g);
+
+    expect(mentioned).not.toHaveLength(0);
+    expect(names).toEqual(expect.arrayContaining(mentioned ?? []));
+  });
 });

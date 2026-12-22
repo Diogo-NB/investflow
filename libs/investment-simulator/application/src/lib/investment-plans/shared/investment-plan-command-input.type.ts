@@ -1,6 +1,7 @@
 export interface CreateInvestmentPlanCommandInput {
   readonly name: string;
   readonly description?: string | null;
+  readonly simulationIds?: readonly string[];
 }
 
 export interface EditInvestmentPlanCommandInput {

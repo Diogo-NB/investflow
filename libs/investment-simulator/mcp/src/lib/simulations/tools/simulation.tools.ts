@@ -5,11 +5,12 @@ import {
 } from '@investflow/shared-mcp';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { OfferApi } from '../../offers/api/offer-api';
 import { SimulationApi } from '../api/simulation-api';
 import {
   monthlyBalance,
-  simulationOptions,
   simulationPage,
+  simulationRules,
 } from '../api/simulation.schema';
 import {
   isCalculationPending,
@@ -23,28 +24,31 @@ import { CreateSimulationRequest } from './requests/create-simulation.request';
 import { EditSimulationRequest } from './requests/edit-simulation.request';
 import { ListSimulationsRequest } from './requests/list-simulations.request';
 import { SimulationIdRequest } from './requests/simulation-id.request';
+import type { SimulationTerms } from './requests/simulation-terms';
 
 @Injectable()
 export class SimulationTools {
   constructor(
     private readonly simulations: SimulationApi,
+    private readonly offers: OfferApi,
     private readonly results: SimulationResultReader,
     private readonly pendingWork: PendingWorkWaiter,
   ) {}
 
   @InvestFlowTool({
-    name: 'get_simulation_options',
-    title: 'Opções de simulação',
+    name: 'get_simulation_rules',
+    title: 'Regras de simulação',
     description:
-      'Lists what the user can simulate in InvestFlow, a Brazilian fixed-income simulator: ' +
-      'the offers and index curves visible to them, the supported title and remuneration ' +
-      'types, and the IOF and income tax rules. An offer or remuneration with an ' +
+      'Reads the rules simulations follow: the title types, which are exempt from income ' +
+      'tax and their minimum term, the kinds of remuneration, and the IOF and income tax ' +
+      'rates by term. Use it to explain a tax or a rule to the user. It is not needed ' +
+      'before create_simulation, which applies the rules itself. A remuneration with an ' +
       'unsupportedReason cannot be simulated.',
     effect: 'read',
-    output: simulationOptions,
+    output: simulationRules,
   })
-  getOptions() {
-    return this.simulations.getOptions();
+  getRules() {
+    return this.simulations.getRules();
   }
 
   @InvestFlowTool({
@@ -66,7 +70,9 @@ export class SimulationTools {
     title: 'Ver simulação',
     description:
       'Reads one simulation: its investment, offer, curve, revision, and result at ' +
-      'maturity, gross and net of IOF and income tax.',
+      'maturity, gross and net of IOF and income tax. offer.scope is CATALOG when it follows ' +
+      'an offer, and SIMULATION when its terms are its own, with offer.basedOn the offer they ' +
+      'came from. When warning is not null, the result is not current: tell the user why.',
     effect: 'read',
     output: pendingWorkAnswer(calculatedSimulation),
   })
@@ -78,14 +84,20 @@ export class SimulationTools {
     name: 'create_simulation',
     title: 'Criar simulação',
     description:
-      "Saves a simulation of investing in an offer until its maturity, in the user's " +
-      'account, and returns it with its result. To change one that exists, use ' +
-      'edit_simulation. No real investment is made.',
+      "Saves a simulation of an investment until its maturity, in the user's account, and " +
+      'returns it with its result. It takes an offer or, for a question such as "what would a ' +
+      '12% CDB return by 2028?" or "and if it paid 110% of the CDI?", terms of its own. No ' +
+      'real investment is made. Tell the user what you assumed. To change a simulation that ' +
+      'exists use edit_simulation, and to tell which of several is better use ' +
+      'compare_simulations.',
     effect: 'create',
     output: pendingWorkAnswer(calculatedSimulation),
   })
-  async create(request: CreateSimulationRequest) {
-    const { simulationId } = await this.simulations.create(request);
+  async create({ terms, investment }: CreateSimulationRequest) {
+    const { simulationId } = await this.simulations.create({
+      offerId: await this.saveTerms(terms),
+      investment,
+    });
     return this.results.readAfterSaving(simulationId);
   }
 
@@ -93,15 +105,25 @@ export class SimulationTools {
     name: 'edit_simulation',
     title: 'Editar simulação',
     description:
-      'Replaces the offer and investment of a simulation, recalculates it, and returns it ' +
+      'Replaces the terms and investment of a simulation, recalculates it, and returns it ' +
       'with its result. Read it with get_simulation first and send every field, keeping the ' +
-      'values that do not change. SIMULATION_REVISION_CONFLICT means it was changed ' +
+      'values that do not change. If offer.scope is SIMULATION, it already has terms of its ' +
+      'own: change them with edit_offer instead. SIMULATION_REVISION_CONFLICT means it was changed ' +
       'elsewhere: read it again and confirm with the user before saving over that change.',
     effect: 'change',
     output: pendingWorkAnswer(calculatedSimulation),
   })
-  async edit({ simulationId, ...changes }: EditSimulationRequest) {
-    await this.simulations.edit(simulationId, changes);
+  async edit({
+    simulationId,
+    revision,
+    terms,
+    investment,
+  }: EditSimulationRequest) {
+    await this.simulations.edit(simulationId, {
+      revision,
+      offerId: await this.saveTerms(terms),
+      investment,
+    });
     return this.results.readAfterSaving(simulationId);
   }
 
@@ -147,5 +169,21 @@ export class SimulationTools {
         months: await this.simulations.listMonthlyBalances(simulationId),
       }),
     });
+  }
+
+  // Own terms are saved first, one aggregate per request. If the simulation is
+  // then refused, they stay unused and invisible, as after leaving own terms.
+  private async saveTerms(terms: SimulationTerms): Promise<string> {
+    if (terms.kind === 'OFFER') return terms.offerId;
+    const { offerId } = await this.offers.createSimulationScoped({
+      basedOnOfferId: terms.basedOnOfferId,
+      titleType: terms.titleType,
+      name: terms.name,
+      issuerName: terms.issuerName,
+      maturityDate: terms.maturityDate,
+      redemptionTerms: terms.redemptionTerms,
+      remunerationTerms: terms.remunerationTerms,
+    });
+    return offerId;
   }
 }

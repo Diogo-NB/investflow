@@ -8,6 +8,7 @@ import { AuthenticationModule } from './authentication/authentication.module';
 import { KeycloakTokenVerifier } from './authentication/keycloak-token-verifier';
 import { HealthController } from './health.controller';
 import { InvestFlowApiModule } from './investflow-api.module';
+import { SERVER_INSTRUCTIONS } from './server-instructions';
 import { serverConfig, type ServerConfig } from './server.config';
 
 @Module({
@@ -20,6 +21,7 @@ import { serverConfig, type ServerConfig } from './server.config';
       useFactory: (config: ServerConfig, verifier: KeycloakTokenVerifier) => ({
         name: 'investflow',
         version: '1.0.0',
+        instructions: SERVER_INSTRUCTIONS,
         auth: {
           verifier,
           resource: config.mcpUrl,

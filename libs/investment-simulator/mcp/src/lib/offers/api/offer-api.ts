@@ -47,6 +47,25 @@ export class OfferApi {
     return createdOffer.parse(await this.api.post(PATH, input));
   }
 
+  // Terms one simulation keeps for itself, never listed with the offers.
+  async createSimulationScoped(
+    input: OfferTermsInput & {
+      readonly titleType: z.infer<typeof titleType>;
+      readonly basedOnOfferId?: string;
+    },
+  ) {
+    return createdOffer.parse(
+      await this.api.post(`${PATH}/simulation-scoped`, input),
+    );
+  }
+
+  async moveToCatalog(
+    offerId: string,
+    input: { readonly revision: number; readonly name?: string },
+  ): Promise<void> {
+    await this.api.post(`${PATH}/${offerId}/move-to-catalog`, input);
+  }
+
   // Fields left out keep their values.
   async edit(
     offerId: string,

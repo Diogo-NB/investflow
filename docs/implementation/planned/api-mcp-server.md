@@ -1,6 +1,6 @@
 # API MCP Server
 
-> **Status: pending, approved 2026-12-21; steps 1 to 3 of "Delivery" are
+> **Status: pending, approved 2026-12-21; steps 1 to 5 of "Delivery" are
 > built locally, not deployed.** Delete this file
 > once it ships and its outcome is in [Current State](../current-state.md).
 
@@ -54,6 +54,13 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 
 ## Tool behavior
 
+- **Written for the model** (2026-12-22, after a trial with Claude Sonnet).
+  A question such as "what would a 12% CDB return?" is one call, not two.
+  Claude Code appears not to show output schemas to the model, so what it must
+  know is in the description or in the answer (`warning`, `nextStep`). Server
+  instructions say how the tools combine. Calculated amounts are rounded to
+  cents and rates to six places; terms the user chose are never rounded,
+  since edits send them back.
 - **Asynchronous work has one shape.** A tool describes the work (what to
   read, and when it is done) and `PendingWorkWaiter` decides how to deliver
   it: it reads every second for up to 5 seconds, then answers `DONE`, or
@@ -80,22 +87,31 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 ## Delivery
 
 1. **Sign-in end to end:** the local realm clients, `apps/mcp`, token
-   exchange, and `get_simulation_options`. Built. The exchanged token keeps
+   exchange, and a first reading tool. Built. The exchanged token keeps
    the user's `sub`, also from an offline session, on Keycloak 26.5; check it
    again on production's version, since all data scoping depends on it.
 2. **Simulate:** listing, reading, creating, editing, and deleting simulations
    and offers, comparing simulations, their monthly balances, and the latest
    published CDI and Selic. Built.
-3. **Curves:** listing, reading, creating, duplicating, editing, and deleting
-   them. Built.
-4. **Contracts project** shared by the API, the web app, and the tools, so a
+3. **Curves:** listing, reading, creating, editing, and deleting them.
+   Duplicating has no tool: the assistant reads a curve and creates the
+   variation, in fewer calls. Built.
+4. **Simulations with their own terms:** `create_simulation` and
+   `edit_simulation` take an offer or terms, which they save first in a request
+   of their own as the web app does, and `save_terms_as_offer` moves them to
+   the catalog, named in the same request. Going back to the original offer or applying the terms to it
+   takes `edit_simulation` and `edit_offer`. Built.
+5. **Investment plans:** listing, reading with their totals, creating with
+   their simulations in one request, editing, changing their simulations, and
+   deleting. Changing the simulations is a tool of its own because it needs no
+   revision. Built.
+6. **Contracts project** shared by the API, the web app, and the tools, so a
    renamed field fails the build.
-5. **Production:** image, release workflow, compose service,
+7. **Production:** image, release workflow, compose service,
    `mcp.investflow.diogo-nb.com.br`, and the production realm clients.
    Claude can connect only from here on; until then an MCP client on the
    local stack tests the server. `@nestjs/mcp` refuses browser requests from
    origins other than localhost; check that Claude's send none.
-6. **Investment plans.**
 
 Out of scope: self-registration, MCP resources and prompts, and a chat in the
 web app.

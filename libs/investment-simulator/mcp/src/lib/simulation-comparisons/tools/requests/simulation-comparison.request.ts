@@ -6,5 +6,5 @@ export class SimulationComparisonRequest extends ToolRequest({
     .array(z.uuid())
     .min(2)
     .max(6)
-    .describe('Distinct ids from list_simulations'),
+    .describe('Distinct ids from create_simulation or list_simulations'),
 }) {}

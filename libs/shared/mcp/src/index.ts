@@ -5,6 +5,8 @@ export {
   fraction,
   pageOf,
   pageRequest,
+  roundedAmount,
+  roundedFraction,
 } from './lib/fields/common-fields';
 export { CurrentToolCall } from './lib/tools/current-tool-call';
 export { InvestFlowTool } from './lib/tools/investflow-tool.decorator';

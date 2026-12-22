@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CurveApi } from './curves/api/curve-api';
 import { CurveTools } from './curves/tools/curve.tools';
+import { InvestmentPlanApi } from './investment-plans/api/investment-plan-api';
+import { InvestmentPlanTools } from './investment-plans/tools/investment-plan.tools';
 import { OfferApi } from './offers/api/offer-api';
 import { OfferTools } from './offers/tools/offer.tools';
 import { SimulationComparisonApi } from './simulation-comparisons/api/simulation-comparison-api';
@@ -13,6 +15,8 @@ import { SimulationTools } from './simulations/tools/simulation.tools';
   providers: [
     CurveApi,
     CurveTools,
+    InvestmentPlanApi,
+    InvestmentPlanTools,
     OfferApi,
     OfferTools,
     SimulationApi,

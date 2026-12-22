@@ -18,7 +18,9 @@ export class CurveTools {
     description:
       'Lists the index curves the user can simulate with: their own and the read-only ones ' +
       'everybody sees (SYSTEM). A curve is the values of one index that a simulation ' +
-      'assumes over time. Read its values with get_curve.',
+      'assumes over time: a simulation of an offer that pays the CDI or the Selic needs one. ' +
+      'coverage is the dates with values, and the last value holds afterwards. Read the ' +
+      'values with get_curve.',
     effect: 'read',
     output: z.object({ items: z.array(curve) }),
   })
@@ -30,7 +32,10 @@ export class CurveTools {
     name: 'get_curve',
     title: 'Ver curva',
     description:
-      'Reads one index curve: its values by period, and the revision edit_curve needs.',
+      'Reads one index curve: its values by period, and the revision edit_curve needs. Use it ' +
+      'to tell the user what a simulation assumes. Values are decimal fractions: a rate per ' +
+      'year for CDI and SELIC, the change in each month for IPCA. The last value holds after ' +
+      'its end.',
     effect: 'read',
     output: curveWithIntervals,
   })
@@ -46,28 +51,14 @@ export class CurveTools {
       'to 10% in 2028", visible only to them, and returns its curveId for create_simulation. ' +
       'Intervals cannot overlap or leave a business day between them; those of IPCA cover ' +
       'whole months. The last value holds after the end, but dates before the first interval ' +
-      'have no value, so start by the investment date. To change part of an existing curve, ' +
-      'use duplicate_curve and edit_curve. Tell the user the values assumed. Simulations ' +
+      'have no value, so start by the investment date. For a variation of an existing ' +
+      'curve, read it with get_curve and send its intervals with the changes. Tell the user the values assumed. Simulations ' +
       'cannot use IPCA yet.',
     effect: 'create',
     output: z.object({ curveId: z.string() }),
   })
   create(request: CreateCurveRequest) {
     return this.curves.create(request);
-  }
-
-  @InvestFlowTool({
-    name: 'duplicate_curve',
-    title: 'Duplicar curva',
-    description:
-      "Copies a curve into the user's own, also a SYSTEM one, which cannot be edited, and " +
-      'returns the curveId of the copy. Read it with get_curve before changing it with ' +
-      'edit_curve.',
-    effect: 'create',
-    output: z.object({ curveId: z.string() }),
-  })
-  duplicate({ curveId }: CurveIdRequest) {
-    return this.curves.duplicate(curveId);
   }
 
   @InvestFlowTool({
@@ -78,7 +69,7 @@ export class CurveTools {
       'intervals are replaced as a whole and follow the rules of create_curve. When they ' +
       'change, every simulation that uses the curve is recalculated in the background: check ' +
       'them first with list_simulations (curveId), tell the user, and read them afterwards ' +
-      'with get_simulation. To try other values without changing those, use duplicate_curve. ' +
+      'with get_simulation. To try other values without changing those, use create_curve. ' +
       'CURVE_REVISION_CONFLICT means it was changed elsewhere: read it again and confirm with ' +
       'the user. Every edit raises the revision, so read the curve again before the next one.',
     effect: 'change',
