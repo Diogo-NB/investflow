@@ -59,11 +59,8 @@ jobs:
       - name: Check
         run: pnpm check
 
-      - name: Prune the API artifact
-        run: pnpm nx run api:prune
-
-      - name: Prune the importer artifact
-        run: pnpm nx run index-values-importer:prune
+      - name: Prune the backend artifacts
+        run: pnpm nx run-many -t prune -p api index-values-importer mcp
 
       - name: Log in to GHCR
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
@@ -96,6 +93,17 @@ jobs:
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=index-values-importer
           cache-to: type=gha,mode=max,scope=index-values-importer
+
+      - name: Publish the MCP server image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/mcp/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-mcp:${{ env.VERSION }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=mcp
+          cache-to: type=gha,mode=max,scope=mcp
 
       - name: Publish the web image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

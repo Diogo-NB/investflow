@@ -38,5 +38,5 @@ jobs:
 
       # A wrong dependency list, or a browser package leaking into the API
       # artifact, fails here, not at release.
-      - name: Prune the API and importer artifacts
-        run: pnpm nx run-many -t prune -p api index-values-importer
+      - name: Prune the backend artifacts
+        run: pnpm nx run-many -t prune -p api index-values-importer mcp

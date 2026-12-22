@@ -19,8 +19,10 @@ this file in the same change that ships or changes a built behavior.
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
   compare simulations, also with their own terms, manage offers, curves, and
-  investment plans, and read the latest published CDI and Selic, on the local
-  stack only. The deployment is in
+  investment plans, and read the latest published CDI and Selic. Its image,
+  release, and compose service are built; it is not deployed until the manual
+  steps in the [runbook](../../infra/dokploy/README.md#set-up-the-mcp-server)
+  are done. What remains is in
   [API MCP Server](./planned/api-mcp-server.md).
 - **Messaging:** runs end to end on EventBridge and SQS FIFO queues, emulated
   locally by Floci. Events are recorded in the unit of work, written to the

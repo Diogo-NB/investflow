@@ -1,7 +1,7 @@
 # API MCP Server
 
 > **Status: pending, approved 2026-12-21; steps 1 to 5 of "Delivery" are
-> built locally, not deployed.** Delete this file
+> built, and step 7 waits for its manual part.** Delete this file
 > once it ships and its outcome is in [Current State](../current-state.md).
 
 An MCP (Model Context Protocol) server that lets an AI assistant use
@@ -88,8 +88,9 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 
 1. **Sign-in end to end:** the local realm clients, `apps/mcp`, token
    exchange, and a first reading tool. Built. The exchanged token keeps
-   the user's `sub`, also from an offline session, on Keycloak 26.5; check it
-   again on production's version, since all data scoping depends on it.
+   the user's `sub`, also from an offline session, on Keycloak 26.5 and on
+   production's 26.8.1; check it again when upgrading Keycloak, since all data
+   scoping depends on it.
 2. **Simulate:** listing, reading, creating, editing, and deleting simulations
    and offers, comparing simulations, their monthly balances, and the latest
    published CDI and Selic. Built.
@@ -107,11 +108,12 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
    revision. Built.
 6. **Contracts project** shared by the API, the web app, and the tools, so a
    renamed field fails the build.
-7. **Production:** image, release workflow, compose service,
-   `mcp.investflow.diogo-nb.com.br`, and the production realm clients.
-   Claude can connect only from here on; until then an MCP client on the
-   local stack tests the server. `@nestjs/mcp` refuses browser requests from
-   origins other than localhost; check that Claude's send none.
+7. **Production:** the image, release workflow, and compose service are
+   built, and were tested by running the compose file locally against Keycloak
+   26.8.1. The DNS name, the realm clients, the Dokploy settings, and the
+   connector are set up by hand, in
+   [Set up the MCP server](../../../infra/dokploy/README.md#set-up-the-mcp-server).
+   Claude can connect only once they are done.
 
 Out of scope: self-registration, MCP resources and prompts, and a chat in the
 web app.

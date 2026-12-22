@@ -1,9 +1,10 @@
 # Production stack, deployed by Dokploy from main. Images come from the
 # moving :production tag that a release points at its version. Dokploy holds
-# only DATABASE_URL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and
-# AWS_ACCOUNT_ID; Traefik routes / to investflow-web and /api to
-# investflow-api. Service names carry the project because dokploy-network is
-# shared by every project on the host.
+# only DATABASE_URL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
+# AWS_ACCOUNT_ID, and MCP_CLIENT_SECRET; Traefik routes / to investflow-web,
+# /api to investflow-api, and the mcp subdomain to investflow-mcp. Service
+# names carry the project because dokploy-network is shared by every project
+# on the host.
 
 x-logging: &logging
   driver: json-file
@@ -103,6 +104,41 @@ services:
       resources:
         limits:
           memory: 384M
+
+  investflow-mcp:
+    image: ghcr.io/diogo-nb/investflow-mcp:production
+    pull_policy: always
+    restart: unless-stopped
+    depends_on:
+      investflow-api:
+        condition: service_healthy
+    environment:
+      NODE_OPTIONS: --max-old-space-size=128 --enable-source-maps
+      MCP_PUBLIC_ORIGIN: https://mcp.investflow.diogo-nb.com.br
+      MCP_CLIENT_ID: investflow-mcp
+      MCP_CLIENT_SECRET: ${MCP_CLIENT_SECRET:?}
+      KEYCLOAK_URL: https://auth.diogo-nb.com.br
+      KEYCLOAK_REALM: investflow
+      API_URL: http://investflow-api:3000/api
+      API_AUDIENCE: investflow-api
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3100/health-check').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    networks: [dokploy-network]
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   investflow-web:
     image: ghcr.io/diogo-nb/investflow-web:production

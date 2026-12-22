@@ -3,7 +3,8 @@
 Decisions dated 2026-10-30 and 2026-10-31; first release `v0.1.0` on
 2026-10-31. Procedures are in the [runbook](../../infra/dokploy/README.md).
 
-InvestFlow runs at `https://investflow.diogo-nb.com.br` on the shared
+InvestFlow runs at `https://investflow.diogo-nb.com.br`, and its MCP server
+at `https://mcp.investflow.diogo-nb.com.br/mcp`, on the shared
 personal VPS described in `personal-platform/docs/vps-platform.md`: Dokploy
 with Traefik, a shared PostgreSQL 17 (database and owner role `investflow`,
 reachable only inside `dokploy-network`), and Keycloak at
@@ -15,7 +16,7 @@ EventBridge and SQS stay on AWS in `sa-east-1`, reached over HTTPS (see
 PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX.Y.Z ─▶ :production ─▶ Dokploy API
                     (Release Please)  (pnpm check,                                   │
                                        prune, images)                                ▼
-                              VPS: investflow-migrate ─▶ investflow-api ─▶ investflow-web
+                              VPS: investflow-migrate ─▶ investflow-api ─▶ investflow-web, investflow-mcp
                                         │                   │      │
                                    PostgreSQL           EventBridge, SQS (AWS)
 ```
@@ -24,11 +25,12 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
 
 - **One Dokploy compose service** reads
   [`infra/dokploy/compose.yaml`](../../infra/dokploy/compose.yaml) from
-  `main`, with four services on the shared `dokploy-network`. Their names
+  `main`, with five services on the shared `dokploy-network`. Their names
   carry the project because every project on the host shares that network.
   Traefik routes `/` to `investflow-web` and `/api` to `investflow-api`
-  without stripping the prefix, since Nest serves under `/api`. The backend
-  and the web app are released together from one tag, so one service keeps
+  without stripping the prefix, since Nest serves under `/api`, and the `mcp`
+  subdomain to `investflow-mcp`. The backend, the web app, and the MCP server
+  are released together from one tag, so one service keeps
   them on the same version and enforces their order; separate services would
   allow deploying one side alone, at the cost of that order and of a second
   deploy per release.
@@ -42,8 +44,9 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   the first pull only.
 - **Configuration.** What is not secret is written in the compose file;
   Dokploy holds only `DATABASE_URL`, `AWS_ACCESS_KEY_ID`,
-  `AWS_SECRET_ACCESS_KEY`, and `AWS_ACCOUNT_ID`, from which the file builds
-  the queue URLs. The outbox's polling and retention variables
+  `AWS_SECRET_ACCESS_KEY`, `MCP_CLIENT_SECRET`, and `AWS_ACCOUNT_ID`, from
+  which the file builds the queue URLs. A missing one fails the deploy of
+  every service, before any container is replaced. The outbox's polling and retention variables
   (`OUTBOX_POLL_MIN_INTERVAL_SECONDS`, `OUTBOX_POLL_MAX_INTERVAL_SECONDS`,
   `OUTBOX_RETENTION_INTERVAL_SECONDS`, `OUTBOX_RETENTION_DAYS`) and
   `LOG_LEVEL` pass through from Dokploy when it sets them, so they can be
@@ -57,6 +60,7 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   | ---------------------------------- | ------ | ------ | ------------------------------------- |
   | `investflow-migrate`               | 256 MB | 128 MB | 117 MiB peak applying every migration |
   | `investflow-api`                   | 384 MB | 256 MB | 153 MiB after a calculation           |
+  | `investflow-mcp`                   | 256 MB | 128 MB | 112 MiB peak over 200 tool calls      |
   | `investflow-web`                   | 32 MB  | —      | 10 MiB                                |
   | `investflow-index-values-importer` | 256 MB | 128 MB | 173 MiB peak in a run                 |
 
@@ -68,6 +72,15 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   the shared instance's `max_connections` (100) is split across projects,
   and with the `pg` driver adapter a `connection_limit` URL parameter has no
   effect.
+
+- **MCP server.** `investflow-mcp` has its own hostname because its sign-in
+  metadata is served at the root of the origin, under `/.well-known`. It is
+  public, since Claude connects from Anthropic's cloud, and holds one secret,
+  its Keycloak client's. It calls the API at `http://investflow-api:3000/api`,
+  inside `dokploy-network`, and Keycloak at its public address, which tokens
+  carry as their issuer. The library's default `Origin` rule stays: requests
+  without the header, as hosted assistants send them, pass, and web pages are
+  refused.
 
 - **Index values importer.** `investflow-index-values-importer` idles on
   `sleep infinity`, because a Dokploy Compose schedule job runs its command
@@ -81,8 +94,8 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
 
 ## Images
 
-- **Build once.** A release runs `pnpm check` and prunes the API and the
-  importer in CI, and the Dockerfiles only copy `dist/` and install production
+- **Build once.** A release runs `pnpm check` and prunes the API, the
+  importer, and the MCP server in CI, and the Dockerfiles only copy `dist/` and install production
   dependencies, so the shipped build is the tested one. A local
   `docker build` needs the prune (or `web:build`) first. A root
   `postinstall` generates the Prisma client, so a fresh clone passes
@@ -94,7 +107,7 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   the Dockerfile writes its own `pnpm-workspace.yaml` allowing `prisma` and
   `@prisma/engines`, which download the schema engine.
 - **Public images** in GHCR, `ghcr.io/diogo-nb/investflow-api`,
-  `-web`, and `-index-values-importer`. The repository is public and the images hold no secret, so the
+  `-web`, `-index-values-importer`, and `-mcp`. The repository is public and the images hold no secret, so the
   VPS pulls without registry credentials; a private image would need a
   classic token that reads every package of the account.
 - **Base images** match `.nvmrc` (`node:24.20.0-bookworm-slim`, with
@@ -104,8 +117,8 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
 ## Releases
 
 - **Pull requests only** (2026-10-31). A ruleset on `main` requires a pull
-  request with a green **CI** check (`ci.yml`: `pnpm check` and the API
-  and importer prunes), linear history, and squash merges, and blocks force pushes and
+  request with a green **CI** check (`ci.yml`: `pnpm check` and the
+  backend prunes), linear history, and squash merges, and blocks force pushes and
   deletion, with no bypass. It requires no approval: GitHub does not let
   authors approve their own pull requests, and with one collaborator a
   required approval would need a bypass that also skips CI. Require one
@@ -128,8 +141,8 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   prunes, and pushes all images as `:vX.Y.Z` (one job, because artifact
   uploads drop the pruned output's empty `workspace_modules`), then
   `deploy-production.yml` deploys. `rollback.yml` deploys an earlier
-  version, but not one older than the importer image, whose tag would be
-  missing. Both share one non-cancelling concurrency group, so deploys never
+  version, but not one older than the MCP server image, whose tag would be
+  missing; it then fails before moving any tag. Both share one non-cancelling concurrency group, so deploys never
   overlap. Actions are pinned to commit SHAs.
 - **Source archive** (2026-11-03). A published release also runs
   `source-archive.yml`, which attaches `investflow-vX.Y.Z-source.zip`
