@@ -1,7 +1,7 @@
 import { AppError, EAppErrorCode, Result } from '@investflow/shared-domain';
 import { SimulationRecalculationConsumer } from '../simulation-recalculation.consumer';
 
-jest.mock('@investflow/shared-infrastructure', () => ({
+vi.mock('@investflow/shared-infrastructure', () => ({
   OnEvent: () => () => undefined,
 }));
 
@@ -11,8 +11,8 @@ const FAILURE = new AppError('Falhou.', {
 });
 
 function setup(result: Result<void, AppError> = Result.ok(undefined)) {
-  const offer = { execute: jest.fn().mockResolvedValue(result) };
-  const curve = { execute: jest.fn().mockResolvedValue(result) };
+  const offer = { execute: vi.fn().mockResolvedValue(result) };
+  const curve = { execute: vi.fn().mockResolvedValue(result) };
   const consumer = new SimulationRecalculationConsumer(
     offer as never,
     curve as never,

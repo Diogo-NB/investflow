@@ -2,7 +2,7 @@ import { AppError, EAppErrorCode, Result } from '@investflow/shared-domain';
 import { SimulationCalculationFailureConsumer } from '../simulation-calculation-failure.consumer';
 import { SimulationCalculationConsumer } from '../simulation-calculation.consumer';
 
-jest.mock('@investflow/shared-infrastructure', () => ({
+vi.mock('@investflow/shared-infrastructure', () => ({
   OnEvent: () => () => undefined,
 }));
 
@@ -36,7 +36,7 @@ const HANDLERS = [
 
 describe.each(CONSUMERS)('%s', (_, build) => {
   function setup(result: Result<void, AppError>) {
-    const useCase = { execute: jest.fn().mockResolvedValue(result) };
+    const useCase = { execute: vi.fn().mockResolvedValue(result) };
     return { useCase, consumer: build(useCase as never) };
   }
 

@@ -2,8 +2,6 @@ import { EAppErrorCode } from '@investflow/shared-domain';
 import { BusinessCalendarController } from '../http/business-calendar.controller';
 import { GetBusinessCalendarQueryHandler } from './get-business-calendar.query-handler';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 describe('GetBusinessCalendarQueryHandler', () => {
   it('serves the weekday holidays of the years asked for', async () => {
     const controller = new BusinessCalendarController(
@@ -12,7 +10,7 @@ describe('GetBusinessCalendarQueryHandler', () => {
 
     const { value } = await controller.get(
       { fromYear: 2023, toYear: 2026 },
-      { setHeader: jest.fn() },
+      { setHeader: vi.fn() },
     );
 
     expect([value.fromYear, value.toYear]).toEqual([2023, 2026]);
@@ -44,8 +42,8 @@ describe('GetBusinessCalendarQueryHandler', () => {
     const controller = new BusinessCalendarController(
       new GetBusinessCalendarQueryHandler(),
     );
-    const served = { setHeader: jest.fn() };
-    const rejected = { setHeader: jest.fn() };
+    const served = { setHeader: vi.fn() };
+    const rejected = { setHeader: vi.fn() };
 
     await controller.get({ fromYear: 2026, toYear: 2026 }, served);
     await controller.get({ fromYear: 2027, toYear: 2026 }, rejected);

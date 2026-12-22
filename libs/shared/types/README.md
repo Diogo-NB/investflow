@@ -31,6 +31,6 @@ Run `pnpm nx build shared-types` to build the library.
 
 ## Running unit tests
 
-Run `pnpm nx test shared-types` to execute its Jest target. Type-only contracts
+Run `pnpm nx test shared-types` to execute its test target. Type-only contracts
 are checked by compiling their consumers; no runtime tests are needed for an
 interface.

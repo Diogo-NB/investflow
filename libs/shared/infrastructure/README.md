@@ -38,4 +38,4 @@ Run `pnpm nx build shared-infrastructure` to build the library.
 
 ## Running unit tests
 
-Run `pnpm nx test shared-infrastructure` to execute its Jest tests.
+Run `pnpm nx test shared-infrastructure` to execute its tests.

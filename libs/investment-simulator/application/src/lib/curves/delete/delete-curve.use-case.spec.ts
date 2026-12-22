@@ -4,7 +4,7 @@ import { DeleteCurveCommand } from './delete-curve.command';
 import { DeleteCurveUseCase } from './delete-curve.use-case';
 
 function setup() {
-  const fixture = curveFixture(jest.fn);
+  const fixture = curveFixture(vi.fn);
   const useCase = new DeleteCurveUseCase(
     fixture.curveRepository,
     fixture.clock,

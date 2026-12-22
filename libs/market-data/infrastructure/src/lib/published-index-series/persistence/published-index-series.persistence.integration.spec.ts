@@ -18,8 +18,6 @@ import {
 import Decimal from 'decimal.js';
 import { PrismaPublishedIndexSeriesRepository } from './prisma-published-index-series.repository';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
   throw new Error(

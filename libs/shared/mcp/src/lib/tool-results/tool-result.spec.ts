@@ -2,8 +2,10 @@ import { ApiError } from '../api-client/api.error';
 import { toolResult } from './tool-result';
 
 describe('toolResult', () => {
-  beforeEach(() => jest.spyOn(console, 'error').mockImplementation());
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
   const failWith = async (status: number, body: unknown) => {
     const error = await ApiError.from(Response.json(body, { status }));

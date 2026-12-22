@@ -34,7 +34,7 @@ function setup(
     },
   },
 ) {
-  const reader = memberReader(jest.fn, plans);
+  const reader = memberReader(vi.fn, plans);
   return {
     reader,
     useCase: new BuildInvestmentPlanTotalsUseCase(
@@ -98,7 +98,7 @@ describe('BuildInvestmentPlanTotalsUseCase', () => {
         kind: 'infrastructure',
       }),
     );
-    jest.mocked(reader.findByPlans).mockResolvedValueOnce(failure);
+    vi.mocked(reader.findByPlans).mockResolvedValueOnce(failure);
 
     expect(
       await useCase.execute(BuildInvestmentPlanTotalsQuery.of(OWNER, 'plan')),

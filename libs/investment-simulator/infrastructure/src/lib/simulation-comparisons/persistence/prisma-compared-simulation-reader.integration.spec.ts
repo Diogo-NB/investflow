@@ -31,8 +31,6 @@ import { PrismaSimulationRepository } from '../../simulations/persistence/prisma
 import { GetSimulationComparisonQueryHandler } from '../queries/get-simulation-comparison.query-handler';
 import { PrismaComparedSimulationReader } from './prisma-compared-simulation-reader';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
   throw new Error(

@@ -46,7 +46,7 @@ describe('OutboxWriter', () => {
   });
 
   it('writes rows in chunks of 1,000 and skips the write when there are none', async () => {
-    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
     const client = {
       outboxEvent: { createMany },
     } as unknown as TransactionalPrismaClient;

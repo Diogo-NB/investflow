@@ -216,4 +216,4 @@ Run `pnpm nx build investment-simulator-domain` to build the library.
 
 ## Running unit tests
 
-Run `pnpm nx test investment-simulator-domain` to execute its Jest tests.
+Run `pnpm nx test investment-simulator-domain` to execute its tests.

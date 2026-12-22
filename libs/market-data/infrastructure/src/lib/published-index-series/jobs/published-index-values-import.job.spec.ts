@@ -1,5 +1,3 @@
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 import {
   FetchNewPublishedIndexValuesUseCase,
   PublishedIndexValuesFetchError,
@@ -19,15 +17,15 @@ const batches = [2026, 2027].map((year) => ({
 function createFixture() {
   const steps: string[] = [];
   let isInUnitOfWork = false;
-  const fetchExecute = jest.fn(async () => {
+  const fetchExecute = vi.fn(async () => {
     steps.push(`fetch inUnitOfWork=${isInUnitOfWork}`);
     return Result.ok(batches);
   });
-  const recordExecute = jest.fn(async (command: { year: number }) => {
+  const recordExecute = vi.fn(async (command: { year: number }) => {
     steps.push(`record ${command.year} inUnitOfWork=${isInUnitOfWork}`);
     return Result.ok(undefined);
   });
-  const run = jest.fn(async (work: () => Promise<void>) => {
+  const run = vi.fn(async (work: () => Promise<void>) => {
     isInUnitOfWork = true;
     await work().finally(() => (isInUnitOfWork = false));
   });

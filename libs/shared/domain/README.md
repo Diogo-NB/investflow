@@ -107,4 +107,4 @@ Run `pnpm nx build shared-domain` to build the library.
 
 ## Running unit tests
 
-Run `pnpm nx test shared-domain` to execute the unit tests via Jest.
+Run `pnpm nx test shared-domain` to execute the unit tests.

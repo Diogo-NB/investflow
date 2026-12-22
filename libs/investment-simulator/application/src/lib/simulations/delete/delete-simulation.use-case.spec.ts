@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { Clock } from '@investflow/shared-application';
 import { Result, UtcInstant } from '@investflow/shared-domain';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
@@ -11,9 +12,9 @@ const NOW = UtcInstant.ofIso('2026-10-10T12:00:00Z');
 function setup() {
   const simulation = ownedSimulation();
   const simulations = {
-    findOwned: jest.fn().mockResolvedValue(Result.ok(simulation)),
-    save: jest.fn().mockResolvedValue(Result.ok(undefined)),
-  } as unknown as jest.Mocked<SimulationRepository>;
+    findOwned: vi.fn().mockResolvedValue(Result.ok(simulation)),
+    save: vi.fn().mockResolvedValue(Result.ok(undefined)),
+  } as unknown as Mocked<SimulationRepository>;
   const clock = { now: () => NOW } as unknown as Clock;
   return {
     simulation,

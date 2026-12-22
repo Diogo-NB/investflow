@@ -43,9 +43,9 @@ function createFixture(
   fetched: readonly PublishedIndexValue[] = [],
 ) {
   const repository = {
-    findLatest: jest.fn().mockResolvedValue(latest),
+    findLatest: vi.fn().mockResolvedValue(latest),
   } as unknown as PublishedIndexSeriesRepository;
-  const fetchBetween = jest.fn().mockResolvedValue(Result.ok(fetched));
+  const fetchBetween = vi.fn().mockResolvedValue(Result.ok(fetched));
   const reader = { fetchBetween } as unknown as PublishedIndexValuesReader;
   const clock: Clock = {
     now: () => UtcInstant.ofIso('2027-01-05T13:00:00.000Z'),

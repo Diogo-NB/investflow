@@ -8,7 +8,7 @@ import { BuildInvestmentPlanStatusesQuery } from './build-investment-plan-status
 import { BuildInvestmentPlanStatusesUseCase } from './build-investment-plan-statuses.use-case';
 
 function setup() {
-  const reader = memberReader(jest.fn, {
+  const reader = memberReader(vi.fn, {
     settled: { ownerId: OWNER, members: [planMember(), planMember()] },
     calculating: {
       ownerId: OWNER,

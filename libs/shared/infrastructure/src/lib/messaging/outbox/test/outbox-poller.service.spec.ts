@@ -7,8 +7,6 @@ import { OutboxPollSchedule } from '../outbox-poll-schedule';
 import { OutboxPollerService } from '../outbox-poller.service';
 import { OutboxPublisher } from '../outbox-publisher';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const startedAt = UtcInstant.ofIso('2026-01-02T03:04:05Z');
 const config: OutboxConfig = {
   pollMinIntervalMs: 1_000,
@@ -28,18 +26,18 @@ function claimedRow(id: string, attempts = 0) {
 }
 
 function createFixture(rows: ReturnType<typeof claimedRow>[] = []) {
-  const queryRaw = jest.fn().mockResolvedValue(rows);
+  const queryRaw = vi.fn().mockResolvedValue(rows);
   const client = { $queryRaw: queryRaw };
   const prisma = {
-    $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) =>
+    $transaction: vi.fn((work: (tx: unknown) => Promise<unknown>) =>
       work(client),
     ),
   } as unknown as PrismaService;
   const publisher = {
-    isPaused: jest.fn().mockReturnValue(false),
-    publish: jest.fn().mockResolvedValue({ published: [], failed: [] }),
-    markPublished: jest.fn().mockResolvedValue(undefined),
-    recordFailures: jest.fn().mockResolvedValue(undefined),
+    isPaused: vi.fn().mockReturnValue(false),
+    publish: vi.fn().mockResolvedValue({ published: [], failed: [] }),
+    markPublished: vi.fn().mockResolvedValue(undefined),
+    recordFailures: vi.fn().mockResolvedValue(undefined),
   };
   const clock: Clock = {
     now: () => UtcInstant.ofEpochMilliseconds(Date.now()),
@@ -56,10 +54,10 @@ function createFixture(rows: ReturnType<typeof claimedRow>[] = []) {
 }
 
 describe('OutboxPollerService', () => {
-  beforeEach(() => jest.useFakeTimers({ now: startedAt.epochMilliseconds }));
+  beforeEach(() => vi.useFakeTimers({ now: startedAt.epochMilliseconds }));
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('claims due rows and rows past the grace period without waiting for locked ones', async () => {
@@ -119,15 +117,14 @@ describe('OutboxPollerService', () => {
 
   it('hands each poll to the schedule with the rows it claimed and whether the batch was full', async () => {
     const { poller, schedule } = createFixture();
-    jest
-      .spyOn(poller, 'drainOnce')
+    vi.spyOn(poller, 'drainOnce')
       .mockResolvedValueOnce(100)
       .mockResolvedValueOnce(3)
       .mockResolvedValue(0);
-    const waitAfterPoll = jest.spyOn(schedule, 'waitAfterPoll');
+    const waitAfterPoll = vi.spyOn(schedule, 'waitAfterPoll');
 
     poller.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(waitAfterPoll.mock.calls.map(([poll]) => poll)).toEqual([
       { startedAt, claimedRows: 100, isBatchFull: true },
@@ -138,12 +135,12 @@ describe('OutboxPollerService', () => {
 
   it('waits without polling while publishing is paused', async () => {
     const { poller, publisher, schedule } = createFixture();
-    const drainOnce = jest.spyOn(poller, 'drainOnce').mockResolvedValue(0);
-    const waitAfterPausedPoll = jest.spyOn(schedule, 'waitAfterPausedPoll');
+    const drainOnce = vi.spyOn(poller, 'drainOnce').mockResolvedValue(0);
+    const waitAfterPausedPoll = vi.spyOn(schedule, 'waitAfterPausedPoll');
     publisher.isPaused.mockReturnValue(true);
 
     poller.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(2_000);
 
     expect(drainOnce).not.toHaveBeenCalled();
     expect(waitAfterPausedPoll).toHaveBeenCalledTimes(3);
@@ -151,16 +148,17 @@ describe('OutboxPollerService', () => {
   });
 
   it('logs a failed poll and treats it as empty', async () => {
-    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const error = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
     const { poller, schedule } = createFixture();
-    jest
-      .spyOn(poller, 'drainOnce')
+    vi.spyOn(poller, 'drainOnce')
       .mockRejectedValueOnce(new Error('database down'))
       .mockResolvedValue(0);
-    const waitAfterPoll = jest.spyOn(schedule, 'waitAfterPoll');
+    const waitAfterPoll = vi.spyOn(schedule, 'waitAfterPoll');
 
     poller.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(error).toHaveBeenCalledWith('Outbox poll failed', expect.any(Error));
     expect(waitAfterPoll.mock.calls[0][0]).toEqual(
@@ -171,12 +169,12 @@ describe('OutboxPollerService', () => {
 
   it('stops polling on shutdown', async () => {
     const { poller } = createFixture();
-    const drainOnce = jest.spyOn(poller, 'drainOnce').mockResolvedValue(0);
+    const drainOnce = vi.spyOn(poller, 'drainOnce').mockResolvedValue(0);
 
     poller.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(500);
     await poller.onModuleDestroy();
-    await jest.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(10_000);
 
     expect(drainOnce).toHaveBeenCalledTimes(1);
   });

@@ -9,9 +9,9 @@ describe('JwtAuthGuard', () => {
 
   const mockContext = (): ExecutionContext =>
     ({
-      getHandler: jest.fn().mockReturnValue({}),
-      getClass: jest.fn().mockReturnValue({}),
-      switchToHttp: jest.fn(),
+      getHandler: vi.fn().mockReturnValue({}),
+      getClass: vi.fn().mockReturnValue({}),
+      switchToHttp: vi.fn(),
     }) as unknown as ExecutionContext;
 
   beforeEach(() => {
@@ -20,9 +20,9 @@ describe('JwtAuthGuard', () => {
   });
 
   it('bypasses JWT validation when @Public() is set', () => {
-    jest
-      .spyOn(reflector, 'getAllAndOverride')
-      .mockImplementation((key) => (key === IS_PUBLIC_KEY ? true : undefined));
+    vi.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) =>
+      key === IS_PUBLIC_KEY ? true : undefined,
+    );
 
     const result = guard.canActivate(mockContext());
 

@@ -19,19 +19,17 @@ import { EconomicIndex as DbIndex, Prisma } from '@prisma/client';
 import { CurveRecord } from '../curve.mapper';
 import { PrismaCurveRepository } from '../prisma-curve.repository';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const ID = 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c';
 const AT = UtcInstant.ofIso('2026-10-11T12:00:00Z');
 
 function fixture() {
   const curve = {
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
-  const interval = { deleteMany: jest.fn(), createMany: jest.fn() };
-  const events = { record: jest.fn() };
+  const interval = { deleteMany: vi.fn(), createMany: vi.fn() };
+  const events = { record: vi.fn() };
   return {
     curve,
     interval,

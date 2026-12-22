@@ -30,14 +30,16 @@ function createFixture() {
     now: () => now,
     today: () => CalendarDate.of('2026-01-02'),
   };
-  const publish = jest
+  const publish = vi
     .fn<
-      Promise<readonly RejectedMessage[]>,
-      [readonly { eventId: string }[], AbortSignal]
+      (
+        messages: readonly { eventId: string }[],
+        signal: AbortSignal,
+      ) => Promise<readonly RejectedMessage[]>
     >()
     .mockResolvedValue([]);
-  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-  const wakePollerAt = jest.fn<void, [UtcInstant]>();
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+  const wakePollerAt = vi.fn<(instant: UtcInstant) => void>();
   return {
     publisher: new OutboxPublisher(
       { publish } as unknown as MessageBroker,
@@ -64,11 +66,11 @@ function deferred() {
 
 describe('OutboxPublisher', () => {
   beforeEach(() => {
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
-    jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('batchLength', () => {
     it('takes at most 10 entries', () => {

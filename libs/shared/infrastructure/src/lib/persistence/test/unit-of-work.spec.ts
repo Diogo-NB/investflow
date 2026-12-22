@@ -11,8 +11,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UnitOfWork } from '../unit-of-work';
 import { UnitOfWorkContext } from '../unit-of-work.context';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const event: DomainEvent = {
   eventId: 'event-id',
   occurredAt: UtcInstant.ofIso('2026-01-01T00:00:00Z'),
@@ -30,17 +28,17 @@ const clock: Clock = {
 };
 
 function setup() {
-  const createMany = jest.fn().mockResolvedValue({ count: 1 });
+  const createMany = vi.fn().mockResolvedValue({ count: 1 });
   const client = { outboxEvent: { createMany } };
   const state = { committed: false };
   const prisma = {
-    $transaction: jest.fn(async (work: (tx: unknown) => Promise<unknown>) => {
+    $transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => {
       const result = await work(client);
       state.committed = true;
       return result;
     }),
   } as unknown as PrismaService;
-  const enqueue = jest.fn();
+  const enqueue = vi.fn();
   const relay = { enqueue } as unknown as OutboxRelay;
   return {
     unitOfWork: new UnitOfWork(prisma),
@@ -53,8 +51,10 @@ function setup() {
 }
 
 describe('UnitOfWork', () => {
-  beforeEach(() => jest.spyOn(Logger.prototype, 'error').mockImplementation());
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
   it('runs before-commit hooks in order inside the transaction', async () => {
     const { unitOfWork, client, state } = setup();
@@ -80,7 +80,7 @@ describe('UnitOfWork', () => {
 
   it('rolls back and skips after-commit hooks when a before-commit hook fails', async () => {
     const { unitOfWork, state } = setup();
-    const afterCommit = jest.fn();
+    const afterCommit = vi.fn();
 
     await expect(
       unitOfWork.run(async () => {
@@ -113,7 +113,7 @@ describe('UnitOfWork', () => {
 
   it('keeps the result when an after-commit hook throws', async () => {
     const { unitOfWork } = setup();
-    const next = jest.fn();
+    const next = vi.fn();
 
     const result = await unitOfWork.run(async () => {
       const scope = UnitOfWorkContext.current();
@@ -130,7 +130,7 @@ describe('UnitOfWork', () => {
 
   it('skips after-commit hooks when the work fails', async () => {
     const { unitOfWork } = setup();
-    const afterCommit = jest.fn();
+    const afterCommit = vi.fn();
 
     await expect(
       unitOfWork.run(async () => {
@@ -150,7 +150,7 @@ describe('UnitOfWork', () => {
     });
 
     expect(committed).toEqual([true]);
-    expect(() => unitOfWork.afterCommit(jest.fn())).toThrow(
+    expect(() => unitOfWork.afterCommit(vi.fn())).toThrow(
       'After-commit hooks need a unit of work to commit',
     );
   });

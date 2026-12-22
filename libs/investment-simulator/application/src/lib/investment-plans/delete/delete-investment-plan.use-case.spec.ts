@@ -9,7 +9,7 @@ import { DeleteInvestmentPlanCommand } from './delete-investment-plan.command';
 import { DeleteInvestmentPlanUseCase } from './delete-investment-plan.use-case';
 
 function setup() {
-  const fixture = investmentPlanFixture(jest.fn);
+  const fixture = investmentPlanFixture(vi.fn);
   return {
     ...fixture,
     useCase: new DeleteInvestmentPlanUseCase(
@@ -41,7 +41,7 @@ describe('DeleteInvestmentPlanUseCase', () => {
     const { useCase, givenPlan, planRepository } = setup();
     const plan = givenPlan(owner);
     if (owner === OWNER) await planRepository.save(plan.delete(NOW));
-    jest.mocked(planRepository.save).mockClear();
+    vi.mocked(planRepository.save).mockClear();
 
     const result = await useCase.execute(
       DeleteInvestmentPlanCommand.fromRequest(OWNER, {

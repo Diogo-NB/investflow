@@ -12,7 +12,7 @@ describe('SystemClock', () => {
   });
 
   it('returns the current calendar date in UTC', () => {
-    const now = jest
+    const now = vi
       .spyOn(Date, 'now')
       .mockReturnValue(Date.parse('2026-01-02T23:30:00-03:00'));
 

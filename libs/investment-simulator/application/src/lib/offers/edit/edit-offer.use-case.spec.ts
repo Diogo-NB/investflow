@@ -8,7 +8,7 @@ import { EditOfferCommand } from './edit-offer.command';
 import { EditOfferUseCase } from './edit-offer.use-case';
 
 function setup() {
-  const fixture = offerFixture(jest.fn);
+  const fixture = offerFixture(vi.fn);
   const useCase = new EditOfferUseCase(fixture.offerRepository, fixture.clock);
   return { ...fixture, useCase };
 }
@@ -41,7 +41,7 @@ describe('EditOfferUseCase', () => {
     const { useCase, given, offerRepository } = setup();
     const offer = given(USER);
     let events: unknown[] = [];
-    jest.mocked(offerRepository.save).mockImplementationOnce(async (saved) => {
+    vi.mocked(offerRepository.save).mockImplementationOnce(async (saved) => {
       events = saved.getDomainEvents();
       return Result.ok(undefined);
     });

@@ -5,8 +5,6 @@ import { PrismaService } from '../../../persistence/prisma/prisma.service';
 import type { OutboxConfig } from '../outbox.config';
 import { OutboxRetentionService } from '../outbox-retention.service';
 
-jest.mock('jwks-rsa', () => ({ passportJwtSecret: jest.fn() }));
-
 const startedAt = UtcInstant.ofIso('2026-01-09T03:04:05Z');
 const FIRST_RUN_MS = 5 * 60_000;
 const INTERVAL_MS = 6 * 60 * 60_000;
@@ -18,7 +16,7 @@ const config: OutboxConfig = {
 };
 
 function createFixture(...deletedPerBatch: number[]) {
-  const executeRaw = jest.fn();
+  const executeRaw = vi.fn();
   for (const deleted of deletedPerBatch) {
     executeRaw.mockResolvedValueOnce(deleted);
   }
@@ -37,10 +35,10 @@ function createFixture(...deletedPerBatch: number[]) {
 }
 
 describe('OutboxRetentionService', () => {
-  beforeEach(() => jest.useFakeTimers());
+  beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('deletes rows published over 7 days ago, oldest first, without waiting for locked ones', async () => {
@@ -60,13 +58,13 @@ describe('OutboxRetentionService', () => {
     const { retention, executeRaw } = createFixture();
 
     retention.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(FIRST_RUN_MS - 1);
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_MS - 1);
     expect(executeRaw).not.toHaveBeenCalled();
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(executeRaw).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(INTERVAL_MS - 1);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 1);
     expect(executeRaw).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(executeRaw).toHaveBeenCalledTimes(2);
 
     await retention.onModuleDestroy();
@@ -76,30 +74,32 @@ describe('OutboxRetentionService', () => {
     const { retention, executeRaw } = createFixture(1_000, 1_000, 10);
 
     retention.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(FIRST_RUN_MS);
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_MS);
     expect(executeRaw).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(executeRaw).toHaveBeenCalledTimes(2);
-    await jest.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(executeRaw).toHaveBeenCalledTimes(3);
-    await jest.advanceTimersByTimeAsync(INTERVAL_MS - 1);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 1);
     expect(executeRaw).toHaveBeenCalledTimes(3);
 
     await retention.onModuleDestroy();
   });
 
   it('logs a failed batch and tries again after an interval', async () => {
-    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const error = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
     const { retention, executeRaw } = createFixture();
     executeRaw.mockRejectedValueOnce(new Error('connection lost'));
 
     retention.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(FIRST_RUN_MS);
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_MS);
     expect(error).toHaveBeenCalledWith(
       'Outbox retention failed',
       expect.any(Error),
     );
-    await jest.advanceTimersByTimeAsync(INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS);
 
     expect(executeRaw).toHaveBeenCalledTimes(2);
     await retention.onModuleDestroy();
@@ -109,9 +109,9 @@ describe('OutboxRetentionService', () => {
     const { retention, executeRaw } = createFixture(1_000);
 
     retention.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(FIRST_RUN_MS);
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_MS);
     await retention.onModuleDestroy();
-    await jest.advanceTimersByTimeAsync(INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS);
 
     expect(executeRaw).toHaveBeenCalledTimes(1);
   });

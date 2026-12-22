@@ -40,8 +40,8 @@ const curve = () =>
   });
 
 function setup(found: Result<Curve, AppError>) {
-  const findSystemCurve = jest.fn().mockResolvedValue(found);
-  const save = jest.fn().mockResolvedValue(Result.ok(undefined));
+  const findSystemCurve = vi.fn().mockResolvedValue(found);
+  const save = vi.fn().mockResolvedValue(Result.ok(undefined));
   const clock: Clock = {
     now: () => UtcInstant.ofIso('2026-11-04T13:00:00.000Z'),
     today: () => CalendarDate.of('2026-11-04'),

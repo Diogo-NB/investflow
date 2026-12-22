@@ -10,7 +10,7 @@ import { AddInvestmentPlanSimulationsCommand } from './add-investment-plan-simul
 import { AddInvestmentPlanSimulationsUseCase } from './add-investment-plan-simulations.use-case';
 
 function setup() {
-  const fixture = investmentPlanFixture(jest.fn);
+  const fixture = investmentPlanFixture(vi.fn);
   return {
     ...fixture,
     useCase: new AddInvestmentPlanSimulationsUseCase(

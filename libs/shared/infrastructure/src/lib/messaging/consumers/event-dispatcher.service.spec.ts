@@ -19,9 +19,9 @@ const event = {
 };
 
 function createFixture(insertedCount = 1) {
-  const createMany = jest.fn().mockResolvedValue({ count: insertedCount });
+  const createMany = vi.fn().mockResolvedValue({ count: insertedCount });
   const unitOfWork = {
-    run: jest.fn((work: () => Promise<void>) => work()),
+    run: vi.fn((work: () => Promise<void>) => work()),
   } as unknown as UnitOfWork;
   const prisma = {
     client: { processedEvent: { createMany } },
