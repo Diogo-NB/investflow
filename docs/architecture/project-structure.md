@@ -63,7 +63,7 @@ importer never registers the endpoint.
 `shared-infrastructure`, which would load Prisma into a service that has no
 database access. Why it calls the API instead of the
 application layer is in
-[API MCP Server](../implementation/planned/api-mcp-server.md).
+[MCP Server](./mcp-server.md).
 
 `apps/api` is the system composition root. It chooses the contexts deployed in
 the process and configures global concerns. Each imported bounded-context Nest

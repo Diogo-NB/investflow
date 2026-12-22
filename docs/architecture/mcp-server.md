@@ -1,18 +1,24 @@
-# API MCP Server
+# MCP Server
 
-> **Status: pending, approved 2026-12-21; steps 1 to 5 of "Delivery" are
-> built, and step 7 waits for its manual part.** Delete this file
-> once it ships and its outcome is in [Current State](../current-state.md).
+`apps/mcp` is an MCP (Model Context Protocol) server that lets an AI
+assistant use InvestFlow on the signed-in user's behalf, in natural language
+and from any device: read, simulate, compare, create, edit, and delete. It is
+a service of its own that evolves together with the web app, not a feature of
+the API. In production since `v1.0.0` (2026-12-22), at
+`https://mcp.investflow.diogo-nb.com.br/mcp`.
 
-An MCP (Model Context Protocol) server that lets an AI assistant use
-InvestFlow on the signed-in user's behalf, in natural language and from any
-device: read, simulate, compare, create, edit, and delete. It is a service of
-its own that evolves together with the web app, not a feature of the API.
+It supports Claude on the web, desktop, and mobile, which share one
+connector. Another assistant, such as ChatGPT, needs a Keycloak client of its
+own. Out of scope: self-registration, MCP resources and prompts, and a chat
+in the web app.
 
-The first release supports Claude on the web, desktop, and mobile, which
-share one connector. Claude Code, ChatGPT, and Codex come later.
+How tools are written is owned by the `investflow-mcp` skill, how the service
+is deployed by [Production Deployment](./deployment.md), and its setup by the
+[runbook](../../infra/dokploy/README.md#set-up-the-mcp-server).
 
-## Decisions (2026-12-21)
+## Decisions
+
+Dated 2026-12-21.
 
 - **A client of the HTTP API.** `apps/mcp` calls the API as `apps/web` does,
   so validation, per-user scoping, transactions, and event publishing stay
@@ -25,7 +31,10 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 - **Token exchange.** The MCP specification forbids passing the client's
   token to an upstream API. Assistants get a token whose audience is the
   confidential client `investflow-mcp`, which exchanges it at Keycloak
-  (standard token exchange) for one whose audience is `investflow-api`.
+  (standard token exchange) for one whose audience is `investflow-api`. The
+  new token keeps the user's `sub`, also from an offline session, on Keycloak
+  26.5 and on production's 26.8.1. All data scoping depends on it, so check
+  it again when upgrading Keycloak.
 - **One pre-registered Keycloak client per assistant**, starting with
   `investflow-mcp-claude` (redirect URI
   `https://claude.ai/api/mcp/auth_callback`), so each is revoked alone. The
@@ -36,8 +45,7 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
   otherwise the realm's idle timeout would force frequent logins.
 - **A Nest app on `@nestjs/mcp`** (2026-12-21), Nest's official package, so
   a feature's tools are the methods of one class, as endpoints are of a
-  controller, and take request classes. It replaced the hand-written server
-  of step 1.
+  controller, and take request classes. It replaced a hand-written server.
 - **zod for tool requests, class-validator for HTTP ones** (2026-12-21).
   Assistants are sent each input's JSON Schema with its descriptions, which
   `@nestjs/mcp` reads from zod; class-validator has none, so it would need
@@ -49,8 +57,8 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
   feature-first like the `web` project; what every context's tools need is in
   `libs/shared/mcp`. Like `web`, they never import server internals: a tool
   checks at run time only the fields it reads (tolerant reader). A renamed
-  field therefore fails in the tool, not in the build. A contracts project
-  would catch it earlier; if one is added, it should serve the web app too.
+  field therefore fails in the tool, not in the build; catching it earlier is
+  in [API Contract Checks](../implementation/planned/api-contract-checks.md).
 
 ## Tool behavior
 
@@ -68,13 +76,14 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
   there without touching a tool; the SDK still marks them experimental, and
   not every client supports them.
 - A result that is not current always carries a warning
-  ([Recalculation](../../architecture/recalculation.md)). Known limit: for the
+  ([Recalculation](./recalculation.md)). Known limit: for the
   seconds before an offer or curve that was fixed is recalculated, an
   `INVALID` still answers its earlier reason. Changes to a premise do not
   mark its simulations, so the API does not say the reason is outdated.
 - Edit tools take the `revision` the model read. A `409` tells it to read
-  again; retrying automatically could override a change made elsewhere. They
-  take every field, since the API clears an omitted curve.
+  again; retrying automatically could override a change made elsewhere. A
+  field the API clears when it is left out, such as a simulation's curve, is
+  required.
 - What was saved but could not be read back is answered as `UNREADABLE`, not
   as an error, so the assistant does not create it twice.
 - `list_monthly_balances` leaves out the daily balances, which would fill the
@@ -83,44 +92,10 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
   ask for confirmation, not an enforcement.
 - `AppError` codes, messages, and details are passed through. Creations are
   never retried automatically.
-
-## Delivery
-
-1. **Sign-in end to end:** the local realm clients, `apps/mcp`, token
-   exchange, and a first reading tool. Built. The exchanged token keeps
-   the user's `sub`, also from an offline session, on Keycloak 26.5 and on
-   production's 26.8.1; check it again when upgrading Keycloak, since all data
-   scoping depends on it.
-2. **Simulate:** listing, reading, creating, editing, and deleting simulations
-   and offers, comparing simulations, their monthly balances, and the latest
-   published CDI and Selic. Built.
-3. **Curves:** listing, reading, creating, editing, and deleting them.
-   Duplicating has no tool: the assistant reads a curve and creates the
-   variation, in fewer calls. Built.
-4. **Simulations with their own terms:** `create_simulation` and
-   `edit_simulation` take an offer or terms, which they save first in a request
-   of their own as the web app does, and `save_terms_as_offer` moves them to
-   the catalog, named in the same request. Going back to the original offer or applying the terms to it
-   takes `edit_simulation` and `edit_offer`. Built.
-5. **Investment plans:** listing, reading with their totals, creating with
-   their simulations in one request, editing, changing their simulations, and
-   deleting. Changing the simulations is a tool of its own because it needs no
-   revision. Built.
-6. **Contracts project** shared by the API, the web app, and the tools, so a
-   renamed field fails the build.
-7. **Production:** the image, release workflow, and compose service are
-   built, and were tested by running the compose file locally against Keycloak
-   26.8.1. The DNS name, the realm clients, the Dokploy settings, and the
-   connector are set up by hand, in
-   [Set up the MCP server](../../../infra/dokploy/README.md#set-up-the-mcp-server).
-   Claude can connect only once they are done.
-
-Out of scope: self-registration, MCP resources and prompts, and a chat in the
-web app.
-
-## Done when
-
-Claude on the web and on mobile can, as the signed-in user, create an offer,
-simulate an investment in it, edit the offer, and read the recalculated
-result; another user sees none of it. Tests cover a token with the wrong
-audience, a failed exchange, a revision conflict, and a pending result.
+- **Fewer tools where a call is saved.** Duplicating a curve has no tool: the
+  assistant reads it and creates the variation. `create_simulation` and
+  `edit_simulation` take an offer or the simulation's own terms, saving the
+  terms first in a request of their own, as the web app does, and
+  `create_investment_plan` takes the plan's simulations in the same request.
+  `change_plan_simulations` is separate from `edit_investment_plan` because it
+  needs no revision.
