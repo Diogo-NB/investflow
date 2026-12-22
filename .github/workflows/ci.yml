@@ -36,7 +36,7 @@ jobs:
       - name: Check
         run: pnpm check
 
-      # A browser package leaking into the API artifact fails here, not at
-      # release.
-      - name: Prune the API artifact
-        run: pnpm nx run api:prune
+      # A wrong dependency list, or a browser package leaking into the API
+      # artifact, fails here, not at release.
+      - name: Prune the API and importer artifacts
+        run: pnpm nx run-many -t prune -p api index-values-importer
