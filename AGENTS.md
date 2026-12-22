@@ -5,8 +5,8 @@
 InvestFlow is a NestJS 11 modular monolith managed with Nx and pnpm, with a
 React 19 + Vite SPA. Deployable hosts live under `apps/`. Business
 capabilities live under `libs/<context>/`, split into `domain`,
-`application`, and `infrastructure` Nx projects plus an optional `web`
-project. Cross-context building blocks belong in `libs/shared`.
+`application`, and `infrastructure` Nx projects plus optional `web` and
+`mcp` projects. Cross-context building blocks belong in `libs/shared`.
 Infrastructure and identity setup live under `infra/`.
 
 The project demonstrates Event-Driven Architecture and DDD solving real
@@ -29,6 +29,7 @@ loaded; nothing enforces it for planning.
 - `investflow-nestjs-infrastructure`: `libs/*/infrastructure/**`, `apps/api/**`, `apps/index-values-importer/**`.
 - `investflow-eventing`: `*.events.ts`, `*.event.ts`, `*.consumer.ts`, `libs/shared/infrastructure/src/lib/messaging/**`, `unit-of-work*`, `infra/floci/**`, `infra/aws/**`, or code that raises, records, or consumes an event (`apply(new`, `.record(`, `@OnEvent`).
 - `investflow-react`: `apps/web/**`, `libs/*/web/**`.
+- `investflow-mcp`: `apps/mcp/**`, `libs/*/mcp/**`.
 - `investflow-outbox-benchmark`: `tools/benchmarks/**`.
 - `investflow-environment-config`: `*.config.ts` under `libs/*/infrastructure/src` or `apps/api/src`, `libs/shared/infrastructure/src/lib/config/**`, `.env.example`, `infra/dokploy/compose.yaml`, or code that reads the environment (`environmentConfig(`, `ConfigService`, `process.env`, `registerAs(`).
 
@@ -110,7 +111,7 @@ prohibited, prefix Nx commands with `NX_DAEMON=false`. Run tasks through
 - `pnpm db:setup`: delete local PostgreSQL and Keycloak state, recreate the services, migrate, import the realm, and seed.
 - `pnpm db:migrate`: create and apply a Prisma migration after a schema change.
 - `pnpm db:generate`: regenerate the Prisma client.
-- `pnpm start`: start the containers, then serve the API and web app (`start:api`, `start:web` for one).
+- `pnpm start`: start the containers, then serve the API, web app, and MCP server (`start:api`, `start:web`, `start:mcp` for one; the MCP server needs the API running).
 - `pnpm test`: all unit tests (Jest for backend, Vitest for frontend).
 - `pnpm check`: lint, unit test, typecheck, and build every project. Needs nothing but the repository, so it runs anywhere, including CI.
 - `pnpm check:integration`: `pnpm check`, then the integration tests (`*.integration.spec.ts`) against a migrated test database (`INTEGRATION_TEST_DATABASE_URL`) and Floci. Needs `pnpm db:up`; fails, never skips.
@@ -195,6 +196,8 @@ it matches:
 - **Events, consumers, outbox, unit of work, messaging:** `pnpm check:integration`; the asynchronous flow on the local stack (outbox rows, `processed_events`, end state).
 - **Outbox publishing path (relay, poller, publisher, broker adapter, unit of work):** Also `pnpm bench:outbox` before and after (`investflow-outbox-benchmark`).
 - **Frontend:** `pnpm check`; the browser checks in "Testing and verification" in `docs/architecture/frontend-patterns.md`.
+- **MCP server or tools:** `pnpm check`; the changed tools on the local stack with a real login.
+- **A user capability of the API or web app:** Also update the MCP tool that exposes it, or say why none does.
 - **Dependencies:** `pnpm check`; `pnpm nx run api:prune` so browser packages stay out of the API artifact.
 - **Docs or skills only:** Re-read the changed files against each other; the same fact is not stated differently in two places.
 

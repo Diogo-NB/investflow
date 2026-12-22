@@ -32,6 +32,9 @@ atualizarem quando as premissas mudam.
 - Contas são provisionadas previamente por administradores.
 - Autocadastro não faz parte do MVP.
 - Cada usuário acessa somente seus próprios planos e simulações.
+- O usuário pode usar o sistema por um assistente de IA, em linguagem natural,
+  depois de entrar com a própria conta no assistente. O assistente age em nome
+  dele, com o mesmo acesso e as mesmas regras.
 - Ofertas e curvas são privadas ou do sistema:
   - criadas por um usuário são visíveis somente para ele, que pode editá-las e
     excluí-las;

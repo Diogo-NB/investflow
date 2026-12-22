@@ -33,7 +33,7 @@ Before starting anything, check what already runs:
 
 ```bash
 docker ps --format '{{.Names}} {{.Status}}'   # investflow-db, -keycloak, -floci
-ss -ltnp | grep -E ':(3000|4200|5432|8080|4566)\b'
+ss -ltnp | grep -E ':(3000|3100|4200|5432|8080|4566)\b'
 ```
 
 - Docker unavailable: stop and tell the user; do not work around it.
@@ -42,7 +42,18 @@ db:setup` resets it (only when the user allows resetting local data), then
   `pnpm db:seed` loads the system curves and offers.
 - API: `pnpm start:api` in the background; ready when
   `curl -s -o /dev/null -w '%{http_code}' localhost:3000/api` answers. Web:
-  `pnpm start:web` (port 4200). `pnpm start` runs containers, API, and web.
+  `pnpm start:web` (port 4200). `pnpm start` runs containers, API, web, and the
+  MCP server.
+- MCP server: `pnpm start:mcp` (port 3100), with the API running; ready when
+  `localhost:3100/health-check` answers. To call its tools, add it to Claude
+  Code and log in as the development user:
+
+  ```bash
+  MCP_CLIENT_SECRET=investflow-mcp-claude-dev claude mcp add \
+    --transport http --client-id investflow-mcp-claude --client-secret \
+    --callback-port 6274 investflow http://localhost:3100/mcp
+  ```
+
 - Reuse a server the user already started; never start a second one.
 
 Stop every process you started before finishing, and only those.

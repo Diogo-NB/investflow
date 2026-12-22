@@ -80,6 +80,18 @@ export default [
               ],
             },
             {
+              sourceTag: 'scope:mcp',
+              onlyDependOnLibsWithTags: ['type:mcp-feature', 'type:mcp-shared'],
+            },
+            {
+              sourceTag: 'type:mcp-feature',
+              onlyDependOnLibsWithTags: ['type:mcp-shared'],
+            },
+            {
+              sourceTag: 'type:mcp-shared',
+              onlyDependOnLibsWithTags: [],
+            },
+            {
               sourceTag: 'scope:tools',
               onlyDependOnLibsWithTags: [
                 'layer:infrastructure',

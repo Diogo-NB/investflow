@@ -1,0 +1,17 @@
+{
+  "name": "shared-mcp",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/shared/mcp/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "platform:server", "type:mcp-shared"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "options": {
+        "command": "tsc -p libs/shared/mcp/tsconfig.spec.json --noEmit"
+      }
+    }
+  }
+}

@@ -25,6 +25,7 @@ ROUTES = [
         ],
     ),
     ('investflow-react', [r'^apps/web/', r'^libs/[^/]+/web/']),
+    ('investflow-mcp', [r'^apps/mcp/', r'^libs/[^/]+/mcp/']),
     ('investflow-outbox-benchmark', [r'^tools/benchmarks/']),
     (
         'investflow-environment-config',
