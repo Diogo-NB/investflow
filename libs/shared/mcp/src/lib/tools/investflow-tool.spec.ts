@@ -213,7 +213,7 @@ describe('InvestFlowTool', () => {
       });
     });
 
-    it('answers a provisional outcome after 15 seconds', async () => {
+    it('answers a provisional outcome after 5 seconds', async () => {
       await serve({
         'POST /report': {},
         'GET /report': building,
@@ -221,7 +221,7 @@ describe('InvestFlowTool', () => {
       vi.useFakeTimers();
 
       const call = bench.call('build_report');
-      await vi.advanceTimersByTimeAsync(16_000);
+      await vi.advanceTimersByTimeAsync(6_000);
 
       expect((await call).answer).toMatchObject({
         state: 'PENDING',

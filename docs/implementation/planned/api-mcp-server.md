@@ -56,12 +56,15 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 
 - **Asynchronous work has one shape.** A tool describes the work (what to
   read, and when it is done) and `PendingWorkWaiter` decides how to deliver
-  it: it reads every second for up to 15 seconds, then answers `DONE`, or
+  it: it reads every second for up to 5 seconds, then answers `DONE`, or
   `PENDING` with the tool to call later. MCP tasks could replace the waiting
   there without touching a tool; the SDK still marks them experimental, and
   not every client supports them.
 - A result that is not current always carries a warning
-  ([Recalculation](../../architecture/recalculation.md)).
+  ([Recalculation](../../architecture/recalculation.md)). Known limit: for the
+  seconds before an offer or curve that was fixed is recalculated, an
+  `INVALID` still answers its earlier reason. Changes to a premise do not
+  mark its simulations, so the API does not say the reason is outdated.
 - Edit tools take the `revision` the model read. A `409` tells it to read
   again; retrying automatically could override a change made elsewhere. They
   take every field, since the API clears an omitted curve.
@@ -83,19 +86,15 @@ share one connector. Claude Code, ChatGPT, and Codex come later.
 2. **Simulate:** listing, reading, creating, editing, and deleting simulations
    and offers, comparing simulations, their monthly balances, and the latest
    published CDI and Selic. Built.
-3. **Pending state from the API:** the server says whether a calculation is
-   pending, which the tools now derive from `isSettled` and the status. Right
-   after its offer is deleted or fixed, a simulation still shows its earlier
-   state.
-4. **Contracts project** shared by the API, the web app, and the tools, so a
+3. **Contracts project** shared by the API, the web app, and the tools, so a
    renamed field fails the build.
-5. **Curves:** listing, reading, creating, editing, and deleting them.
-6. **Production:** image, release workflow, compose service,
+4. **Curves:** listing, reading, creating, editing, and deleting them.
+5. **Production:** image, release workflow, compose service,
    `mcp.investflow.diogo-nb.com.br`, and the production realm clients.
    Claude can connect only from here on; until then an MCP client on the
    local stack tests the server. `@nestjs/mcp` refuses browser requests from
    origins other than localhost; check that Claude's send none.
-7. **Investment plans.**
+6. **Investment plans.**
 
 Out of scope: self-registration, MCP resources and prompts, and a chat in the
 web app.
