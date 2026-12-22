@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.0.0](https://github.com/Diogo-NB/investflow/compare/v0.7.0...v1.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* Node.js 24.9 or later is required.
+
+### Features
+
+* **infra:** alarm on dead-letter queues and add a homolog stack ([#25](https://github.com/Diogo-NB/investflow/issues/25)) ([47c4bed](https://github.com/Diogo-NB/investflow/commit/47c4bed07d2dfe3134ea63e5bfc17a0bede0d9cf))
+* **mcp:** add an MCP server with sign-in and simulation options ([#27](https://github.com/Diogo-NB/investflow/issues/27)) ([f19aafc](https://github.com/Diogo-NB/investflow/commit/f19aafc11f99afc5c547e2dac668c3faa5ff394b))
+* **mcp:** add the curve tools and show results of deleted offers as outdated ([#31](https://github.com/Diogo-NB/investflow/issues/31)) ([fef8d2b](https://github.com/Diogo-NB/investflow/commit/fef8d2b91ac64618760f439b681995d382f38390))
+* **mcp:** add the simulation, offer, and index value tools ([#30](https://github.com/Diogo-NB/investflow/issues/30)) ([e011657](https://github.com/Diogo-NB/investflow/commit/e011657ee4c44718bba0f7670c8e4af937bd689e))
+* **mcp:** deploy the MCP server to production ([#33](https://github.com/Diogo-NB/investflow/issues/33)) ([da309d3](https://github.com/Diogo-NB/investflow/commit/da309d3767629ecd625379b3d5eab45afdb9613a))
+* **mcp:** simulate terms without an offer and manage investment plans ([#32](https://github.com/Diogo-NB/investflow/issues/32)) ([7c77c73](https://github.com/Diogo-NB/investflow/commit/7c77c737ad6cd4abc07e1b8760a7e3eb0d7f4e22))
+* upgrade to NestJS 12 and Node.js 24 ([#28](https://github.com/Diogo-NB/investflow/issues/28)) ([aa7edc5](https://github.com/Diogo-NB/investflow/commit/aa7edc50e63827b8455a57c5c6850997fdd49278))
+
+
+### Bug Fixes
+
+* **simulator:** show results as outdated once their offer or curve is deleted ([fef8d2b](https://github.com/Diogo-NB/investflow/commit/fef8d2b91ac64618760f439b681995d382f38390))
+
 ## [0.7.0](https://github.com/Diogo-NB/investflow/compare/v0.6.0...v0.7.0) (2026-11-05)
 
 
