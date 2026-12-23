@@ -27,6 +27,7 @@ describe('BcbPublishedIndexValuesReader', () => {
     [EPublishedIndex.SELIC, 1178],
     [EPublishedIndex.SELIC_TARGET, 432],
     [EPublishedIndex.USD_PTAX_SELL, 1],
+    [EPublishedIndex.IPCA, 433],
   ])('asks for the series and dates of %s', async (index, series) => {
     const fetchMock = respondWith(200, []);
 
@@ -60,6 +61,28 @@ describe('BcbPublishedIndexValuesReader', () => {
     });
 
     expect(result.value[0].value.toFixed()).toBe('5.6568');
+  });
+
+  it('leaves out the month SGS answers for a range that starts after its first day', async () => {
+    respondWith(200, [
+      { data: '01/07/2026', valor: '0.07' },
+      { data: '01/08/2026', valor: '-0.32' },
+    ]);
+
+    const result = await reader.fetchBetween({
+      index: EPublishedIndex.IPCA,
+      range: CalendarDateRange.of(
+        CalendarDate.of('2026-07-02'),
+        CalendarDate.of('2026-09-10'),
+      ),
+    });
+
+    expect(
+      result.value.map(({ referenceDate, value }) => [
+        referenceDate.toIsoString(),
+        value.toFixed(),
+      ]),
+    ).toEqual([['2026-08-01', '-0.0032']]);
   });
 
   it('treats a 404 as nothing published', async () => {

@@ -11,7 +11,7 @@ import { OnEvent } from '@investflow/shared-infrastructure';
 import { z } from 'zod';
 
 const publishedIndexValuesImported = z.object({
-  index: z.enum(['CDI', 'SELIC', 'SELIC_TARGET', 'USD_PTAX_SELL']),
+  index: z.enum(['CDI', 'SELIC', 'SELIC_TARGET', 'USD_PTAX_SELL', 'IPCA']),
   values: z.array(
     z.object({ referenceDate: z.iso.date(), value: z.string().min(1) }),
   ),

@@ -19,7 +19,7 @@ describe('GetLatestPublishedIndexValuesQueryHandler', () => {
   }
 
   async function store(
-    index: 'CDI' | 'SELIC' | 'SELIC_TARGET' | 'USD_PTAX_SELL',
+    index: 'CDI' | 'SELIC' | 'SELIC_TARGET' | 'USD_PTAX_SELL' | 'IPCA',
     year: number,
     values: readonly (readonly [string, string])[],
   ): Promise<void> {
@@ -117,6 +117,29 @@ describe('GetLatestPublishedIndexValuesQueryHandler', () => {
       unit: 'FRACTION_PER_YEAR',
       previousReferenceDate: '2026-12-31',
     });
+  });
+
+  it('measures a monthly change in points of the month before', async () => {
+    await store('IPCA', 2026, [
+      ['2026-07-01', '0.0007'],
+      ['2026-08-01', '-0.0032'],
+    ]);
+
+    const result = await handler.execute();
+
+    expect(result.value.items).toEqual([
+      {
+        index: 'IPCA',
+        referenceDate: '2026-08-01',
+        value: '-0.0032',
+        unit: 'FRACTION_PER_MONTH',
+        changeFromPrevious: {
+          value: '-0.0039',
+          unit: 'FRACTION_PER_MONTH',
+          previousReferenceDate: '2026-07-01',
+        },
+      },
+    ]);
   });
 
   it('returns nothing while no index has values', async () => {

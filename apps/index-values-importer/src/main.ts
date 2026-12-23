@@ -7,12 +7,13 @@ import { ImporterModule } from './app/importer.module';
 
 const INDEX_OPTION = '--index=';
 const START_DATE_OPTION = '--start-date=';
-const USAGE = `Usage: node main.js --index=CDI|SELIC|SELIC_TARGET|USD_PTAX_SELL [--start-date=YYYY-MM-DD]
+const USAGE = `Usage: node main.js --index=CDI|SELIC|SELIC_TARGET|USD_PTAX_SELL|IPCA [--start-date=YYYY-MM-DD]
 
 Imports the values the Banco Central published for one index, through today.
 --start-date sets the first date to import. Without it, the import starts the
 day after the last stored value, and fails if the index has none. A date
-already stored fails the import.`;
+already stored fails the import. An IPCA value is dated the first day of its
+month, so a later day starts with the next month.`;
 
 interface ImporterOptions {
   readonly index: EPublishedIndex;

@@ -30,7 +30,9 @@ export interface PublishedIndexValueItem {
 }
 
 // Oldest first. The first item may be dated before startDate: a day without a
-// published value, such as a weekend, keeps the last one before it.
+// published value, such as a weekend, keeps the last one before it, and a month
+// is dated its first day. A month not published yet has no item, since the
+// month before it measured only itself.
 export interface ListPublishedIndexValuesOutput
   extends PaginatedResult<PublishedIndexValueItem> {
   readonly index: PublishedIndexCode;
@@ -68,6 +70,8 @@ export class ListPublishedIndexValuesQueryHandler
     const values = this.prisma.client.publishedIndexValue;
     const ofIndex: Prisma.PublishedIndexValueWhereInput = { series: { index } };
     const start = range.start.toUtcDate();
+    const isMonthly = UNITS_BY_PUBLISHED_INDEX[index] === 'FRACTION_PER_MONTH';
+    const startOfMonth = range.start.addDays(1 - range.start.day).toUtcDate();
     const [first, inEffectAtStart] = await Promise.all([
       values.findFirst({
         where: ofIndex,
@@ -75,7 +79,13 @@ export class ListPublishedIndexValuesQueryHandler
         select: { referenceDate: true },
       }),
       values.findFirst({
-        where: { ...ofIndex, referenceDate: { lte: start } },
+        where: {
+          ...ofIndex,
+          referenceDate: {
+            lte: start,
+            ...(isMonthly && { gte: startOfMonth }),
+          },
+        },
         orderBy: { referenceDate: 'desc' },
         select: { referenceDate: true },
       }),

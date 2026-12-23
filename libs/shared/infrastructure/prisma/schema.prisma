@@ -256,6 +256,7 @@ enum PublishedIndex {
   SELIC
   SELIC_TARGET
   USD_PTAX_SELL
+  IPCA
 
   @@map("published_index")
 }
@@ -274,8 +275,8 @@ model PublishedIndexSeries {
 model PublishedIndexValue {
   seriesId      String               @map("series_id") @db.Uuid
   referenceDate DateTime             @map("reference_date") @db.Date
-  // A fraction for rates (13.65% is 0.1365), and reais per US dollar for
-  // USD_PTAX_SELL.
+  // A fraction for rates (13.65% is 0.1365) and for the IPCA's change over the
+  // month reference_date starts, and reais per US dollar for USD_PTAX_SELL.
   value         Decimal              @db.Decimal(65, 30)
   series        PublishedIndexSeries @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
