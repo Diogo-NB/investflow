@@ -101,7 +101,7 @@ async function seedSystemContent(): Promise<{
         index: curve.index as EEconomicIndex,
         name: curve.name,
         description: curve.description,
-        intervals: [{ ...curve.range, value: curve.value }],
+        intervals: curve.intervals,
       });
       await run(() => createCurve.execute(command));
       curvesCreated++;
