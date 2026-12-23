@@ -10,14 +10,9 @@ import { EPublishedIndex } from './published-index.enum';
 import { PublishedIndexValue } from './published-index-value.vo';
 import {
   PublishedIndexValueOutOfOrderError,
-  PublishedIndexValueNotOnFirstDayOfMonthError,
   PublishedIndexValueOutsideYearError,
 } from './published-index-series.error';
 import { PublishedIndexValuesImported } from './published-index-series.events';
-
-const MONTHLY_INDEXES: ReadonlySet<EPublishedIndex> = new Set([
-  EPublishedIndex.IPCA,
-]);
 
 interface PublishedIndexSeriesProps {
   readonly index: EPublishedIndex;
@@ -79,9 +74,7 @@ export class PublishedIndexSeries extends AggregateRoot {
     occurredAt: UtcInstant,
   ): Result<
     this,
-    | PublishedIndexValueOutOfOrderError
-    | PublishedIndexValueNotOnFirstDayOfMonthError
-    | PublishedIndexValueOutsideYearError
+    PublishedIndexValueOutOfOrderError | PublishedIndexValueOutsideYearError
   > {
     let last = this.lastReferenceDate;
     for (const { referenceDate } of values) {
@@ -90,17 +83,6 @@ export class PublishedIndexSeries extends AggregateRoot {
           new PublishedIndexValueOutsideYearError(
             this.id,
             this.props.year,
-            referenceDate,
-          ),
-        );
-      }
-      if (
-        MONTHLY_INDEXES.has(this.props.index) &&
-        !referenceDate.isFirstDayOfMonth
-      ) {
-        return Result.err(
-          new PublishedIndexValueNotOnFirstDayOfMonthError(
-            this.id,
             referenceDate,
           ),
         );

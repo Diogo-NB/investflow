@@ -1,6 +1,7 @@
 import {
   CalendarDate,
   CalendarDateRange,
+  CalendarMonth,
   Money,
 } from '@investflow/shared-domain';
 import {
@@ -68,16 +69,15 @@ export class InvestmentPlanTotalsCalculator {
     today: CalendarDate,
   ): InvestmentPlanTotalsProps['maturityMonths'] {
     const byMonth = new Map<
-      number,
+      string,
       InvestmentPlanTotalsProps['maturityMonths'][number]
     >();
     for (const { result } of included) {
-      const { year, month } = result.maturityDate;
-      const key = year * 12 + month;
+      const month = CalendarMonth.containing(result.maturityDate);
+      const key = month.toIsoString();
       const group = byMonth.get(key);
       const matured = result.maturityDate.isOnOrBefore(today) ? 1 : 0;
       byMonth.set(key, {
-        year,
         month,
         simulationCount: (group?.simulationCount ?? 0) + 1,
         maturedSimulationCount: (group?.maturedSimulationCount ?? 0) + matured,
@@ -87,7 +87,7 @@ export class InvestmentPlanTotalsCalculator {
       });
     }
     return [...byMonth.entries()]
-      .sort(([a], [b]) => a - b)
+      .sort(([a], [b]) => a.localeCompare(b))
       .map(([, group]) => group);
   }
 }

@@ -26,18 +26,6 @@ export class PublishedIndexValueOutsideYearError extends DomainError {
   }
 }
 
-export class PublishedIndexValueNotOnFirstDayOfMonthError extends DomainError {
-  constructor(seriesId: string, referenceDate: CalendarDate) {
-    super(
-      `O valor de ${referenceDate.toPtBrString()} deveria ter a data do primeiro dia do mês.`,
-      {
-        code: EAppErrorCode.PUBLISHED_INDEX_VALUE_INVALID,
-        metadata: { seriesId, referenceDate: referenceDate.toIsoString() },
-      },
-    );
-  }
-}
-
 export class PublishedIndexSeriesRevisionConflictError extends ConflictError {
   constructor(id: string, expectedRevision: number) {
     super('A série foi alterada em outro lugar. Tente novamente.', {

@@ -22,7 +22,7 @@ const totalsOf = (members: InvestmentPlanMember[]) => {
 
 const schedule = (totals: InvestmentPlanTotals) =>
   totals.maturityMonths.map((month) => ({
-    month: `${month.year}-${String(month.month).padStart(2, '0')}`,
+    month: month.month.toIsoString(),
     simulationCount: month.simulationCount,
     maturedSimulationCount: month.maturedSimulationCount,
     netFinalBalance: month.netFinalBalance.amount.toFixed(),

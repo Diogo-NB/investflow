@@ -89,22 +89,6 @@ describe('PublishedIndexSeries', () => {
     },
   );
 
-  it('identifies a month of a monthly index by its first day', () => {
-    const series = PublishedIndexSeries.create(EPublishedIndex.IPCA, 2026);
-
-    const midMonth = series.append([published('2026-08-15')], occurredAt);
-    expect(midMonth.error.code).toBe(
-      EAppErrorCode.PUBLISHED_INDEX_VALUE_INVALID,
-    );
-
-    const months = [
-      published('2026-07-01', '0.0007'),
-      published('2026-08-01', '-0.0032'),
-    ];
-    expect(series.append(months, occurredAt).isOk()).toBe(true);
-    expect(series.values).toEqual(months);
-  });
-
   it('rejects values out of order within one append', () => {
     const series = PublishedIndexSeries.create(EPublishedIndex.CDI, 2026);
 

@@ -1,6 +1,7 @@
 import {
   CalendarDate,
   CalendarDateRange,
+  CalendarMonth,
   Money,
 } from '@investflow/shared-domain';
 import {
@@ -22,15 +23,13 @@ const props = (
   ),
   maturityMonths: [
     {
-      year: 2026,
-      month: 6,
+      month: CalendarMonth.containing(CalendarDate.of('2026-06-01')),
       simulationCount: 1,
       maturedSimulationCount: 1,
       netFinalBalance: Money.of('1050.25'),
     },
     {
-      year: 2027,
-      month: 1,
+      month: CalendarMonth.containing(CalendarDate.of('2027-01-01')),
       simulationCount: 2,
       maturedSimulationCount: 0,
       netFinalBalance: Money.of('2200.5'),

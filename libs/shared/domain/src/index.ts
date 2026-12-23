@@ -13,6 +13,7 @@ export * from './lib/identity/generate-uuid';
 export * from './lib/dates/business-day-calendar.domain-service';
 export * from './lib/dates/calendar-date.vo';
 export * from './lib/dates/calendar-date-range.vo';
+export * from './lib/dates/calendar-month.vo';
 export * from './lib/dates/utc-instant.vo';
 export * from './lib/investments/investment-type.enum';
 export * from './lib/money/money.vo';
