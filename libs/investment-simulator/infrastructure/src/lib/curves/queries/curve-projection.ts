@@ -15,6 +15,11 @@ export interface CurveSummary {
   readonly revision: number;
   // First and last covered dates; a curve has no gaps between them.
   readonly coverage: { readonly startDate: string; readonly endDate: string };
+  // What the market expects after the coverage, for the curves that have it.
+  readonly forecast: {
+    readonly surveyDate: string;
+    readonly endDate: string;
+  } | null;
 }
 
 // A user sees system curves and their own.
@@ -33,6 +38,12 @@ export const curveSummarySelect = {
     select: { startDate: true, endDate: true },
     orderBy: { startDate: 'asc' },
   },
+  forecastSurveyDate: true,
+  forecastIntervals: {
+    select: { endDate: true },
+    orderBy: { startDate: 'desc' },
+    take: 1,
+  },
 } satisfies Prisma.CurveSelect;
 
 // System curves first, then the user's, each by name.
@@ -50,6 +61,7 @@ type CurveSummaryRecord = Prisma.CurveGetPayload<{
 export function toCurveSummary(record: CurveSummaryRecord): CurveSummary {
   const first = record.intervals[0];
   const last = record.intervals[record.intervals.length - 1];
+  const [lastForecast] = record.forecastIntervals;
   return {
     id: record.id,
     index: record.index,
@@ -61,5 +73,16 @@ export function toCurveSummary(record: CurveSummaryRecord): CurveSummary {
       startDate: CalendarDate.fromUtcDate(first.startDate).value.toIsoString(),
       endDate: CalendarDate.fromUtcDate(last.endDate).value.toIsoString(),
     },
+    forecast:
+      record.forecastSurveyDate && lastForecast
+        ? {
+            surveyDate: CalendarDate.fromUtcDate(
+              record.forecastSurveyDate,
+            ).value.toIsoString(),
+            endDate: CalendarDate.fromUtcDate(
+              lastForecast.endDate,
+            ).value.toIsoString(),
+          }
+        : null,
   };
 }

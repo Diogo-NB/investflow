@@ -3,6 +3,7 @@ export * from './lib/investment-simulator.event';
 export * from './lib/curves/economic-index.enum';
 export * from './lib/curves/index-value-convention.domain-service';
 export * from './lib/curves/index-value.vo';
+export * from './lib/curves/curve-forecast.vo';
 export * from './lib/curves/curve-interval.vo';
 export * from './lib/curves/curve.error';
 export * from './lib/curves/curve.events';

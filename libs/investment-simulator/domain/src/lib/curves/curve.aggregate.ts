@@ -6,6 +6,7 @@ import {
   Revision,
   UtcInstant,
 } from '@investflow/shared-domain';
+import { CurveForecast } from './curve-forecast.vo';
 import { CurveInterval } from './curve-interval.vo';
 import {
   CurveCoverageError,
@@ -24,6 +25,7 @@ import { EEconomicIndex } from './economic-index.enum';
 import {
   INDEX_VALUE_CONVENTIONS,
   PublishedCurveValue,
+  SurveyedIndexMedian,
 } from './index-value-convention.domain-service';
 import { IndexValue } from './index-value.vo';
 
@@ -41,6 +43,9 @@ interface CurveProps {
   name: string;
   description: string | null;
   intervals: readonly CurveInterval[];
+  // Starts after the last interval; only curves that follow published values
+  // have one.
+  forecast: CurveForecast | null;
   deletedAt: UtcInstant | null;
 }
 
@@ -89,6 +94,7 @@ export class Curve extends AggregateRoot {
         ...content,
         index: props.index,
         ownerId: props.ownerId,
+        forecast: null,
         deletedAt: null,
       },
       Revision.initial(),
@@ -99,9 +105,16 @@ export class Curve extends AggregateRoot {
 
   static reconstitute(props: ReconstituteCurveProps): Curve {
     const { id, revision, valuesRevision, ...state } = props;
+    const intervals = sortIntervals(state.intervals);
+    const lastEnd = intervals[intervals.length - 1].range.end;
     return new Curve(
       id,
-      { ...state, intervals: sortIntervals(state.intervals) },
+      {
+        ...state,
+        intervals,
+        // A version that knows no forecasts may have added intervals over it.
+        forecast: state.forecast?.startingAfter(lastEnd) ?? null,
+      },
       Revision.restore(revision),
       Revision.restore(valuesRevision),
     );
@@ -136,9 +149,17 @@ export class Curve extends AggregateRoot {
     return this.props.intervals[0];
   }
 
-  // Its value holds after its end too.
   get lastInterval(): CurveInterval {
     return this.props.intervals[this.props.intervals.length - 1];
+  }
+
+  get forecast(): CurveForecast | null {
+    return this.props.forecast;
+  }
+
+  // The value of every date after the last interval and the forecast.
+  get heldValue(): IndexValue {
+    return (this.props.forecast ?? this).lastInterval.value;
   }
 
   get deletedAt(): UtcInstant | null {
@@ -159,7 +180,8 @@ export class Curve extends AggregateRoot {
       : Result.err(new CurveRevisionConflictError(this.id, expected));
   }
 
-  // A private copy for the actor, including of a system curve.
+  // A private copy for the actor, including of a system curve. In the copy a
+  // forecast is an assumption of the actor's, to edit like any other.
   duplicateFor(
     ownerId: string | null,
     occurredAt: UtcInstant,
@@ -170,7 +192,10 @@ export class Curve extends AggregateRoot {
         ownerId,
         name: `${this.props.name} (cópia)`,
         description: this.props.description,
-        intervals: this.props.intervals,
+        intervals: [
+          ...this.props.intervals,
+          ...(this.props.forecast?.intervals ?? []),
+        ],
       },
       occurredAt,
     );
@@ -199,7 +224,7 @@ export class Curve extends AggregateRoot {
 
     this.props.name = content.name;
     this.props.description = content.description;
-    this.props.intervals = content.intervals;
+    this.setValues(content.intervals, this.props.forecast);
     this.revisionTracker.increment();
     if (valuesChanged) {
       this.valuesRevisionTracker.increment();
@@ -228,14 +253,47 @@ export class Curve extends AggregateRoot {
       intervals.splice(-1, 1, ...convention.continueInterval(last, published));
     }
 
-    // No new interval means only the last end moved. Its value already held
-    // after the end, so no date's value changed and results stay current.
-    if (intervals.length === this.props.intervals.length) {
-      this.props.intervals = intervals;
-      this.revisionTracker.increment();
-      return Result.ok(this);
+    const invalid = Curve.validate(this.props.index, {
+      ...this.props,
+      intervals,
+    });
+    if (invalid) return Result.err(invalid);
+    this.replaceValues(intervals, this.props.forecast, occurredAt);
+    return Result.ok(this);
+  }
+
+  // A survey no newer than the forecast's is ignored, so a redelivered or late
+  // one changes nothing.
+  applyForecastSurvey(
+    surveyDate: CalendarDate,
+    medians: readonly SurveyedIndexMedian[],
+    occurredAt: UtcInstant,
+  ): Result<this, CurveContentError> {
+    const { index, forecast: current } = this.props;
+    if (current?.surveyDate.isOnOrAfter(surveyDate)) return Result.ok(this);
+
+    const convention = INDEX_VALUE_CONVENTIONS[index];
+    const intervals = convention.forecastIntervals(medians);
+    if (intervals.length === 0) {
+      return Result.err(
+        new InvalidCurveError('A pesquisa não tem previsões para esta curva.', {
+          surveyDate: surveyDate.toIsoString(),
+        }),
+      );
     }
-    return this.edit({ intervals }, occurredAt);
+    const { lastInterval } = this;
+    const forecast = CurveForecast.of(surveyDate, intervals).startingAfter(
+      lastInterval.range.end,
+    );
+    // The months between are published, but have not arrived yet.
+    const missing =
+      forecast &&
+      convention.missingBetween(lastInterval, forecast.firstInterval);
+    if (missing) {
+      return Result.err(new CurveIntervalGapError(missing.start, missing.end));
+    }
+    this.replaceValues(this.props.intervals, forecast, occurredAt);
+    return Result.ok(this);
   }
 
   delete(at: UtcInstant): this {
@@ -293,16 +351,64 @@ export class Curve extends AggregateRoot {
     );
   }
 
-  // After the last end, the last interval's value holds onwards.
+  // Published values replace the forecast of the same dates.
+  private setValues(
+    intervals: readonly CurveInterval[],
+    forecast: CurveForecast | null,
+  ): void {
+    this.props.intervals = intervals;
+    this.props.forecast =
+      forecast?.startingAfter(this.lastInterval.range.end) ?? null;
+  }
+
+  // Results stay current when every date keeps the value the curve already
+  // assumed for it, such as a published value equal to the forecast or held one.
+  private replaceValues(
+    intervals: readonly CurveInterval[],
+    forecast: CurveForecast | null,
+    occurredAt: UtcInstant,
+  ): void {
+    const assumed = this.valueChanges();
+    this.setValues(intervals, forecast);
+    this.revisionTracker.increment();
+
+    const current = this.valueChanges();
+    const isUnchanged =
+      current.length === assumed.length &&
+      current.every(
+        ({ range, value }, i) =>
+          range.start.equals(assumed[i].range.start) &&
+          value.equals(assumed[i].value),
+      );
+    if (isUnchanged) return;
+    this.valuesRevisionTracker.increment();
+    this.apply(new CurveValuesChanged(this.id, occurredAt));
+  }
+
+  // The intervals that start with a value other than the one before.
+  private valueChanges(): readonly CurveInterval[] {
+    const { intervals, forecast } = this.props;
+    return [...intervals, ...(forecast?.intervals ?? [])].filter(
+      ({ value }, i, all) => i === 0 || !value.equals(all[i - 1].value),
+    );
+  }
+
+  // After the last interval comes the forecast, whose last value, or the last
+  // interval's when there is none, holds onwards.
   private findInterval(reference: CalendarDate): CurveInterval | undefined {
-    if (reference.isAfter(this.lastInterval.range.end)) {
-      return this.lastInterval;
-    }
+    const { forecast } = this.props;
+    const intervals =
+      forecast && reference.isAfter(this.lastInterval.range.end)
+        ? forecast.intervals
+        : this.props.intervals;
+    const last = intervals[intervals.length - 1];
+    if (reference.isAfter(last.range.end)) return last;
+
     let low = 0;
-    let high = this.props.intervals.length - 1;
+    let high = intervals.length - 1;
     while (low <= high) {
       const middle = Math.floor((low + high) / 2);
-      const interval = this.props.intervals[middle];
+      const interval = intervals[middle];
       if (reference.isBefore(interval.range.start)) high = middle - 1;
       else if (reference.isAfter(interval.range.end)) low = middle + 1;
       else return interval;

@@ -19,9 +19,14 @@ const payload = {
 
 function setup(result: Result<void, AppError> = Result.ok(undefined)) {
   const useCase = { execute: vi.fn().mockResolvedValue(result) };
+  const applySurvey = { execute: vi.fn().mockResolvedValue(result) };
   return {
     useCase,
-    consumer: new PublishedIndexValuesConsumer(useCase as never),
+    applySurvey,
+    consumer: new PublishedIndexValuesConsumer(
+      useCase as never,
+      applySurvey as never,
+    ),
   };
 }
 
@@ -76,5 +81,42 @@ describe('PublishedIndexValuesConsumer', () => {
     await expect(consumer.onPublishedIndexValuesImported(payload)).rejects.toBe(
       failure,
     );
+  });
+
+  describe('of a forecast survey', () => {
+    const survey = {
+      aggregateId: 'survey-1',
+      index: 'IPCA',
+      surveyDate: '2026-12-18',
+      medians: [
+        { startDate: '2026-12-01', endDate: '2026-12-31', value: '0.0041' },
+      ],
+    };
+
+    it('applies the medians in the payload', async () => {
+      const { applySurvey, consumer } = setup();
+
+      await consumer.onIndexForecastSurveyImported(survey);
+
+      const command = applySurvey.execute.mock.calls[0][0];
+      expect(command.index).toBe(EEconomicIndex.IPCA);
+      expect(command.surveyDate).toEqual(CalendarDate.of('2026-12-18'));
+      expect(command.medians[0].period.end).toEqual(
+        CalendarDate.of('2026-12-31'),
+      );
+      expect(command.medians[0].value.value.toFixed()).toBe('0.0041');
+    });
+
+    it('throws an unapplied one so the queue retries it', async () => {
+      const failure = new AppError('Falhou.', {
+        code: EAppErrorCode.CURVE_INTERVAL_GAP,
+        kind: 'validation',
+      });
+      const { consumer } = setup(Result.err(failure));
+
+      await expect(consumer.onIndexForecastSurveyImported(survey)).rejects.toBe(
+        failure,
+      );
+    });
   });
 });
