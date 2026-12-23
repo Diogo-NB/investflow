@@ -379,9 +379,9 @@ Decisão de 2026-10-28, que substitui o intervalo sem fim de 2026-10-17.
 
 ### Curvas do BCB
 
-Em produção, os valores de CDI e SELIC de 02/01/2024 a 30/10/2026 e os do IPCA
-de janeiro de 2023 a outubro de 2026 são carregados uma única vez; daí em
-diante, a importação os mantém. O IPCA começa um ano antes porque os contratos
+Em produção, os valores de CDI e SELIC de 02/01/2024 a 30/10/2026 foram
+carregados uma única vez; daí em diante, a importação os mantém. Os do IPCA vêm
+todos da importação, desde janeiro de 2023: um ano antes, porque os contratos
 aplicam a inflação de meses anteriores à data da aplicação. No ambiente de desenvolvimento, as
 curvas do sistema são as criadas pelo seed.
 

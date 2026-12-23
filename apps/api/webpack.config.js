@@ -14,12 +14,6 @@ module.exports = {
       target: 'node',
       compiler: 'tsc',
       main: './src/main.ts',
-      additionalEntryPoints: [
-        {
-          entryName: 'load-ipca-system-curve',
-          entryPath: './src/load-ipca-system-curve/load-ipca-system-curve.ts',
-        },
-      ],
       tsConfig: './tsconfig.app.json',
       assets: ['./src/assets'],
       optimization: false,

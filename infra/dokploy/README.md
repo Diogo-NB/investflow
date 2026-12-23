@@ -38,8 +38,8 @@ updates the `CDI`, `SELIC`, and `IPCA` system curves through the API; the target
 SELIC (`SELIC_TARGET`) and the dollar (`USD_PTAX_SELL`) are only stored. Before its
 first release, run `pnpm nx run infra-aws:deploy` for its queue. Before an index's
 first import, confirm `/curvas` lists its curve, named exactly that, under "Do
-sistema"; without it, every event dead-letters. The `IPCA` curve comes from
-[a one-off load](#load-the-ipca-system-curve).
+sistema"; without it, every event dead-letters. The release that adds the IPCA
+creates its curve, with January 2023 only.
 
 1. Once for each index, after the release, from a shell on the VPS, starting
    the day after the curves end (2026-10-30):
@@ -64,8 +64,8 @@ sistema"; without it, every event dead-letters. The `IPCA` curve comes from
    docker exec <importer container> node main.js --index=USD_PTAX_SELL --start-date=2024-01-02
    ```
 
-   The IPCA's first run, after its curve is loaded, starts where the curve does,
-   so its history is stored too. The curve ignores the months it has:
+   The IPCA's first run brings every month since the start of its curve. Earlier
+   months cannot be added later:
 
    ```sh
    docker exec <importer container> node main.js --index=IPCA --start-date=2023-01-01
@@ -108,31 +108,6 @@ back with an SQS redrive within its 14-day retention, but changes nothing if a
 later value was already applied. An `IPCA` one does change the curve, which
 accepts no later month before it (see "Published index values" in
 [Messaging Transport](../../docs/architecture/messaging.md)).
-
-## Load the IPCA system curve
-
-A one-off that creates the `IPCA` system curve with the published months from
-2023-01 to 2026-10; the import continues from there. Remove
-`apps/api/src/load-ipca-system-curve` and its entry in `apps/api/webpack.config.js`
-once it has run, along with this section.
-
-From a shell on the VPS, after the release containing it is deployed:
-
-1. Dry run, which applies the domain rules and writes the curve, then rolls
-   back before the outbox row is written:
-
-   ```sh
-   docker exec <API container> node load-ipca-system-curve.js
-   ```
-
-   Expect 45 intervals, 2023-01-01 to 2026-10-31.
-
-2. Repeat with `--commit` after `load-ipca-system-curve.js`. A later run refuses
-   to write while the curve exists.
-3. Check that `/curvas` lists `IPCA` under "Do sistema" for a normal user, then run
-   the first import and add its schedule job (see
-   [Import the index values](#import-the-index-values)). The curve's end moves to
-   the last published month.
 
 ## Set up the MCP server
 

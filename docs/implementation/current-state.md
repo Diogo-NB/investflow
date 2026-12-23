@@ -208,9 +208,8 @@ this file in the same change that ships or changes a built behavior.
   `apps/index-values-importer`, run by one Dokploy schedule job per index, stores new values
   and records `PublishedIndexValuesImported`; a consumer in the API applies them
   to the system curves named `CDI`, `SELIC`, and `IPCA`. The values of the first
-  two up to 2026-10-30 came from a one-off load, run once and since removed; the
-  IPCA's, from 2023-01 to 2026-10, come from another
-  (`apps/api/src/load-ipca-system-curve`), to remove once it has run. See the
+  two up to 2026-10-30 came from a one-off load, run once and since removed. A
+  migration creates the IPCA's with January 2023, and the import brings the rest. See the
   [runbook](../../infra/dokploy/README.md) and "Published index values" in
   [Messaging Transport](../architecture/messaging.md).
   It also stores the target SELIC (SGS 432) from its first production run
