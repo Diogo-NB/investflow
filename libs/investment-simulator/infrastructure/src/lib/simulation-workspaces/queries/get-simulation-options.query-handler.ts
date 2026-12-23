@@ -36,10 +36,20 @@ export interface GetSimulationOptionsQuery {
 
 type TitleType = 'CDB' | 'LCI' | 'LCA';
 
+// REGRESSIVE follows taxRules.incomeTax.brackets. The flat rate applies to
+// investments from the date on; earlier ones are exempt.
+type TitleTypeIncomeTax =
+  | { readonly kind: 'REGRESSIVE' }
+  | {
+      readonly kind: 'FLAT_FROM_INVESTMENT_DATE';
+      readonly rate: string;
+      readonly taxedFromInvestmentDate: string;
+    };
+
 export interface GetSimulationOptionsOutput {
   readonly titleTypes: readonly {
     readonly titleType: TitleType;
-    readonly incomeTaxExempt: boolean;
+    readonly incomeTax: TitleTypeIncomeTax;
     readonly minimumTermMonths: number | null;
   }[];
   readonly remunerations: readonly {
@@ -82,7 +92,15 @@ const TITLE_TYPES: GetSimulationOptionsOutput['titleTypes'] = Object.entries(
   TITLE_TYPE_RULES,
 ).map(([titleType, rules]) => ({
   titleType: titleType as TitleType,
-  incomeTaxExempt: rules.incomeTax === null,
+  incomeTax:
+    rules.incomeTax.kind === 'REGRESSIVE'
+      ? { kind: rules.incomeTax.kind }
+      : {
+          kind: rules.incomeTax.kind,
+          rate: rules.incomeTax.rate.value.toFixed(),
+          taxedFromInvestmentDate:
+            rules.incomeTax.taxedFromInvestmentDate.toIsoString(),
+        },
   minimumTermMonths: rules.minimumTermMonths,
 }));
 

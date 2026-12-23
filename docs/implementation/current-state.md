@@ -84,7 +84,8 @@ this file in the same change that ships or changes a built behavior.
   opens a new simulation with the same choices, own terms based on the same
   offer. CDB, LCI, and LCA
   with prefixed, CDI, or effective SELIC remuneration on the 252 business-day
-  convention, with IOF, income tax, and the LCI/LCA exemption.
+  convention, with IOF and income tax: LCI and LCA are exempt when invested
+  through 2026-12-31 and pay 5% from 2027.
 - **Asynchronous calculation:** saving validates every rule except curve
   coverage on the request's fields, stores the calculation `PENDING` with its
   cause in `simulation_calculation`, and raises `SimulationCreated` or
@@ -100,7 +101,8 @@ this file in the same change that ships or changes a built behavior.
   events.
 - **Results:** one current result per simulation, recording the input
   fingerprint of what it was calculated from (the simulation, offer, and curve
-  revisions and the methodology version). Reads flag it "Desatualizado" when
+  revisions and the methodology version, which for LCI and LCA depends on the
+  investment date). Reads flag it "Desatualizado" when
   the current fingerprint differs, including a deleted offer or
   curve: the workspace and the list read `SimulationResultValidity` through
   `SimulationResultValidityReader` and answer its `isSettled`; saving queues a calculation from the current premises. The workspace

@@ -161,6 +161,7 @@ function SimulationEditorLayout({
           problem={problem}
           unsavedEdits={isDirty}
           taxRules={options.taxRules}
+          titleTypes={options.titleTypes}
         />
       </div>
 

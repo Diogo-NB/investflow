@@ -25,6 +25,7 @@ function fingerprint(simulationRevision: number) {
     simulationRevision,
     offer: { titleType: ETitleType.CDB, termsRevision: 1 },
     curveValuesRevision: null,
+    investmentDate: CalendarDate.of('2026-01-02'),
   });
 }
 

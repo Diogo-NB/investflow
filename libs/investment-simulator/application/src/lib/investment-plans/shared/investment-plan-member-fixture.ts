@@ -14,6 +14,7 @@ const INPUT_FINGERPRINT = SimulationResult.inputFingerprintFor({
   simulationRevision: 1,
   offer: { titleType: ETitleType.CDB, termsRevision: 1 },
   curveValuesRevision: null,
+  investmentDate: CalendarDate.of('2026-01-02'),
 });
 
 export function planMember({

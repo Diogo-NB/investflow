@@ -1,4 +1,5 @@
 import { Money } from '@investflow/shared-domain';
+import type { InvestmentTerm } from '../calculations/investment-term.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { ETitleType } from '../offers/title-type.enum';
 import { IofPolicy } from './iof-policy.domain-service';
@@ -11,8 +12,9 @@ export class TaxCalculator {
   assess(
     titleType: ETitleType,
     grossEarnings: Money,
-    holdingPeriodCalendarDays: number,
+    term: InvestmentTerm,
   ): TaxAssessment {
+    const holdingPeriodCalendarDays = term.calendarDays;
     const iofBase = grossEarnings.isPositive
       ? grossEarnings
       : Money.zero(grossEarnings.currency);
@@ -22,9 +24,7 @@ export class TaxCalculator {
     );
     const incomeTaxBase = iofBase.subtract(iof);
     const incomeTaxRate =
-      TITLE_TYPE_RULES[titleType].incomeTax?.rateForHoldingPeriod(
-        holdingPeriodCalendarDays,
-      ) ?? null;
+      TITLE_TYPE_RULES[titleType].incomeTax.rateForTerm(term);
     const incomeTax = incomeTaxRate
       ? incomeTaxBase.times(incomeTaxRate.value)
       : Money.zero(incomeTaxBase.currency);

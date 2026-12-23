@@ -176,7 +176,7 @@ export class InvestmentCalculator {
       principal,
       term,
       dailyBalances,
-      taxes: this.taxes.assess(titleType, grossEarnings, term.calendarDays),
+      taxes: this.taxes.assess(titleType, grossEarnings, term),
     });
   }
 

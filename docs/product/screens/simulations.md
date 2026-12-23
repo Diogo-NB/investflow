@@ -93,7 +93,9 @@ valor aplicado, o período e a origem da oferta.
   vencimento e liquidez) ficam sempre editáveis. Escolher uma oferta entre as
   visíveis ao usuário (do sistema e próprias, agrupadas por tipo de título e
   origem: "CDB · Do sistema", "CDB · Minhas") preenche os termos com os dela;
-  o tipo de título vem com seu tratamento de IR e prazo mínimo. "Escolha uma
+  o tipo de título vem com seu tratamento de IR ("IR regressivo de 22,5% a
+  15%" ou "IR de 5% em aplicações a partir de 01/01/2027; isento antes") e
+  prazo mínimo. "Escolha uma
   oferta ou preencha os termos" também aceita termos digitados sem oferta.
   - Emissor e apelido vêm da oferta e aparecem abaixo da escolha ("Banco X ·
     Reserva"), sem edição: não são termos, então mudá-los nunca dá termos
@@ -196,7 +198,7 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   "Evolução do saldo" fica recolhida.
 - "Rentabilidade" é uma pequena tabela com as linhas "Ao ano", "Ao mês" e "No
   período" e as colunas "Líquida" (primeiro) e "Bruta", com duas casas
-  decimais. Quando as duas são iguais, como em LCI e LCA, mostra uma só coluna,
+  decimais. Quando as duas são iguais, como em LCI e LCA isentas, mostra uma só coluna,
   "Líquida e bruta", com a nota da isenção de IR em vez de repetir números.
 - "Como a rentabilidade é calculada" (com um ícone de informação) abre uma
   explicação breve em palavras simples:
@@ -219,8 +221,9 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   rendimento acumulado e saldo bruto no fim do mês). O botão de cada mês mostra
   ou esconde seus dias úteis logo abaixo.
 - Tributos: as linhas de IOF e IR nomeiam a alíquota aplicada ("IOF · isento
-  pelo prazo", "Imposto de renda · 22,5%" ou "Imposto de renda · isento" em
-  LCI e LCA, cuja explicação trata da isenção sem tabela de faixas). "Como os
+  pelo prazo", "Imposto de renda · 22,5%", "Imposto de renda · 5%" ou
+  "Imposto de renda · isento"; em LCI e LCA, a explicação trata da isenção ou
+  da alíquota única, sem tabela de faixas). "Como os
   tributos foram calculados" (com um ícone de informação) abre uma explicação
   breve: o prazo da aplicação e, para IOF e IR, uma frase com a regra, a conta
   com os valores do cálculo e a tabela com a faixa aplicada marcada como "seu

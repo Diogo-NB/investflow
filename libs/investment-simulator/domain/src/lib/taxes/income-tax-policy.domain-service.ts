@@ -1,4 +1,5 @@
-import { Rate } from '@investflow/shared-domain';
+import { CalendarDate, Rate } from '@investflow/shared-domain';
+import type { InvestmentTerm } from '../calculations/investment-term.vo';
 
 export interface IncomeTaxBracket {
   // Inclusive bounds in calendar days; null for the open last bracket.
@@ -16,8 +17,10 @@ export const INCOME_TAX_BRACKETS: readonly IncomeTaxBracket[] = [
   { fromCalendarDays: 721, upToCalendarDays: null, rate: Rate.of('0.15') },
 ];
 
-export class IncomeTaxPolicy {
-  rateForHoldingPeriod(calendarDays: number): Rate {
+export class RegressiveIncomeTaxPolicy {
+  readonly kind = 'REGRESSIVE';
+
+  rateForTerm({ calendarDays }: InvestmentTerm): Rate {
     const bracket = INCOME_TAX_BRACKETS.find(
       ({ upToCalendarDays }) =>
         upToCalendarDays === null || calendarDays <= upToCalendarDays,
@@ -27,3 +30,25 @@ export class IncomeTaxPolicy {
       .rate;
   }
 }
+
+// One rate whatever the term, only for investments made from a date on; earlier
+// ones stay exempt until maturity.
+export class FlatIncomeTaxFromInvestmentDatePolicy {
+  readonly kind = 'FLAT_FROM_INVESTMENT_DATE';
+
+  constructor(
+    readonly rate: Rate,
+    readonly taxedFromInvestmentDate: CalendarDate,
+  ) {}
+
+  /** Null when the investment is exempt. */
+  rateForTerm({ investmentDate }: InvestmentTerm): Rate | null {
+    return investmentDate.isBefore(this.taxedFromInvestmentDate)
+      ? null
+      : this.rate;
+  }
+}
+
+export type IncomeTaxPolicy =
+  | RegressiveIncomeTaxPolicy
+  | FlatIncomeTaxFromInvestmentDatePolicy;

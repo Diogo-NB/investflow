@@ -1,4 +1,9 @@
-import { EAppErrorCode, Money, UtcInstant } from '@investflow/shared-domain';
+import {
+  EAppErrorCode,
+  Money,
+  UtcInstant,
+  CalendarDate,
+} from '@investflow/shared-domain';
 import { InvestmentCalculationError } from '../../calculations/investment-calculation.error';
 import { Offer } from '../../offers/offer.aggregate';
 import { ETitleType } from '../../offers/title-type.enum';
@@ -51,6 +56,7 @@ function invalid(simulationRevision: number): SimulationCalculationOutcome {
       simulationRevision,
       offer: { titleType: ETitleType.CDB, termsRevision: 1 },
       curveValuesRevision: 1,
+      investmentDate: CalendarDate.of('2026-01-02'),
     }),
     reason: new InvestmentCalculationError(
       EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
@@ -162,6 +168,7 @@ describe('Simulation', () => {
           simulationRevision: 1,
           offer: { titleType: ETitleType.CDB, termsRevision: 1 },
           curveValuesRevision: null,
+          investmentDate: CalendarDate.of('2026-01-02'),
         }),
       ),
     ).toBe(true);

@@ -301,9 +301,18 @@ PDF/CSV ficam fora do escopo.
 ### LCI e LCA
 
 - Rendem com as mesmas fórmulas e convenções do CDB.
-- São isentas de IR para pessoa física
-  ([art. 3º, II, da Lei nº 11.033/2004](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11.033.htm)).
-  O IOF segue a mesma tabela, mas o prazo mínimo o torna sempre zero.
+- IR para pessoa física, decidido pela data de aplicação:
+  - até 31/12/2026, isentas, também no vencimento posterior a essa data
+    ([art. 3º, II, da Lei nº 11.033/2004](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11.033.htm));
+  - a partir de 01/01/2027, alíquota única de 5% sobre o rendimento, em qualquer
+    prazo ([arts. 36, 38 e 40 da Lei nº 15.588/2026](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/L15588.htm)).
+    A base é o rendimento já reduzido pelo IOF, como no CDB; a lei não trata
+    desse ponto.
+- A lei isenta os títulos emitidos e integralizados até 31/12/2026. A simulação
+  considera a compra do título na emissão, por isso usa a data de aplicação. Um
+  título emitido até essa data e comprado depois no mercado secundário, que
+  continua isento, não é modelado.
+- O IOF segue a mesma tabela do CDB, mas o prazo mínimo o torna sempre zero.
 - O vencimento deve ser de ao menos 9 meses após a aplicação, prazo mínimo do
   CMN para LCI e LCA não atualizadas por índice de preços. A regra vigente é
   aplicada a qualquer data de aplicação, sem reproduzir os prazos anteriores
@@ -389,7 +398,7 @@ uma curva de CDI não pode substituí-la. Não há conversão implícita da meta
 ### Imposto de Renda
 
 Para CDB, aplicar automaticamente a alíquota regressiva conforme o prazo
-efetivo em dias corridos (LCI e LCA são isentas):
+efetivo em dias corridos (para LCI e LCA, ver [LCI e LCA](#lci-e-lca)):
 
 | Prazo efetivo     | Alíquota |
 | ----------------- | -------: |
@@ -453,7 +462,7 @@ Decisão de 2026-10-16.
 
 A rentabilidade é calculada em duas versões: líquida, depois do IOF e do IR,
 e bruta, antes dos tributos. A líquida é a principal, pois é a única que
-compara de forma justa um CDB com uma LCI ou LCA isenta; a bruta corresponde
+compara de forma justa um CDB com uma LCI ou LCA; a bruta corresponde
 à taxa anunciada pela oferta. Cada versão tem três medidas, derivadas do
 resultado do cálculo:
 

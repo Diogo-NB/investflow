@@ -39,9 +39,11 @@ export class SimulationTools {
     name: 'get_simulation_rules',
     title: 'Regras de simulação',
     description:
-      'Reads the rules simulations follow: the title types, which are exempt from income ' +
-      'tax and their minimum term, the kinds of remuneration, and the IOF and income tax ' +
-      'rates by term. Use it to explain a tax or a rule to the user. It is not needed ' +
+      'Reads the rules simulations follow: the title types with how each pays income tax ' +
+      'and its minimum term, the kinds of remuneration, and the IOF and income tax rates ' +
+      'by term. A REGRESSIVE title type follows the brackets by term. ' +
+      'FLAT_FROM_INVESTMENT_DATE (LCI and LCA) pays its rate when the investment date is ' +
+      'on or after taxedFromInvestmentDate and is exempt when it is earlier. Use it to explain a tax or a rule to the user. It is not needed ' +
       'before create_simulation, which applies the rules itself. A remuneration with an ' +
       'unsupportedReason cannot be simulated.',
     effect: 'read',

@@ -18,6 +18,7 @@ const fingerprint = (simulationRevision: number) =>
     simulationRevision,
     offer: { titleType: ETitleType.CDB, termsRevision: 3 },
     curveValuesRevision: 4,
+    investmentDate: CalendarDate.of('2026-01-02'),
   });
 
 const settled = SimulationResultValidity.create({
@@ -331,8 +332,25 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
     expect(output.value.result?.taxes.incomeTax).toMatchObject({
       rate: null,
       amount: '0',
-      formula: 'Isento: LCI e LCA de pessoa física',
+      formula: 'Isento: regra de LCI e LCA anterior a 01/01/2027',
     });
+  });
+
+  it('writes the flat income tax of a taxed LCI', async () => {
+    const output = await setup(
+      workspace({
+        offer: { titleType: 'LCI' },
+        result: result({
+          incomeTaxBase: new Prisma.Decimal('100'),
+          incomeTaxRate: new Prisma.Decimal('0.05'),
+          incomeTax: new Prisma.Decimal('5'),
+        }),
+      }),
+    )();
+
+    expect(output.value.result?.taxes.incomeTax.formula).toBe(
+      'R$\u00a0100,00 × 5% = R$\u00a05,00',
+    );
   });
 
   it('reports a missing simulation', async () => {

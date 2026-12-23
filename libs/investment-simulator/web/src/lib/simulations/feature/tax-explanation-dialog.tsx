@@ -10,6 +10,7 @@ import type {
   IncomeTaxBracket,
   IofDailyRate,
   TaxRules,
+  TitleTypeIncomeTax,
 } from '../models/simulation.types';
 import { shiftDecimal } from '../../decimals/decimal-string';
 
@@ -166,12 +167,56 @@ function IncomeTaxTable({
   );
 }
 
-export function TaxExplanationDialog({
+function IncomeTaxSection({
   calculation,
   rules,
+  titleTypeRule,
 }: {
   readonly calculation: SimulationResult;
   readonly rules: TaxRules;
+  readonly titleTypeRule: TitleTypeIncomeTax | undefined;
+}) {
+  const { rate, formula } = calculation.taxes.incomeTax;
+  if (rate === null) {
+    return (
+      <Section
+        title="Imposto de renda"
+        summary="LCI e LCA de pessoa física não pagam imposto de renda quando aplicadas antes da mudança de regra."
+        formula={formula}
+      />
+    );
+  }
+  // A stale result may come from another title type than the offer's now.
+  if (
+    titleTypeRule?.kind === 'FLAT_FROM_INVESTMENT_DATE' &&
+    sameRate(titleTypeRule.rate, rate)
+  ) {
+    return (
+      <Section
+        title="Imposto de renda"
+        summary={`LCI e LCA aplicadas a partir de ${formatIsoDate(titleTypeRule.taxedFromInvestmentDate)} pagam ${percent(titleTypeRule.rate)} sobre o rendimento menos o IOF, em qualquer prazo.`}
+        formula={formula}
+      />
+    );
+  }
+  return (
+    <Section
+      title="Imposto de renda"
+      summary="Calculado sobre o rendimento menos o IOF; a alíquota cai quanto maior o prazo."
+      formula={formula}
+      table={<IncomeTaxTable rules={rules} calculation={calculation} />}
+    />
+  );
+}
+
+export function TaxExplanationDialog({
+  calculation,
+  rules,
+  titleTypeRule,
+}: {
+  readonly calculation: SimulationResult;
+  readonly rules: TaxRules;
+  readonly titleTypeRule: TitleTypeIncomeTax | undefined;
 }) {
   const { taxes } = calculation;
   const days = calculation.term.calendarDays;
@@ -194,7 +239,7 @@ export function TaxExplanationDialog({
             <Dialog.Close className={secondaryButton}>Fechar</Dialog.Close>
           </div>
           <Dialog.Description className="m-0">
-            Incidem sobre o rendimento e dependem do prazo:{' '}
+            Incidem sobre o rendimento. Prazo da aplicação:{' '}
             <strong className="font-semibold">{days} dias corridos</strong> (
             {formatIsoDate(calculation.term.investmentDate)} a{' '}
             {formatIsoDate(calculation.term.maturityDate)}).
@@ -207,20 +252,11 @@ export function TaxExplanationDialog({
             table={<IofTable rules={rules} calculation={calculation} />}
           />
 
-          {taxes.incomeTax.rate === null ? (
-            <Section
-              title="Imposto de renda"
-              summary="LCI e LCA não pagam imposto de renda quando o investidor é pessoa física."
-              formula={taxes.incomeTax.formula}
-            />
-          ) : (
-            <Section
-              title="Imposto de renda"
-              summary="Calculado sobre o rendimento menos o IOF; a alíquota cai quanto maior o prazo."
-              formula={taxes.incomeTax.formula}
-              table={<IncomeTaxTable rules={rules} calculation={calculation} />}
-            />
-          )}
+          <IncomeTaxSection
+            calculation={calculation}
+            rules={rules}
+            titleTypeRule={titleTypeRule}
+          />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

@@ -18,6 +18,7 @@ function result(overrides: Partial<Record<string, unknown>> = {}) {
       simulationRevision: 2,
       offer: { titleType: ETitleType.CDB, termsRevision: 3 },
       curveValuesRevision: null,
+      investmentDate: CalendarDate.of('2026-01-02'),
     }).toString(),
     calculatedAt: new Date('2026-10-10T12:00:00.000Z'),
     investmentDate: date('2026-01-02'),

@@ -25,6 +25,8 @@ import type {
   SimulationResult,
   SimulationWorkspace,
   TaxRules,
+  TitleTypeIncomeTax,
+  TitleTypeOption,
 } from '../models/simulation.types';
 import {
   calculationStatusLabel,
@@ -57,6 +59,7 @@ interface CalculationPanelProps {
   // The form holds edits that the shown result does not include.
   readonly unsavedEdits: boolean;
   readonly taxRules: TaxRules;
+  readonly titleTypes: readonly TitleTypeOption[];
 }
 
 // Principal to net value: the gross outcome, then the taxes between them.
@@ -253,6 +256,7 @@ function CalculationResult({
   curve,
   unsavedEdits,
   taxRules,
+  titleTypeRule,
 }: {
   readonly simulationId: string;
   readonly result: SimulationResult;
@@ -262,6 +266,7 @@ function CalculationResult({
   readonly isSettled: boolean;
   readonly unsavedEdits: boolean;
   readonly taxRules: TaxRules;
+  readonly titleTypeRule: TitleTypeIncomeTax | undefined;
 }) {
   const fetchFn = useApiFetch();
   const balances = useQuery(
@@ -323,7 +328,11 @@ function CalculationResult({
             {formatMoney(result.net.finalBalance)}
           </dd>
         </dl>
-        <TaxExplanationDialog calculation={result} rules={taxRules} />
+        <TaxExplanationDialog
+          calculation={result}
+          rules={taxRules}
+          titleTypeRule={titleTypeRule}
+        />
         <p className="m-0 text-sm text-muted">
           Aplicação em {formatIsoDate(result.term.investmentDate)}, vencimento
           em {formatIsoDate(result.term.maturityDate)} ·{' '}
@@ -356,6 +365,7 @@ export function CalculationPanel({
   problem,
   unsavedEdits,
   taxRules,
+  titleTypes,
 }: CalculationPanelProps) {
   const workspace = saved?.workspace ?? null;
   const result = workspace?.result ?? null;
@@ -429,6 +439,11 @@ export function CalculationPanel({
           curve={workspace.curve}
           unsavedEdits={unsavedEdits}
           taxRules={taxRules}
+          titleTypeRule={
+            titleTypes.find(
+              ({ titleType }) => titleType === workspace.offer.titleType,
+            )?.incomeTax
+          }
         />
       ) : (
         !pending &&
