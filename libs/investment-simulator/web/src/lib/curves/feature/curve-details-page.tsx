@@ -1,7 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatIsoDate } from '../../dates/calendar-date';
-import { formatMoney } from '../../decimals/format-decimal';
+import {
+  formatMoney,
+  formatVariationPercent,
+} from '../../decimals/format-decimal';
 import { offerTermsLabel } from '../../offers/models/offer-terms';
 import { EmptyState } from '../../ui/empty-state';
 import {
@@ -29,7 +32,7 @@ import {
   INDEX_LABELS,
   isMonthly,
 } from '../models/curve-terms';
-import type { CurveDetail } from '../models/curve.types';
+import type { CurveDetail, CurveInterval } from '../models/curve.types';
 import {
   useCurveDetails,
   type CurveSimulationsState,
@@ -56,18 +59,37 @@ function formatBoundary(curve: CurveDetail, isoDate: string): string {
   return `${month}/${year}`;
 }
 
+function heldValueText(curve: CurveDetail): string {
+  const { value, annualEquivalent } = curve.heldValue;
+  const held = `${formatCurveValue(curve.index, value)} em diante`;
+  return isMonthly(curve.index)
+    ? `${held}, ou ${formatVariationPercent(annualEquivalent)} ao ano`
+    : held;
+}
+
 function CurveTerms({ curve }: { readonly curve: CurveDetail }) {
   const first = curve.intervals[0];
   const last = curve.intervals.at(-1);
+  const { forecast } = curve;
+  const forecastEnd = forecast?.intervals.at(-1)?.endDate;
   const terms: [string, string][] = [
     ['Índice', INDEX_LABELS[curve.index]],
     ['Convenção', CONVENTION_LABELS[curve.index]],
     [
       'Cobertura',
       first && last
-        ? `${formatIsoDate(first.startDate)} a ${formatIsoDate(last.endDate)}; o último valor vale em diante`
+        ? `${formatIsoDate(first.startDate)} a ${formatIsoDate(last.endDate)}`
         : 'Sem intervalos',
     ],
+    ...(forecast && forecastEnd
+      ? [
+          [
+            'Previsão do mercado',
+            `Até ${formatIsoDate(forecastEnd)}, pelo Focus de ${formatIsoDate(forecast.surveyDate)}`,
+          ] satisfies [string, string],
+        ]
+      : []),
+    ['Depois', heldValueText(curve)],
     [
       'Origem',
       curve.origin === 'SYSTEM' ? 'Do sistema, somente leitura' : 'Minha curva',
@@ -93,6 +115,24 @@ function CurveTerms({ curve }: { readonly curve: CurveDetail }) {
   );
 }
 
+function IntervalRow({
+  curve,
+  interval,
+}: {
+  readonly curve: CurveDetail;
+  readonly interval: CurveInterval;
+}) {
+  return (
+    <tr className="border-t border-border first:border-t-0">
+      <td className="px-4 py-2">{formatBoundary(curve, interval.startDate)}</td>
+      <td className="px-4 py-2">{formatBoundary(curve, interval.endDate)}</td>
+      <td className="px-4 py-2 text-right">
+        {formatCurveValue(curve.index, interval.value)}
+      </td>
+    </tr>
+  );
+}
+
 function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
   const monthly = isMonthly(curve.index);
   return (
@@ -112,7 +152,11 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
             </p>
           }
         >
-          <CurveChart index={curve.index} intervals={curve.intervals} />
+          <CurveChart
+            index={curve.index}
+            intervals={curve.intervals}
+            forecastIntervals={curve.forecast?.intervals ?? []}
+          />
         </Suspense>
         <div className="max-h-128 overflow-auto border-t border-border">
           <table className="w-full border-collapse text-left tabular-nums">
@@ -131,22 +175,34 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
             </thead>
             <tbody>
               {curve.intervals.map((interval) => (
-                <tr
+                <IntervalRow
                   key={interval.startDate}
-                  className="border-t border-border first:border-t-0"
-                >
-                  <td className="px-4 py-2">
-                    {formatBoundary(curve, interval.startDate)}
-                  </td>
-                  <td className="px-4 py-2">
-                    {formatBoundary(curve, interval.endDate)}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    {formatCurveValue(curve.index, interval.value)}
-                  </td>
-                </tr>
+                  curve={curve}
+                  interval={interval}
+                />
               ))}
             </tbody>
+            {curve.forecast && (
+              <tbody>
+                <tr className="border-t border-border bg-accent-soft">
+                  <th
+                    scope="rowgroup"
+                    colSpan={3}
+                    className="px-4 py-2 text-sm font-medium"
+                  >
+                    Previsão do mercado, pelo Focus de{' '}
+                    {formatIsoDate(curve.forecast.surveyDate)}
+                  </th>
+                </tr>
+                {curve.forecast.intervals.map((interval) => (
+                  <IntervalRow
+                    key={interval.startDate}
+                    curve={curve}
+                    interval={interval}
+                  />
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
       </div>
@@ -353,7 +409,8 @@ export function CurveDetailsPage() {
                 <p className="m-0 text-sm text-muted">
                   Mantida pelo sistema para todos os usuários, ela não pode ser
                   editada nem excluída. Duplique para ter uma cópia sua e
-                  alterar os intervalos.
+                  alterar os intervalos
+                  {state.curve.forecast ? ', inclusive os da previsão' : ''}.
                 </p>
               </div>
             </div>

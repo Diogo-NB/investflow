@@ -54,7 +54,10 @@ function CurveRow({
         </span>
         <span className="pl-8 text-sm text-muted tabular-nums sm:pl-0 sm:text-right">
           {formatIsoDate(curve.coverage.startDate)} a{' '}
-          {formatIsoDate(curve.coverage.endDate)}, mantida em diante
+          {formatIsoDate(curve.coverage.endDate)}
+          {curve.forecast
+            ? `, com previsão até ${formatIsoDate(curve.forecast.endDate)}`
+            : ', mantida em diante'}
         </span>
       </Link>
     </li>

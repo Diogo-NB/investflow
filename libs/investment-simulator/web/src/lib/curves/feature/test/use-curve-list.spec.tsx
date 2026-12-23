@@ -23,6 +23,7 @@ function curve(
     origin,
     revision: 1,
     coverage: { startDate: '2024-01-01', endDate: '2028-12-31' },
+    forecast: null,
   };
 }
 

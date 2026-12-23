@@ -20,8 +20,15 @@ describe('curveChartData', () => {
       value: number | null,
       heldValue: number | null,
       interval: CurveInterval,
-      isHeld = false,
-    ) => ({ day: dayNumber(day), value, heldValue, interval, isHeld });
+      basis = 'DECLARED',
+    ) => ({
+      day: dayNumber(day),
+      value,
+      forecastValue: null,
+      heldValue,
+      interval,
+      basis,
+    });
 
     expect(data?.points).toEqual([
       point('2026-10-01', 12, null, october),
@@ -29,13 +36,33 @@ describe('curveChartData', () => {
       point('2026-11-01', 11.5, null, november),
       point('2026-12-01', 11.5, 11.5, november),
       // At least 31 days held: a sixth of 61 days is less.
-      point('2027-01-01', null, 11.5, november, true),
+      point('2027-01-01', null, 11.5, november, 'HELD'),
     ]);
     expect(data?.domain).toEqual([
       dayNumber('2026-10-01'),
       dayNumber('2027-01-01'),
     ]);
     expect(data?.crossesZero).toBe(false);
+  });
+
+  it('draws the forecast apart, from the end of the intervals to its own', () => {
+    const data = curveChartData([october], [november]);
+
+    expect(
+      data?.points.map(({ day, value, forecastValue, heldValue, basis }) => [
+        day,
+        value,
+        forecastValue,
+        heldValue,
+        basis,
+      ]),
+    ).toEqual([
+      [dayNumber('2026-10-01'), 12, null, null, 'DECLARED'],
+      [dayNumber('2026-11-01'), 12, 12, null, 'DECLARED'],
+      [dayNumber('2026-11-01'), null, 11.5, null, 'FORECAST'],
+      [dayNumber('2026-12-01'), null, 11.5, 11.5, 'FORECAST'],
+      [dayNumber('2027-01-01'), null, null, 11.5, 'HELD'],
+    ]);
   });
 
   it('carries a step over the weekend and holiday before the next interval', () => {

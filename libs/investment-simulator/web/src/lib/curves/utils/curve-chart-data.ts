@@ -9,15 +9,16 @@ import type { CurveInterval } from '../models/curve.types';
 
 export interface CurveChartPoint {
   readonly day: number;
-  // Percent, for plotting only. After the last end, the last value is drawn
-  // apart (heldValue) since it holds onwards; the end carries both so the
-  // two lines meet.
+  // Percent, for plotting only. The curve's own values, its forecast, and the
+  // last value held onwards are drawn apart; the point where one gives way to
+  // the next carries both, so the lines meet.
   readonly value: number | null;
+  readonly forecastValue: number | null;
   readonly heldValue: number | null;
   // The interval the point belongs to; the readout shows its exact value.
   readonly interval: CurveInterval;
-  // Past the last end, where the last value holds.
-  readonly isHeld: boolean;
+  // HELD is past the last end, where the last value holds.
+  readonly basis: 'DECLARED' | 'FORECAST' | 'HELD';
 }
 
 export interface CurveChartTick {
@@ -78,7 +79,7 @@ function monthStartAfter(iso: string, months: number): string {
 }
 
 /**
- * Steps of the curve's values over time. Each interval's step runs until the
+ * Steps of the curve's values over time, its forecast included. Each interval's step runs until the
  * next one starts: days between them can only be weekends and holidays,
  * which have no value of their own. The last runs to the day after its end,
  * so a single-day interval still has width, and then on, held, by a sixth
@@ -86,8 +87,9 @@ function monthStartAfter(iso: string, months: number): string {
  */
 export function curveChartData(
   intervals: readonly CurveInterval[],
+  forecastIntervals: readonly CurveInterval[] = [],
 ): CurveChartData | null {
-  const sorted = [...intervals].sort((a, b) =>
+  const sorted = [...intervals, ...forecastIntervals].sort((a, b) =>
     a.startDate.localeCompare(b.startDate),
   );
   const first = sorted[0];
@@ -106,16 +108,30 @@ export function curveChartData(
     const until = next
       ? dayNumber(next.startDate)
       : dayNumber(interval.endDate) + 1;
-    const point = { value, heldValue: null, interval, isHeld: false };
+    const isForecast = i >= intervals.length;
+    const point = {
+      value: isForecast ? null : value,
+      forecastValue: isForecast ? value : null,
+      heldValue: null,
+      interval,
+      basis: isForecast ? 'FORECAST' : 'DECLARED',
+    } as const;
     points.push({ ...point, day: dayNumber(interval.startDate) });
-    points.push({ ...point, day: until, heldValue: next ? null : value });
+    points.push({
+      ...point,
+      day: until,
+      forecastValue:
+        isForecast || (next && i === intervals.length - 1) ? value : null,
+      heldValue: next ? null : value,
+    });
     if (next) return;
     points.push({
       day: to,
       value: null,
+      forecastValue: null,
       heldValue: value,
       interval,
-      isHeld: true,
+      basis: 'HELD',
     });
   });
 
