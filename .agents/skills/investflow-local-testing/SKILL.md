@@ -82,6 +82,8 @@ done
 - `pnpm db:up` from another worktree recreates the containers, because their
   mounted `infra/` files change path. PostgreSQL data stays; Floci's queued
   messages are lost.
+- Before removing a worktree that ran `pnpm db:up`, run it from the main
+  checkout, or the containers keep mounts to a deleted folder.
 
 Stop every process you started before finishing, and only those.
 

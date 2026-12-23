@@ -35,7 +35,7 @@ service's **Deploy** button in Dokploy does the same.
 
 `investflow-index-values-importer` stores what the Banco Central published and
 updates the `CDI` and `SELIC` system curves through the API; the target SELIC
-(`SELIC_TARGET`) is only stored. Before its first
+(`SELIC_TARGET`) and the dollar (`USD_PTAX_SELL`) are only stored. Before its first
 release, run `pnpm nx run infra-aws:deploy` for its queue, and confirm `/curvas`
 lists both curves, named exactly that, under "Do sistema"; without them, every
 event dead-letters.
@@ -56,6 +56,13 @@ event dead-letters.
    docker exec <importer container> node main.js --index=SELIC_TARGET --start-date=<today>
    ```
 
+   The dollar's first run, after the release that adds it, starts where the
+   `CDI` and `SELIC` curves do. Earlier dates cannot be added later:
+
+   ```sh
+   docker exec <importer container> node main.js --index=USD_PTAX_SELL --start-date=2024-01-02
+   ```
+
    A run without `--start-date` starts the day after the last stored date. A
    start date already stored fails the run, and a later one leaves a gap: the
    curve keeps the previous rate over the missing days.
@@ -63,11 +70,12 @@ event dead-letters.
 2. In Dokploy, add one **Compose** schedule job per index on the service
    `investflow-index-values-importer`, on weekdays, at the hours below, in São Paulo time.
 
-   | Index        | Command                             | Time  | Cron           |
-   | ------------ | ----------------------------------- | ----- | -------------- |
-   | SELIC        | `node main.js --index=SELIC`        | 09:00 | `0 9 * * 1-5`  |
-   | SELIC_TARGET | `node main.js --index=SELIC_TARGET` | 09:30 | `30 9 * * 1-5` |
-   | CDI          | `node main.js --index=CDI`          | 12:00 | `0 12 * * 1-5` |
+   | Index         | Command                              | Time  | Cron           |
+   | ------------- | ------------------------------------ | ----- | -------------- |
+   | SELIC         | `node main.js --index=SELIC`         | 09:00 | `0 9 * * 1-5`  |
+   | SELIC_TARGET  | `node main.js --index=SELIC_TARGET`  | 09:30 | `30 9 * * 1-5` |
+   | USD_PTAX_SELL | `node main.js --index=USD_PTAX_SELL` | 10:00 | `0 10 * * 1-5` |
+   | CDI           | `node main.js --index=CDI`           | 12:00 | `0 12 * * 1-5` |
 
    The SELIC and CDI values appear in the API the morning after their date: SELIC was there
    by 08:36 and the CDI by 11:26 in the one day sampled. A value that arrives
@@ -80,8 +88,8 @@ event dead-letters.
 
 3. Check that a run logs `SELIC: imported` or `CDI: imported`, and that a new
    value appears in `published_index_value` and moves the curve's end within
-   about a minute, once the API's poller publishes it. A `SELIC_TARGET` run moves
-   no curve.
+   about a minute, once the API's poller publishes it. A `SELIC_TARGET` or
+   `USD_PTAX_SELL` run moves no curve.
 
 A failed run exits with 1, shows only in the job's logs, and the next run
 catches up. A message in `curve-published-index-values-dlq.fifo` can be moved

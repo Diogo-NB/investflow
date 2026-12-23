@@ -88,6 +88,14 @@ Dated 2026-12-21.
   as an error, so the assistant does not create it twice.
 - `list_monthly_balances` leaves out the daily balances, which would fill the
   assistant's context.
+- `list_index_values` answers a day without a published value, such as a
+  weekend, with the last one before it, which saves a second call, and warns
+  when the dates start before the first stored value.
+- **Units say how a value is written** (2026-12-23, after a trial with Claude
+  Haiku). A fraction labelled `PERCENT` was read as a percentage, a hundred
+  times too small, so units are named `FRACTION_…`. The instruction not to
+  answer missing values from memory is in the warning, because in the tool's
+  description alone it was ignored.
 - Edit and delete tools are marked destructive. It is a hint for the assistant to
   ask for confirmation, not an enforcement.
 - `AppError` codes, messages, and details are passed through. Creations are

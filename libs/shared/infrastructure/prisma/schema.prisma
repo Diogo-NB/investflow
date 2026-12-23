@@ -255,6 +255,7 @@ enum PublishedIndex {
   CDI
   SELIC
   SELIC_TARGET
+  USD_PTAX_SELL
 
   @@map("published_index")
 }
@@ -273,7 +274,8 @@ model PublishedIndexSeries {
 model PublishedIndexValue {
   seriesId      String               @map("series_id") @db.Uuid
   referenceDate DateTime             @map("reference_date") @db.Date
-  // A fraction: 13.65% is 0.1365.
+  // A fraction for rates (13.65% is 0.1365), and reais per US dollar for
+  // USD_PTAX_SELL.
   value         Decimal              @db.Decimal(65, 30)
   series        PublishedIndexSeries @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 

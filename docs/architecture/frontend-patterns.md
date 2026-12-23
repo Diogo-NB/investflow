@@ -154,7 +154,7 @@ app passes to its welcome page as `aside`, beside the greeting. Decided
 `/api/market-data/published-index-values/latest` through one adapter with their
 own transport types. A `libs/market-data/web` project would own them more
 strictly, but would duplicate the request and formatting helpers, since frontend
-libraries are never shared, for one read of three numbers. Revisit if market
+libraries are never shared, for one read of four numbers. Revisit if market
 data gets screens of its own.
 
 ## Toasts
