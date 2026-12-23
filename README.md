@@ -214,17 +214,28 @@ sistema; as simulações e os planos são seus.
 > apenas ligar e desligar os contêineres mantendo os dados, use `pnpm db:up` e
 > `pnpm db:down`.
 
+### Worktrees
+
+Depois do primeiro `pnpm install`, todo worktree novo já nasce com o `.env` do
+checkout principal e as dependências instaladas, pelo hook
+`.githooks/post-checkout` do Git. Se a instalação falhar, execute o hook de novo
+dentro do worktree.
+
+`pnpm check` roda em vários worktrees ao mesmo tempo. Os contêineres, o banco e
+as portas são um só conjunto: apenas um worktree por vez executa o aplicativo
+ou `pnpm check:integration`.
+
 ## Comandos
 
-| Comando                  | O que faz                                                                                                |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `pnpm start`             | Sobe os contêineres e serve API, web e servidor MCP (`start:api`, `start:web` ou `start:mcp` para um só) |
-| `pnpm test`              | Testes unitários de todos os projetos                                                                    |
-| `pnpm check`             | Lint, testes, verificação de tipos e build de todos os projetos; roda em qualquer lugar, inclusive na CI |
-| `pnpm check:integration` | `pnpm check` e os testes de integração contra o banco e o Floci (requer `pnpm db:up`)                    |
-| `pnpm db:migrate`        | Cria e aplica uma migração do Prisma depois de mudar o schema                                            |
-| `pnpm db:seed`           | Carrega as ofertas e curvas do sistema que ainda não existem                                             |
-| `pnpm bench:outbox`      | Mede quanto tempo os eventos esperam para ser publicados (com a API parada)                              |
+| Comando                  | O que faz                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `pnpm start`             | Sobe os contêineres e serve API, web e servidor MCP (`start:api`, `start:web` ou `start:mcp` para um só)     |
+| `pnpm test`              | Testes unitários de todos os projetos                                                                        |
+| `pnpm check`             | Lint, testes, verificação de tipos e build de todos os projetos; a CI verifica os afetados pelo pull request |
+| `pnpm check:integration` | `pnpm check` e os testes de integração contra o banco e o Floci (requer `pnpm db:up`)                        |
+| `pnpm db:migrate`        | Cria e aplica uma migração do Prisma depois de mudar o schema                                                |
+| `pnpm db:seed`           | Carrega as ofertas e curvas do sistema que ainda não existem                                                 |
+| `pnpm bench:outbox`      | Mede quanto tempo os eventos esperam para ser publicados (com a API parada)                                  |
 
 ## Estrutura do repositório
 
@@ -242,7 +253,7 @@ libs/
 │   └── web/                   # telas de simulações, planos, ofertas e curvas
 └── shared/                    # blocos comuns: datas, taxas, mensageria, persistência
 infra/
-├── keycloak/                  # realm de desenvolvimento
+├── local-kc/                  # realm de desenvolvimento
 └── floci/                     # barramento e filas locais
 tools/
 ├── database/                  # carga inicial

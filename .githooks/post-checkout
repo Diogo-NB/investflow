@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Prepares a new linked worktree: copies the ignored local configuration from
+# the main checkout and installs dependencies. Git runs it with a null previous
+# ref after `git worktree add`; run it by hand, without arguments, to retry.
+#
+# It always exits 0: Git would otherwise report the worktree it already created
+# as failed.
+
+[[ "${1:-0}" =~ ^0+$ ]] || exit 0
+
+worktree=$(git rev-parse --path-format=absolute --show-toplevel) || exit 0
+git_dir=$(git rev-parse --path-format=absolute --git-dir)
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+[ "$git_dir" != "$common_dir" ] || exit 0
+main=$(dirname "$common_dir")
+
+# Git exports its location to hooks, which would redirect any git command the
+# install runs.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
+cd "$worktree" || exit 0
+
+# .env.homolog stays out: it reaches a real AWS account.
+for file in .env .claude/settings.local.json; do
+  if [ -f "$main/$file" ] && [ ! -e "$file" ]; then
+    mkdir -p "$(dirname "$file")"
+    cp -p "$main/$file" "$file"
+  fi
+done
+
+nvm_script="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+if [ -s "$nvm_script" ]; then
+  . "$nvm_script" --no-use
+  nvm use >/dev/null
+fi
+
+# Never copy or symlink node_modules: pnpm hardlinks packages from its store,
+# and the Prisma client generated inside must match this branch's schema.
+# Bounded because `git worktree add`, and the tool that called it, waits.
+if ! timeout 300 pnpm install --frozen-lockfile; then
+  echo "Worktree setup failed: run $main/.githooks/post-checkout in $worktree" >&2
+fi
+exit 0
