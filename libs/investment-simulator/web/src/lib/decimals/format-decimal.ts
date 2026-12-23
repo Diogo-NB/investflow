@@ -8,6 +8,14 @@ const money = new Intl.NumberFormat('pt-BR', {
   currency: 'BRL',
 });
 
+// The Banco Central publishes the dollar with four decimal places.
+const exchangeRate = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 4,
+  maximumFractionDigits: 4,
+});
+
 const percent = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 4,
 });
@@ -19,6 +27,10 @@ const twoDecimalPercent = new Intl.NumberFormat('pt-BR', {
 
 export function formatMoney(decimal: string): string {
   return money.format(decimal as NumericString);
+}
+
+export function formatExchangeRate(decimal: string): string {
+  return exchangeRate.format(decimal as NumericString);
 }
 
 /** Formats a fraction as a percentage number: "1.1" → "110", "0.125" → "12,5". */

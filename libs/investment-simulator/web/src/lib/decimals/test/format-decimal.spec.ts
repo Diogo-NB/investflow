@@ -1,4 +1,5 @@
 import {
+  formatExchangeRate,
   formatMoney,
   formatPercentOf,
   formatPercentagePoints,
@@ -14,6 +15,13 @@ it('rounds only the displayed money digits', () => {
   expect(money('99999999999999999999.995')).toBe(
     'R$ 100.000.000.000.000.000.000,00',
   );
+});
+
+it('formats exchange rates with exactly four decimal places', () => {
+  const rate = (decimal: string) =>
+    formatExchangeRate(decimal).replace(/\s/g, ' ');
+  expect(rate('5.6568')).toBe('R$ 5,6568');
+  expect(rate('5.6')).toBe('R$ 5,6000');
 });
 
 it('formats fractions as percentages', () => {

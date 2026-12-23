@@ -225,6 +225,9 @@ dentro do worktree.
 as portas são um só conjunto: apenas um worktree por vez executa o aplicativo
 ou `pnpm check:integration`.
 
+Antes de remover um worktree que executou `pnpm db:up`, execute `pnpm db:up` no
+checkout principal: os contêineres montam arquivos da pasta de quem os subiu.
+
 ## Comandos
 
 | Comando                  | O que faz                                                                                                    |

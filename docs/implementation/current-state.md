@@ -211,10 +211,14 @@ this file in the same change that ships or changes a built behavior.
   [runbook](../../infra/dokploy/README.md) and "Published index values" in
   [Messaging Transport](../architecture/messaging.md).
   It also stores the target SELIC (SGS 432) from its first production run
-  onwards, with no earlier history; it feeds no curve.
+  onwards, with no earlier history; it feeds no curve. The dollar's closing
+  PTAX sell rate (`USD_PTAX_SELL`, SGS 1, in reais) is stored the same way, from
+  2024-01-02, where the system curves start.
   `GET /market-data/published-index-values/latest` returns each index's latest
-  value, read by the home's strip and the rate hint of the offer and simulation
-  forms.
+  value, its unit, and its change from the value published before it, read by the home's strip, the rate hint of the offer and
+  simulation forms, and the MCP tool `get_latest_index_values`.
+  `GET /market-data/published-index-values` pages one index's stored values
+  between two dates, for the MCP tool `list_index_values`.
 
 ## Differs From the Target Model
 

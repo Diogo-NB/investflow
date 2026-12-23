@@ -256,3 +256,21 @@ export function CalendarIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function ArrowUpIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 16.25V3.75" />
+      <path d="m4.75 9 5.25-5.25L15.25 9" />
+    </Icon>
+  );
+}
+
+export function ArrowDownIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 3.75v12.5" />
+      <path d="m15.25 11-5.25 5.25L4.75 11" />
+    </Icon>
+  );
+}
