@@ -59,6 +59,7 @@ export type CurveEdit = Partial<CurveContent>;
 export type CurveContentError = InvalidCurveError | CurveIntervalGapError;
 
 export interface PublishedCurveValue {
+  // The first day of the month a monthly value measures.
   readonly referenceDate: CalendarDate;
   readonly value: IndexValue;
 }
@@ -219,8 +220,10 @@ export class Curve extends AggregateRoot {
   }
 
   // Sorted by date. Dates up to the curve's end are ignored, so a redelivered
-  // or late value changes nothing. Closing the last interval the day before a
-  // new value also covers days with nothing published.
+  // or late value changes nothing. Closing a rate's last interval the day before
+  // a new value also covers days with nothing published. A month with nothing
+  // published is a gap instead: the inflation of the month before is not its
+  // own.
   applyPublishedValues(
     values: readonly PublishedCurveValue[],
     occurredAt: UtcInstant,
@@ -230,21 +233,30 @@ export class Curve extends AggregateRoot {
     );
     if (newer.length === 0) return Result.ok(this);
 
+    const isMonthly =
+      this.convention === EIndexValueConvention.MONTHLY_VARIATION;
     const intervals = [...this.props.intervals];
     for (const { referenceDate, value } of newer) {
       const last = intervals[intervals.length - 1];
-      const isSameValue = value.equals(last.value);
+      const dayBefore = referenceDate.addDays(-1);
+      const closedEnd = isMonthly ? last.range.end : dayBefore;
+      const isContinuation =
+        value.equals(last.value) && closedEnd.equals(dayBefore);
+      const periodEnd = isMonthly
+        ? referenceDate.addMonths(1).addDays(-1)
+        : referenceDate;
+
       intervals[intervals.length - 1] = CurveInterval.create(
         CalendarDateRange.of(
           last.range.start,
-          isSameValue ? referenceDate : referenceDate.addDays(-1),
+          isContinuation ? periodEnd : closedEnd,
         ),
         last.value,
       );
-      if (!isSameValue) {
+      if (!isContinuation) {
         intervals.push(
           CurveInterval.create(
-            CalendarDateRange.of(referenceDate, referenceDate),
+            CalendarDateRange.of(referenceDate, periodEnd),
             value,
           ),
         );
