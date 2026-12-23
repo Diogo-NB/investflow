@@ -1,4 +1,5 @@
-import { Money } from '@investflow/shared-domain';
+import { CalendarDate, Money } from '@investflow/shared-domain';
+import { InvestmentTerm } from '../calculations/investment-term.vo';
 import { ETitleType } from '../offers/title-type.enum';
 import { INCOME_TAX_BRACKETS } from './income-tax-policy.domain-service';
 import {
@@ -8,8 +9,19 @@ import {
 import { TaxCalculator } from './tax-calculator.domain-service';
 
 const calculator = new TaxCalculator();
-function calculate(days: number, earnings = '100', titleType = ETitleType.CDB) {
-  return calculator.assess(titleType, Money.of(earnings), days);
+function calculate(
+  days: number,
+  earnings = '100',
+  titleType = ETitleType.CDB,
+  investedOn = '2026-01-02',
+) {
+  const investmentDate = CalendarDate.of(investedOn);
+  const term = InvestmentTerm.of({
+    investmentDate,
+    maturityDate: investmentDate.addDays(days),
+    businessDays: 1,
+  });
+  return calculator.assess(titleType, Money.of(earnings), term);
 }
 
 describe('TaxCalculator domain service', () => {
@@ -94,14 +106,43 @@ describe('TaxCalculator domain service', () => {
   });
 
   it.each([ETitleType.LCI, ETitleType.LCA])(
-    'exempts %s earnings from income tax',
+    'exempts %s invested up to 2026-12-31, even when it matures later',
     (titleType) => {
-      const result = calculate(10, '100', titleType);
+      const result = calculate(10, '100', titleType, '2026-12-31');
       expect(result.incomeTax.base.amount.toString()).toBe('34');
       expect(result.incomeTax.rate).toBeNull();
       expect(result.incomeTax.amount.isZero).toBe(true);
       expect(result.total.amount.toString()).toBe('66');
-      expect(calculate(400, '100', titleType).total.isZero).toBe(true);
+      expect(calculate(800, '100', titleType, '2026-12-31').total.isZero).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each([ETitleType.LCI, ETitleType.LCA])(
+    'charges %s invested from 2027-01-01 a flat 5%% at any term',
+    (titleType) => {
+      for (const days of [30, 180, 361, 800]) {
+        const result = calculate(days, '100', titleType, '2027-01-01');
+        expect(result.incomeTax.rate?.value.toString()).toBe('0.05');
+        expect(result.total.amount.toString()).toBe('5');
+      }
+    },
+  );
+
+  it('applies IOF before the 5% on an LCI held under 30 days', () => {
+    const result = calculate(10, '100', ETitleType.LCI, '2027-01-01');
+    expect(result.iof.amount.amount.toString()).toBe('66');
+    expect(result.incomeTax.base.amount.toString()).toBe('34');
+    expect(result.incomeTax.amount.amount.toString()).toBe('1.7');
+    expect(result.total.amount.toString()).toBe('67.7');
+  });
+
+  it.each(['2026-12-31', '2027-01-01'])(
+    'keeps the regressive CDB rate for an investment on %s',
+    (investedOn) => {
+      const result = calculate(400, '100', ETitleType.CDB, investedOn);
+      expect(result.incomeTax.rate?.value.toString()).toBe('0.175');
     },
   );
 });

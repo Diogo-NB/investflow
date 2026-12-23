@@ -1,5 +1,6 @@
 import {
   IOF_EXEMPT_FROM_CALENDAR_DAYS,
+  LCI_LCA_TAXED_FROM,
   RemainingTerm,
   SimulationResultValidity,
 } from '@investflow/investment-simulator-domain';
@@ -62,7 +63,7 @@ export interface SimulationResultOutput {
   readonly taxes: {
     // rate is null when the term is exempt from IOF.
     readonly iof: TaxOutput;
-    // rate is null when the title type is exempt from income tax.
+    // rate is null when the investment is exempt from income tax.
     readonly incomeTax: TaxOutput;
     readonly total: string;
   };
@@ -177,7 +178,7 @@ function taxFormula(
 }
 
 const IOF_EXEMPT_FORMULA = `Isento: prazo de ${IOF_EXEMPT_FROM_CALENDAR_DAYS} dias ou mais`;
-const INCOME_TAX_EXEMPT_FORMULA = 'Isento: LCI e LCA de pessoa física';
+const INCOME_TAX_EXEMPT_FORMULA = `Isento: regra de LCI e LCA anterior a ${LCI_LCA_TAXED_FROM.toPtBrString()}`;
 
 export const simulationWorkspaceSelect = {
   id: true,

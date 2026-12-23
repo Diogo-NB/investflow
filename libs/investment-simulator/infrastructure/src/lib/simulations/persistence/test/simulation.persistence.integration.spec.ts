@@ -231,6 +231,7 @@ describe('Simulation PostgreSQL persistence', () => {
       simulationRevision,
       offer,
       curveValuesRevision: curve.valuesRevision,
+      investmentDate: CalendarDate.of('2026-01-02'),
     });
   }
 

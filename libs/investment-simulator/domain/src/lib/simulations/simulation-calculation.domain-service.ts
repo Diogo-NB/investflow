@@ -121,6 +121,7 @@ export class SimulationCalculationService {
       simulationRevision: simulation.revision,
       offer: premises?.offer ?? null,
       curveValuesRevision: premises?.curve?.valuesRevision ?? null,
+      investmentDate: simulation.investment.investmentDate,
     });
   }
 }

@@ -11,12 +11,12 @@ export interface IofAssessment {
 export interface IncomeTaxAssessment {
   // The IOF base left after IOF.
   readonly base: Money;
-  // Null when the title type is exempt from income tax.
+  // Null when the investment is exempt from income tax.
   readonly rate: Rate | null;
   readonly amount: Money;
 }
 
-// The holding period it depends on is the term's calendar days.
+// The holding period they depend on is the term's calendar days.
 export interface TaxAssessment {
   readonly iof: IofAssessment;
   readonly incomeTax: IncomeTaxAssessment;

@@ -27,7 +27,15 @@ export function outdatedResultWarning({
         'The calculation failed, and any result shown is outdated. Calling edit_simulation ' +
         'with the same values tries again.'
       );
-    default:
+    case 'PENDING':
       return 'A calculation is running, and any result shown is from before it.';
+    case 'CALCULATED':
+      // A premise change recalculates on its own; a change of calculation rules
+      // does not, and the API does not say which it was.
+      return (
+        'The result shown is from before a change to the offer, curve, or calculation ' +
+        'rules. If nothing was just changed, calling edit_simulation with the same values ' +
+        'recalculates it.'
+      );
   }
 }

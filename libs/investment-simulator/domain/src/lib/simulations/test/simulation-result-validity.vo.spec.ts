@@ -1,3 +1,4 @@
+import { CalendarDate } from '@investflow/shared-domain';
 import { ETitleType } from '../../offers/title-type.enum';
 import { ESimulationCalculationStatus } from '../simulation-calculation.vo';
 import { SimulationResult } from '../simulation-result.vo';
@@ -11,6 +12,7 @@ const fingerprint = (simulationRevision: number) =>
     simulationRevision,
     offer: { titleType: ETitleType.CDB, termsRevision: 1 },
     curveValuesRevision: null,
+    investmentDate: CalendarDate.of('2026-01-02'),
   });
 
 // Calculated from its current premises unless overridden.

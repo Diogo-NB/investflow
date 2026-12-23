@@ -109,6 +109,7 @@ describe('SimulationCalculationService', () => {
             simulationRevision: 1,
             offer: { titleType: ETitleType.CDB, termsRevision: 1 },
             curveValuesRevision: curve.valuesRevision,
+            investmentDate: CalendarDate.of('2026-01-02'),
           }),
         ),
       ).toBe(true);
@@ -130,6 +131,7 @@ describe('SimulationCalculationService', () => {
             simulationRevision: 1,
             offer: { titleType: ETitleType.CDB, termsRevision: 1 },
             curveValuesRevision: null,
+            investmentDate: CalendarDate.of('2026-01-02'),
           }),
         ),
       ).toBe(true);

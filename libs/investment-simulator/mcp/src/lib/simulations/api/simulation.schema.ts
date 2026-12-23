@@ -145,7 +145,14 @@ export const simulationRules = z.object({
   titleTypes: z.array(
     z.object({
       titleType,
-      incomeTaxExempt: z.boolean(),
+      incomeTax: z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('REGRESSIVE') }),
+        z.object({
+          kind: z.literal('FLAT_FROM_INVESTMENT_DATE'),
+          rate: fraction,
+          taxedFromInvestmentDate: z.string(),
+        }),
+      ]),
       minimumTermMonths: z.int().nullable(),
     }),
   ),

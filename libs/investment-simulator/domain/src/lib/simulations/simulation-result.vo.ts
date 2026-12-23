@@ -1,4 +1,5 @@
 import {
+  CalendarDate,
   InputFingerprint,
   UtcInstant,
   ValueObject,
@@ -17,6 +18,7 @@ export interface SimulationPremiseVersions {
     readonly termsRevision: number;
   } | null;
   readonly curveValuesRevision: number | null;
+  readonly investmentDate: CalendarDate;
 }
 
 export interface SimulationResultProps {
@@ -39,13 +41,16 @@ export class SimulationResult extends ValueObject<SimulationResult> {
   static inputFingerprintFor(
     premises: SimulationPremiseVersions,
   ): InputFingerprint {
-    const { simulationRevision, offer, curveValuesRevision } = premises;
+    const { simulationRevision, offer, curveValuesRevision, investmentDate } =
+      premises;
     return InputFingerprint.of(1, {
       simulation: simulationRevision,
       offerTerms: offer?.termsRevision ?? null,
       curveValues: curveValuesRevision,
       methodology: offer
-        ? TITLE_TYPE_RULES[offer.titleType].methodologyVersion
+        ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
+            investmentDate,
+          )
         : null,
     });
   }

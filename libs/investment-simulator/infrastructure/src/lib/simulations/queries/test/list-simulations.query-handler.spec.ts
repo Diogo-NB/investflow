@@ -5,7 +5,7 @@ import {
   SimulationResult,
   SimulationResultValidity,
 } from '@investflow/investment-simulator-domain';
-import { Result } from '@investflow/shared-domain';
+import { Result, CalendarDate } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import {
@@ -23,6 +23,7 @@ const fingerprint = (simulationRevision: number) =>
     simulationRevision,
     offer: { titleType: ETitleType.CDB, termsRevision: 1 },
     curveValuesRevision: null,
+    investmentDate: CalendarDate.of('2026-01-02'),
   });
 
 const validity = (

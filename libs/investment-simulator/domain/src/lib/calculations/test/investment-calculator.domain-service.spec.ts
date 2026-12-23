@@ -19,6 +19,11 @@ import { ETitleType } from '../../offers/title-type.enum';
 import { InvestmentCalculationError } from '../investment-calculation.error';
 import { InvestmentCalculator } from '../investment-calculator.domain-service';
 import { InvestmentScenario } from '../investment-scenario.vo';
+import { SimulationComparison } from '../../simulation-comparisons/simulation-comparison.vo';
+import {
+  comparedResult,
+  comparedSimulation,
+} from '../../simulation-comparisons/test/compared-simulation-fixture';
 import Decimal from 'decimal.js';
 
 const calculator = new InvestmentCalculator();
@@ -340,6 +345,46 @@ describe('InvestmentCalculator domain service', () => {
         true,
       );
       expect(cdb.taxes.total.isPositive).toBe(true);
+    },
+  );
+
+  it.each([ETitleType.LCI, ETitleType.LCA])(
+    'discounts the flat income tax from a %s invested in 2027',
+    (titleType) => {
+      const dates = { start: '2027-01-04', end: '2027-10-04' };
+      const result = calculator.calculate(
+        scenario({ ...dates, titleType }),
+      ).value;
+      expect(result.taxes.incomeTax.rate?.value.toString()).toBe('0.05');
+      expect(result.taxes.incomeTax.amount.amount.toString()).toBe(
+        result.gross.earnings.amount.times('0.05').toString(),
+      );
+    },
+  );
+
+  // 11% exempt beats 12.5% taxed at 15%; 11% taxed at 5% does not.
+  it.each([
+    ['2026-12-31', '2029-06-29', ETitleType.LCI],
+    ['2027-01-04', '2029-07-03', ETitleType.CDB],
+  ])(
+    'ranks an LCI against a CDB invested on %s by what is left after tax',
+    (start, end, leader) => {
+      const compared = [
+        { titleType: ETitleType.CDB, rate: '0.125' },
+        { titleType: ETitleType.LCI, rate: '0.11' },
+      ].map(({ titleType, rate }) => {
+        const result = calculator.calculate(
+          scenario({ start, end, titleType, rate }),
+        ).value;
+        return comparedSimulation(
+          titleType,
+          comparedResult({
+            netAnnualReturn: result.net.rateOfReturn.annual,
+          }),
+        );
+      });
+      const comparison = SimulationComparison.of(compared);
+      expect(comparison.standingOf(leader)?.isLeader).toBe(true);
     },
   );
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { formatIsoDate } from '../../dates/calendar-date';
+import { formatPercentOf } from '../../decimals/format-decimal';
 import {
   RATE_UNITS,
   REDEMPTION_LABELS,
@@ -63,10 +64,11 @@ function titleTypeHint(
   option: TitleTypeOption | undefined,
 ): string | undefined {
   if (!option) return undefined;
+  const { incomeTax } = option;
   const facts = [
-    option.incomeTaxExempt
-      ? 'Isento de IR para pessoa física'
-      : 'IR regressivo de 22,5% a 15%',
+    incomeTax.kind === 'REGRESSIVE'
+      ? 'IR regressivo de 22,5% a 15%'
+      : `IR de ${formatPercentOf(incomeTax.rate)}% em aplicações a partir de ${formatIsoDate(incomeTax.taxedFromInvestmentDate)}; isento antes`,
     option.minimumTermMonths
       ? `vencimento mínimo de ${option.minimumTermMonths} meses`
       : null,

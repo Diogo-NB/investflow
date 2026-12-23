@@ -102,9 +102,19 @@ export interface TaxRules {
   readonly incomeTax: { readonly brackets: readonly IncomeTaxBracket[] };
 }
 
+// REGRESSIVE follows the brackets. The flat rate applies to investments from the
+// date on; earlier ones are exempt.
+export type TitleTypeIncomeTax =
+  | { readonly kind: 'REGRESSIVE' }
+  | {
+      readonly kind: 'FLAT_FROM_INVESTMENT_DATE';
+      readonly rate: string;
+      readonly taxedFromInvestmentDate: string;
+    };
+
 export interface TitleTypeOption {
   readonly titleType: TitleType;
-  readonly incomeTaxExempt: boolean;
+  readonly incomeTax: TitleTypeIncomeTax;
   readonly minimumTermMonths: number | null;
 }
 
@@ -142,7 +152,7 @@ export interface Tax {
 export interface CalculationTaxes {
   // rate is null when the term is exempt from IOF.
   readonly iof: Tax;
-  // rate is null when the title type is exempt from income tax.
+  // rate is null when the investment is exempt from income tax.
   readonly incomeTax: Tax;
   readonly total: string;
 }

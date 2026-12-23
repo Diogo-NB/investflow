@@ -127,14 +127,12 @@ Simulations belong to their owner only; another user's id answers 404
   any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
   calendar days left, split into years, months and days. It is null without an
   offer.
-- `result` is the last successful calculation, or null. It is `outdated` when
-  the simulation, offer, curve or methodology changed since. Its shape:
+- `result` is the last successful calculation, or null; `isSettled` is false
+  when the simulation, offer, curve or methodology changed since. Its shape:
 
 ```json
 {
   "calculatedAt": "2026-10-17T01:24:58.123Z",
-  "methodologyVersion": "cdb-252-v1",
-  "outdated": false,
   "principal": "10000",
   "term": {
     "investmentDate": "2026-11-03",
@@ -167,6 +165,30 @@ Field meanings:
 - `monthly` is the equivalent constant monthly rate.
 - A tax `rate` is null when the tax is exempt.
 - `formula` is pt-BR text for display.
+
+### Simulation options
+
+Each of `titleTypes` in `GET /simulation-options` says how it pays income tax:
+`REGRESSIVE` follows `taxRules.incomeTax.brackets`;
+`FLAT_FROM_INVESTMENT_DATE` pays `rate` on investments from
+`taxedFromInvestmentDate` and nothing on earlier ones.
+
+```json
+{
+  "titleTypes": [
+    { "titleType": "CDB", "incomeTax": { "kind": "REGRESSIVE" }, "minimumTermMonths": null },
+    {
+      "titleType": "LCI",
+      "incomeTax": {
+        "kind": "FLAT_FROM_INVESTMENT_DATE",
+        "rate": "0.05",
+        "taxedFromInvestmentDate": "2027-01-01"
+      },
+      "minimumTermMonths": 9
+    }
+  ]
+}
+```
 
 ### Business calendar
 

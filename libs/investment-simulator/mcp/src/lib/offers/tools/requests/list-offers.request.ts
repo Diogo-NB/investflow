@@ -10,7 +10,10 @@ export class ListOffersRequest extends ToolRequest({
     .describe('Part of the offer or issuer name'),
   titleType: titleType
     .optional()
-    .describe('LCI and LCA are exempt from income tax; CDB is not'),
+    .describe(
+      'CDB pays income tax by term; LCI and LCA pay 5% when invested from 2027-01-01 ' +
+        'and are exempt when invested earlier',
+    ),
   origin: z
     .enum(['SYSTEM', 'OWN'])
     .optional()

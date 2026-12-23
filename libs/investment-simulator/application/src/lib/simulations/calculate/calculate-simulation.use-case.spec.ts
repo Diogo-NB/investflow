@@ -14,6 +14,7 @@ import {
   EAppErrorCode,
   Result,
   UtcInstant,
+  CalendarDate,
 } from '@investflow/shared-domain';
 import { CurveNotFoundError } from '../../curves/curve-not-found.error';
 import { CurveRepository } from '../../curves/curve.repository';
@@ -78,7 +79,12 @@ describe('CalculateSimulationUseCase', () => {
       ESimulationCalculationCauseKind.CREATED,
     );
     expect(simulation.result?.inputFingerprint.toString()).toBe(
-      recordedFrom({ simulationRevision: 1, offer, curveValuesRevision: null }),
+      recordedFrom({
+        simulationRevision: 1,
+        offer,
+        curveValuesRevision: null,
+        investmentDate: CalendarDate.of('2026-01-02'),
+      }),
     );
     expect(simulation.result?.calculatedAt).toBe(NOW);
   });
@@ -104,6 +110,7 @@ describe('CalculateSimulationUseCase', () => {
         simulationRevision: 1,
         offer: cdiOffer(),
         curveValuesRevision: curve.valuesRevision,
+        investmentDate: CalendarDate.of('2026-01-02'),
       }),
     );
     expect(simulations.save).toHaveBeenCalledWith(simulation);
@@ -141,6 +148,7 @@ describe('CalculateSimulationUseCase', () => {
         simulationRevision: 1,
         offer: null,
         curveValuesRevision: null,
+        investmentDate: CalendarDate.of('2026-01-02'),
       }),
     );
   });
@@ -179,7 +187,12 @@ describe('CalculateSimulationUseCase', () => {
     expect(simulations.save).toHaveBeenCalledTimes(2);
     expect(offer.termsRevision).toBe(2);
     expect(simulation.calculation.inputFingerprint?.toString()).toBe(
-      recordedFrom({ simulationRevision: 1, offer, curveValuesRevision: null }),
+      recordedFrom({
+        simulationRevision: 1,
+        offer,
+        curveValuesRevision: null,
+        investmentDate: CalendarDate.of('2026-01-02'),
+      }),
     );
   });
 

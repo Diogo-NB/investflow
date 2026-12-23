@@ -16,6 +16,7 @@ export function inputFingerprint(simulationRevision = REVISION) {
     simulationRevision,
     offer: { titleType: ETitleType.CDB, termsRevision: 1 },
     curveValuesRevision: null,
+    investmentDate: CalendarDate.of('2026-01-02'),
   });
 }
 

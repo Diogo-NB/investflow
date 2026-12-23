@@ -1,3 +1,4 @@
+import { CalendarDate } from '@investflow/shared-domain';
 import { ETitleType } from '../../offers/title-type.enum';
 import {
   SimulationPremiseVersions,
@@ -9,6 +10,7 @@ describe('SimulationResult', () => {
     simulationRevision: 2,
     offer: { titleType: ETitleType.CDB, termsRevision: 3 },
     curveValuesRevision: 1,
+    investmentDate: CalendarDate.of('2026-01-02'),
   };
   const recorded = SimulationResult.inputFingerprintFor(premises);
 
@@ -38,4 +40,24 @@ describe('SimulationResult', () => {
       ),
     ).toBe(false);
   });
+
+  // Results calculated before the 2027 rule stay current only where their
+  // numbers did not change.
+  it.each([
+    [ETitleType.LCI, '2026-12-31', 'lci-252-v1'],
+    [ETitleType.LCI, '2027-01-01', 'lci-252-v2'],
+    [ETitleType.LCA, '2026-12-31', 'lca-252-v1'],
+    [ETitleType.LCA, '2027-01-01', 'lca-252-v2'],
+    [ETitleType.CDB, '2027-01-01', 'cdb-252-v1'],
+  ])(
+    'records for %s invested on %s the methodology %s',
+    (titleType, day, version) => {
+      const fingerprint = SimulationResult.inputFingerprintFor({
+        ...premises,
+        offer: { titleType, termsRevision: 3 },
+        investmentDate: CalendarDate.of(day),
+      });
+      expect(fingerprint.toString()).toContain(`methodology:"${version}"`);
+    },
+  );
 });

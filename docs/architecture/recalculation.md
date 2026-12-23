@@ -144,6 +144,11 @@ current at the deletion.
   derivation was computed from.
 - **The methodology version is internal.** It is recorded only through the
   fingerprint and never shown.
+- **It changes only where figures change (decided 2026-12-23).** The version
+  is asked for per investment date, so the 2027 LCI and LCA income tax leaves
+  results of earlier investments current. A new version queues nothing: the
+  affected results read "Desatualizado" until the simulation is saved again,
+  or its offer or curve changes.
 
 ## Recalculation
 

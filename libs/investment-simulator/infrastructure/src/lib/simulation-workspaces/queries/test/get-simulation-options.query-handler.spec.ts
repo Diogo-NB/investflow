@@ -159,10 +159,19 @@ describe('GetSimulationOptionsQueryHandler', () => {
       await setup().handler.execute({ viewerId: VIEWER })
     ).value;
 
+    const flat = {
+      kind: 'FLAT_FROM_INVESTMENT_DATE',
+      rate: '0.05',
+      taxedFromInvestmentDate: '2027-01-01',
+    };
     expect(titleTypes).toEqual([
-      { titleType: 'CDB', incomeTaxExempt: false, minimumTermMonths: null },
-      { titleType: 'LCI', incomeTaxExempt: true, minimumTermMonths: 9 },
-      { titleType: 'LCA', incomeTaxExempt: true, minimumTermMonths: 9 },
+      {
+        titleType: 'CDB',
+        incomeTax: { kind: 'REGRESSIVE' },
+        minimumTermMonths: null,
+      },
+      { titleType: 'LCI', incomeTax: flat, minimumTermMonths: 9 },
+      { titleType: 'LCA', incomeTax: flat, minimumTermMonths: 9 },
     ]);
 
     expect(taxRules.iof.exemptFromCalendarDays).toBe(30);
