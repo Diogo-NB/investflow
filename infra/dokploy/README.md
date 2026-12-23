@@ -34,11 +34,12 @@ service's **Deploy** button in Dokploy does the same.
 ## Import the index values
 
 `investflow-index-values-importer` stores what the Banco Central published and
-updates the `CDI` and `SELIC` system curves through the API; the target SELIC
-(`SELIC_TARGET`) and the dollar (`USD_PTAX_SELL`) are only stored. Before its first
-release, run `pnpm nx run infra-aws:deploy` for its queue, and confirm `/curvas`
-lists both curves, named exactly that, under "Do sistema"; without them, every
-event dead-letters.
+updates the `CDI`, `SELIC`, and `IPCA` system curves through the API; the target
+SELIC (`SELIC_TARGET`) and the dollar (`USD_PTAX_SELL`) are only stored. Before its
+first release, run `pnpm nx run infra-aws:deploy` for its queue. Before an index's
+first import, confirm `/curvas` lists its curve, named exactly that, under "Do
+sistema"; without it, every event dead-letters. The `IPCA` curve comes from
+[a one-off load](#load-the-ipca-system-curve).
 
 1. Once for each index, after the release, from a shell on the VPS, starting
    the day after the curves end (2026-10-30):
@@ -63,9 +64,17 @@ event dead-letters.
    docker exec <importer container> node main.js --index=USD_PTAX_SELL --start-date=2024-01-02
    ```
 
+   The IPCA's first run, after its curve is loaded, starts where the curve does,
+   so its history is stored too. The curve ignores the months it has:
+
+   ```sh
+   docker exec <importer container> node main.js --index=IPCA --start-date=2023-01-01
+   ```
+
    A run without `--start-date` starts the day after the last stored date. A
    start date already stored fails the run, and a later one leaves a gap: the
-   curve keeps the previous rate over the missing days.
+   curve keeps the previous rate over the missing days, and the `IPCA` curve
+   rejects every month after a missing one.
 
 2. In Dokploy, add one **Compose** schedule job per index on the service
    `investflow-index-values-importer`, on weekdays, at the hours below, in São Paulo time.
@@ -75,6 +84,7 @@ event dead-letters.
    | SELIC         | `node main.js --index=SELIC`         | 09:00 | `0 9 * * 1-5`  |
    | SELIC_TARGET  | `node main.js --index=SELIC_TARGET`  | 09:30 | `30 9 * * 1-5` |
    | USD_PTAX_SELL | `node main.js --index=USD_PTAX_SELL` | 10:00 | `0 10 * * 1-5` |
+   | IPCA          | `node main.js --index=IPCA`          | 11:00 | `0 11 * * 1-5` |
    | CDI           | `node main.js --index=CDI`           | 12:00 | `0 12 * * 1-5` |
 
    The SELIC and CDI values appear in the API the morning after their date: SELIC was there
@@ -83,10 +93,11 @@ event dead-letters.
    move a job later if needed, but keep the jobs apart: they share one 256 MB
    container and a run peaks at 173 MiB. Monday's `SELIC_TARGET` run also stores
    the weekend, and a value after a Copom decision waits for the Banco Central
-   to publish it. A run before step 1 fails with
+   to publish it. The IBGE releases a month's IPCA around the 10th of the next
+   one, at 09:00; the other days' runs find nothing and write nothing. A run before step 1 fails with
    "Informe a data inicial" and writes nothing.
 
-3. Check that a run logs `SELIC: imported` or `CDI: imported`, and that a new
+3. Check that a run logs `SELIC: imported`, `CDI: imported`, or `IPCA: imported`, and that a new
    value appears in `published_index_value` and moves the curve's end within
    about a minute, once the API's poller publishes it. A `SELIC_TARGET` or
    `USD_PTAX_SELL` run moves no curve.
@@ -94,8 +105,34 @@ event dead-letters.
 A failed run exits with 1, shows only in the job's logs, and the next run
 catches up. A message in `curve-published-index-values-dlq.fifo` can be moved
 back with an SQS redrive within its 14-day retention, but changes nothing if a
-later value was already applied (see "Published index values" in
+later value was already applied. An `IPCA` one does change the curve, which
+accepts no later month before it (see "Published index values" in
 [Messaging Transport](../../docs/architecture/messaging.md)).
+
+## Load the IPCA system curve
+
+A one-off that creates the `IPCA` system curve with the published months from
+2023-01 to 2026-10; the import continues from there. Remove
+`apps/api/src/load-ipca-system-curve` and its entry in `apps/api/webpack.config.js`
+once it has run, along with this section.
+
+From a shell on the VPS, after the release containing it is deployed:
+
+1. Dry run, which applies the domain rules and writes the curve, then rolls
+   back before the outbox row is written:
+
+   ```sh
+   docker exec <API container> node load-ipca-system-curve.js
+   ```
+
+   Expect 45 intervals, 2023-01-01 to 2026-10-31.
+
+2. Repeat with `--commit` after `load-ipca-system-curve.js`. A later run refuses
+   to write while the curve exists.
+3. Check that `/curvas` lists `IPCA` under "Do sistema" for a normal user, then run
+   the first import and add its schedule job (see
+   [Import the index values](#import-the-index-values)). The curve's end moves to
+   the last published month.
 
 ## Set up the MCP server
 

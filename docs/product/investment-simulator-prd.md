@@ -107,7 +107,7 @@ dono.
   sistema ou minhas). O agrupamento é apenas apresentação.
 
 Valores de usuários são informados manualmente. As curvas do sistema são as
-de CDI e SELIC efetiva, mantidas por um processo automático que importa, em
+de CDI, SELIC efetiva e IPCA, mantidas por um processo automático que importa, em
 uma frequência definida, os valores publicados pelo Banco Central. O último intervalo de uma curva pode não ter
 fim: seu valor é mantido em diante, e a interface sempre o identifica. As
 curvas importadas mantêm a última taxa publicada, o que permite simular

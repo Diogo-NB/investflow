@@ -89,8 +89,10 @@ Dated 2026-12-21.
 - `list_monthly_balances` leaves out the daily balances, which would fill the
   assistant's context.
 - `list_index_values` answers a day without a published value, such as a
-  weekend, with the last one before it, which saves a second call, and warns
-  when the dates start before the first stored value.
+  weekend, with the last one before it, which saves a second call. For the IPCA
+  any day answers its month, and a month not published yet has no value. It warns
+  when the dates start before the first stored value or nothing is published
+  for them yet.
 - **Units say how a value is written** (2026-12-23, after a trial with Claude
   Haiku). A fraction labelled `PERCENT` was read as a percentage, a hundred
   times too small, so units are named `FRACTION_…`. The instruction not to
