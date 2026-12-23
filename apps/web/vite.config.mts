@@ -7,9 +7,11 @@ import { defineConfig } from 'vite';
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/web',
-  // Port 4200 is the origin registered in the local Keycloak realm (WEB_APP_ORIGIN).
+  // Port 4200 is the origin registered in the local Keycloak realm (WEB_APP_ORIGIN),
+  // so another port could not log in.
   server: {
     port: 4200,
+    strictPort: true,
     host: 'localhost',
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: true },
@@ -17,6 +19,7 @@ export default defineConfig(() => ({
   },
   preview: {
     port: 4200,
+    strictPort: true,
     host: 'localhost',
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: true },

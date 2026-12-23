@@ -119,6 +119,12 @@ prohibited, prefix Nx commands with `NX_DAEMON=false`. Run tasks through
 - `pnpm bench:outbox`: measure how long committed events wait to be published (API stopped).
 - `pnpm nx run infra-aws:diff` / `infra-aws:deploy`: preview or deploy the production EventBridge, SQS, IAM, and dead-letter alarm stack (`-- -c environment=homolog` for the experiments' copy); needs credentials for the AWS account.
 
+Worktrees: `.githooks/post-checkout` gives a new worktree the main checkout's
+`.env` and installs its dependencies; run it by hand if `node_modules` is
+missing. `pnpm check` runs in any number of worktrees at once. The containers,
+databases, queues, and ports are one set that a single worktree uses at a time,
+including for `pnpm check:integration`: check who holds it first (`investflow-local-testing`).
+
 Check `pnpm nx <command> --help` before unfamiliar flags. Scaffold with Nx
 generators and preserve project tags.
 

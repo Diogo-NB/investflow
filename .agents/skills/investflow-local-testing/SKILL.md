@@ -54,7 +54,34 @@ db:setup` resets it (only when the user allows resetting local data), then
     --callback-port 6274 investflow http://localhost:3100/mcp
   ```
 
-- Reuse a server the user already started; never start a second one.
+- Reuse a server the user already started, but only when it runs from your
+  checkout; never start a second one.
+
+### One stack for all worktrees
+
+Every worktree shares the containers, databases, queues, and ports. A server
+from another worktree answers with that branch's code, so testing against it
+proves nothing. Before using a running server, and before `pnpm
+check:integration` or any `db:` command, see which checkout the servers run from:
+
+```bash
+git rev-parse --show-toplevel
+for port in 3000 3100 4200; do
+  pid=$(ss -ltnpH "sport = :$port" | grep -oP 'pid=\K\d+' | head -1)
+  [ -n "$pid" ] && echo "$port $(readlink "/proc/$pid/cwd")"
+done
+```
+
+- Another worktree's path: the stack is taken. Finish what needs no stack
+  (`pnpm check`), then ask the user before stopping its servers.
+- Nothing listening: the stack is free, unless the user says another agent is
+  between runs or running integration tests, which hold no port.
+- Taking it over from a branch with other migrations: the database still has
+  that branch's schema. Ask before resetting it with `pnpm db:setup`; the
+  integration test database is reset with it.
+- `pnpm db:up` from another worktree recreates the containers, because their
+  mounted `infra/` files change path. PostgreSQL data stays; Floci's queued
+  messages are lost.
 
 Stop every process you started before finishing, and only those.
 

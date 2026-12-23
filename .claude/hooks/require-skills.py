@@ -84,8 +84,35 @@ LOADED = re.compile(
 )
 
 
+def checkout_of(path):
+    while not os.path.exists(os.path.join(path, '.git')):
+        parent = os.path.dirname(path)
+        if parent == path:
+            return None
+        path = parent
+    return path
+
+
+# A linked worktree's .git is a file naming <common dir>/worktrees/<name>.
+def common_git_dir(checkout):
+    git = os.path.join(checkout, '.git')
+    if os.path.isdir(git):
+        return os.path.realpath(git)
+    try:
+        with open(git) as file:
+            git_dir = file.read().removeprefix('gitdir:').strip()
+    except OSError:
+        return None
+    return os.path.realpath(os.path.join(checkout, git_dir, '..', '..'))
+
+
+# Relative to the checkout that holds the file: a session may edit another
+# worktree of this repository, inside or outside its own folder.
 def relative(path, root, base=None):
     path = os.path.normpath(os.path.join(base or root, path))
+    checkout = checkout_of(os.path.dirname(path))
+    if checkout and checkout != root and common_git_dir(checkout) == common_git_dir(root):
+        return os.path.relpath(path, checkout)
     return os.path.relpath(path, root) if path.startswith(root + os.sep) else None
 
 
