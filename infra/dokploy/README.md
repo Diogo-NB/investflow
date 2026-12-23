@@ -64,17 +64,20 @@ creates its curve, with January 2023 only.
    docker exec <importer container> node main.js --index=USD_PTAX_SELL --start-date=2024-01-02
    ```
 
-   The IPCA's first run brings every month since the start of its curve. Earlier
-   months cannot be added later:
+   The IPCA's history is imported one year per run, oldest first. Earlier months
+   cannot be added later. After each run, wait until `/curvas` shows the `IPCA`
+   curve ending at that year's last month (31/12, or the last published month for
+   the last run) before the next one:
 
    ```sh
-   docker exec <importer container> node main.js --index=IPCA --start-date=2023-01-01
+   docker exec <importer container> node main.js --index=IPCA --start-date=2023-01-01 --end-date=2023-12-31
+   docker exec <importer container> node main.js --index=IPCA --end-date=2024-12-31
+   docker exec <importer container> node main.js --index=IPCA --end-date=2025-12-31
+   docker exec <importer container> node main.js --index=IPCA
    ```
 
-   Do not deploy or restart the API during this run. Then check in `/curvas` that
-   the `IPCA` curve reaches the last published month. If it does not after a few
-   minutes, move the messages in `curve-published-index-values-dlq.fifo` back, as
-   described at the end of this section.
+   If it runs after January 2027 is published, around 2027-02-10, add
+   `--end-date=2026-12-31` to the last command and run it once more without it.
 
    A run without `--start-date` starts the day after the last stored date. A
    start date already stored fails the run, and a later one leaves a gap: the

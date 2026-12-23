@@ -278,7 +278,9 @@ This replaces the earlier SNS topic per context.
       one before it. The curve rejects a value that skips a month (`CURVE_INTERVAL_GAP`), and the message is retried until
       the month before arrives, which also orders years applied out of turn. If
       that month was dead-lettered, every later one follows it and the alarm
-      stays on: redrive them oldest first.
+      stays on: redrive them oldest first. Each year is its own message, and one
+      delivered before the years it follows spends a receive on each, so the
+      history is imported one year per run, with `--end-date`.
   - **Dates ahead of today.** SGS 432 lists dates up to the next Copom decision
     (observed 2026-11-04: an archived capture from 10-24 ended on the 11-04
     decision, and it now ends on the 12-09 one). A date after a decision has no
@@ -288,7 +290,8 @@ This replaces the earlier SNS topic per context.
     job runs in the morning.
   - **Ten-year limit.** SGS rejects a query of a daily series over 10 years (HTTP 406). The
     reader does not split ranges because no import reaches that far, so an older
-    `--start-date` fails the run before writing anything.
+    `--start-date` fails the run before writing anything; `--end-date` splits it
+    into runs.
 - **Hosts.** A host publishes by importing `OutboxModule`, which runs its
   relay, poller, and retention. A host without it, such as the seed, records
   events that a publishing host's poller sends after the grace period. A Lambda
