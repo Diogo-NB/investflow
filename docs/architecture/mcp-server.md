@@ -103,7 +103,8 @@ Dated 2026-12-21.
 - `AppError` codes, messages, and details are passed through. Creations are
   never retried automatically.
 - **Fewer tools where a call is saved.** Duplicating a curve has no tool: the
-  assistant reads it and creates the variation. `create_simulation` and
+  assistant reads it and creates the variation, with the forecast's months as
+  ordinary intervals. `create_simulation` and
   `edit_simulation` take an offer or the simulation's own terms, saving the
   terms first in a request of their own, as the web app does, and
   `create_investment_plan` takes the plan's simulations in the same request.

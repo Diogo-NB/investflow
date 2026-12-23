@@ -100,6 +100,7 @@ seja uma curva de juros a termo extraída de preços de mercado.
 | Cadastro de intervalos       | Tabela editável com uma linha por intervalo (início, fim e valor), mantida contígua; no IPCA, meses.     |
 | Último valor mantido         | Depois do fim do último intervalo, seu valor vale em diante, sempre identificado (decisão 2026-10-28).   |
 | Curvas do BCB                | O sistema mantém CDI, SELIC efetiva e IPCA com os valores do Banco Central e o último mantido em diante. |
+| Previsão do mercado          | A curva de IPCA do sistema segue a pesquisa Focus depois do último mês publicado (decisão 2026-12-23).   |
 
 ## Curva e Responsabilidades
 
@@ -239,7 +240,8 @@ cobertura de todo o intervalo entre eles.
 | Dia não útil excluído da capitalização              | Não exigir uma taxa de juros para esse dia.                 |
 | Taxa necessária ausente entre trechos               | Impedir o cálculo.                                          |
 | Taxa necessária anterior aos trechos                | Impedir o cálculo.                                          |
-| Taxa necessária posterior ao último trecho          | Usar o valor do último trecho, identificado como mantido.   |
+| Referência posterior ao último trecho, com previsão | Usar a previsão, identificada como tal.                     |
+| Taxa necessária posterior ao último trecho          | Usar o último valor, identificado como mantido.             |
 | Competência de inflação exigida pela oferta ausente | Impedir o cálculo.                                          |
 | Valor explicitamente igual a zero                   | Interpretar conforme a convenção; não tratar como ausência. |
 
@@ -349,8 +351,10 @@ Uma previsão informada explicitamente é um dado da curva escolhida. Ela
 não autoriza preencher lacunas; depois do último trecho vale o último valor,
 sempre identificado. Nas curvas do BCB, a data do último valor
 publicado separa o histórico da taxa mantida (ver
-[Taxa Mantida e Curvas do BCB](#taxa-mantida-e-curvas-do-bcb)). O
-detalhamento de origem e de classificação por trecho permanece pendente.
+[Taxa Mantida e Curvas do BCB](#taxa-mantida-e-curvas-do-bcb)). Na curva de
+IPCA do sistema, a previsão do mercado fica separada dos valores publicados
+(ver [Previsão do Mercado](#previsão-do-mercado)). Classificar trechos
+informados por usuários permanece pendente.
 
 ## Taxa Mantida e Curvas do BCB
 
@@ -371,7 +375,9 @@ Decisão de 2026-10-28, que substitui o intervalo sem fim de 2026-10-17.
   seguinte, o valor é mantido. Mudar a premissa futura é editar ou adicionar
   intervalos.
 - Nas curvas mensais (IPCA), o último valor vale para todas as competências
-  depois do último mês.
+  depois do último mês. Os detalhes da curva mostram também quanto ele
+  representa em um ano: 0,36% ao mês equivale a 4,41% ao ano.
+- Em uma curva com previsão, o valor mantido é o último da previsão.
 - A taxa mantida é sempre explícita. As telas que mostram uma curva informam
   que o último valor vale em diante, e o gráfico identifica o trecho mantido.
   O resultado de uma simulação informa até quando a curva tem valores e que,
@@ -388,8 +394,8 @@ curvas do sistema são as criadas pelo seed.
 - O sistema mantém uma curva de CDI, uma de SELIC efetiva e uma de IPCA com os
   valores publicados pelo Banco Central do Brasil (BCB), na convenção de cada
   índice (ver [Convenções](#convenções)).
-- Como em toda curva, a última taxa publicada é mantida depois do fim do
-  último intervalo.
+- Como em toda curva, o último valor é mantido depois do fim: o publicado, no
+  CDI e na SELIC, ou o da previsão, no IPCA.
 - Essas são as curvas do sistema. Um processo automático as mantém,
   importando os valores publicados em uma frequência definida.
 - A importação compara o último valor publicado com o último intervalo. Um
@@ -401,20 +407,46 @@ curvas do sistema são as criadas pelo seed.
   espera por ele antes de receber os seguintes.
 - As simulações só são recalculadas pela importação quando o valor muda; no CDI,
   isso acontece em torno das reuniões do Copom e, no IPCA, em quase todos os
-  meses. Estender o fim não muda nenhum
-  resultado, pois o último valor já valia depois dele; as telas passam a
-  mostrar a nova data sem recálculo.
-- As telas da curva informam a data do último valor publicado e que a última
-  taxa é mantida em diante. Informar a origem dos valores está planejado (ver
+  meses. Um valor igual ao que a curva já supunha para a data não muda nenhum
+  resultado; as telas passam a mostrar a nova data sem recálculo.
+- As telas da curva informam a data do último valor publicado e o que vale
+  depois dela. Informar a origem dos valores está planejado (ver
   [Curve Values Source Label](../implementation/planned/curve-values-source-label.md)).
-- No IPCA, manter o último valor repete a variação de um único mês por todo o
-  prazo, o que é uma projeção fraca: 0,36% equivale a 4,4% ao ano, e a deflação de
-  −0,32% de agosto de 2026 equivaleria a −3,8% ao ano. Que projeção usar para
-  a inflação futura está pendente (ver
-  [Pendências de Produto](#pendências-de-produto)).
 - Quem quiser outra premissa para o futuro duplica a curva e edita os
   intervalos futuros. A cópia é independente e não recebe os novos valores
   publicados.
+
+### Previsão do Mercado
+
+Decisão de 2026-12-23. Manter a última variação do IPCA por todo o prazo é uma
+projeção fraca: 0,36% equivale a 4,4% ao ano, e a deflação de −0,32% de agosto de
+2026 equivaleria a −3,8% ao ano. Por isso, depois do último mês publicado, a
+curva de IPCA do sistema segue as medianas da pesquisa Focus, do Banco Central.
+
+| Meses                                        | Valor                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| Publicados                                   | O publicado, sempre.                                                |
+| Com mediana mensal na pesquisa (cerca de 25) | A mediana do mês.                                                   |
+| Seguintes, em ano com mediana anual          | A mediana do ano em variações mensais iguais: (1 + ano)^(1/12) − 1. |
+| Depois do último ano pesquisado              | O último valor, mantido.                                            |
+
+- As medianas mensais costumam terminar no meio de um ano. Os outros meses desse
+  ano usam a taxa mensal equivalente do ano, sem forçar o total do ano a coincidir
+  com a mediana anual, o que distorceria os meses restantes.
+- A variação mensal calculada de um ano é arredondada em quatro casas do
+  percentual, a precisão mostrada nas telas. O efeito é menor que 0,001 ponto
+  percentual ao ano.
+- A previsão é atualizada uma vez por mês, depois da divulgação do IPCA. As
+  medianas mudam quase todos os dias, e cada atualização recalcula as simulações
+  que usam a curva.
+- Um mês publicado substitui a previsão dele. Uma pesquisa mais antiga que a da
+  curva é ignorada.
+- A previsão é sempre identificada, com a data da pesquisa, e nunca se mistura
+  com os valores publicados.
+- "Duplicar" copia a previsão como intervalos comuns: na cópia, ela é uma
+  premissa do usuário. Curvas de usuários não têm previsão.
+- CDI e SELIC ainda mantêm a última taxa publicada (ver
+  [CDI and SELIC Market Forecast](../implementation/planned/cdi-and-selic-market-forecast.md)).
 
 ### Fonte do IPCA
 
@@ -582,7 +614,6 @@ escolhida por outra.
 | Pendência                | O que precisa ser decidido                                                                                |
 | ------------------------ | --------------------------------------------------------------------------------------------------------- |
 | Histórico e projeções    | Definir se a origem observada/projetada é informada por trecho e quais dados de origem serão necessários. |
-| Projeção do IPCA         | Definir a premissa de inflação após o último mês publicado, hoje a repetição da última variação.          |
 | Dias sem valor publicado | Rever a repetição provisória do valor anterior nos dias úteis do produto sem valor do Banco Central.      |
 
 A decisão de impedir cálculo sem cobertura não é reaberta por essas
@@ -595,7 +626,8 @@ depois do fim é regra da curva, sempre identificada.
 - Detalhamento técnico de classes, APIs e persistência neste documento.
 - Importação de outros índices e fontes além do CDI, da SELIC efetiva, da meta
   SELIC, do dólar PTAX e do IPCA do Banco Central.
-- Construção automática de previsões ou curvas a termo.
+- Previsões próprias ou curvas a termo; a previsão do IPCA é a pesquisa Focus, sem
+  ajustes.
 - Preenchimento automático de dados ausentes.
 - Substituição automática de um índice por outro.
 - Cálculo de títulos híbridos por IPCA.

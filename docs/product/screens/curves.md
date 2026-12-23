@@ -10,14 +10,21 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
 - A lista mostra as curvas visíveis ao usuário agrupadas por índice e depois
   por origem ("Do sistema", "Minhas"), ordenadas pelo nome, cada uma com sua
   cobertura e o aviso de que o último valor vale em diante ("01/01/2024 a
-  31/12/2028, mantida em diante"). Ela filtra por índice, sem paginação; o
+  31/12/2028, mantida em diante") ou de até quando vai a previsão ("01/01/2023 a
+  30/11/2026, com previsão até 31/12/2030"). Ela filtra por índice, sem paginação; o
   filtro fica no endereço da página e acompanha o usuário até uma curva e de
   volta. "Nova curva" a partir de uma lista filtrada já começa com o índice.
-- Os detalhes mostram índice, convenção, cobertura, origem e descrição, um
-  gráfico em degraus dos valores ao longo do tempo e a tabela de intervalos.
+- Os detalhes mostram índice, convenção, cobertura, o valor que vale depois
+  dela (no IPCA, também em um ano: "0,36% no mês em diante, ou 4,41% ao ano"),
+  origem e descrição, um gráfico em degraus dos valores ao longo do tempo e a
+  tabela de intervalos.
+  - Uma curva com previsão do mercado mostra até quando ela vai e a data da
+    pesquisa ("Até 31/12/2030, pelo Focus de 18/12/2026"). No gráfico, a previsão
+    é pontilhada e sua leitura termina em "(previsão)"; na tabela, fica depois dos
+    intervalos, sob o título "Previsão do mercado, pelo Focus de 18/12/2026".
   - Cada degrau vai até o início do intervalo seguinte. Depois do último fim,
     o último valor aparece tracejado por um sexto do período anterior (no
-    mínimo 31 dias), com a leitura "após dd/mm/aaaa (taxa mantida)".
+    mínimo 31 dias), com a leitura "após dd/mm/aaaa (valor mantido)".
   - Uma linha do zero aparece quando há valor negativo. O valor e as datas do
     intervalo sob o cursor, ou sob o foco do teclado, aparecem numa faixa acima
     do gráfico, nunca sobre o eixo.
@@ -26,7 +33,8 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
   - Curvas próprias oferecem "Editar", "Duplicar" e "Excluir". Uma curva do
     sistema mostra "Curva do sistema: somente leitura" e oferece somente
     "Duplicar", como ação principal. "Duplicar" cria uma cópia privada chamada
-    "<nome> (cópia)", com o mesmo índice e conteúdo.
+    "<nome> (cópia)", com o mesmo índice e conteúdo; a previsão vira intervalos
+    editáveis. "Copiar intervalos de", no editor, também a traz.
 - O editor altera nome, descrição e intervalos. O índice só é escolhido na
   criação, onde começa vazio (ou com o índice da lista filtrada), e as linhas
   aparecem depois da escolha. A criação também oferece "Copiar intervalos de":
