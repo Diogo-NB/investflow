@@ -51,8 +51,9 @@ export class PublishedIndexValuesTools {
       '0.36%, negative is deflation), and BRL_PER_USD the price of one US dollar in reais, at the ' +
       'closing PTAX sell rate. A day without a published value, such as a weekend, keeps the ' +
       'last one before it, so the first item may be dated before startDate: tell the user ' +
-      'its referenceDate. An IPCA value is dated the first day of the month it measures, and a ' +
-      'month not published yet has none. Months compound, they do not add up: for the IPCA of ' +
+      'its referenceDate. An IPCA value is dated the first day of the month it measures; when ' +
+      'that month is before the one asked, the one asked is not published yet, so say so ' +
+      'instead of giving the value as its inflation. Months compound, they do not add up: for the IPCA of ' +
       'a year, multiply (1 + value) of its 12 months and subtract 1. SELIC_TARGET is what ' +
       'people usually mean by "the Selic". ' +
       'InvestFlow stores only what it imported; never fill in earlier dates from memory. For ' +
@@ -65,7 +66,10 @@ export class PublishedIndexValuesTools {
     const values = await this.indexValues.list(request);
     return {
       ...values,
-      warning: missingValuesWarning(request.startDate, values),
+      warning: missingValuesWarning(
+        request.startDate,
+        values.firstReferenceDate,
+      ),
     };
   }
 }
@@ -75,15 +79,12 @@ const NO_VALUE_FROM_MEMORY =
 
 function missingValuesWarning(
   startDate: string,
-  { firstReferenceDate, total }: z.infer<typeof indexValuesPage>,
+  firstReferenceDate: string | null,
 ): string | null {
   if (!firstReferenceDate) {
     return `InvestFlow has no values of this index yet. ${NO_VALUE_FROM_MEMORY}`;
   }
-  if (startDate < firstReferenceDate) {
-    return `InvestFlow has no values of this index before ${firstReferenceDate}. ${NO_VALUE_FROM_MEMORY}`;
-  }
-  return total === 0
-    ? `InvestFlow has no value published for this period yet. ${NO_VALUE_FROM_MEMORY}`
+  return startDate < firstReferenceDate
+    ? `InvestFlow has no values of this index before ${firstReferenceDate}. ${NO_VALUE_FROM_MEMORY}`
     : null;
 }

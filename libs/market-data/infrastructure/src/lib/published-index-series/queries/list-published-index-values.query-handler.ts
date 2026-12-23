@@ -30,7 +30,8 @@ export interface PublishedIndexValueItem {
 }
 
 // Oldest first. The first item may be dated before startDate: a day without a
-// published value, such as a weekend, keeps the last one before it.
+// published value, such as a weekend or a later day of an IPCA month, keeps the
+// last one before it.
 export interface ListPublishedIndexValuesOutput
   extends PaginatedResult<PublishedIndexValueItem> {
   readonly index: PublishedIndexCode;

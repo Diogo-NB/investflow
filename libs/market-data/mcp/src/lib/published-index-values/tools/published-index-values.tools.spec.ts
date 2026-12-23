@@ -69,7 +69,6 @@ describe('PublishedIndexValuesTools', () => {
   it.each([
     ['nothing is stored', null, 'no values'],
     ['the dates precede the stored ones', '2026-12-21', '2026-12-21'],
-    ['the period is not published yet', '2026-12-01', 'published'],
   ])('warns when %s', async (_, firstReferenceDate, expected) => {
     await bench({
       [SATURDAY_VALUES]: {

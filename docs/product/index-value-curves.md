@@ -216,9 +216,9 @@ mostra seu último valor.
 
 Assistentes de IA podem consultar o último valor de cada índice guardado e seu
 histórico entre duas datas. Um dia sem valor publicado, como um fim de semana,
-responde com o último valor anterior, com sua data. No IPCA, qualquer dia de um
-mês responde com a variação daquele mês, e um mês ainda não publicado não tem
-valor: a inflação do mês anterior não é a dele. Datas anteriores à primeira
+responde com o último valor anterior, com sua data. No IPCA, a data é o primeiro
+dia do mês medido, então um mês ainda não publicado responde com o último
+publicado e a data mostra que ele é de outro mês. Datas anteriores à primeira
 importação não têm valor.
 
 Valores negativos de inflação precisam ser representáveis. Limites numéricos

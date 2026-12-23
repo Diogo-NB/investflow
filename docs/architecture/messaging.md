@@ -273,9 +273,9 @@ This replaces the earlier SNS topic per context.
       touches, so asking from the day after the last value returns that value
       again, which the series rejects. The reader keeps only dates in the range
       it was asked for, so a run resumes like any other index's.
-    - _A missing month is a gap._ A rate holds over days with nothing published,
-      but a month's inflation is not the one before it. The curve rejects a value
-      that skips a month (`CURVE_INTERVAL_GAP`), and the message is retried until
+    - _A missing month is a gap_ (`MonthlyVariationConvention`). A rate
+      holds over days with nothing published, but a month's inflation is not the
+      one before it. The curve rejects a value that skips a month (`CURVE_INTERVAL_GAP`), and the message is retried until
       the month before arrives, which also orders years applied out of turn. If
       that month was dead-lettered, every later one follows it and the alarm
       stays on: redrive them oldest first.

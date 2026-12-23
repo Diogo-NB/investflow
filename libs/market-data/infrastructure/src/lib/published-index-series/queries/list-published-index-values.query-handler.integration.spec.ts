@@ -127,7 +127,7 @@ describe('ListPublishedIndexValuesQueryHandler', () => {
     });
   });
 
-  it('answers any day of a month with its value, and nothing for a month not published', async () => {
+  it('answers any day of a month with its value, and a month not published with the last one', async () => {
     await store('IPCA', 2026, [
       ['2026-10-01', '0.0014'],
       ['2026-11-01', '0.0036'],
@@ -146,9 +146,9 @@ describe('ListPublishedIndexValuesQueryHandler', () => {
       items: [{ referenceDate: '2026-11-01', value: '0.0036' }],
       total: 1,
     });
-    expect((await listIpca('2026-12-05', '2026-12-23')).value.items).toEqual(
-      [],
-    );
+    expect((await listIpca('2026-12-05', '2026-12-23')).value.items).toEqual([
+      { referenceDate: '2026-11-01', value: '0.0036' },
+    ]);
   });
 
   it('rejects an end before the start', async () => {
