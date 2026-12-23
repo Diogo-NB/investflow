@@ -1,4 +1,8 @@
-import { calendarDate, fraction } from '@investflow/shared-mcp';
+import {
+  calendarDate,
+  fraction,
+  roundedFraction,
+} from '@investflow/shared-mcp';
 import { z } from 'zod';
 
 export const economicIndex = z.enum(['CDI', 'SELIC', 'IPCA']);
@@ -26,11 +30,22 @@ const curveDetails = z.object({
 export const curve = curveDetails.extend({
   coverage: z
     .object({ startDate: calendarDate, endDate: calendarDate })
-    .describe('Dates with declared values; the last value holds afterwards'),
+    .describe('Dates with published values or values entered by the user'),
+  forecast: z
+    .object({ surveyDate: calendarDate, endDate: calendarDate })
+    .nullable()
+    .describe('What the market expects after the coverage'),
 });
 
 export const curveWithIntervals = curveDetails.extend({
   intervals: z
     .array(curveInterval)
-    .describe('In date order; the last value holds after its end'),
+    .describe('Published, or entered by the user, in date order'),
+  forecast: z
+    .object({ surveyDate: calendarDate, intervals: z.array(curveInterval) })
+    .nullable()
+    .describe('What the market expects after the intervals'),
+  heldValue: z
+    .object({ value: fraction, annualEquivalent: roundedFraction })
+    .describe('The value of every later date'),
 });
