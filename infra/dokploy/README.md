@@ -71,6 +71,11 @@ creates its curve, with January 2023 only.
    docker exec <importer container> node main.js --index=IPCA --start-date=2023-01-01
    ```
 
+   Do not deploy or restart the API during this run. Then check in `/curvas` that
+   the `IPCA` curve reaches the last published month. If it does not after a few
+   minutes, move the messages in `curve-published-index-values-dlq.fifo` back, as
+   described at the end of this section.
+
    A run without `--start-date` starts the day after the last stored date. A
    start date already stored fails the run, and a later one leaves a gap: the
    curve keeps the previous rate over the missing days, and the `IPCA` curve
