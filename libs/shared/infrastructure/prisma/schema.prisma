@@ -284,6 +284,30 @@ model PublishedIndexValue {
   @@map("published_index_value")
 }
 
+// One market survey of an index's future values. Never updated.
+model IndexForecastSurvey {
+  id         String                @id @db.Uuid
+  index      PublishedIndex
+  surveyDate DateTime              @map("survey_date") @db.Date
+  medians    IndexForecastMedian[]
+
+  @@unique([index, surveyDate])
+  @@map("index_forecast_survey")
+}
+
+// The periods are whole months and whole years, which overlap.
+model IndexForecastMedian {
+  surveyId  String              @map("survey_id") @db.Uuid
+  startDate DateTime            @map("start_date") @db.Date
+  endDate   DateTime            @map("end_date") @db.Date
+  // A fraction: the IPCA's change over the period.
+  value     Decimal             @db.Decimal(65, 30)
+  survey    IndexForecastSurvey @relation(fields: [surveyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([surveyId, startDate, endDate])
+  @@map("index_forecast_median")
+}
+
 model OutboxEvent {
   id            String    @id @default(uuid()) @db.Uuid
   aggregateType String    @map("aggregate_type")
