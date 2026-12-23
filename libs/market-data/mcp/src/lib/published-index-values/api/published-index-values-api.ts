@@ -8,18 +8,19 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
 export const publishedIndex = z
-  .enum(['CDI', 'SELIC', 'SELIC_TARGET', 'USD_PTAX_SELL'])
+  .enum(['CDI', 'SELIC', 'SELIC_TARGET', 'USD_PTAX_SELL', 'IPCA'])
   .describe(
     'SELIC is the effective rate (Selic Over); SELIC_TARGET is the target set by the ' +
       'Copom (Selic Meta), which people usually mean by "the Selic"; USD_PTAX_SELL is ' +
-      'the closing PTAX sell rate of the US dollar',
+      'the closing PTAX sell rate of the US dollar; IPCA is the official inflation of ' +
+      'each month',
   );
 
 const unit = z
-  .enum(['FRACTION_PER_YEAR', 'BRL_PER_USD'])
+  .enum(['FRACTION_PER_YEAR', 'FRACTION_PER_MONTH', 'BRL_PER_USD'])
   .describe(
-    'FRACTION_PER_YEAR: "0.1365" is 13.65% a year; BRL_PER_USD: "5.6568" is ' +
-      'R$ 5.6568 for one US dollar',
+    'FRACTION_PER_YEAR: "0.1365" is 13.65% a year; FRACTION_PER_MONTH: "0.0036" is ' +
+      '0.36% in the month; BRL_PER_USD: "5.6568" is R$ 5.6568 for one US dollar',
   );
 
 const publishedValue = z.object({
@@ -31,7 +32,11 @@ const changeFromPrevious = z.object({
   value: roundedFraction.describe(
     'Decimal fraction: "-0.0025" is a fall of 0.25 percentage points, or of 0.25%',
   ),
-  unit: z.enum(['FRACTION_PER_YEAR', 'FRACTION_OF_PREVIOUS_VALUE']),
+  unit: z.enum([
+    'FRACTION_PER_YEAR',
+    'FRACTION_PER_MONTH',
+    'FRACTION_OF_PREVIOUS_VALUE',
+  ]),
   previousReferenceDate: calendarDate,
 });
 
