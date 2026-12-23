@@ -28,29 +28,37 @@ const STRIP_INDEXES: readonly {
 
 const stripWidth = 'w-full lg:w-lg lg:shrink-0';
 
-function formatIndexValue({ value, unit }: LatestPublishedIndexValue): string {
-  if (unit === 'BRL_PER_USD') return formatExchangeRate(value);
-  return unit === 'FRACTION_PER_MONTH'
-    ? formatVariationPercent(value)
-    : formatReturnPercent(value);
+interface IndexValueFormat {
+  readonly formatValue: (value: string) => string;
+  readonly formatReferenceDate: (isoDate: string) => string;
 }
 
-function formatReferenceDate(
-  isoDate: string,
-  unit: (LatestPublishedIndexValue | PublishedIndexValueChange)['unit'],
-): string {
-  return unit === 'FRACTION_PER_MONTH'
-    ? formatShortMonth(isoDate)
-    : formatIsoDate(isoDate);
-}
+const FORMATS: Readonly<
+  Record<LatestPublishedIndexValue['unit'], IndexValueFormat>
+> = {
+  FRACTION_PER_YEAR: {
+    formatValue: formatReturnPercent,
+    formatReferenceDate: formatIsoDate,
+  },
+  FRACTION_PER_MONTH: {
+    formatValue: formatVariationPercent,
+    formatReferenceDate: formatShortMonth,
+  },
+  BRL_PER_USD: {
+    formatValue: formatExchangeRate,
+    formatReferenceDate: formatIsoDate,
+  },
+};
 
 function IndexValueChange({
   change,
+  formatReferenceDate,
 }: {
   readonly change: PublishedIndexValueChange;
+  readonly formatReferenceDate: IndexValueFormat['formatReferenceDate'];
 }) {
   const { direction, size } = indexValueChangeLabel(change);
-  const since = `desde ${formatReferenceDate(change.previousReferenceDate, change.unit)}`;
+  const since = `desde ${formatReferenceDate(change.previousReferenceDate)}`;
   if (direction === 'NONE') {
     return (
       <>
@@ -121,19 +129,26 @@ export function LatestPublishedIndexValuesStrip() {
             <div key={index} className="grid content-start gap-0.5">
               <dt className="text-sm font-medium text-fg">{label}</dt>
               <dd className="m-0 text-lg/tight font-semibold text-fg">
-                {latest ? formatIndexValue(latest) : '—'}
+                {latest ? FORMATS[latest.unit].formatValue(latest.value) : '—'}
               </dd>
               {latest && (
                 <>
                   <dd className="m-0 text-sm text-muted">
                     {latest.changeFromPrevious ? (
-                      <IndexValueChange change={latest.changeFromPrevious} />
+                      <IndexValueChange
+                        change={latest.changeFromPrevious}
+                        formatReferenceDate={
+                          FORMATS[latest.unit].formatReferenceDate
+                        }
+                      />
                     ) : (
                       '—'
                     )}
                   </dd>
                   <dd className="m-0 text-sm text-muted">
-                    {formatReferenceDate(latest.referenceDate, latest.unit)}
+                    {FORMATS[latest.unit].formatReferenceDate(
+                      latest.referenceDate,
+                    )}
                   </dd>
                 </>
               )}
