@@ -16,7 +16,11 @@
       "!{projectRoot}/src/test-setup.[jt]s",
       "!{projectRoot}/test-setup.[jt]s"
     ],
-    "sharedGlobals": ["{workspaceRoot}/vitest.backend.mts"]
+    "sharedGlobals": [
+      "{workspaceRoot}/vitest.backend.mts",
+      "{workspaceRoot}/.nvmrc",
+      "{workspaceRoot}/.github/workflows/ci.yml"
+    ]
   },
   "plugins": [
     {

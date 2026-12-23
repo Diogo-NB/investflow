@@ -227,15 +227,15 @@ ou `pnpm check:integration`.
 
 ## Comandos
 
-| Comando                  | O que faz                                                                                                |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `pnpm start`             | Sobe os contêineres e serve API, web e servidor MCP (`start:api`, `start:web` ou `start:mcp` para um só) |
-| `pnpm test`              | Testes unitários de todos os projetos                                                                    |
-| `pnpm check`             | Lint, testes, verificação de tipos e build de todos os projetos; roda em qualquer lugar, inclusive na CI |
-| `pnpm check:integration` | `pnpm check` e os testes de integração contra o banco e o Floci (requer `pnpm db:up`)                    |
-| `pnpm db:migrate`        | Cria e aplica uma migração do Prisma depois de mudar o schema                                            |
-| `pnpm db:seed`           | Carrega as ofertas e curvas do sistema que ainda não existem                                             |
-| `pnpm bench:outbox`      | Mede quanto tempo os eventos esperam para ser publicados (com a API parada)                              |
+| Comando                  | O que faz                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `pnpm start`             | Sobe os contêineres e serve API, web e servidor MCP (`start:api`, `start:web` ou `start:mcp` para um só)     |
+| `pnpm test`              | Testes unitários de todos os projetos                                                                        |
+| `pnpm check`             | Lint, testes, verificação de tipos e build de todos os projetos; a CI verifica os afetados pelo pull request |
+| `pnpm check:integration` | `pnpm check` e os testes de integração contra o banco e o Floci (requer `pnpm db:up`)                        |
+| `pnpm db:migrate`        | Cria e aplica uma migração do Prisma depois de mudar o schema                                                |
+| `pnpm db:seed`           | Carrega as ofertas e curvas do sistema que ainda não existem                                                 |
+| `pnpm bench:outbox`      | Mede quanto tempo os eventos esperam para ser publicados (com a API parada)                                  |
 
 ## Estrutura do repositório
 

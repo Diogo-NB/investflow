@@ -113,7 +113,7 @@ prohibited, prefix Nx commands with `NX_DAEMON=false`. Run tasks through
 - `pnpm db:generate`: regenerate the Prisma client.
 - `pnpm start`: start the containers, then serve the API, web app, and MCP server (`start:api`, `start:web`, `start:mcp` for one; the MCP server needs the API running).
 - `pnpm test`: all unit tests, with Vitest (`vitest.backend.mts` configures the backend projects).
-- `pnpm check`: lint, unit test, typecheck, and build every project. Needs nothing but the repository, so it runs anywhere, including CI.
+- `pnpm check`: lint, unit test, typecheck, and build every project. Needs nothing but the repository, so it runs anywhere. CI runs the same targets on the projects a pull request affects.
 - `pnpm check:integration`: `pnpm check`, then the integration tests (`*.integration.spec.ts`) against a migrated test database (`INTEGRATION_TEST_DATABASE_URL`) and Floci. Needs `pnpm db:up`; fails, never skips.
 - `pnpm import:index-values`: build and run the importer once for one index (`--index=CDI|SELIC`, plus `--start-date=YYYY-MM-DD`, required while it has no stored values); needs the API running to publish its events.
 - `pnpm bench:outbox`: measure how long committed events wait to be published (API stopped).

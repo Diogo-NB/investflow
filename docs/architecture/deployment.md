@@ -118,12 +118,19 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
 ## Releases
 
 - **Pull requests only** (2026-10-31). A ruleset on `main` requires a pull
-  request with a green **CI** check (`ci.yml`: `pnpm check` and the
-  backend prunes), linear history, and squash merges, and blocks force pushes and
+  request with a green **CI** check, linear history, and squash merges, and blocks force pushes and
   deletion, with no bypass. It requires no approval: GitHub does not let
   authors approve their own pull requests, and with one collaborator a
   required approval would need a bypass that also skips CI. Require one
   approval when a second collaborator joins.
+- **CI checks what a pull request affects** (2026-12-23). `ci.yml` runs the
+  targets of `pnpm check` and the backend prunes with `nx affected`, on the
+  changed projects and their dependents, so a documentation change runs none.
+  This is safe because the ruleset requires branches to be up to date with
+  `main`, and a release still checks every project. A file outside every
+  project that can break one must be in `sharedGlobals` in `nx.json`, or
+  changing it checks nothing. Rejected: `paths` filters on the workflow,
+  because a skipped workflow never reports the required check.
 - **Release Please** (2026-10-31). Every push to `main` runs
   `release-please.yml`, which keeps a release pull request with the next
   version and `CHANGELOG.md`, computed from the Conventional Commit
