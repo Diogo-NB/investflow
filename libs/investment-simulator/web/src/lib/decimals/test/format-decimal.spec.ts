@@ -4,6 +4,7 @@ import {
   formatPercentOf,
   formatPercentagePoints,
   formatReturnPercent,
+  formatVariationPercent,
 } from '../format-decimal';
 
 // Intl separates the currency symbol with a no-break space.
@@ -38,6 +39,11 @@ it('formats returns with exactly two decimal places', () => {
   expect(formatReturnPercent('0.009488792934583')).toBe('0,95%');
   expect(formatReturnPercent('0')).toBe('0,00%');
   expect(formatReturnPercent('2.5446')).toBe('254,46%');
+});
+
+it('formats variations with the sign of a fall', () => {
+  expect(formatVariationPercent('0.0036')).toBe('0,36%');
+  expect(formatVariationPercent('-0.0032')).toBe('−0,32%');
 });
 
 it('formats rate differences in percentage points', () => {

@@ -42,6 +42,13 @@ export function formatReturnPercent(fraction: string): string {
   return `${twoDecimalPercent.format(shiftDecimal(fraction, 2) as NumericString)}%`;
 }
 
+/** A change that can be negative, such as a month's inflation. */
+export function formatVariationPercent(fraction: string): string {
+  return fraction.startsWith('-')
+    ? `−${formatReturnPercent(fraction.slice(1))}`
+    : formatReturnPercent(fraction);
+}
+
 // A part of a whole, such as the principal with daily liquidity.
 export function formatSharePercent(fraction: string): string {
   return `${twoDecimalPercent.format(shiftDecimal(fraction, 2) as NumericString)}%`;
