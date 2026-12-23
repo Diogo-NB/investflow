@@ -85,6 +85,20 @@ describe('BcbPublishedIndexValuesReader', () => {
     ).toEqual([['2026-08-01', '-0.0032']]);
   });
 
+  it('includes the month a range ends in, whatever the day', async () => {
+    respondWith(200, [{ data: '01/12/2023', valor: '0.56' }]);
+
+    const result = await reader.fetchBetween({
+      index: EPublishedIndex.IPCA,
+      range: CalendarDateRange.of(
+        CalendarDate.of('2023-12-01'),
+        CalendarDate.of('2023-12-15'),
+      ),
+    });
+
+    expect(result.value).toHaveLength(1);
+  });
+
   it('treats a 404 as nothing published', async () => {
     respondWith(404, { erro: { detail: 'Value(s) not found' } });
 

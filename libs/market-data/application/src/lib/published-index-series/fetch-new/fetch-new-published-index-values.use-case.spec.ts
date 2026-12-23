@@ -60,11 +60,15 @@ function createFixture(
 const notFound = Result.err<PublishedIndexSeries>(
   new PublishedIndexSeriesNotFoundError({ index: EPublishedIndex.CDI }),
 );
-const command = (startDate: string | null = null) =>
-  FetchNewPublishedIndexValuesCommand.of(
-    EPublishedIndex.CDI,
-    startDate ? CalendarDate.of(startDate) : null,
-  );
+const command = (
+  startDate: string | null = null,
+  endDate: string | null = null,
+) =>
+  FetchNewPublishedIndexValuesCommand.of({
+    index: EPublishedIndex.CDI,
+    startDate: startDate ? CalendarDate.of(startDate) : null,
+    endDate: endDate ? CalendarDate.of(endDate) : null,
+  });
 
 describe('FetchNewPublishedIndexValuesUseCase', () => {
   it('resumes the day after the last stored date, through today', async () => {
@@ -128,6 +132,35 @@ describe('FetchNewPublishedIndexValuesUseCase', () => {
     const { useCase, fetchBetween } = createFixture(notFound);
 
     const result = await useCase.execute(command('2027-01-06'));
+
+    expect(result.value).toEqual([]);
+    expect(fetchBetween).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['includes the end date', '2026-12-31', '2026-12-31'],
+    ['stops today for an end date in the future', '2027-12-31', '2027-01-05'],
+  ])('%s, resuming from the stored values', async (_, endDate, lastDate) => {
+    const { useCase, fetchBetween } = createFixture(
+      Result.ok(seriesEndingOn('2026-11-03')),
+    );
+
+    await useCase.execute(command(null, endDate));
+
+    expect(fetchBetween.mock.calls[0][0].range).toEqual(
+      CalendarDateRange.of(
+        CalendarDate.of('2026-11-04'),
+        CalendarDate.of(lastDate),
+      ),
+    );
+  });
+
+  it('returns no batches without calling the reader when the end date is already stored', async () => {
+    const { useCase, fetchBetween } = createFixture(
+      Result.ok(seriesEndingOn('2026-12-31')),
+    );
+
+    const result = await useCase.execute(command(null, '2026-12-31'));
 
     expect(result.value).toEqual([]);
     expect(fetchBetween).not.toHaveBeenCalled();
