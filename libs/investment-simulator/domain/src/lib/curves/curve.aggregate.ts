@@ -1,7 +1,5 @@
 import {
-  BusinessDayCalendar,
   CalendarDate,
-  CalendarDateRange,
   AggregateRoot,
   generateUuid,
   Result,
@@ -23,7 +21,10 @@ import {
   CurveValuesChanged,
 } from './curve.events';
 import { EEconomicIndex } from './economic-index.enum';
-import { EIndexValueConvention } from './index-value-convention.enum';
+import {
+  INDEX_VALUE_CONVENTIONS,
+  PublishedCurveValue,
+} from './index-value-convention.domain-service';
 import { IndexValue } from './index-value.vo';
 
 export interface CurveContent {
@@ -57,12 +58,6 @@ export type ReconstituteCurveProps = CurveProps & {
 export type CurveEdit = Partial<CurveContent>;
 
 export type CurveContentError = InvalidCurveError | CurveIntervalGapError;
-
-export interface PublishedCurveValue {
-  // The first day of the month a monthly value measures.
-  readonly referenceDate: CalendarDate;
-  readonly value: IndexValue;
-}
 
 export class Curve extends AggregateRoot {
   private constructor(
@@ -118,10 +113,6 @@ export class Curve extends AggregateRoot {
 
   get index(): EEconomicIndex {
     return this.props.index;
-  }
-
-  get convention(): EIndexValueConvention {
-    return Curve.conventionOf(this.props.index);
   }
 
   get ownerId(): string | null {
@@ -220,10 +211,7 @@ export class Curve extends AggregateRoot {
   }
 
   // Sorted by date. Dates up to the curve's end are ignored, so a redelivered
-  // or late value changes nothing. Closing a rate's last interval the day before
-  // a new value also covers days with nothing published. A month with nothing
-  // published is a gap instead: the inflation of the month before is not its
-  // own.
+  // or late value changes nothing.
   applyPublishedValues(
     values: readonly PublishedCurveValue[],
     occurredAt: UtcInstant,
@@ -233,34 +221,11 @@ export class Curve extends AggregateRoot {
     );
     if (newer.length === 0) return Result.ok(this);
 
-    const isMonthly =
-      this.convention === EIndexValueConvention.MONTHLY_VARIATION;
+    const convention = INDEX_VALUE_CONVENTIONS[this.props.index];
     const intervals = [...this.props.intervals];
-    for (const { referenceDate, value } of newer) {
+    for (const published of newer) {
       const last = intervals[intervals.length - 1];
-      const dayBefore = referenceDate.addDays(-1);
-      const closedEnd = isMonthly ? last.range.end : dayBefore;
-      const isContinuation =
-        value.equals(last.value) && closedEnd.equals(dayBefore);
-      const periodEnd = isMonthly
-        ? referenceDate.addMonths(1).addDays(-1)
-        : referenceDate;
-
-      intervals[intervals.length - 1] = CurveInterval.create(
-        CalendarDateRange.of(
-          last.range.start,
-          isContinuation ? periodEnd : closedEnd,
-        ),
-        last.value,
-      );
-      if (!isContinuation) {
-        intervals.push(
-          CurveInterval.create(
-            CalendarDateRange.of(referenceDate, periodEnd),
-            value,
-          ),
-        );
-      }
+      intervals.splice(-1, 1, ...convention.continueInterval(last, published));
     }
 
     // No new interval means only the last end moved. Its value already held
@@ -345,12 +310,6 @@ export class Curve extends AggregateRoot {
     return undefined;
   }
 
-  static conventionOf(index: EEconomicIndex): EIndexValueConvention {
-    return index === EEconomicIndex.IPCA
-      ? EIndexValueConvention.MONTHLY_VARIATION
-      : EIndexValueConvention.ANNUAL_EFFECTIVE_252;
-  }
-
   private static normalize(content: CurveContent): CurveContent {
     return {
       name: content.name.trim(),
@@ -370,57 +329,19 @@ export class Curve extends AggregateRoot {
       return new InvalidCurveError('Informe ao menos um intervalo.');
     }
 
-    const monthly =
-      Curve.conventionOf(index) === EIndexValueConvention.MONTHLY_VARIATION;
+    const convention = INDEX_VALUE_CONVENTIONS[index];
     for (let i = 0; i < intervals.length; i++) {
-      const interval = intervals[i];
-      if (!monthly && interval.value.value.lessThan(0)) {
-        return new InvalidCurveError('As taxas não podem ser negativas.');
-      }
-      if (
-        monthly &&
-        (!interval.range.start.isFirstDayOfMonth ||
-          !interval.range.end.isLastDayOfMonth)
-      ) {
-        return new InvalidCurveError(
-          'Intervalos mensais devem cobrir meses completos.',
-        );
-      }
-      if (i > 0 && intervals[i - 1].range.overlaps(interval.range)) {
+      const invalid = convention.validateInterval(intervals[i]);
+      if (invalid) return invalid;
+      if (i > 0 && intervals[i - 1].range.overlaps(intervals[i].range)) {
         return new InvalidCurveError('Os intervalos não podem se sobrepor.', {
-          start: interval.range.start.toIsoString(),
+          start: intervals[i].range.start.toIsoString(),
         });
       }
     }
-    return Curve.firstGap(monthly, intervals);
-  }
-
-  // Monthly curves need every month; daily curves need every business day,
-  // the only days a calculation reads.
-  private static firstGap(
-    monthly: boolean,
-    intervals: readonly CurveInterval[],
-  ): CurveIntervalGapError | null {
     for (let i = 1; i < intervals.length; i++) {
-      const after = intervals[i - 1].range.end.addDays(1);
-      const next = intervals[i].range.start;
-      if (monthly) {
-        if (after.isBefore(next)) {
-          return new CurveIntervalGapError(after, next.addDays(-1));
-        }
-        continue;
-      }
-      let first = after;
-      while (
-        first.isBefore(next) &&
-        !BusinessDayCalendar.isBusinessDay(first)
-      ) {
-        first = first.addDays(1);
-      }
-      if (!first.isBefore(next)) continue;
-      let last = next.addDays(-1);
-      while (!BusinessDayCalendar.isBusinessDay(last)) last = last.addDays(-1);
-      return new CurveIntervalGapError(first, last);
+      const missing = convention.missingBetween(intervals[i - 1], intervals[i]);
+      if (missing) return new CurveIntervalGapError(missing.start, missing.end);
     }
     return null;
   }

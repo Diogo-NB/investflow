@@ -14,7 +14,6 @@ import {
   CurveValuesChanged,
 } from '../curve.events';
 import { EEconomicIndex } from '../economic-index.enum';
-import { EIndexValueConvention } from '../index-value-convention.enum';
 import { IndexValue } from '../index-value.vo';
 
 const AT = UtcInstant.ofIso('2026-10-04T12:00:00Z');
@@ -89,19 +88,6 @@ describe('Curve', () => {
     expect(curve.revision).toBe(1);
     expect(curve.intervals).toEqual(original.intervals);
     expect(curve.getDomainEvents()).toEqual([]);
-  });
-
-  it.each([
-    [EEconomicIndex.CDI, EIndexValueConvention.ANNUAL_EFFECTIVE_252],
-    [EEconomicIndex.SELIC, EIndexValueConvention.ANNUAL_EFFECTIVE_252],
-    [EEconomicIndex.IPCA, EIndexValueConvention.MONTHLY_VARIATION],
-  ])('derives the convention for %s', (index, convention) => {
-    const curve = create({
-      index,
-      intervals: [interval('2026-10-01', '2026-10-31')],
-    }).value;
-    expect(curve.convention).toBe(convention);
-    expect(restore(curve).convention).toBe(convention);
   });
 
   it('decides visibility and ownership, with null as the system', () => {
@@ -710,6 +696,18 @@ describe('Curve.applyPublishedValues', () => {
       expect(rangesOf(curve)).toEqual([['2026-07-01', '2026-08-31', '0.0007']]);
       expect(curve.valuesRevision).toBe(1);
       expect(curve.getDomainEvents()).toEqual([]);
+    });
+
+    it('takes any day of a month as that month', () => {
+      const curve = ipcaCurve();
+
+      curve.applyPublishedValues([published('2026-08-15', '-0.0032')], LATER);
+
+      expect(rangesOf(curve)[1]).toEqual([
+        '2026-08-01',
+        '2026-08-31',
+        '-0.0032',
+      ]);
     });
 
     it('ignores the last month applied again', () => {
