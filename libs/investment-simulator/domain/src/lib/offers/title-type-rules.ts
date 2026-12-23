@@ -34,7 +34,7 @@ const lciLcaVersion =
     investmentDate.isBefore(LCI_LCA_TAXED_FROM) ? exempt : taxed;
 
 // LCI and LCA also have the CMN minimum maturity for titles not updated by a
-// price index.
+// price index: Resolução CMN nº 5.215/2025 cut it from 9 to 6 months.
 export const TITLE_TYPE_RULES: Readonly<Record<ETitleType, TitleTypeRules>> = {
   [ETitleType.CDB]: {
     methodologyVersionFor: () => 'cdb-252-v1',
@@ -43,12 +43,12 @@ export const TITLE_TYPE_RULES: Readonly<Record<ETitleType, TitleTypeRules>> = {
   },
   [ETitleType.LCI]: {
     methodologyVersionFor: lciLcaVersion('lci-252-v1', 'lci-252-v2'),
-    minimumTermMonths: 9,
+    minimumTermMonths: 6,
     incomeTax: lciLcaIncomeTax,
   },
   [ETitleType.LCA]: {
     methodologyVersionFor: lciLcaVersion('lca-252-v1', 'lca-252-v2'),
-    minimumTermMonths: 9,
+    minimumTermMonths: 6,
     incomeTax: lciLcaIncomeTax,
   },
 };

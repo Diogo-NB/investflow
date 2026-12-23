@@ -314,14 +314,15 @@ PDF/CSV ficam fora do escopo.
   título emitido até essa data e comprado depois no mercado secundário, que
   continua isento, não é modelado.
 - O IOF segue a mesma tabela do CDB, mas o prazo mínimo o torna sempre zero.
-- O vencimento deve ser de ao menos 9 meses após a aplicação, prazo mínimo do
-  CMN para LCI e LCA não atualizadas por índice de preços. A regra vigente é
+- O vencimento deve ser de ao menos 6 meses após a aplicação, prazo mínimo do
+  CMN para LCI e LCA não atualizadas por índice de preços (Resolução CMN nº
+  5.215, de 22/05/2025). A regra vigente é
   aplicada a qualquer data de aplicação, sem reproduzir os prazos anteriores
   (90 dias até fevereiro de 2024; 12 meses para LCI entre fevereiro e agosto de
-  2024). Títulos indexados ao IPCA, com prazos maiores, ficam para quando o IPCA
+  2024; 9 meses até maio de 2025). Títulos indexados ao IPCA, com prazos maiores, ficam para quando o IPCA
   for calculável.
 - Somando um mês civil, o dia é mantido ou limitado ao último dia do mês:
-  aplicação em 31/05 exige vencimento a partir de 28/02 (29/02 em ano
+  aplicação em 31/08 exige vencimento a partir de 28/02 (29/02 em ano
   bissexto).
 
 ### Calendário de Dias Úteis

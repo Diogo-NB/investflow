@@ -68,13 +68,13 @@ describe('InvestmentScenario', () => {
   });
 
   it.each([ETitleType.LCI, ETitleType.LCA])(
-    'requires %s to mature at least nine months after the investment',
+    'requires %s to mature at least six months after the investment',
     (titleType) => {
       const at = (end: string) =>
         create(
           'PREFIXED',
           null,
-          { start: '2026-05-31', end },
+          { start: '2026-08-31', end },
           undefined,
           titleType,
         );

@@ -176,8 +176,8 @@ describe('GetSimulationOptionsQueryHandler', () => {
         incomeTax: { kind: 'REGRESSIVE' },
         minimumTermMonths: null,
       },
-      { titleType: 'LCI', incomeTax: flat, minimumTermMonths: 9 },
-      { titleType: 'LCA', incomeTax: flat, minimumTermMonths: 9 },
+      { titleType: 'LCI', incomeTax: flat, minimumTermMonths: 6 },
+      { titleType: 'LCA', incomeTax: flat, minimumTermMonths: 6 },
     ]);
 
     expect(taxRules.iof.exemptFromCalendarDays).toBe(30);

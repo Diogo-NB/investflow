@@ -46,7 +46,7 @@ date, the regulated minimum term in months, and the income-tax policy. CDB uses
 `RegressiveIncomeTaxPolicy` and has no minimum term. LCI and LCA use
 `FlatIncomeTaxFromInvestmentDatePolicy` (exempt under Lei nº 11.033/2004 when
 invested before 2027-01-01, 5% under Lei nº 15.588/2026 from then on) and must
-mature at least 9 months after the investment (CMN rule for titles not updated
+mature at least 6 months after the investment (CMN rule for titles not updated
 by a price index, applied to every investment date). Consumers read the table instead of branching on the title.
 Accrual does not vary by title, so there is no per-title calculator.
 

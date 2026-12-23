@@ -184,7 +184,7 @@ Each of `titleTypes` in `GET /simulation-options` says how it pays income tax:
         "rate": "0.05",
         "taxedFromInvestmentDate": "2027-01-01"
       },
-      "minimumTermMonths": 9
+      "minimumTermMonths": 6
     }
   ]
 }

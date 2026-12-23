@@ -107,7 +107,7 @@ export const options: SimulationOptions = {
         rate: '0.05',
         taxedFromInvestmentDate: '2027-01-01',
       },
-      minimumTermMonths: 9,
+      minimumTermMonths: 6,
     },
     {
       titleType: 'LCA',
@@ -116,7 +116,7 @@ export const options: SimulationOptions = {
         rate: '0.05',
         taxedFromInvestmentDate: '2027-01-01',
       },
-      minimumTermMonths: 9,
+      minimumTermMonths: 6,
     },
   ],
   remunerations,
