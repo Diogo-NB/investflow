@@ -9,7 +9,7 @@ WITH "created" AS (
     NULL,
     'IPCA',
     'IPCA',
-    'Variação mensal do IPCA desde janeiro de 2023, publicada pelo Banco Central (série SGS 433). Depois do último mês, a última variação é mantida.',
+    'Variação mensal do IPCA desde janeiro de 2023, publicada pelo Banco Central (série SGS 433).',
     1,
     1,
     CURRENT_TIMESTAMP
