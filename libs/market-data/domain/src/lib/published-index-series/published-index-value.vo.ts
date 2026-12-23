@@ -4,6 +4,7 @@ import Decimal from 'decimal.js';
 export class PublishedIndexValue extends ValueObject<PublishedIndexValue> {
   private constructor(
     readonly referenceDate: CalendarDate,
+    // In the index's own unit: a fraction for rates, reais for USD_PTAX_SELL.
     readonly value: Decimal,
   ) {
     super();

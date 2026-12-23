@@ -26,6 +26,7 @@ describe('BcbPublishedIndexValuesReader', () => {
     [EPublishedIndex.CDI, 4389],
     [EPublishedIndex.SELIC, 1178],
     [EPublishedIndex.SELIC_TARGET, 432],
+    [EPublishedIndex.USD_PTAX_SELL, 1],
   ])('asks for the series and dates of %s', async (index, series) => {
     const fetchMock = respondWith(200, []);
 
@@ -48,6 +49,17 @@ describe('BcbPublishedIndexValuesReader', () => {
     const [published] = result.value;
     expect(published.referenceDate.toIsoString()).toBe('2026-11-03');
     expect(published.value.toFixed()).toBe('0.1365');
+  });
+
+  it('keeps the dollar in reais', async () => {
+    respondWith(200, [{ data: '03/11/2026', valor: '5.6568' }]);
+
+    const result = await reader.fetchBetween({
+      index: EPublishedIndex.USD_PTAX_SELL,
+      range,
+    });
+
+    expect(result.value[0].value.toFixed()).toBe('5.6568');
   });
 
   it('treats a 404 as nothing published', async () => {

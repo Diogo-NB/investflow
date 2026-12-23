@@ -207,6 +207,18 @@ O Banco Central publica um valor para cada dia corrido
 e antecipa os dias até a próxima decisão do Copom; só são guardados os dias até
 a data da importação, pois os seguintes ainda não estão em vigor.
 
+O sistema também importa e guarda a cotação do dólar: a PTAX de venda de
+fechamento (série 1), em reais por dólar, publicada nos dias úteis, desde
+02/01/2024, como as curvas de CDI e SELIC. É um preço, e
+não uma taxa: não alimenta nenhuma curva nem entra em nenhum cálculo. O Início
+mostra seu último valor.
+[Dólar PTAX — Banco Central](https://dadosabertos.bcb.gov.br/dataset/dolar-americano-usd-todos-os-boletins-diarios)
+
+Assistentes de IA podem consultar o último valor de cada índice guardado e seu
+histórico entre duas datas. Um dia sem valor publicado, como um fim de semana,
+responde com o último valor anterior, com sua data. Datas anteriores à primeira
+importação não têm valor.
+
 Valores negativos de inflação precisam ser representáveis. Limites numéricos
 e validações respeitam a convenção: CDI e SELIC efetiva admitem taxas iguais
 ou superiores a zero; IPCA admite variações maiores que −100%, incluindo
@@ -557,8 +569,8 @@ depois do fim é regra da curva, sempre identificada.
 ## Fora do Escopo Atual
 
 - Detalhamento técnico de classes, APIs e persistência neste documento.
-- Importação de outros índices e fontes além do CDI, da SELIC efetiva e da meta
-  SELIC do Banco Central.
+- Importação de outros índices e fontes além do CDI, da SELIC efetiva, da meta
+  SELIC e do dólar PTAX do Banco Central.
 - Construção automática de previsões ou curvas a termo.
 - Preenchimento automático de dados ausentes.
 - Substituição automática de um índice por outro.

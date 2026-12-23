@@ -230,7 +230,7 @@ This replaces the earlier SNS topic per context.
 - **Published index values (decided 2026-11-04).** One Dokploy schedule job per
   index runs `apps/index-values-importer`, at the hour its index is published:
   on the morning after its date, SELIC at 09:00 and CDI at noon, and the target
-  SELIC at 09:30, whose value is out by then. Each
+  SELIC at 09:30, whose value is out by then, and the dollar at 10:00. Each
   run fetches new Banco Central values outside
   any transaction, then stores each year's series and records
   `PublishedIndexValuesImported` in one unit of work.
@@ -253,6 +253,12 @@ This replaces the earlier SNS topic per context.
     rule, where a wrong pattern silently drops CDI and SELIC; and its own
     aggregate and event, which would duplicate the import with no difference in
     behavior.
+  - **Dollar (decided 2026-12-23).** `USD_PTAX_SELL` is SGS 1, the closing PTAX
+    sell rate, the usual reference in contracts; it equals `cotacaoVenda` of the
+    Banco Central's PTAX service, which would need a second adapter. It is a
+    price in reais, so the reader does not divide it by 100, and the latest
+    values endpoint names each value's unit. Like the target SELIC, it feeds no
+    curve and the consumer ignores it.
   - **Dates ahead of today.** SGS 432 lists dates up to the next Copom decision
     (observed 2026-11-04: an archived capture from 10-24 ended on the 11-04
     decision, and it now ends on the 12-09 one). A date after a decision has no

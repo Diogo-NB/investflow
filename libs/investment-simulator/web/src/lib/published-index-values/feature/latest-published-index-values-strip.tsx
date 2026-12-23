@@ -1,8 +1,17 @@
 import { useId } from 'react';
 import { formatIsoDate } from '../../dates/calendar-date';
-import { formatReturnPercent } from '../../decimals/format-decimal';
+import {
+  formatExchangeRate,
+  formatReturnPercent,
+} from '../../decimals/format-decimal';
+import { ArrowDownIcon, ArrowUpIcon } from '../../ui/icons';
 import { secondaryButton, surface } from '../../ui/styles';
-import type { PublishedIndex } from '../api/latest-published-index-values-api';
+import type {
+  LatestPublishedIndexValue,
+  PublishedIndex,
+  PublishedIndexValueChange,
+} from '../api/latest-published-index-values-api';
+import { indexValueChangeLabel } from '../utils/index-value-change';
 import { useLatestPublishedIndexValues } from './use-latest-published-index-values';
 
 const STRIP_INDEXES: readonly {
@@ -12,9 +21,45 @@ const STRIP_INDEXES: readonly {
   { index: 'CDI', label: 'CDI' },
   { index: 'SELIC', label: 'SELIC' },
   { index: 'SELIC_TARGET', label: 'Meta SELIC' },
+  { index: 'USD_PTAX_SELL', label: 'Dólar PTAX' },
 ];
 
-const stripWidth = 'w-full lg:w-96 lg:shrink-0';
+const stripWidth = 'w-full lg:w-md lg:shrink-0';
+
+function formatIndexValue({ value, unit }: LatestPublishedIndexValue): string {
+  return unit === 'BRL_PER_USD'
+    ? formatExchangeRate(value)
+    : formatReturnPercent(value);
+}
+
+function IndexValueChange({
+  change,
+}: {
+  readonly change: PublishedIndexValueChange;
+}) {
+  const { direction, size } = indexValueChangeLabel(change);
+  const since = `desde ${formatIsoDate(change.previousReferenceDate)}`;
+  if (direction === 'NONE') {
+    return (
+      <>
+        Sem variação <span className="sr-only">{since}</span>
+      </>
+    );
+  }
+  const DirectionIcon = direction === 'UP' ? ArrowUpIcon : ArrowDownIcon;
+  return (
+    <span
+      className={`flex items-center gap-1 font-medium ${direction === 'UP' ? 'text-accent' : 'text-error'}`}
+    >
+      <DirectionIcon className="size-3.5" />
+      <span className="sr-only">
+        {direction === 'UP' ? 'Alta de' : 'Queda de'}
+      </span>
+      {size}
+      <span className="sr-only">{since}</span>
+    </span>
+  );
+}
 
 export function LatestPublishedIndexValuesStrip() {
   const { state, retry } = useLatestPublishedIndexValues();
@@ -24,7 +69,7 @@ export function LatestPublishedIndexValuesStrip() {
     return (
       <div
         aria-hidden="true"
-        className={`${surface} ${stripWidth} h-24 motion-safe:animate-pulse`}
+        className={`${surface} ${stripWidth} h-60 sm:h-30 motion-safe:animate-pulse`}
       />
     );
   }
@@ -54,21 +99,30 @@ export function LatestPublishedIndexValuesStrip() {
       className={`${stripWidth} grid gap-2 motion-safe:animate-fade-in`}
     >
       <p id={captionId} className="m-0 text-sm text-muted">
-        Índices do Banco Central, ao ano
+        Banco Central: taxas ao ano, variação sobre o valor anterior
       </p>
-      <dl className="m-0 grid grid-cols-3 gap-3">
+      <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {STRIP_INDEXES.map(({ index, label }) => {
           const latest = state.values.find((value) => value.index === index);
           return (
             <div key={index} className="grid content-start gap-0.5">
               <dt className="text-sm font-medium text-fg">{label}</dt>
               <dd className="m-0 text-lg/tight font-semibold text-fg">
-                {latest ? formatReturnPercent(latest.value) : '—'}
+                {latest ? formatIndexValue(latest) : '—'}
               </dd>
               {latest && (
-                <dd className="m-0 text-sm text-muted">
-                  {formatIsoDate(latest.referenceDate)}
-                </dd>
+                <>
+                  <dd className="m-0 text-sm text-muted">
+                    {latest.changeFromPrevious ? (
+                      <IndexValueChange change={latest.changeFromPrevious} />
+                    ) : (
+                      '—'
+                    )}
+                  </dd>
+                  <dd className="m-0 text-sm text-muted">
+                    {formatIsoDate(latest.referenceDate)}
+                  </dd>
+                </>
               )}
             </div>
           );

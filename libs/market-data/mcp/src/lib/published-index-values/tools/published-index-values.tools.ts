@@ -1,9 +1,12 @@
 import { InvestFlowTool } from '@investflow/shared-mcp';
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import {
+  indexValuesPage,
   latestIndexValues,
   PublishedIndexValuesApi,
 } from '../api/published-index-values-api';
+import { ListIndexValuesRequest } from './requests/list-index-values.request';
 
 @Injectable()
 export class PublishedIndexValuesTools {
@@ -11,17 +14,69 @@ export class PublishedIndexValuesTools {
 
   @InvestFlowTool({
     name: 'get_latest_index_values',
-    title: 'CDI e Selic atuais',
+    title: 'CDI, Selic e dólar atuais',
     description:
-      'Reads the latest CDI and Selic rates InvestFlow has from the Banco Central do ' +
-      'Brasil, as rates per year. SELIC_TARGET is the target the Copom sets (Selic Meta), ' +
+      'Reads the latest CDI, Selic, and US dollar values InvestFlow has from the Banco ' +
+      'Central do Brasil. Use it when the user asks for the current CDI, Selic, or dollar, ' +
+      'and list_index_values for a past date or a period. ' +
+      'CDI and Selic are rates per year as decimal fractions ("0.1365" is 13.65%). ' +
+      'USD_PTAX_SELL is the price of one US dollar in reais ("5.6568" is R$ 5.6568): the ' +
+      'official closing PTAX sell rate of its referenceDate, not a live quote nor what a ' +
+      'bank or card charges. changeFromPrevious compares each value with the one published ' +
+      'before it, as a fraction: "0.0025" is a rise of 0.25 percentage points for a ' +
+      'rate, and of 0.25% for the dollar. SELIC_TARGET is the target the Copom sets (Selic Meta), ' +
       'which people usually mean by "the Selic", and SELIC the effective rate (Selic Over). ' +
-      'Always tell the referenceDate, which may be some days old. Simulations use the values ' +
-      'of their curve, not these.',
+      'Always tell the referenceDate, which may be some days old, and say so ' +
+      'when an index the user asked for is absent. Simulations use the values of their ' +
+      'curve, not these.',
     effect: 'read',
     output: latestIndexValues,
   })
   getLatest() {
     return this.indexValues.getLatest();
   }
+
+  @InvestFlowTool({
+    name: 'list_index_values',
+    title: 'Histórico de CDI, Selic e dólar',
+    description:
+      'Lists the values of the CDI, the Selic, or the US dollar published by the Banco ' +
+      'Central do Brasil on a past date or over a period, oldest first. Use it when the user ' +
+      'asks what an index was on a day or how it moved; use get_latest_index_values for the ' +
+      'current one. The unit says how to read the values: FRACTION_PER_YEAR is a rate per ' +
+      'year ("0.1365" is 13.65%), and BRL_PER_USD the price of one US dollar in reais, at the ' +
+      'closing PTAX sell rate. A day without a published value, such as a weekend, keeps the ' +
+      'last one before it, so the first item may be dated before startDate: tell the user ' +
+      'its referenceDate. SELIC_TARGET is what people usually mean by "the Selic". ' +
+      'InvestFlow stores only what it imported; never fill in earlier dates from memory. For ' +
+      'CDI and SELIC values before the first one stored, read the SYSTEM curve of that name ' +
+      '(list_curves, get_curve).',
+    effect: 'read',
+    output: indexValuesPage.extend({ warning: z.string().nullable() }),
+  })
+  async list(request: ListIndexValuesRequest) {
+    const values = await this.indexValues.list(request);
+    return {
+      ...values,
+      warning: missingValuesWarning(
+        request.startDate,
+        values.firstReferenceDate,
+      ),
+    };
+  }
+}
+
+const NO_VALUE_FROM_MEMORY =
+  'Tell the user so, and do not give a value you remember, not even an approximate one.';
+
+function missingValuesWarning(
+  startDate: string,
+  firstReferenceDate: string | null,
+): string | null {
+  if (!firstReferenceDate) {
+    return `InvestFlow has no values of this index yet. ${NO_VALUE_FROM_MEMORY}`;
+  }
+  return startDate < firstReferenceDate
+    ? `InvestFlow has no values of this index before ${firstReferenceDate}. ${NO_VALUE_FROM_MEMORY}`
+    : null;
 }

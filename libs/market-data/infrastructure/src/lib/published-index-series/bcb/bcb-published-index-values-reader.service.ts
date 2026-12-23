@@ -15,12 +15,19 @@ import { z } from 'zod';
 const SGS_URL = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs';
 const FETCH_TIMEOUT_MS = 10_000;
 
+interface SgsSeries {
+  readonly code: number;
+  readonly unit: 'PERCENT' | 'BRL';
+}
+
 // CDI and SELIC are the annualized, base-252 series, in the convention of the
 // curves. SELIC_TARGET lists every calendar day, up to the next Copom decision.
-const SGS_SERIES_BY_INDEX: Readonly<Record<EPublishedIndex, number>> = {
-  [EPublishedIndex.CDI]: 4389,
-  [EPublishedIndex.SELIC]: 1178,
-  [EPublishedIndex.SELIC_TARGET]: 432,
+// USD_PTAX_SELL is the closing PTAX rate, in reais per US dollar.
+const SGS_SERIES_BY_INDEX: Readonly<Record<EPublishedIndex, SgsSeries>> = {
+  [EPublishedIndex.CDI]: { code: 4389, unit: 'PERCENT' },
+  [EPublishedIndex.SELIC]: { code: 1178, unit: 'PERCENT' },
+  [EPublishedIndex.SELIC_TARGET]: { code: 432, unit: 'PERCENT' },
+  [EPublishedIndex.USD_PTAX_SELL]: { code: 1, unit: 'BRL' },
 };
 
 const sgsResponse = z.array(
@@ -47,15 +54,15 @@ export class BcbPublishedIndexValuesReader extends PublishedIndexValuesReader {
     index,
     range,
   }: PublishedIndexValuesFetchInput): Promise<readonly PublishedIndexValue[]> {
+    const { code, unit } = SGS_SERIES_BY_INDEX[index];
     const query = new URLSearchParams({
       formato: 'json',
       dataInicial: range.start.toPtBrString(),
       dataFinal: range.end.toPtBrString(),
     });
-    const response = await fetch(
-      `${SGS_URL}.${SGS_SERIES_BY_INDEX[index]}/dados?${query}`,
-      { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
-    );
+    const response = await fetch(`${SGS_URL}.${code}/dados?${query}`, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
     // SGS answers 404 "Value(s) not found" for a range with nothing published.
     if (response.status === 404) return [];
     if (!response.ok) throw new Error(`SGS answered ${response.status}`);
@@ -64,8 +71,9 @@ export class BcbPublishedIndexValuesReader extends PublishedIndexValuesReader {
       const [day, month, year] = data.split('/');
       return PublishedIndexValue.of(
         CalendarDate.of(`${year}-${month}-${day}`),
-        // SGS publishes percentages.
-        new Decimal(valor).dividedBy(100),
+        unit === 'PERCENT'
+          ? new Decimal(valor).dividedBy(100)
+          : new Decimal(valor),
       );
     });
   }

@@ -8,8 +8,9 @@ export interface PublishedIndexValuesImportedContract {
   readonly aggregateType: 'PublishedIndexSeries';
   readonly aggregateId: string;
   readonly occurredAt: string;
-  readonly index: 'CDI' | 'SELIC' | 'SELIC_TARGET';
-  // Oldest first. A value is a decimal string in fractions: 13.65% is 0.1365.
+  readonly index: 'CDI' | 'SELIC' | 'SELIC_TARGET' | 'USD_PTAX_SELL';
+  // Oldest first. A value is a decimal string: a fraction for rates (13.65% is
+  // 0.1365), and reais per US dollar for USD_PTAX_SELL.
   readonly values: readonly {
     readonly referenceDate: string;
     readonly value: string;

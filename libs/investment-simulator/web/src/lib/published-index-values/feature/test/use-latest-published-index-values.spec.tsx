@@ -12,9 +12,34 @@ const LATEST = 'GET /api/market-data/published-index-values/latest';
 
 const values = {
   items: [
-    { index: 'CDI', referenceDate: '2026-11-03', value: '0.1365' },
-    { index: 'SELIC', referenceDate: '2026-11-04', value: '0.1366' },
-    { index: 'SELIC_TARGET', referenceDate: '2026-11-04', value: '0.1375' },
+    {
+      index: 'CDI',
+      referenceDate: '2026-11-03',
+      value: '0.1365',
+      unit: 'FRACTION_PER_YEAR',
+      changeFromPrevious: null,
+    },
+    {
+      index: 'SELIC',
+      referenceDate: '2026-11-04',
+      value: '0.1366',
+      unit: 'FRACTION_PER_YEAR',
+      changeFromPrevious: null,
+    },
+    {
+      index: 'SELIC_TARGET',
+      referenceDate: '2026-11-04',
+      value: '0.1375',
+      unit: 'FRACTION_PER_YEAR',
+      changeFromPrevious: null,
+    },
+    {
+      index: 'USD_PTAX_SELL',
+      referenceDate: '2026-11-04',
+      value: '5.6568',
+      unit: 'BRL_PER_USD',
+      changeFromPrevious: null,
+    },
   ],
 };
 
