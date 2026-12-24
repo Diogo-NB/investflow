@@ -74,6 +74,12 @@ export class PrismaSimulationRepository
     return this.findIdsWhere({ curveId }, curveId);
   }
 
+  findIdsByUserForecast(
+    userForecastId: string,
+  ): Promise<Result<string[], RepositoryFindError>> {
+    return this.findIdsWhere({ userForecastId }, userForecastId);
+  }
+
   findIdsOwnedBy(
     ownerId: string,
     ids: readonly string[],

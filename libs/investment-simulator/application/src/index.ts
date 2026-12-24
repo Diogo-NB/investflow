@@ -21,6 +21,9 @@ export * from './lib/user-index-forecasts/user-forecast-index-value-path-reader.
 export * from './lib/user-index-forecasts/shared/user-index-forecast-command-input.type';
 export * from './lib/user-index-forecasts/create/create-user-index-forecast.command';
 export * from './lib/user-index-forecasts/create/create-user-index-forecast.use-case';
+export * from './lib/user-index-forecasts/delete/delete-user-index-forecast.command';
+export * from './lib/user-index-forecasts/delete/delete-user-index-forecast.use-case';
+export * from './lib/user-index-forecasts/user-index-forecast-in-use.error';
 export * from './lib/user-index-forecasts/edit/edit-user-index-forecast.command';
 export * from './lib/user-index-forecasts/edit/edit-user-index-forecast.use-case';
 export * from './lib/offers/offer.repository';
@@ -44,6 +47,7 @@ export * from './lib/simulations/simulation.repository';
 export * from './lib/simulations/simulation-assumptions-reader.port';
 export * from './lib/simulations/simulation-result-validity-reader.port';
 export * from './lib/simulations/shared/simulation-command-input.type';
+export * from './lib/simulations/shared/simulation-calculation-premises-loader.service';
 export * from './lib/simulations/shared/simulation-premises.service';
 export * from './lib/simulations/create/create-simulation.command';
 export * from './lib/simulations/create/create-simulation.use-case';

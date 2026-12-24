@@ -12,8 +12,12 @@ import { InvestmentPlanMemberReader } from '../investment-plan-member-reader.por
 
 const INPUT_FINGERPRINT = SimulationResult.inputFingerprintFor({
   simulationRevision: 1,
-  offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-  curveValuesRevision: null,
+  offer: {
+    titleType: ETitleType.CDB,
+    termsRevision: 1,
+    maturityDate: CalendarDate.of('2030-01-02'),
+  },
+  indexValues: null,
   investmentDate: CalendarDate.of('2026-01-02'),
 });
 

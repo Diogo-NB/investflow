@@ -11,16 +11,23 @@ import { InvestmentScenario } from '../calculations/investment-scenario.vo';
 import type { Curve } from '../curves/curve.aggregate';
 import { IndexValuePathBuilder } from '../index-value-paths/index-value-path-builder.domain-service';
 import type { Offer } from '../offers/offer.aggregate';
+import type { UserIndexForecast } from '../user-index-forecasts/user-index-forecast.aggregate';
 import type { InvestmentInputs } from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
-import { SimulationResult } from './simulation-result.vo';
+import {
+  type IndexValuesVersion,
+  SimulationResult,
+} from './simulation-result.vo';
 import type { Simulation } from './simulation.aggregate';
 
-// What a calculation reads besides the simulation; null when the offer or the
-// curve was deleted.
+// What a calculation reads besides the simulation; null when one of them was
+// deleted.
 export interface SimulationCalculationPremises {
   readonly offer: Offer;
+  // Null for a fixed rate.
   readonly curve: Curve | null;
+  // Null when the simulation follows the curve.
+  readonly userForecast: UserIndexForecast | null;
 }
 
 export class SimulationCalculationService {
@@ -30,8 +37,7 @@ export class SimulationCalculationService {
   // whole calculation and is found only by calculate().
   validate(
     investment: InvestmentInputs,
-    offer: Offer,
-    curve: Curve | null,
+    { offer, curve, userForecast }: SimulationCalculationPremises,
   ): Result<InvestmentScenario, InvestmentCalculationError> {
     return InvestmentScenario.create({
       principal: investment.principal,
@@ -39,7 +45,11 @@ export class SimulationCalculationService {
       maturityDate: offer.maturityDate,
       titleType: offer.titleType,
       remuneration: offer.remunerationTerms,
-      indexValues: curve && IndexValuePathBuilder.followingMarket(curve),
+      indexValues:
+        curve &&
+        (userForecast
+          ? IndexValuePathBuilder.followingUserForecast(curve, userForecast)
+          : IndexValuePathBuilder.followingMarket(curve)),
     });
   }
 
@@ -59,28 +69,37 @@ export class SimulationCalculationService {
   // so the calculation is retried.
   calculate(
     simulation: Simulation,
-    offer: Offer,
-    curve: Curve | null,
+    premises: SimulationCalculationPremises,
     at: UtcInstant,
   ): SimulationCalculationOutcome {
     const { investment } = simulation;
-    if ((curve?.id ?? null) !== investment.curveId) {
-      throw new DomainError('A curva não corresponde ao investimento.', {
-        code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
-        kind: 'unexpected',
-        metadata: {
-          expectedCurveId: investment.curveId,
-          actualCurveId: curve?.id ?? null,
+    const curveId = premises.curve?.id ?? null;
+    const userForecastId = premises.userForecast?.id ?? null;
+    if (
+      curveId !== investment.curveId ||
+      userForecastId !== investment.userForecastId
+    ) {
+      throw new DomainError(
+        'Os valores do índice não são os escolhidos no investimento.',
+        {
+          code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
+          kind: 'unexpected',
+          metadata: {
+            expectedCurveId: investment.curveId,
+            actualCurveId: curveId,
+            expectedUserForecastId: investment.userForecastId,
+            actualUserForecastId: userForecastId,
+          },
         },
-      });
+      );
     }
     const simulationRevision = simulation.revision;
     const inputFingerprint = SimulationCalculationService.inputFingerprintOf(
       simulation,
-      { offer, curve },
+      premises,
     );
 
-    const scenario = this.validate(investment, offer, curve);
+    const scenario = this.validate(investment, premises);
     if (scenario.isErr()) {
       return {
         kind: 'INVALID',
@@ -117,8 +136,24 @@ export class SimulationCalculationService {
     return SimulationResult.inputFingerprintFor({
       simulationRevision: simulation.revision,
       offer: premises?.offer ?? null,
-      curveValuesRevision: premises?.curve?.valuesRevision ?? null,
+      indexValues:
+        premises && SimulationCalculationService.indexValuesVersionOf(premises),
       investmentDate: simulation.investment.investmentDate,
     });
+  }
+
+  private static indexValuesVersionOf({
+    curve,
+    userForecast,
+  }: SimulationCalculationPremises): IndexValuesVersion | null {
+    if (!curve) return null;
+    return userForecast
+      ? {
+          kind: 'USER_FORECAST',
+          valuesRevision: userForecast.valuesRevision,
+          index: userForecast.index,
+          publishedThrough: curve.lastInterval.range.end,
+        }
+      : { kind: 'CURVE', valuesRevision: curve.valuesRevision };
   }
 }

@@ -12,7 +12,7 @@ function setup() {
     {
       id: 'base',
       index: 'CDI',
-      name: 'CDI Local',
+      name: 'CDI',
       description: null,
       ownerId: null,
       revision: 1,
@@ -57,6 +57,11 @@ function setup() {
   ];
   const client = {
     curve: { findMany: vi.fn().mockResolvedValue(curves) },
+    userIndexForecast: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue([{ id: 'fall', index: 'CDI', name: 'Queda lenta' }]),
+    },
     offer: { findMany: vi.fn().mockResolvedValue(offers) },
   };
   return {
@@ -75,17 +80,19 @@ describe('GetSimulationOptionsQueryHandler', () => {
       .value;
 
     expect(remunerations).toEqual([
-      { kind: 'PREFIXED', index: null, curves: [] },
+      { kind: 'PREFIXED', index: null, curves: [], userForecasts: [] },
       {
         kind: 'CDI_PERCENTAGE',
         index: 'CDI',
+        userForecasts: [{ id: 'fall', name: 'Queda lenta' }],
         curves: [
           {
             id: 'base',
             index: 'CDI',
-            name: 'CDI Local',
+            name: 'CDI',
             description: null,
             origin: 'SYSTEM',
+            followsMarket: true,
             revision: 1,
             coverage: { startDate: '2024-01-01', endDate: '2028-12-31' },
             forecast: null,
@@ -96,6 +103,7 @@ describe('GetSimulationOptionsQueryHandler', () => {
             name: 'Minha CDI',
             description: 'Própria',
             origin: 'OWN',
+            followsMarket: false,
             revision: 3,
             coverage: { startDate: '2026-01-01', endDate: '2026-03-31' },
             forecast: { surveyDate: '2026-03-20', endDate: '2030-12-31' },
@@ -106,10 +114,12 @@ describe('GetSimulationOptionsQueryHandler', () => {
         kind: 'SELIC_PERCENTAGE',
         index: 'SELIC',
         curves: [],
+        userForecasts: [],
       },
       {
         kind: 'CDI_PLUS',
         index: 'CDI',
+        userForecasts: [{ id: 'fall', name: 'Queda lenta' }],
         curves: [
           expect.objectContaining({ id: 'base' }),
           expect.objectContaining({ id: 'own' }),
@@ -119,11 +129,13 @@ describe('GetSimulationOptionsQueryHandler', () => {
         kind: 'SELIC_PLUS',
         index: 'SELIC',
         curves: [],
+        userForecasts: [],
       },
       {
         kind: 'IPCA_PLUS',
         index: 'IPCA',
         curves: [],
+        userForecasts: [],
       },
     ]);
   });

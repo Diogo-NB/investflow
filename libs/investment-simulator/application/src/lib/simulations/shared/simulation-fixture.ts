@@ -81,12 +81,13 @@ export function cdiOffer() {
 export function cdiCurve(
   ownerId: string | null = null,
   startDate = '2026-01-01',
+  index = EEconomicIndex.CDI,
 ) {
   return Curve.create(
     {
       ownerId,
-      name: 'CDI',
-      index: EEconomicIndex.CDI,
+      name: index,
+      index,
       intervals: [
         CurveInterval.create(
           CalendarDateRange.of(
@@ -106,6 +107,7 @@ export function cdiCurve(
 export function ownedSimulation(
   offerId = 'offer-id',
   curveId: string | null = null,
+  userForecastId: string | null = null,
 ) {
   return Simulation.reconstitute({
     id: 'simulation-id',
@@ -115,6 +117,7 @@ export function ownedSimulation(
       principal: Money.of('1000'),
       investmentDate: CalendarDate.of('2026-01-02'),
       curveId,
+      userForecastId,
     }),
     revision: 1,
     calculation: SimulationCalculation.pending(

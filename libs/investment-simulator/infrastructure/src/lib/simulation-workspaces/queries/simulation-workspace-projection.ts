@@ -10,6 +10,7 @@ import {
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate } from '@investflow/shared-domain';
 import { Prisma } from '@prisma/client';
+import { followsMarket } from '../../curves/queries/curve-projection';
 import {
   OfferSummary,
   offerSummarySelect,
@@ -22,7 +23,9 @@ import {
 export interface InvestmentOutput {
   readonly principal: string;
   readonly investmentDate: string;
+  // Null for fixed rates and on a user's forecast.
   readonly curveId: string | null;
+  readonly userForecastId: string | null;
 }
 
 // Decimal fractions: 0.1028 is 10.28%.
@@ -113,10 +116,12 @@ export interface SimulationWorkspaceProjection {
     readonly scope: 'CATALOG' | 'SIMULATION';
     readonly basedOn: (OfferSummary & { readonly deleted: boolean }) | null;
   };
+  // Null on a user's forecast.
   readonly curve: {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;
+    readonly followsMarket: boolean;
     // The curve's last declared date.
     readonly lastIntervalEnd: string;
     // What the calculation reads after it, until the current maturity.
@@ -130,6 +135,15 @@ export interface SimulationWorkspaceProjection {
       // The first date that holds the last value known; null when none does.
       readonly heldFrom: string | null;
     };
+  } | null;
+  // Null unless the simulation is on one.
+  readonly userForecast: {
+    readonly id: string;
+    readonly name: string;
+    readonly deleted: boolean;
+    // The first date whose value comes from it, until the current maturity;
+    // null when every value read is already published.
+    readonly usedFrom: string | null;
   } | null;
   // When a price index corrects the balance, by the market's usual contract:
   // every month on this day, or on the last one of a shorter month, by the
@@ -230,9 +244,12 @@ export const simulationWorkspaceSelect = {
       basedOnOffer: { select: { ...offerSummarySelect, deletedAt: true } },
     },
   },
+  userForecast: { select: { id: true, name: true, deletedAt: true } },
   curve: {
     select: {
       id: true,
+      ownerId: true,
+      index: true,
       name: true,
       deletedAt: true,
       intervals: {
@@ -263,10 +280,15 @@ type ResultRecord = NonNullable<SimulationWorkspaceRecord['result']>;
 export function toSimulationWorkspace(
   record: SimulationWorkspaceRecord,
   validity: SimulationResultValidity,
-  { indexation, assumedValues, custodyFee }: SimulationAssumptions,
+  {
+    indexation,
+    assumedValues,
+    userForecastUsedFrom,
+    custodyFee,
+  }: SimulationAssumptions,
   today: CalendarDate,
 ): SimulationWorkspaceProjection {
-  const { offer, curve, calculation } = record;
+  const { offer, curve, userForecast, calculation } = record;
   if (!calculation) {
     throw new Error(`Simulation ${record.id} without a calculation row`);
   }
@@ -282,7 +304,8 @@ export function toSimulationWorkspace(
       investment: {
         principal: record.principal.toFixed(),
         investmentDate: investmentDate.toIsoString(),
-        curveId: record.curveId,
+        curveId: userForecast ? null : record.curveId,
+        userForecastId: userForecast?.id ?? null,
       },
     },
     offer: {
@@ -296,7 +319,16 @@ export function toSimulationWorkspace(
     },
     // Also null when the curve was chosen between the two reads; the screen asks
     // again while that change is calculated.
-    curve: curve && assumedValues && toWorkspaceCurve(curve, assumedValues),
+    curve:
+      curve && assumedValues && !userForecast
+        ? toWorkspaceCurve(curve, assumedValues)
+        : null,
+    userForecast: userForecast && {
+      id: userForecast.id,
+      name: userForecast.name,
+      deleted: userForecast.deletedAt !== null,
+      usedFrom: userForecastUsedFrom?.toIsoString() ?? null,
+    },
     priceIndexUpdate:
       indexation instanceof MonthlyIndexation
         ? {
@@ -343,6 +375,7 @@ function toWorkspaceCurve(
     id: curve.id,
     name: curve.name,
     deleted: curve.deletedAt !== null,
+    followsMarket: followsMarket(curve),
     lastIntervalEnd: CalendarDate.fromUtcDate(
       curve.intervals[0].endDate,
     ).value.toIsoString(),

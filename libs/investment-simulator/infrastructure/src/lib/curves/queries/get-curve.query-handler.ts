@@ -10,7 +10,11 @@ import { CalendarDate, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import { CurveQueryError } from './curve-query.error';
-import { CurveOrigin, visibleCurveWhere } from './curve-projection';
+import {
+  CurveOrigin,
+  followsMarket,
+  visibleCurveWhere,
+} from './curve-projection';
 
 export interface GetCurveQuery {
   readonly viewerId: string;
@@ -29,6 +33,8 @@ export interface GetCurveOutput {
   readonly name: string;
   readonly description: string | null;
   readonly origin: CurveOrigin;
+  // Whether it is the one a user's forecasts of its index continue.
+  readonly followsMarket: boolean;
   readonly revision: number;
   // Published by the Banco Central or entered by the owner.
   readonly intervals: readonly CurveIntervalItem[];
@@ -99,6 +105,7 @@ export class GetCurveQueryHandler
       name: record.name,
       description: record.description,
       origin: record.ownerId ? 'OWN' : 'SYSTEM',
+      followsMarket: followsMarket(record),
       revision: record.revision,
       intervals: record.intervals.map(toIntervalItem),
       forecast: record.forecastSurveyDate

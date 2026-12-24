@@ -2,6 +2,8 @@ import { RemunerationCodec } from '@investflow/investment-simulator-application'
 import {
   EEconomicIndex,
   ETitleType,
+  ForecastStep,
+  UserIndexForecast,
   Curve,
   CurveInterval,
   ESimulationCalculationCauseKind,
@@ -36,6 +38,7 @@ import { PrismaOfferRepository } from '../../../offers/persistence/prisma-offer.
 import { GetSimulationWorkspaceQueryHandler } from '../../../simulation-workspaces/queries/get-simulation-workspace.query-handler';
 import { ListSimulationMonthlyBalancesQueryHandler } from '../../queries/list-simulation-monthly-balances.query-handler';
 import { ListSimulationsQueryHandler } from '../../queries/list-simulations.query-handler';
+import { PrismaUserIndexForecastRepository } from '../../../user-index-forecasts/persistence/prisma-user-index-forecast.repository';
 import { PrismaSimulationRepository } from '../prisma-simulation.repository';
 import { PrismaSimulationResultValidityReader } from '../prisma-simulation-result-validity-reader';
 import { PrismaSimulationAssumptionsReader } from '../prisma-simulation-assumptions-reader';
@@ -73,6 +76,7 @@ describe('Simulation PostgreSQL persistence', () => {
   let offers: PrismaOfferRepository;
   let curves: PrismaCurveRepository;
   let simulations: PrismaSimulationRepository;
+  let userForecasts: PrismaUserIndexForecastRepository;
   const issuerName = `Integration Simulation Bank ${generateUuid()}`;
   const ownerId = `owner-${generateUuid()}`;
   const curveIds: string[] = [];
@@ -88,6 +92,10 @@ describe('Simulation PostgreSQL persistence', () => {
     curves = inUnitOfWork(
       unitOfWork,
       new PrismaCurveRepository(prisma, events),
+    );
+    userForecasts = inUnitOfWork(
+      unitOfWork,
+      new PrismaUserIndexForecastRepository(prisma, events),
     );
     simulations = inUnitOfWork(
       unitOfWork,
@@ -114,6 +122,10 @@ describe('Simulation PostgreSQL persistence', () => {
         where: { simulation },
       });
       await prisma.client.simulation.deleteMany({ where: simulation });
+      await prisma.client.userIndexForecastStep.deleteMany({
+        where: { userForecast: { ownerId } },
+      });
+      await prisma.client.userIndexForecast.deleteMany({ where: { ownerId } });
       const offerIds = (
         await prisma.client.offer.findMany({
           where: { OR: [{ issuerName }, { ownerId }] },
@@ -124,6 +136,9 @@ describe('Simulation PostgreSQL persistence', () => {
         where: { id: { in: offerIds } },
       });
       await prisma.client.curveInterval.deleteMany({
+        where: { curveId: { in: curveIds } },
+      });
+      await prisma.client.curveForecastInterval.deleteMany({
         where: { curveId: { in: curveIds } },
       });
       await prisma.client.curve.deleteMany({
@@ -202,21 +217,31 @@ describe('Simulation PostgreSQL persistence', () => {
     offer: Offer,
     curve: Curve | null,
     iso: string,
+    userForecast: UserIndexForecast | null = null,
   ) {
     const simulation = await load(id);
     simulation.recordCalculation(
-      calculation.calculate(simulation, offer, curve, at(iso)),
+      calculation.calculate(
+        simulation,
+        { offer, curve, userForecast },
+        at(iso),
+      ),
       at(iso),
     );
     expect((await simulations.save(simulation)).isOk()).toBe(true);
     return simulation;
   }
 
-  function investmentOf(curve: Curve, principal = '10000.123456789') {
+  function investmentOf(
+    curve: Curve,
+    principal = '10000.123456789',
+    userForecastId: string | null = null,
+  ) {
     return InvestmentInputs.create({
       principal: Money.of(principal),
       investmentDate: CalendarDate.of('2026-01-02'),
       curveId: curve.id,
+      userForecastId,
     });
   }
 
@@ -232,7 +257,7 @@ describe('Simulation PostgreSQL persistence', () => {
     return SimulationResult.inputFingerprintFor({
       simulationRevision,
       offer,
-      curveValuesRevision: curve.valuesRevision,
+      indexValues: { kind: 'CURVE', valuesRevision: curve.valuesRevision },
       investmentDate: CalendarDate.of('2026-01-02'),
     });
   }
@@ -295,7 +320,11 @@ describe('Simulation PostgreSQL persistence', () => {
     expect((await simulations.save(user)).isOk()).toBe(true);
 
     worker.recordCalculation(
-      calculation.calculate(worker, offer, curve, at('2026-10-10')),
+      calculation.calculate(
+        worker,
+        { offer, curve, userForecast: null },
+        at('2026-10-10'),
+      ),
       at('2026-10-10'),
     );
 
@@ -395,6 +424,7 @@ describe('Simulation PostgreSQL persistence', () => {
           principal: Money.of('10000'),
           investmentDate: CalendarDate.of('2024-01-16'),
           curveId: null,
+          userForecastId: null,
         }),
       },
       cause(),
@@ -530,6 +560,7 @@ describe('Simulation PostgreSQL persistence', () => {
         principal: '10000.123456789',
         investmentDate: '2026-01-02',
         curveId: curve.id,
+        userForecastId: null,
       },
     });
     expect(before.workspace.offer).toMatchObject({
@@ -733,6 +764,110 @@ describe('Simulation PostgreSQL persistence', () => {
     expect([...byOffer].sort()).toEqual([simulation.id, sibling.id].sort());
     expect([...byCurve].sort()).toEqual([simulation.id, sibling.id].sort());
     expect(byOffer).not.toContain(other.simulation.id);
+  });
+
+  it('keeps a result on a forecast until a value is published or a step changes', async () => {
+    const { simulation: onCurve, offer, curve } = await savedSimulation();
+    const userForecast = UserIndexForecast.create({
+      ownerId,
+      index: EEconomicIndex.CDI,
+      name: 'Queda lenta',
+      steps: [
+        ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.12')),
+      ],
+    }).value;
+    expect((await userForecasts.save(userForecast)).isOk()).toBe(true);
+    // The title reads until 2 January 2030, after the last published value.
+    const longer = (await offers.findById(offer.id)).value;
+    longer.edit(
+      { maturityDate: CalendarDate.of('2030-01-03') },
+      at('2026-10-09'),
+    );
+    expect((await offers.save(longer)).isOk()).toBe(true);
+    const created = Simulation.create(
+      {
+        ownerId,
+        offerId: offer.id,
+        investment: investmentOf(curve, '1000', userForecast.id),
+      },
+      cause(),
+      at('2026-10-09'),
+    );
+    expect((await simulations.save(created)).isOk()).toBe(true);
+    await calculated(created.id, longer, curve, '2026-10-09', userForecast);
+    const validities = new PrismaSimulationResultValidityReader(prisma);
+    const isSettled = async () =>
+      (await validities.findOwned(ownerId, [created.id])).value.get(created.id)
+        ?.isSettled;
+    expect(await isSettled()).toBe(true);
+
+    const list = new ListSimulationsQueryHandler(prisma, validities);
+    const listed = async (filter: {
+      curveId?: string;
+      userForecastId?: string;
+    }) =>
+      (await list.execute({ ownerId, page: 1, pageSize: 10, ...filter })).value
+        .items;
+    expect((await listed({ curveId: curve.id })).map(({ id }) => id)).toEqual([
+      onCurve.id,
+    ]);
+    const [onForecast] = await listed({ userForecastId: userForecast.id });
+    expect(onForecast).toMatchObject({
+      id: created.id,
+      curve: null,
+      userForecast: { name: 'Queda lenta', deleted: false },
+    });
+    expect(
+      (await simulations.findIdsByUserForecast(userForecast.id)).value,
+    ).toEqual([created.id]);
+
+    const surveyed = (await curves.findById(curve.id)).value;
+    const survey = surveyed.applyForecastSurvey(
+      CalendarDate.of('2026-10-09'),
+      [
+        {
+          period: CalendarDateRange.of(
+            CalendarDate.of('2026-10-01'),
+            CalendarDate.of('2027-12-31'),
+          ),
+          value: IndexValue.of('0.1'),
+        },
+      ],
+      at('2026-10-10'),
+    );
+    expect(survey.isOk()).toBe(true);
+    expect((await curves.save(surveyed)).isOk()).toBe(true);
+    expect(await isSettled()).toBe(true);
+
+    const renamed = (await userForecasts.findById(userForecast.id)).value;
+    renamed.edit({ name: 'Queda rápida' });
+    expect((await userForecasts.save(renamed)).isOk()).toBe(true);
+    expect(await isSettled()).toBe(true);
+
+    const edited = (await userForecasts.findById(userForecast.id)).value;
+    edited.edit({
+      steps: [
+        ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.11')),
+      ],
+    });
+    expect((await userForecasts.save(edited)).isOk()).toBe(true);
+    expect(await isSettled()).toBe(false);
+    await calculated(created.id, longer, surveyed, '2026-10-11', edited);
+    expect(await isSettled()).toBe(true);
+
+    const published = (await curves.findById(curve.id)).value;
+    const applied = published.applyPublishedValues(
+      [
+        {
+          referenceDate: CalendarDate.of('2027-01-04'),
+          value: IndexValue.of('0.1415'),
+        },
+      ],
+      at('2026-10-12'),
+    );
+    expect(applied.isOk()).toBe(true);
+    expect((await curves.save(published)).isOk()).toBe(true);
+    expect(await isSettled()).toBe(false);
   });
 
   it('prevents removing an offer or curve that a simulation references', async () => {

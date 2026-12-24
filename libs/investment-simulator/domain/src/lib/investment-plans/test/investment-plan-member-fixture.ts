@@ -24,8 +24,12 @@ const REVISION = 2;
 function fingerprint(simulationRevision: number) {
   return SimulationResult.inputFingerprintFor({
     simulationRevision,
-    offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-    curveValuesRevision: null,
+    offer: {
+      titleType: ETitleType.CDB,
+      termsRevision: 1,
+      maturityDate: CalendarDate.of('2030-01-02'),
+    },
+    indexValues: null,
     investmentDate: CalendarDate.of('2026-01-02'),
   });
 }

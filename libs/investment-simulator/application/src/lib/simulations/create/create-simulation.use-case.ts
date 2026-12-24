@@ -32,22 +32,21 @@ export class CreateSimulationUseCase
     const premises = await this.premises.resolve(
       command.ownerId,
       command.offerId,
-      command.investment.curveId,
+      command.investment,
       null,
     );
     if (premises.isErr()) return premises;
-    const valid = this.calculation.validate(
-      command.investment,
-      premises.value.offer,
-      premises.value.curve,
+    const investment = command.investment.readingCurve(
+      premises.value.curve?.id ?? null,
     );
+    const valid = this.calculation.validate(investment, premises.value);
     if (valid.isErr()) return valid;
 
     const simulation = Simulation.create(
       {
         ownerId: command.ownerId,
         offerId: premises.value.offer.id,
-        investment: command.investment,
+        investment,
       },
       {
         kind: ESimulationCalculationCauseKind.CREATED,

@@ -45,7 +45,11 @@ function create(
 }
 
 function calculated(simulation: Simulation, chosen: Offer = offer()) {
-  return calculationService.calculate(simulation, chosen, null, LATER);
+  return calculationService.calculate(
+    simulation,
+    { offer: chosen, curve: null, userForecast: null },
+    LATER,
+  );
 }
 
 function invalid(simulationRevision: number): SimulationCalculationOutcome {
@@ -54,8 +58,12 @@ function invalid(simulationRevision: number): SimulationCalculationOutcome {
     simulationRevision,
     inputFingerprint: SimulationResult.inputFingerprintFor({
       simulationRevision,
-      offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-      curveValuesRevision: 1,
+      offer: {
+        titleType: ETitleType.CDB,
+        termsRevision: 1,
+        maturityDate: CalendarDate.of('2030-01-02'),
+      },
+      indexValues: { kind: 'CURVE', valuesRevision: 1 },
       investmentDate: CalendarDate.of('2026-01-02'),
     }),
     reason: new InvestmentCalculationError(
@@ -166,8 +174,12 @@ describe('Simulation', () => {
       simulation.calculation.inputFingerprint?.equals(
         SimulationResult.inputFingerprintFor({
           simulationRevision: 1,
-          offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-          curveValuesRevision: null,
+          offer: {
+            titleType: ETitleType.CDB,
+            termsRevision: 1,
+            maturityDate: CalendarDate.of('2030-01-02'),
+          },
+          indexValues: null,
           investmentDate: CalendarDate.of('2026-01-02'),
         }),
       ),

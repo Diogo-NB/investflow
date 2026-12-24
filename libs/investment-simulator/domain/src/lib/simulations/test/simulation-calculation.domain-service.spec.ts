@@ -12,6 +12,7 @@ import {
 import { Curve } from '../../curves/curve.aggregate';
 import { Offer } from '../../offers/offer.aggregate';
 import { ETitleType } from '../../offers/title-type.enum';
+import type { UserIndexForecast } from '../../user-index-forecasts/user-index-forecast.aggregate';
 import { InvestmentInputs } from '../investment-inputs.vo';
 import { SimulationCalculationService } from '../simulation-calculation.domain-service';
 import { SimulationResult } from '../simulation-result.vo';
@@ -21,6 +22,7 @@ import {
   calculationService,
   cause,
   cdiCurve,
+  cdiForecast,
   investment,
   offer,
 } from './simulation-fixture';
@@ -41,11 +43,11 @@ function calculate(
   chosen: Offer,
   inputs: InvestmentInputs = investment(),
   curve: Curve | null = null,
+  userForecast: UserIndexForecast | null = null,
 ) {
   return calculationService.calculate(
     simulation(chosen, inputs),
-    chosen,
-    curve,
+    { offer: chosen, curve, userForecast },
     CALCULATED_AT,
   );
 }
@@ -54,31 +56,36 @@ describe('SimulationCalculationService', () => {
   describe('validate', () => {
     it('accepts a calculable scenario', () => {
       expect(
-        calculationService.validate(investment(), offer(), null).isOk(),
+        calculationService
+          .validate(investment(), {
+            offer: offer(),
+            curve: null,
+            userForecast: null,
+          })
+          .isOk(),
       ).toBe(true);
     });
 
     it('rejects scenario and calculator rules', () => {
       expect(
-        calculationService.validate(
-          investment({ principal: Money.of('0') }),
-          offer(),
-          null,
-        ).error.code,
+        calculationService.validate(investment({ principal: Money.of('0') }), {
+          offer: offer(),
+          curve: null,
+          userForecast: null,
+        }).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID);
       expect(
         calculationService.validate(
           investment({ investmentDate: '2026-01-03' }),
-          offer(),
-          null,
+          { offer: offer(), curve: null, userForecast: null },
         ).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY);
       expect(
-        calculationService.validate(
-          investment(),
-          offer(percentageOf(EEconomicIndex.CDI)),
-          null,
-        ).error.code,
+        calculationService.validate(investment(), {
+          offer: offer(percentageOf(EEconomicIndex.CDI)),
+          curve: null,
+          userForecast: null,
+        }).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_CURVE_REQUIRED);
     });
 
@@ -92,8 +99,11 @@ describe('SimulationCalculationService', () => {
               curveId: curve.id,
               investmentDate: UNCOVERED_INVESTMENT_DATE,
             }),
-            offer(percentageOf(EEconomicIndex.CDI)),
-            curve,
+            {
+              offer: offer(percentageOf(EEconomicIndex.CDI)),
+              curve,
+              userForecast: null,
+            },
           )
           .isOk(),
       ).toBe(true);
@@ -115,8 +125,15 @@ describe('SimulationCalculationService', () => {
         outcome.result.inputFingerprint.equals(
           SimulationResult.inputFingerprintFor({
             simulationRevision: 1,
-            offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-            curveValuesRevision: curve.valuesRevision,
+            offer: {
+              titleType: ETitleType.CDB,
+              termsRevision: 1,
+              maturityDate: CalendarDate.of('2030-01-02'),
+            },
+            indexValues: {
+              kind: 'CURVE',
+              valuesRevision: curve.valuesRevision,
+            },
             investmentDate: CalendarDate.of('2026-01-02'),
           }),
         ),
@@ -137,8 +154,12 @@ describe('SimulationCalculationService', () => {
         outcome.inputFingerprint.equals(
           SimulationResult.inputFingerprintFor({
             simulationRevision: 1,
-            offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-            curveValuesRevision: null,
+            offer: {
+              titleType: ETitleType.CDB,
+              termsRevision: 1,
+              maturityDate: CalendarDate.of('2030-01-02'),
+            },
+            indexValues: null,
             investmentDate: CalendarDate.of('2026-01-02'),
           }),
         ),
@@ -163,6 +184,72 @@ describe('SimulationCalculationService', () => {
       );
     });
 
+    it('reads the published values, then the forecast of the user', () => {
+      const cdi = percentageOf(EEconomicIndex.CDI);
+      const curve = cdiCurve('2026-01-02');
+      const userForecast = cdiForecast();
+      const outcome = calculate(
+        offer(cdi),
+        investment({ curveId: curve.id, userForecastId: userForecast.id }),
+        curve,
+        userForecast,
+      );
+
+      if (outcome.kind !== 'CALCULATED') throw new Error(outcome.kind);
+      // One day at the published 0.05% a year, and one at the expected 50%.
+      expect(
+        outcome.result.projection.gross.rateOfReturn.forPeriod.toFixed(10),
+      ).toBe('0.0016122705');
+      expect(
+        outcome.result.inputFingerprint.equals(
+          SimulationResult.inputFingerprintFor({
+            simulationRevision: 1,
+            offer: {
+              titleType: ETitleType.CDB,
+              termsRevision: 1,
+              maturityDate: CalendarDate.of('2026-01-06'),
+            },
+            indexValues: {
+              kind: 'USER_FORECAST',
+              valuesRevision: 1,
+              index: EEconomicIndex.CDI,
+              publishedThrough: CalendarDate.of('2026-01-02'),
+            },
+            investmentDate: CalendarDate.of('2026-01-02'),
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('refuses a forecast of another index', () => {
+      const curve = cdiCurve();
+      const userForecast = cdiForecast();
+
+      const outcome = calculate(
+        offer(percentageOf(EEconomicIndex.SELIC)),
+        investment({ curveId: curve.id, userForecastId: userForecast.id }),
+        curve,
+        userForecast,
+      );
+
+      expect(outcome.kind === 'INVALID' && outcome.reason.code).toBe(
+        EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
+      );
+    });
+
+    it('refuses a forecast other than the referenced one', () => {
+      const curve = cdiCurve();
+
+      expect(() =>
+        calculate(
+          offer(percentageOf(EEconomicIndex.CDI)),
+          investment({ curveId: curve.id }),
+          curve,
+          cdiForecast(),
+        ),
+      ).toThrow(DomainError);
+    });
+
     it('refuses a curve other than the referenced one', () => {
       expect(() =>
         calculate(
@@ -181,7 +268,7 @@ describe('SimulationCalculationService', () => {
       expect(
         SimulationCalculationService.isCurrent(
           simulation(chosen, investment()),
-          { offer: chosen, curve: null },
+          { offer: chosen, curve: null, userForecast: null },
         ),
       ).toBe(false);
     });
@@ -196,7 +283,11 @@ describe('SimulationCalculationService', () => {
         );
         const recorded = simulation(chosen, investment());
         recorded.recordCalculation(
-          calculationService.calculate(recorded, chosen, null, CALCULATED_AT),
+          calculationService.calculate(
+            recorded,
+            { offer: chosen, curve: null, userForecast: null },
+            CALCULATED_AT,
+          ),
           CALCULATED_AT,
         );
 
@@ -204,6 +295,7 @@ describe('SimulationCalculationService', () => {
           SimulationCalculationService.isCurrent(recorded, {
             offer: chosen,
             curve: null,
+            userForecast: null,
           }),
         ).toBe(true);
       },
@@ -213,7 +305,11 @@ describe('SimulationCalculationService', () => {
       const chosen = offer();
       const recorded = simulation(chosen, investment());
       recorded.recordCalculation(
-        calculationService.calculate(recorded, chosen, null, CALCULATED_AT),
+        calculationService.calculate(
+          recorded,
+          { offer: chosen, curve: null, userForecast: null },
+          CALCULATED_AT,
+        ),
         CALCULATED_AT,
       );
 
@@ -228,6 +324,7 @@ describe('SimulationCalculationService', () => {
         SimulationCalculationService.isCurrent(recorded, {
           offer: chosen,
           curve: null,
+          userForecast: null,
         }),
       ).toBe(false);
     });
@@ -236,7 +333,11 @@ describe('SimulationCalculationService', () => {
       const chosen = offer();
       const recorded = simulation(chosen, investment());
       recorded.recordCalculation(
-        calculationService.calculate(recorded, chosen, null, CALCULATED_AT),
+        calculationService.calculate(
+          recorded,
+          { offer: chosen, curve: null, userForecast: null },
+          CALCULATED_AT,
+        ),
         CALCULATED_AT,
       );
       expect(SimulationCalculationService.isCurrent(recorded, null)).toBe(

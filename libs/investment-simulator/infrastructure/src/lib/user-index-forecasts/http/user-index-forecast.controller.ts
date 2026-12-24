@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -13,6 +14,8 @@ import {
   CreateUserIndexForecastCommand,
   CreateUserIndexForecastOutput,
   CreateUserIndexForecastUseCase,
+  DeleteUserIndexForecastCommand,
+  DeleteUserIndexForecastUseCase,
   EditUserIndexForecastCommand,
   EditUserIndexForecastUseCase,
 } from '@investflow/investment-simulator-application';
@@ -34,6 +37,7 @@ export class UserIndexForecastController {
   constructor(
     private readonly createForecast: CreateUserIndexForecastUseCase,
     private readonly editForecast: EditUserIndexForecastUseCase,
+    private readonly deleteForecast: DeleteUserIndexForecastUseCase,
     private readonly listForecasts: ListUserIndexForecastsQueryHandler,
     private readonly getForecast: GetUserIndexForecastQueryHandler,
   ) {}
@@ -75,6 +79,17 @@ export class UserIndexForecastController {
   ): Promise<Result<void, AppError>> {
     return this.editForecast.execute(
       EditUserIndexForecastCommand.fromRequest(user.userId, params, request),
+    );
+  }
+
+  @Delete(':userForecastId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  delete(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param() params: UserIndexForecastIdRequest,
+  ): Promise<Result<void, AppError>> {
+    return this.deleteForecast.execute(
+      DeleteUserIndexForecastCommand.fromRequest(user.userId, params),
     );
   }
 }

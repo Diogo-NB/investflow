@@ -20,7 +20,10 @@ import { CurveNotFoundError } from '../../curves/curve-not-found.error';
 import { CurveRepository } from '../../curves/curve.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
+import { UserIndexForecastNotFoundError } from '../../user-index-forecasts/user-index-forecast-not-found.error';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
+import { UserIndexForecastRepository } from '../../user-index-forecasts/user-index-forecast.repository';
+import { SimulationCalculationPremisesLoader } from '../shared/simulation-calculation-premises-loader.service';
 import { SimulationRepository } from '../simulation.repository';
 import {
   catalogOffer,
@@ -40,9 +43,12 @@ const FAILURE = new AppError('Falhou.', {
 const recordedFrom = (premises: SimulationPremiseVersions) =>
   SimulationResult.inputFingerprintFor(premises).toString();
 
-function setup(curveId: string | null = null) {
+function setup(
+  curveId: string | null = null,
+  userForecastId: string | null = null,
+) {
   const offer = catalogOffer();
-  const simulation = ownedSimulation(offer.id, curveId);
+  const simulation = ownedSimulation(offer.id, curveId, userForecastId);
   const simulations = {
     findById: vi.fn().mockResolvedValue(Result.ok(simulation)),
     save: vi.fn().mockResolvedValue(Result.ok(undefined)),
@@ -53,16 +59,26 @@ function setup(curveId: string | null = null) {
   const curves = {
     findById: vi.fn(),
   } as unknown as Mocked<CurveRepository>;
+  const userForecasts = {
+    findById: vi.fn(),
+  } as unknown as Mocked<UserIndexForecastRepository>;
   const useCase = new CalculateSimulationUseCase(
     simulations,
-    offers,
-    curves,
+    new SimulationCalculationPremisesLoader(offers, curves, userForecasts),
     new SimulationCalculationService(new InvestmentCalculator()),
     { now: () => NOW } as unknown as Clock,
   );
   const execute = () =>
     useCase.execute(CalculateSimulationCommand.of(simulation.id));
-  return { offer, simulation, simulations, offers, curves, execute };
+  return {
+    offer,
+    simulation,
+    simulations,
+    offers,
+    curves,
+    userForecasts,
+    execute,
+  };
 }
 
 describe('CalculateSimulationUseCase', () => {
@@ -82,7 +98,7 @@ describe('CalculateSimulationUseCase', () => {
       recordedFrom({
         simulationRevision: 1,
         offer,
-        curveValuesRevision: null,
+        indexValues: null,
         investmentDate: CalendarDate.of('2026-01-02'),
       }),
     );
@@ -109,7 +125,7 @@ describe('CalculateSimulationUseCase', () => {
       recordedFrom({
         simulationRevision: 1,
         offer: cdiOffer(),
-        curveValuesRevision: curve.valuesRevision,
+        indexValues: { kind: 'CURVE', valuesRevision: curve.valuesRevision },
         investmentDate: CalendarDate.of('2026-01-02'),
       }),
     );
@@ -133,8 +149,18 @@ describe('CalculateSimulationUseCase', () => {
         ),
       EAppErrorCode.CURVE_NOT_FOUND,
     ],
+    [
+      'forecast',
+      (deps: ReturnType<typeof setup>) => {
+        deps.curves.findById.mockResolvedValue(Result.ok(cdiCurve()));
+        deps.userForecasts.findById.mockResolvedValue(
+          Result.err(new UserIndexForecastNotFoundError('forecast-id')),
+        );
+      },
+      EAppErrorCode.USER_INDEX_FORECAST_NOT_FOUND,
+    ],
   ])('records a deleted %s as invalid', async (_, arrange, code) => {
-    const deps = setup('curve-id');
+    const deps = setup('curve-id', 'forecast-id');
     arrange(deps);
 
     expect((await deps.execute()).isOk()).toBe(true);
@@ -147,7 +173,7 @@ describe('CalculateSimulationUseCase', () => {
       recordedFrom({
         simulationRevision: 1,
         offer: null,
-        curveValuesRevision: null,
+        indexValues: null,
         investmentDate: CalendarDate.of('2026-01-02'),
       }),
     );
@@ -190,7 +216,7 @@ describe('CalculateSimulationUseCase', () => {
       recordedFrom({
         simulationRevision: 1,
         offer,
-        curveValuesRevision: null,
+        indexValues: null,
         investmentDate: CalendarDate.of('2026-01-02'),
       }),
     );

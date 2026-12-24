@@ -3,8 +3,11 @@ import { CalendarDate, Money, ValueObject } from '@investflow/shared-domain';
 export interface InvestmentInputsProps {
   readonly principal: Money;
   readonly investmentDate: CalendarDate;
-  // The market assumption for indexed remuneration; null for fixed rates.
+  // The curve with the values of the index; null for fixed rates. With a user's
+  // forecast, only what it publishes is read.
   readonly curveId: string | null;
+  // What the user expects after the published values; null to follow the curve.
+  readonly userForecastId: string | null;
 }
 
 export class InvestmentInputs extends ValueObject<InvestmentInputs> {
@@ -28,11 +31,20 @@ export class InvestmentInputs extends ValueObject<InvestmentInputs> {
     return this.props.curveId;
   }
 
+  get userForecastId(): string | null {
+    return this.props.userForecastId;
+  }
+
+  readingCurve(curveId: string | null): InvestmentInputs {
+    return new InvestmentInputs({ ...this.props, curveId });
+  }
+
   equals(other: InvestmentInputs): boolean {
     return (
       this.principal.equals(other.principal) &&
       this.investmentDate.equals(other.investmentDate) &&
-      this.curveId === other.curveId
+      this.curveId === other.curveId &&
+      this.userForecastId === other.userForecastId
     );
   }
 }

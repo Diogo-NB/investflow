@@ -17,8 +17,12 @@ function result(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     inputFingerprint: SimulationResult.inputFingerprintFor({
       simulationRevision: 2,
-      offer: { titleType: ETitleType.CDB, termsRevision: 3 },
-      curveValuesRevision: null,
+      offer: {
+        titleType: ETitleType.CDB,
+        termsRevision: 3,
+        maturityDate: CalendarDate.of('2030-01-02'),
+      },
+      indexValues: null,
       investmentDate: CalendarDate.of('2026-01-02'),
     }).toString(),
     calculatedAt: new Date('2026-10-10T12:00:00.000Z'),

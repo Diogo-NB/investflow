@@ -13,8 +13,8 @@ export interface EditSimulationOutput {
   readonly revision: number;
 }
 
-// Saving always queues a calculation, so the result follows the current offer
-// and curve even when nothing changed.
+// Saving always queues a calculation, so the result follows the current
+// premises even when nothing changed.
 @Injectable()
 export class EditSimulationUseCase
   implements CommandHandler<EditSimulationCommand, EditSimulationOutput>
@@ -40,19 +40,18 @@ export class EditSimulationUseCase
     const premises = await this.premises.resolve(
       command.ownerId,
       command.offerId,
-      command.investment.curveId,
+      command.investment,
       command.simulationId,
     );
     if (premises.isErr()) return premises;
-    const valid = this.calculation.validate(
-      command.investment,
-      premises.value.offer,
-      premises.value.curve,
+    const investment = command.investment.readingCurve(
+      premises.value.curve?.id ?? null,
     );
+    const valid = this.calculation.validate(investment, premises.value);
     if (valid.isErr()) return valid;
 
     const edited = current.value.edit(
-      { offerId: premises.value.offer.id, investment: command.investment },
+      { offerId: premises.value.offer.id, investment },
       {
         kind: ESimulationCalculationCauseKind.SIMULATION_EDITED,
         actorId: command.ownerId,

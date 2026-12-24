@@ -28,6 +28,7 @@ export class CreateSimulationCommand {
       principal: Money.of(investment.principal),
       investmentDate: CalendarDate.of(investment.investmentDate),
       curveId: investment.curveId ?? null,
+      userForecastId: investment.userForecastId ?? null,
     });
   }
 }

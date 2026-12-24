@@ -75,6 +75,11 @@ export interface GetSimulationOptionsOutput {
     readonly index: EEconomicIndex | null;
     // Visible curves of this kind's index.
     readonly curves: readonly CurveSummary[];
+    // The viewer's own, of the same index.
+    readonly userForecasts: readonly {
+      readonly id: string;
+      readonly name: string;
+    }[];
   }[];
   readonly taxRules: {
     readonly iof: {
@@ -156,11 +161,16 @@ export class GetSimulationOptionsQueryHandler
   > {
     return Result.fromPromise(
       async () => {
-        const [curves, offers] = await Promise.all([
+        const [curves, userForecasts, offers] = await Promise.all([
           this.prisma.client.curve.findMany({
             where: visibleCurveWhere(query.viewerId),
             select: curveSummarySelect,
             orderBy: curveSummaryOrder,
+          }),
+          this.prisma.client.userIndexForecast.findMany({
+            where: { ownerId: query.viewerId, deletedAt: null },
+            select: { id: true, index: true, name: true },
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
           }),
           this.prisma.client.offer.findMany({
             where: catalogOfferWhere(query.viewerId),
@@ -180,6 +190,9 @@ export class GetSimulationOptionsQueryHandler
                     .filter((curve) => curve.index === index)
                     .map((curve) => toCurveSummary(curve))
                 : [],
+              userForecasts: userForecasts
+                .filter((forecast) => forecast.index === index)
+                .map(({ id, name }) => ({ id, name })),
             };
           }),
           offers: offers.map((record) => toOfferSummary(record)),

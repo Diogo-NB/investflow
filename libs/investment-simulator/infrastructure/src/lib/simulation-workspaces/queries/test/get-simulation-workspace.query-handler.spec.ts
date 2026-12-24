@@ -17,8 +17,12 @@ const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const fingerprint = (simulationRevision: number) =>
   SimulationResult.inputFingerprintFor({
     simulationRevision,
-    offer: { titleType: ETitleType.CDB, termsRevision: 3 },
-    curveValuesRevision: 4,
+    offer: {
+      titleType: ETitleType.CDB,
+      termsRevision: 3,
+      maturityDate: CalendarDate.of('2030-01-02'),
+    },
+    indexValues: { kind: 'CURVE', valuesRevision: 4 },
     investmentDate: CalendarDate.of('2026-01-02'),
   });
 
@@ -92,6 +96,7 @@ function workspace(
     result?: unknown;
     offer?: Partial<Record<string, unknown>>;
     curve?: Partial<Record<string, unknown>>;
+    userForecast?: { id: string; name: string; deletedAt: Date | null };
     calculation?: Partial<Record<string, unknown>>;
   } = {},
 ) {
@@ -101,6 +106,8 @@ function workspace(
     principal: new Prisma.Decimal('1000.50'),
     investmentDate: date('2026-01-02'),
     curveId: 'curve-id',
+    userForecastId: overrides.userForecast?.id ?? null,
+    userForecast: overrides.userForecast ?? null,
     offer: {
       id: 'offer-id',
       titleType: 'CDB',
@@ -175,6 +182,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
         principal: '1000.5',
         investmentDate: '2026-01-02',
         curveId: 'curve-id',
+        userForecastId: null,
       },
     });
     expect(output.value.offer).toEqual({
@@ -193,9 +201,11 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       id: 'curve-id',
       name: 'CDI base',
       deleted: false,
+      followsMarket: false,
       lastIntervalEnd: '2026-02-02',
       assumedValues: { forecast: null, heldFrom: '2026-02-03' },
     });
+    expect(output.value.userForecast).toBeNull();
     expect(output.value.priceIndexUpdate).toBeNull();
     expect(output.value.custodyFeeRule).toBeNull();
     expect(output.value.calculation).toEqual({
@@ -310,6 +320,31 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       },
       heldFrom: '2031-01-01',
     });
+  });
+
+  it('says from which date the forecast of the user is read', async () => {
+    const forecast = { id: 'fall', name: 'Queda lenta', deletedAt: null };
+    const { value } = await setup(workspace({ userForecast: forecast }))();
+
+    expect(value.curve).toBeNull();
+    expect(value.simulation.investment).toMatchObject({
+      curveId: null,
+      userForecastId: 'fall',
+    });
+    expect(value.userForecast).toEqual({
+      id: 'fall',
+      name: 'Queda lenta',
+      deleted: false,
+      usedFrom: '2026-02-03',
+    });
+
+    const published = await setup(
+      workspace({
+        userForecast: forecast,
+        curve: { intervals: [{ endDate: date('2026-03-31') }] },
+      }),
+    )();
+    expect(published.value.userForecast?.usedFrom).toBeNull();
   });
 
   it.each([
