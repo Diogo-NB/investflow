@@ -1,0 +1,71 @@
+# Telas de Previsões
+
+Uma previsão é o que o usuário espera de um índice: um nome e as mudanças
+previstas, cada uma com a data em que começa e o valor. As regras estão em
+[Previsão do Usuário](../index-value-curves.md#previsão-do-usuário).
+
+Uma previsão pertence a um índice, então não há uma lista geral nem item no menu:
+ela é encontrada na página da curva do sistema do seu índice e aberta a partir
+dali ou da simulação. Cada tela de previsão mostra "Curvas › CDI" acima do título, com link para
+essa página. `/previsoes`, sozinho, leva a `/curvas`.
+
+## Na página do índice
+
+A página da curva do sistema (ver [Telas de Curvas](./curves.md)) traz o bloco
+"Minhas previsões" depois dos termos e antes dos intervalos.
+
+- Cada linha mostra o nome, a última mudança e quantas são ("9% a.a. a partir de
+  01/07/2028 · 2 mudanças"), e abre a previsão.
+- Sem nenhuma, o bloco explica para que servem ("Espera algo diferente do Focus?
+  Escreva sua previsão e simule com ela. Os valores já publicados vêm do app.").
+- "Nova previsão" abre o editor já com o índice.
+
+## Previsão
+
+`/previsoes/:id` mostra uma previsão.
+
+- O subtítulo diz até quando há valores publicados ("CDI · valores publicados até
+  23/12/2026; depois, a sua previsão").
+- O gráfico separa "Publicado", "Sua previsão" e "Valor mantido", com uma
+  legenda, e segue os gráficos das curvas no restante.
+- A tabela lista os valores depois do último publicado: o que se repete até a primeira
+  mudança ("último valor publicado, até a primeira mudança"), cada mudança e, na
+  última, que ela vale em diante.
+- No IPCA, quando a primeira mudança começa depois do primeiro mês não publicado,
+  um aviso diz que a última variação publicada se repete até ela.
+- "Simulações com esta previsão" funciona como nas ofertas, com "Ver todas (N)".
+- "Excluir" uma previsão em uso não pede confirmação: informa que é preciso
+  escolher outra antes ("1 simulação usa esta previsão. Escolha outra previsão
+  nela antes de excluí-la."), com link para as simulações. Sem uso, pede confirmação.
+- Uma previsão inexistente ou excluída tem seu próprio estado.
+
+## Editor
+
+`/previsoes/nova?indice=CDI` e `/previsoes/:id/editar`. Um índice ausente ou
+desconhecido leva a `/curvas`. O índice não muda depois da criação.
+
+- Uma previsão nova começa com os valores do Focus ("Começamos com o Focus de
+  18/12/2026. Mude o que você espera diferente."), para que o usuário mude só o que
+  pensa diferente. "Começar em branco" os troca por uma única linha vazia; no
+  IPCA, ela já vem com o primeiro mês não publicado.
+- Cada linha é uma mudança: "a partir de", com data (CDI e SELIC) ou MM/AAAA
+  (IPCA), e o valor, em % ao ano ou % no mês. As linhas ficam em ordem de data ao
+  salvar, e são no máximo 120.
+- "Começar em branco" e remover uma linha oferecem "Desfazer".
+- Uma mudança que já começou mostra "em vigor", e as anteriores a ela, "já
+  passou, sem efeito". Nenhuma das duas é erro.
+- Uma data repetida é apontada na própria linha.
+- Um texto abaixo das linhas diz o que vale fora delas ("Até a primeira mudança
+  vale o último valor publicado (13% a.a.). A última vale em diante.").
+- No IPCA, começar depois do primeiro mês não publicado mostra um aviso com
+  "Começar em MM/AAAA", que corrige em um clique. O aviso não impede salvar.
+- Ao editar, enquanto as mudanças diferem das salvas, o editor informa quantas
+  simulações serão recalculadas. Mudar só o nome não mostra o aviso.
+- Alterações não salvas são confirmadas antes de sair. Se a previsão foi alterada
+  em outro lugar, salvar avisa, mantém o que foi digitado e oferece "Recarregar".
+- No celular, cada linha mantém data e valor lado a lado, com a unidade no
+  título da coluna.
+
+## Na simulação
+
+A escolha da previsão, na simulação, está em [Telas de Simulações](./simulations.md).

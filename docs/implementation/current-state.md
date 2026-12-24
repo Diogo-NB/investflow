@@ -22,7 +22,7 @@ this file in the same change that ships or changes a built behavior.
   typed config objects. How it works is in
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
-  compare simulations, also with their own terms, manage offers, curves, and
+  compare simulations, also with their own terms, manage offers, curves, index forecasts, and
   investment plans, and read the latest published CDI and Selic. In production since
   `v1.0.0` (2026-12-22), used from Claude on the web and on mobile. How and
   why is in [MCP Server](../architecture/mcp-server.md).
@@ -57,6 +57,16 @@ this file in the same change that ships or changes a built behavior.
   business-day pickers and months for IPCA, and a curve's page lists the
   user's simulations that use it. A simulation missing curve values links to
   its curve.
+- **User index forecasts** (2026-12-24, not released)**:** a `UserIndexForecast` holds what a user
+  expects of the CDI, the SELIC, or the IPCA, as up to 120 dated steps, private to them. The API under
+  `investment-simulator/user-index-forecasts` lists, reads, creates, edits (revision check, `409` on mismatch), and
+  deletes them, and refuses to delete one in use. A simulation on one reads the values the system curve publishes, then the
+  steps (`IndexValuePath`). It is recalculated when the steps change and when a value of the index is published, never by a
+  Focus survey. The system curve's page lists the user's forecasts of its index, and `/previsoes` creates, shows, and edits
+  them, starting from the Focus values
+  ([screens/user-index-forecasts.md](../product/screens/user-index-forecasts.md)). Users' curves still work beside
+  them; converting them is the second pull request of
+  [User Index Forecasts](./planned/user-index-forecasts.md).
 - **Offers:** independent, revisioned `Offer` aggregates on the same model as
   curves: title type (fixed), optional issuer, remuneration and rate,
   maturity, liquidity, and an optional name, with an owner (`null` is the
@@ -73,8 +83,8 @@ this file in the same change that ships or changes a built behavior.
   through the use case. The `/ofertas` screens list, search, show, create,
   edit, duplicate, and delete offers; an offer's page lists the user's
   simulations that use it, and its delete dialog and editor state how many.
-- **Simulations:** reference a visible offer and, for indexed remuneration, a
-  curve of its index, plus the principal and investment date; all are
+- **Simulations:** reference a visible offer and, for indexed remuneration, the values of
+  its index (the market's when none is chosen, a user's forecast, or a curve), plus the principal and investment date; all are
   editable and the simulation has its own revision (`PATCH` with the revision,
   `409` on mismatch). The workspace's terms are always editable: terms that
   differ from the chosen offer are saved first as the simulation's own
@@ -112,7 +122,7 @@ this file in the same change that ships or changes a built behavior.
   `SimulationEdited`; `PATCH` answers the new revision. The
   `simulation-calculations` consumer calculates through
   `SimulationCalculationService` and records `CALCULATED` or `INVALID` (an
-  uncovered period, a deleted offer or curve) with a write conditional on the
+  uncovered period, a deleted offer, curve, or forecast) with a write conditional on the
   simulation revision, discarding stale outcomes. Its dead-letter consumer
   records `FAILED` unless the outcome is current for the premises, also
   after a premise recalculation, and
@@ -121,10 +131,10 @@ this file in the same change that ships or changes a built behavior.
   events.
 - **Results:** one current result per simulation, recording the input
   fingerprint of what it was calculated from (the simulation, offer, and curve
-  revisions and the methodology version, which for LCI and LCA depends on the
-  investment date). Reads flag it "Desatualizado" when
-  the current fingerprint differs, including a deleted offer or
-  curve: the workspace and the list read `SimulationResultValidity` through
+  revisions, or the forecast's with the last published date, and the methodology version, which for LCI and LCA
+  depends on the investment date). Reads flag it "Desatualizado" when
+  the current fingerprint differs, including a deleted offer, curve, or
+  forecast: the workspace and the list read `SimulationResultValidity` through
   `SimulationResultValidityReader` and answer its `isSettled`; saving queues a calculation from the current premises. The workspace
   polls every 3 seconds and shows the status and its cause ("Calculando",
   "Atualizado", "Requer ação" with the reason, "Falha técnica" with "Tentar
@@ -139,7 +149,8 @@ this file in the same change that ships or changes a built behavior.
   `simulation_result` also stores the rates and business days as a read model
   for sorting and aggregation. The workspace query returns the result in the
   same shape (term, gross, net, taxes), the curve with its `lastIntervalEnd`
-  (its last declared date) and the values the result assumes after it, when a price
+  (its last declared date) and the values the result assumes after it, or the user's forecast with the
+  first date it decides, when a price
   index corrects the balance, and the remaining
   term (phase,
   calendar days, and their years, months, and days) computed at read time
@@ -152,14 +163,14 @@ this file in the same change that ships or changes a built behavior.
   kept in the URL.
 - **Simulation list filters:** `GET simulations` filters the owner's
   simulations by `q` (part of the offer's name or issuer, ignoring case,
-  up to 100 characters), `offerId`, `curveId`, `investmentPlanId` (the live members
+  up to 100 characters), `offerId`, `curveId`, `userForecastId`, `investmentPlanId` (the live members
   of a live plan), `titleType`, `remunerationKind`, and
   `calculationStatus`, combined with AND; there is no index filter because
   the remuneration kind fixes the index. `/simulacoes` filters with the same
   URL parameters, carried to a simulation and back; the investment plan's
   "Adicionar simulações" dialog reuses the filter bar with the filters held
-  in memory, and the offer and curve
-  screens count affected simulations from the `offerId` and `curveId`
+  in memory, and the offer, curve, and forecast
+  screens count affected simulations from the `offerId`, `curveId`, and `userForecastId`
   filters' totals.
 
 - **Simulation comparison:** `GET simulation-comparisons?ids=a,b` reads 2 to 6

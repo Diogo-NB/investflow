@@ -14,8 +14,8 @@ e as próximas entregas, em [planned/](../implementation/planned/).
 
 Simulador educacional para planejar e comparar investimentos brasileiros de
 renda fixa. O MVP cobre CDB, LCI, LCA e Tesouro Direto e permite manter ofertas, curvas de
-índices, planos de investimento e simulações. Os resultados acompanham as premissas: quando
-uma oferta ou uma curva muda, as simulações que a usam são recalculadas.
+índices, previsões, planos de investimento e simulações. Os resultados acompanham as premissas:
+quando uma oferta, uma curva ou uma previsão muda, as simulações que a usam são recalculadas.
 
 O produto não executa transações financeiras reais.
 
@@ -41,14 +41,15 @@ atualizarem quando as premissas mudam.
   - criadas pelo sistema (carga inicial ou processos automáticos) são visíveis
     para todos os usuários autenticados e não podem ser editadas nem excluídas
     por usuários.
-- Uma simulação só pode usar ofertas e curvas visíveis para seu dono.
+- As previsões de índices são sempre privadas de quem as escreveu.
+- Uma simulação só pode usar ofertas, curvas e previsões visíveis para seu dono.
 
 ## Modelo de Atualização
 
-Ofertas, curvas e simulações são deliberadamente editáveis, e as simulações
-reagem às mudanças das ofertas e curvas que usam:
+Ofertas, curvas, previsões e simulações são deliberadamente editáveis, e as
+simulações reagem às mudanças do que usam:
 
-- Editar uma oferta ou uma curva recalcula todas as
+- Editar uma oferta, uma curva ou uma previsão recalcula todas as
   simulações que usam o item editado. Não há cópia congelada das premissas.
 - O recálculo é assíncrono. Uma simulação pode estar calculando, atualizada,
   impedida por uma regra de negócio ou com falha técnica (ver
@@ -63,13 +64,14 @@ reagem às mudanças das ofertas e curvas que usam:
 - Quem quiser preservar uma oferta ou uma curva antes de alterá-la usa
   "Duplicar" e edita a cópia.
 
-Cada oferta e cada curva tem um número de revisão,
+Cada oferta, curva e previsão tem um número de revisão,
 incrementado a cada alteração salva. A revisão identifica quais premissas um
-resultado usou e revela quando ele ficou desatualizado. Cada alteração também
-gera um evento que identifica o item alterado e leva ao recálculo das
-simulações afetadas. A exceção é a importação do Banco Central que apenas
-estende o fim da curva com a mesma taxa: como nenhum resultado muda, ela não
-gera evento nem recálculo.
+resultado usou e revela quando ele ficou desatualizado. Uma alteração que muda
+algum cálculo gera um evento que identifica o item alterado e leva ao recálculo
+das simulações afetadas. Um valor publicado pelo Banco Central igual ao que a curva já
+supunha não recalcula as simulações que seguem o mercado, pois nenhum resultado
+delas muda; recalcula só as que usam uma previsão do usuário, que pode ter
+suposto outro valor.
 
 ## Escopo do MVP
 
@@ -113,7 +115,23 @@ fim: seu valor é mantido em diante, e a interface sempre o identifica. As
 curvas do sistema seguem a previsão do mercado depois do último valor publicado,
 identificada como tal, o que permite simular ofertas que ainda não venceram. A falta de cobertura necessária impede o
 cálculo. As regras dos intervalos, da taxa mantida e da importação estão na
-documentação de curvas.
+[especificação das curvas](./index-value-curves.md).
+
+### Previsões do Usuário
+
+Decisão de 2026-12-24. Uma previsão diz o que o usuário espera de um índice: um
+nome e as mudanças previstas, cada uma com a data em que começa e o valor que
+passa a valer. O passado não é informado: os valores publicados vêm do sistema, e
+cada novo valor publicado substitui o que a previsão dizia para a sua data. Ela não segue a
+pesquisa Focus.
+
+- Criar, consultar, editar e excluir previsões. O índice não muda depois da
+  criação.
+- Uma previsão em uso não pode ser excluída: antes, o usuário escolhe outra nas
+  simulações que a usam.
+
+As regras estão em
+[Previsão do Usuário](./index-value-curves.md#previsão-do-usuário).
 
 ### Planos de Investimento
 
@@ -159,8 +177,9 @@ contaria o mesmo dinheiro duas vezes.
 Uma simulação sempre usa uma oferta. Ela é composta por:
 
 - a oferta escolhida, ou termos próprios;
-- a curva, quando a remuneração é indexada; ela deve ser do mesmo índice da
-  remuneração;
+- os valores do índice, quando a remuneração é indexada, do mesmo índice dela:
+  os do mercado, que valem quando o usuário não escolhe outros, uma previsão dele ou
+  uma curva;
 - o valor inicial;
 - a data de aplicação.
 
@@ -200,17 +219,18 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de c
   cálculo; o resultado chega de forma assíncrona.
 - A validação imediata cobre o que depende apenas das entradas e das
   referências escolhidas: valor inicial positivo, dias úteis, prazo mínimo,
-  compatibilidade entre remuneração e índice, e oferta e curva existentes e
-  visíveis para o usuário.
-- Alterar ou excluir uma oferta ou uma curva agenda o recálculo de todas as
-  simulações afetadas. Até o novo resultado chegar, em poucos segundos, elas
+  compatibilidade entre remuneração e índice, e oferta, curva e previsão
+  existentes e visíveis para o usuário.
+- Alterar uma oferta, uma curva ou uma previsão, ou excluir uma das duas
+  primeiras, agenda o recálculo de todas as simulações afetadas. Até o novo resultado chegar, em poucos segundos, elas
   aparecem como desatualizadas, não como calculando. Mudar a versão da
   metodologia de um título não agenda
   recálculo: o resultado aparece como desatualizado até a simulação ser salva
   de novo.
 - Cada simulação tem um único resultado atual: o investimento usado, a
   impressão das entradas de que foi calculado (revisões da simulação, da
-  oferta e da curva e versão da metodologia), o instante do
+  oferta e da curva, ou da previsão com a data do último valor publicado que ele usa, e
+  versão da metodologia), o instante do
   cálculo, o resumo no vencimento, a apuração dos tributos (prazo em dias
   corridos, base, alíquota e valor do IOF ou isenção, base, alíquota e valor do
   IR), a taxa de custódia, a rentabilidade (ver
@@ -227,14 +247,14 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de c
   | Falha técnica | O cálculo falhou por erro do sistema depois das novas tentativas automáticas. | Sistema; usuário pode pedir nova tentativa |
 
 - Cada estado informa sua causa: a criação da simulação, sua edição, o
-  pedido de nova tentativa ou a mudança da sua oferta ou curva. A causa acompanha o
+  pedido de nova tentativa ou a mudança da sua oferta ou dos valores do índice. A causa acompanha o
   resultado do cálculo: "Requer ação" exibe o motivo e também a alteração
   que levou a ele. Somente o estado atual é mantido; não há histórico de
   estados.
 
-- "Requer ação" exibe o motivo: falta de cobertura da curva (com os
+- "Requer ação" exibe o motivo: falta de cobertura dos valores do índice (com os
   períodos descobertos), curva excluída ("Sem curva, escolha outra"),
-  oferta excluída ("Sem oferta, escolha outra"), data que não é dia útil,
+  previsão excluída ("Sem previsão, escolha outra"), oferta excluída ("Sem oferta, escolha outra"), data que não é dia útil,
   prazo mínimo não atendido ou índice incompatível. Exceto a falta de cobertura,
   esses motivos também rejeitam a solicitação ao salvar; aparecem aqui quando
   uma oferta ou uma curva muda ou é excluída depois de a simulação ter sido
@@ -648,8 +668,8 @@ A comparação responde qual simulação rende mais e por quê:
   desatualizada entra na ordem pelo seu último resultado, identificado como
   anterior às alterações, e a comparação aparece como provisória. Uma
   simulação sem resultado fica fora da ordem;
-- mostra lado a lado as premissas (título, emissor, remuneração, curva,
-  liquidez, valor inicial, datas e prazo restante), o resultado líquido, os
+- mostra lado a lado as premissas (título, emissor, remuneração, previsão do
+  índice, liquidez, valor inicial, datas e prazo restante), o resultado líquido, os
   tributos e o resultado bruto de cada simulação, com o estado do cálculo.
 
 ### Liquidez e Resgate
@@ -690,11 +710,12 @@ quando:
 
 ## Requisitos Não Funcionais
 
-- Persistir ofertas, curvas, planos de investimento, simulações e o resultado atual de
+- Persistir ofertas, curvas, previsões, planos de investimento, simulações e o resultado atual de
   cada simulação.
 - Recalcular de forma assíncrona e confiável: toda alteração aceita leva ao
   recálculo das simulações afetadas, mesmo após falhas temporárias.
-- Gerar um evento a cada criação, edição ou exclusão de ofertas e curvas.
+- Gerar um evento a cada criação, edição ou exclusão de ofertas e curvas, e a cada
+  alteração do que uma previsão espera.
 - Exigir autenticação em todo acesso.
 - Interface em português, responsiva e acessível.
 - Permitir futura internacionalização.

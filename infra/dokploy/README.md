@@ -244,9 +244,10 @@ and then to the `CDI` curve, through an event the `SELIC` curve raises. For the
 release that adds it, in this order:
 
 1. **Deploy the AWS stack by hand, from `main`, before the first import:**
-   `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: only the
-   event pattern of the `curve-published-index-values` rule changes. It can be done
-   before the release, since the running version raises no event of the new type.
+   `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: the
+   event pattern of the `curve-published-index-values` rule changes, and, in a release with the
+   users' index forecasts, that of `simulation-recalculations` (see below). It can be done
+   before the release, since the running version raises no event of the new types.
 2. Publish the release.
 3. In `/curvas`, check that the `CDI` and `SELIC` curves reach the last business
    day published.
@@ -291,6 +292,26 @@ list of simulations fails and theirs stop calculating. For the forecast itself:
   survey. It raises no such event itself, so the AWS stack can stay as deployed.
 - It still shows and calculates the forecasts already stored, but after a Copom
   surprise it recalculates every simulation on the two curves each business day.
+
+## Release the users' index forecasts
+
+The release that adds "Minhas previsões" changes the event pattern of the
+`simulation-recalculations` rule, for two new events. **Deploy the AWS stack by hand, from `main`,
+before publishing the release:** `pnpm nx run infra-aws:deploy`, reviewed with `infra-aws:diff`. One
+deploy covers this and the step above when both are pending. The migration only adds columns and tables.
+
+After the release, create a forecast, simulate with it, and change a value of it: the simulation must be
+recalculated within seconds.
+
+If the stack was not deployed first, the new events match no rule and are lost with no error or alarm. A simulation
+on a changed forecast then stays "Desatualizado". Deploy the stack; saving the simulation, changing the forecast
+again, or the next value published for its index recalculates it.
+
+**Rolling back** to a version without forecasts loses none of them, but that version ignores them:
+
+- It calculates the simulations on a forecast with the market's values, without saying so.
+- After going forward again, those results read "Desatualizado" until they are recalculated in one of the ways above.
+- Editing such a simulation there keeps its forecast, which holds again after going forward.
 
 ## Set up the MCP server
 

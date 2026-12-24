@@ -5,7 +5,8 @@ nome, descrição opcional, intervalos com valores e dono. Alternativas de um
 índice são curvas distintas; as telas as agrupam por índice e origem, mas
 nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
 [Telas de Ofertas](./offers.md), e as regras estão na
-[especificação das curvas](../index-value-curves.md).
+[especificação das curvas](../index-value-curves.md). As previsões do usuário têm
+[telas próprias](./user-index-forecasts.md), abertas a partir da curva do sistema.
 
 - A lista mostra as curvas visíveis ao usuário agrupadas por índice e depois
   por origem ("Do sistema", "Minhas"), ordenadas pelo nome, cada uma com sua
@@ -31,15 +32,21 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
     abaixo da linha do zero. Um intervalo de vários meses dá o seu valor a cada
     um deles. Depois do último mês não há barras, porque não há valores: uma
     linha tracejada marca o valor mantido por um sexto dos meses anteriores (no
-    mínimo dois). Uma legenda nomeia a curva, a previsão e o valor mantido.
+    mínimo dois).
+  - Nos três índices, uma legenda nomeia a curva, a previsão do mercado e o valor
+    mantido.
   - O valor sob o cursor, ou sob o foco do teclado, aparece numa faixa acima do
     gráfico, nunca sobre o eixo, com as datas do intervalo (CDI e SELIC) ou o
     mês (IPCA).
   - "Simulações com esta curva" funciona como nas ofertas, com "Ver todas (N)"
     levando à lista de simulações filtrada pela curva.
+  - A curva do sistema de cada índice traz "Minhas previsões", com as previsões do
+    usuário para ele, logo depois dos termos (ver
+    [Telas de Previsões](./user-index-forecasts.md)).
   - Curvas próprias oferecem "Editar", "Duplicar" e "Excluir". Uma curva do
-    sistema mostra "Curva do sistema: somente leitura" e oferece somente
-    "Duplicar", como ação principal. "Duplicar" cria uma cópia privada chamada
+    sistema é somente leitura: oferece "Nova previsão", como ação principal, e
+    "Duplicar", e um aviso explica que, para simular com o que se espera do índice, basta criar
+    uma previsão. "Duplicar" cria uma cópia privada chamada
     "<nome> (cópia)", com o mesmo índice e conteúdo; a previsão vira intervalos
     editáveis. "Copiar intervalos de", no editor, também a traz.
 - O editor altera nome, descrição e intervalos. O índice só é escolhido na

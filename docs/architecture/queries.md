@@ -74,11 +74,15 @@ to the screen itself and serializes the result.
   list read it through `SimulationResultValidityReader` and pass its
   `isSettled` to the screen, which never derives it from the status.
 - What a simulation's current terms take for granted, the contract that ties it to its
-  index and the values its curve does not declare, is `SimulationAssumptions`. The workspace
+  index and the values that are not published, from the market's forecast or the user's, is
+  `SimulationAssumptions`. The workspace
   and the comparison read it through `SimulationAssumptionsReader`.
+- What a user's forecast amounts to with today's published values is the same `IndexValuePath` a calculation
+  reads. Its page gets it through `UserForecastIndexValuePathReader`, so the chart cannot disagree
+  with a result (decided 2026-12-24).
 - A read use case exists when it adds a step: a check across the records
   read, today from `Clock`, or a domain service. When the read port already
-  returns the concept, as the last two do, the query
+  returns the concept, as the last three do, the query
   handler calls the port directly (decided 2026-10-28).
 - A paged list pages by stored columns and then reads the domain concept for
   the page's ids, bounded by the page size: the simulation list filters by

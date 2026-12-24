@@ -96,20 +96,35 @@ Every change increments the revision once and raises past-tense events
 (`CurveCreated`, `CurveValuesChanged` for the intervals,
 `CurveDetailsChanged` for the name and description, `CurveDeleted`) carrying
 only the curve's identity; an edit of both raises both. `CurveForecastSurveyApplied`
-also carries the survey. `valuesRevision`
+also carries the survey, and `CurvePublishedValuesApplied` the last date published before. `valuesRevision`
 rises only with the intervals, so results stay current when a curve is
 renamed. An edit that changes nothing keeps the revisions and raises nothing.
 Published values and forecasts raise the revision alone, with no `CurveValuesChanged`, when every
 date keeps the value the curve already assumed for it.
 
 `CurveForecast` holds what a market survey expects after the last interval, apart
-from the intervals. `Curve.valueOver(period)` answers from the intervals, then the
-forecast, then the last value, which holds onwards. `applyPublishedValues()`
+from the intervals. `applyPublishedValues()` raises `CurvePublishedValuesApplied` and
 keeps what is left of the forecast after them; `applyForecastSurvey()` replaces
 it with a newer survey, only on a system curve, and raises
 `CurveForecastSurveyApplied` even when no value changes. Both follow the index's convention. Duplicating turns it into intervals of the copy.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
+
+## Users' index forecasts
+
+`UserIndexForecast` is what a user expects of one index: an owner, the index (fixed), a name, and 1 to
+`STEP_LIMIT` `ForecastStep`s, each a start date and the value from then on, never two on the same date. It says
+nothing about the past. `valuesRevision` rises, and `UserIndexForecastStepsChanged` is raised, only when the steps change.
+
+`IndexValuePath` is the values of one index that a calculation reads: the `published` ones, the last of them
+`repeated` until something else is expected, and the `expected` ones. The last value holds onwards.
+`valueOver(period)` and `checkCoverage(periods)` answer from it. It is built for each
+calculation by `IndexValuePathBuilder`:
+
+- `followingMarket(curve)`: the curve's intervals, then its market forecast.
+- `followingUserForecast(curve, forecast)`: the curve's intervals, then the steps. The step in force on the day after the
+  last published one holds from there, so a published value that contradicts it changes only its own date. The curve's market
+  forecast is not read.
 
 ## Index value conventions
 
@@ -135,7 +150,8 @@ It knows nothing of the titles that read it.
 
 `AssumedCurveValues` says which of the values read from a curve are not declared in it:
 the dates on the market forecast, and the first one that holds the last known value.
-`SimulationAssumptions` joins it to the title's `Indexation` and `CustodyFeePolicy`, as what calculating a simulation's
+`SimulationAssumptions` joins it, or the first date a user's forecast decides, to the title's `Indexation` and
+`CustodyFeePolicy`, as what calculating a simulation's
 current terms takes for granted.
 
 Technical creation and update timestamps remain in persistence. Offers do not
@@ -147,7 +163,8 @@ from lookups and report them as not found.
 ## Simulation inputs
 
 `InvestmentInputs` is what a simulation invests: the principal, the investment
-date, and the chosen curve ID (null for fixed rates). The terms come from the
+date, the ID of the curve with the index's values (null for fixed rates), and that of the user's
+forecast to follow after its published ones (null to follow the curve). The terms come from the
 offer the simulation references.
 
 ## Investment calculation domain service
@@ -156,7 +173,7 @@ offer the simulation references.
 `src/lib/calculations/investment-calculator.domain-service.ts`. It calculates an
 `InvestmentScenario`: principal, investment and maturity dates, title type,
 and what the investment earns (`InvestmentAccrual`): a fixed rate, or an indexed
-remuneration with its indexation and curve. It does not know aggregates, persistence, or clocks.
+remuneration with its indexation and `IndexValuePath`. It does not know aggregates, persistence, or clocks.
 
 ```typescript
 const calculator = new InvestmentCalculator();
@@ -165,15 +182,15 @@ if (scenario.isErr()) return scenario;
 const result = calculator.calculate(scenario.value);
 ```
 
-`InvestmentScenario.create()` validates everything but the values of the curve: the
+`InvestmentScenario.create()` validates everything but the coverage of the index values: the
 investment date precedes maturity, the title's minimum term
-(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), a curve is
+(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), index values are
 present exactly when the remuneration requires one, matches its index, and is not
 deleted, and both dates are business days (only the investment date for a title that
 can mature on another day). The calculator then runs a linear pipeline:
 
 1. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
-   and `Curve.checkCoverage()` reports every one it lacks at once; gaps are never
+   and `IndexValuePath.checkCoverage()` reports every one it lacks at once; gaps are never
    filled. `IndexedRemuneration.dailyGrowth()` applies the rate to each, calculated once
    per distinct value. A fixed rate has a single growth and reads no index.
 2. Balances compound the growth of each business day, which shows on the next one.
@@ -245,8 +262,8 @@ too. `assertRevision()` reports a stale client revision as
 Calculation is asynchronous. `Simulation.create()`, `edit()`, and
 `requestCalculation()` set the calculation `PENDING` with its cause (kind, actor) and raise `SimulationCreated`, `SimulationEdited`,
 and `SimulationCalculationRequested` respectively, all handled by the
-calculation consumer; `edit()` does so even when nothing changed, so saving picks up changes to the offer and
-curve. Deleted simulations reject both. `recordCalculation()` accepts a
+calculation consumer; `edit()` does so even when nothing changed, so saving picks up changes to the
+premises. Deleted simulations reject both. `recordCalculation()` accepts a
 `CALCULATED` or `INVALID` outcome only for the current revision of a
 simulation that is not deleted, keeps the cause, and keeps the last result when
 the outcome is invalid. `markCalculationFailed()` applies only while the
@@ -256,7 +273,7 @@ calculation is pending. `SimulationCalculation.appliesTo()` tells whether a
 `SimulationCalculationService` combines the offer's terms with the investment
 into the calculable `InvestmentScenario`. `validate()` returns the first rule
 that breaks: principal positive BRL, investment before maturity, minimum term,
-a curve exactly when the remuneration requires one, of its index and not
+index values exactly when the remuneration requires them, of its index and not
 deleted, and business days.
 `calculate()` also checks curve coverage and returns a `CALCULATED` outcome with
 the result or an `INVALID` one with the broken rule; a numeric failure throws
@@ -267,11 +284,10 @@ methodology), so the worker can skip the calculation.
 
 `SimulationResult` is the single current result: the whole
 `InvestmentProjection` (whose term is the period it covered), the
-`calculatedAt` instant, and the inputs it was calculated from (the simulation
-revision, the offer's `termsRevision`, the curve's `valuesRevision`, and the
-methodology version). A new successful calculation replaces
-it. `SimulationResult.targetFor()` and `isCurrent()` take plain values, so read
-models can flag a result whose premises or methodology changed since.
+`calculatedAt` instant, and the `InputFingerprint` of what it was calculated from, built by
+`SimulationResult.inputFingerprintFor()` (see "Input fingerprint" in
+[Recalculation](../../../docs/architecture/recalculation.md)). A new successful calculation replaces
+it. `SimulationResultValidity` tells whether it is still current.
 
 `RemainingTerm.at(today, investmentDate, maturityDate)` is computed at read time
 from the current dates, not the result. It counts calendar days from today, or

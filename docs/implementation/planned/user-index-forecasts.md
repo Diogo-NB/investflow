@@ -1,7 +1,7 @@
 # User Index Forecasts
 
-> **Status: agreed 2026-12-24, not started.** Steps 2 and 3 of [Version 2.0.0](./version-2.md).
-> Delete this file once both pull requests ship.
+> **Status: agreed 2026-12-24. The first pull request is built, not released; the second is not started.** Steps 2 and 3 of
+> [Version 2.0.0](./version-2.md). Delete this file once both ship.
 
 A user writes what they expect of an index ("Minha previsão"); the published values come from the app.
 
@@ -11,73 +11,27 @@ A user's curve mixes a fact, what the index was, with an opinion, what it will b
 9%" the user must also supply the past, a duplicate of a system curve never gets new published
 values, and an invented past makes comparisons look valid.
 
-## Rules
+## First pull request: `feat`, built
 
-- **Facts win.** A published value replaces the forecast of its date.
-- **The opinion stays.** When a published value contradicts the forecast, only its date changes: the forecast still
-  holds for the days after it. On the market's forecast a published rate holds until the next change
-  expected, but a user's forecast is not renewed every month, and that rule would erase one with a single step.
-- **A user's forecast never follows Focus.** Only the system curves are updated by the surveys.
-- **The last value is held** after the forecast's last step.
-- **No invented past.** Speculating on what already happened adds nothing.
-- **A forecast in use cannot be deleted.** Only listed simulations block it: the user
-  could not find the others (see [Unlisted Simulations](./unlisted-simulations.md)).
-- A forecast is private to its user, and its index never changes.
+Forecasts work end to end beside today's curves. What it built is described where it belongs:
 
-## Model
+- The rules, in "Previsão do Usuário" in [the curve specification](../../product/index-value-curves.md#previsão-do-usuário).
+- The model, the input fingerprint, and what recalculates, in [Recalculation](../../architecture/recalculation.md), and
+  the events, in the [Event Catalog](../../architecture/event-flow.md#event-catalog).
+- The screens, in [Telas de Previsões](../../product/screens/user-index-forecasts.md).
 
-| Product language           | Type                           | Stored                                                    |
-| -------------------------- | ------------------------------ | --------------------------------------------------------- |
-| Curva do índice            | `Curve`                        | Published intervals and the Focus forecast; one per index |
-| Minha previsão             | `UserIndexForecast`, aggregate | Owner, index, name, steps, and its two revisions          |
-| Mudança prevista           | `ForecastStep`, value object   | Start date and value                                      |
-| Valores que um cálculo usa | `IndexValuePath`, value object | Nothing: built for each calculation                       |
+What the second one builds on:
 
-- **Steps, not intervals:** "from this date, this value". Without end dates there are no gaps or overlaps to check.
-- **The value of a date** is the published one up to the last published date; then that of the last step
-  starting on or before the date; and the last published value when no step has started.
-- **`IndexValuePathBuilder`**, a domain service because it reads two aggregates, follows the market or a user's
-  forecast. `InvestmentScenario` and the calculator read the path instead of the `Curve`.
-- **`Simulation` stores only an optional forecast.** The offer fixes the index, and no forecast means the market.
+- A simulation on a user's forecast also stores the system curve's id. It is where the published values come from until
+  there is one curve per index.
+- The web app and the assistant already offer the market first, then forecasts, and list the user's curves last.
+- Forecasts have no description. Converting a curve drops its own.
+- At most 120 steps, checked when saving. A converted curve with more keeps them until its steps are edited.
 - "Scenario" was rejected as the name: `InvestmentScenario` already means something else.
-
-### Input fingerprint
-
-- Following the market: the curve's `valuesRevision`, as today.
-- On a user's forecast: the forecast's `valuesRevision` and the last published date, capped at the maturity. Published
-  values are never edited, so the date identifies them. A Focus survey does not make these
-  results outdated, and a matured investment is not calculated again every day.
-
-### Events
-
-All go to the `simulation-recalculations` queue. Its rule changes, so the AWS stack is deployed before the release.
-
-| Event                                 | Raised when                                               | Recalculates                                              |
-| ------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| `CurveValuesChanged` (exists)         | Focus or a published value changes what the curve assumed | Simulations following the market                          |
-| `CurvePublishedValuesApplied` (new)   | A curve takes new published values, even as expected      | Simulations on users' forecasts of the index, not matured |
-| `UserIndexForecastStepsChanged` (new) | A user changes the steps                                  | Simulations on that forecast                              |
-
-Renaming or deleting a forecast raises nothing at first, since no simulation can be using a deleted one.
-Unlisted simulations change that for the deletion.
-
-The first two never reach the same simulation. The second exists because a value the market expected raises
-nothing today, and may still contradict a user's forecast. It recalculates those simulations every business day
-for the CDI and the SELIC (see [Fan-out at Scale](./fan-out-at-scale.md)).
-
-## First pull request: `feat`
-
-Forecasts work end to end beside today's curves. Its migration only adds.
-
-- **API:** list, read, create, edit, and delete forecasts; a simulation accepts one.
-- **Web:** "Minhas previsões", with an editor that starts from the Focus values. The simulation form's "Previsão" is
-  "Do mercado" by default, or one of the user's. A result says which forecast it rests on, and from which date.
-- **MCP:** tools to manage forecasts; the simulation tools accept one.
-- Until the second one, a simulation on a user's forecast also keeps the system curve's id.
 
 ## Second pull request: `feat!`
 
-"Curvas" becomes "Índices", read-only. Creating, editing, duplicating, and deleting curves goes away from the API, the
+"Curvas" becomes "Índices", read-only. The routes of the forecasts, under `/previsoes`, do not move. Creating, editing, duplicating, and deleting curves goes away from the API, the
 web app, and the MCP server, with `CurveCreated`, `CurveDetailsChanged`, and `CurveDeleted`.
 
 One SQL migration, in one transaction:

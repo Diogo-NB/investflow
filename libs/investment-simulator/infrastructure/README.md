@@ -77,6 +77,24 @@ first, then name. Curve intervals must be contiguous over business days (or
 months for IPCA), otherwise `CURVE_INTERVAL_GAP`. Every change writes an
 identifier-only event to the outbox.
 
+### Users' index forecasts
+
+What the user expects of an index, always private: another user's answers 404
+`USER_INDEX_FORECAST_NOT_FOUND`.
+
+| Method | Path                                    | Response                                        |
+| ------ | --------------------------------------- | ----------------------------------------------- |
+| GET    | `/user-index-forecasts`                 | array of summaries; filters by `index`          |
+| GET    | `/user-index-forecasts/:userForecastId` | the forecast with the values a simulation reads |
+| POST   | `/user-index-forecasts`                 | 201 `{ userForecastId }`                        |
+| PATCH  | `/user-index-forecasts/:userForecastId` | 204                                             |
+| DELETE | `/user-index-forecasts/:userForecastId` | 204, or 409 `USER_INDEX_FORECAST_IN_USE`        |
+
+- `steps` has 1 to 120 items, each a `startDate` and the `value` from then on. For the IPCA, `startDate` is the first
+  day of a month. A PATCH with `steps` replaces them all.
+- `valuesUsed` joins the steps to what is published: `publishedThrough`, the `published` intervals, the last one
+  `repeated` until the first step (null when a step already started), and the `expected` ones, whose last `endDate` is null.
+
 ### Simulations
 
 | Method | Path                                          | Response                           |
@@ -95,12 +113,14 @@ Simulations belong to their owner only; another user's id answers 404
 
 **Creating and editing.**
 
-- POST and PATCH take an `offer` and an `investment` (`principal`,
-  `investmentDate`, `curveId`). PATCH also takes the `revision`.
-- `offer` is either `{ id }` of a visible offer or `{ new }` with an offer's
-  terms. A new offer is created in the same transaction, so a rejected request
-  creates nothing.
-- Every rule except curve coverage is checked on the request. The calculation
+- POST and PATCH take an `offerId` and an `investment` (`principal`,
+  `investmentDate`, and `curveId` or `userForecastId`). PATCH also takes the `revision`.
+- With neither id, an indexed offer follows the market: the system curve of its index. Sending both is
+  refused with 400.
+- `offerId` is a visible offer or the simulation's own terms, which are saved first, with a request of
+  their own (see "Simulation-scoped offers" in
+  [Recalculation](../../../docs/architecture/recalculation.md)).
+- Every rule except the coverage of the index values is checked on the request. The calculation
   is then stored `PENDING` and runs asynchronously; see
   [Event Flow](../../../docs/architecture/event-flow.md).
 - `recalculate` queues a new calculation from the current premises in any
@@ -108,7 +128,7 @@ Simulations belong to their owner only; another user's id answers 404
 
 **List.**
 
-- Filters: `offerId`, `curveId`, `titleType`, `remunerationKind` and
+- Filters: `offerId`, `curveId`, `userForecastId`, `titleType`, `remunerationKind` and
   `calculationStatus`, combined with AND. `page` and `pageSize` work as for
   offers.
 - Order: newest first by default. With `sort=netAnnualReturn`, simulations
@@ -120,17 +140,17 @@ Simulations belong to their owner only; another user's id answers 404
 
 **Simulation page** (`GET /simulation-workspaces/:simulationId`):
 
-- It returns the simulation and its investment, the offer and curve (also when
-  deleted), the calculation status with its cause and reason, and
+- It returns the simulation and its investment, the offer, and the curve or the user's forecast (also when
+  deleted; `curve` is null on a forecast), the calculation status with its cause and reason, and
   `remainingTerm`.
 - `remainingTerm` is computed from today's UTC date and the current dates, in
   any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
   calendar days left, split into years, months and days. It is null without an
   offer.
-- `curve.assumedValues`, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
+- `curve.assumedValues`, `userForecast.usedFrom`, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
   answers the domain's `SimulationAssumptions`.
 - `result` is the last successful calculation, or null; `isSettled` is false
-  when the simulation, offer, curve or methodology changed since. Its shape:
+  when the simulation, its premises or the methodology changed since. Its shape:
 
 ```json
 {
@@ -191,6 +211,8 @@ What the result rests on is outside it, from the current premises:
 - `assumedValues` says which values read until maturity the curve does not declare:
   `forecast` those of the market survey, and `heldFrom` the first date that holds the
   last known one. Both are null when every value is declared.
+- On a user's forecast, `userForecast` replaces `curve`: its `id`, `name`, whether it is `deleted`, and `usedFrom`, the
+  first date read whose value it decides, null when every value read is published.
 - `priceIndexUpdate` is null unless a price index corrects the balance.
 - `custodyFeeRule` has the `annualRate` and the `exemptBalance` of the title's custody
   fee, null for a title without one. The exemption is for all an investor holds in the

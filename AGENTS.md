@@ -81,8 +81,8 @@ are revisable; check that their premises still hold.
 - No `createdAt` or `updatedAt` on aggregates or entities only for technical
   auditing; temporal fields belong in the domain only when a rule, transition,
   or calculation uses them.
-- Offers and curves are mutable; simulations reference them and are
-  recalculated asynchronously when they change
+- Offers, curves, and users' index forecasts are mutable; simulations reference
+  them and are recalculated asynchronously when they change
   (`docs/architecture/recalculation.md`).
 - Events are recorded in the unit of work, published after commit through
   the outbox, and delivered over EventBridge to SQS FIFO queues grouped per

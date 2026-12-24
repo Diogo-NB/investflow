@@ -8,8 +8,8 @@ the rules behind it, and the outbox's limits and timings, are in
 
 > **Status.** The event transport (outbox, EventBridge, SQS, consumers) and a
 > simulation's own asynchronous calculation are built, on FIFO queues
-> grouped per aggregate, and so is recalculation after offer and curve
-> changes (walkthroughs 5 and 6); see
+> grouped per aggregate, and so is recalculation after offer, curve, and
+> forecast changes (walkthroughs 5 and 6); see
 > [Current State](../implementation/current-state.md).
 
 ## In One Picture
@@ -110,8 +110,8 @@ sequenceDiagram
 
 ## Part 2: Simulation Recalculation
 
-A simulation references an offer and, for indexed remuneration, a curve.
-Offers and curves are editable, so a simulation's result must follow them.
+A simulation references an offer and, for indexed remuneration, a curve or the user's
+own forecast of the index. All of them are editable, so a simulation's result must follow them.
 Saving returns immediately and the result arrives a moment later.
 
 ### Statuses
@@ -120,7 +120,7 @@ Saving returns immediately and the result arrives a moment later.
 stateDiagram-v2
   [*] --> PENDING: created
   PENDING --> CALCULATED: worker saved the result
-  PENDING --> INVALID: a business rule blocks it, or the offer or curve was deleted
+  PENDING --> INVALID: a business rule blocks it, or a premise was deleted
   PENDING --> FAILED: retries exhausted
   CALCULATED --> PENDING: edited or premise changed
   INVALID --> PENDING: edited or premise changed
@@ -280,7 +280,7 @@ replaces an outcome written meanwhile. If a newer message for the same
 revision is already in flight (a retry, or saving without changes), the
 screen may show "Falha técnica" briefly before that calculation replaces it.
 
-### Walkthrough 5: An Offer's Terms or a Curve's Values Change
+### Walkthrough 5: An Offer's Terms or an Index's Values Change
 
 ```mermaid
 sequenceDiagram
@@ -302,13 +302,22 @@ sequenceDiagram
   W->>DB: skips if already current, else calculates from offer termsRevision 4
 ```
 
-Only facts that affect a calculation fan out: `OfferTermsChanged`,
-`OfferDeleted`, `CurveValuesChanged`, and `CurveDeleted`. Renaming an offer or
+Only facts that affect a calculation fan out, each to the simulations it can change:
+
+| Event                                | Simulations recalculated                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `OfferTermsChanged`, `OfferDeleted`  | Those that use the offer                                                                             |
+| `CurveValuesChanged`, `CurveDeleted` | Those that follow the curve, the market's included. Never one on a user's forecast.                  |
+| `UserIndexForecastStepsChanged`      | Those on that forecast                                                                               |
+| `CurvePublishedValuesApplied`        | Those on any user's forecast of the index, unless they matured by the date published before this one |
+
+One import raises `CurvePublishedValuesApplied` always, and `CurveValuesChanged` only when a value is not what the
+curve assumed. Together they reach each simulation once at most. On a day the market got right, the simulations that
+follow it are left alone. Renaming an offer or
 describing a curve (`OfferDetailsChanged`, `CurveDetailsChanged`) reaches no
-consumer and leaves its simulations up to date, and published values that only
-move a curve's end raise no event at all. Fan-out never loads
+consumer and leaves its simulations up to date, and renaming a forecast raises no event. Fan-out never loads
 simulations and writes no calculation rows: until each result lands, the
-screen shows "Desatualizado", derived from the term revisions. It records
+screen shows "Desatualizado", derived from the input fingerprint. It records
 all its requests in one transaction, a simplification covered by
 the planned [Fan-out at Scale](../implementation/planned/fan-out-at-scale.md).
 
@@ -319,7 +328,8 @@ premise missing and records `INVALID` with the reason ("Sem oferta, escolha
 outra" or "Sem curva, escolha outra"). Fan-out never writes `INVALID`
 itself: if a user switched a simulation to another premise meanwhile, the
 worker merely recalculates it from the new one. Choosing another offer or
-curve is an edit, which queues a calculation.
+curve is an edit, which queues a calculation. A user's forecast in use cannot be deleted, so its
+deletion raises no event.
 
 ### The Guard: Three Rules
 
@@ -331,7 +341,7 @@ curve is an edit, which queues a calculation.
    acknowledges the message; the newer change already queued a newer
    calculation.
 
-The guard does not check the offer and curve revisions. It does not need to:
+The guard does not check the revisions of the offer, the curve, or the forecast. It does not need to:
 messages are grouped by simulation, so the calculation queued by a premise
 change waits for the running one and then reads the latest premises. An
 outcome from an older premise may land first and show "Desatualizado" for a
@@ -386,23 +396,25 @@ carries the shared envelope (`eventId`, `eventType`, `version`, `context`,
 `aggregateType`, `aggregateId`, `occurredAt`); "Payload" lists only what
 it adds.
 
-| Event                            | Raised by                                                             | Business fact                                                 | Payload                          | Consumers (queue)                                                                                                                          |
-| -------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `OfferCreated`                   | `Offer`                                                               | An offer was created, in the catalog or for one simulation    | none                             | none                                                                                                                                       |
-| `OfferTermsChanged`              | `Offer`                                                               | Its maturity, redemption, or remuneration terms changed       | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
-| `OfferDetailsChanged`            | `Offer`                                                               | Its name or issuer changed                                    | none                             | none                                                                                                                                       |
-| `OfferDeleted`                   | `Offer`                                                               | An offer was deleted                                          | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
-| `OfferMovedToCatalog`            | `Offer`                                                               | A simulation's own terms became an offer listed in Ofertas    | none                             | none                                                                                                                                       |
-| `CurveCreated`                   | `Curve`                                                               | A curve was created                                           | none                             | none                                                                                                                                       |
-| `CurveValuesChanged`             | `Curve`                                                               | An edit, a published value, or a forecast changed its values  | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
-| `CurveForecastSurveyApplied`     | `Curve`                                                               | It took a newer market survey, whether or not a value changed | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which acts only on the SELIC curve's: the CDI curve takes the same survey |
-| `CurveDetailsChanged`            | `Curve`                                                               | Its name or description changed                               | none                             | none                                                                                                                                       |
-| `CurveDeleted`                   | `Curve`                                                               | A curve was deleted                                           | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
-| `PublishedIndexValuesImported`   | `PublishedIndexSeries`                                                | The importer stored values the Banco Central published        | `index`, `values`                | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which ignores `SELIC_TARGET` and `USD_PTAX_SELL`                          |
-| `IndexForecastSurveyImported`    | `IndexForecastSurvey`                                                 | The importer stored a new market survey of an index           | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`): `IPCA` for the IPCA curve, `SELIC_TARGET` for the SELIC curve             |
-| `SimulationCreated`              | `Simulation`                                                          | A simulation was created and waits for its calculation        | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                              |
-| `SimulationEdited`               | `Simulation`                                                          | A simulation was saved and waits for its calculation          | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                              |
-| `SimulationCalculationRequested` | `Simulation`; the offer and curve fan-out use cases record it in bulk | A calculation was asked for without changing the simulation   | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                              |
+| Event                            | Raised by                                             | Business fact                                                              | Payload                          | Consumers (queue)                                                                                                                          |
+| -------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OfferCreated`                   | `Offer`                                               | An offer was created, in the catalog or for one simulation                 | none                             | none                                                                                                                                       |
+| `OfferTermsChanged`              | `Offer`                                               | Its maturity, redemption, or remuneration terms changed                    | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
+| `OfferDetailsChanged`            | `Offer`                                               | Its name or issuer changed                                                 | none                             | none                                                                                                                                       |
+| `OfferDeleted`                   | `Offer`                                               | An offer was deleted                                                       | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
+| `OfferMovedToCatalog`            | `Offer`                                               | A simulation's own terms became an offer listed in Ofertas                 | none                             | none                                                                                                                                       |
+| `CurveCreated`                   | `Curve`                                               | A curve was created                                                        | none                             | none                                                                                                                                       |
+| `CurveValuesChanged`             | `Curve`                                               | An edit, a published value, or a forecast changed its values               | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
+| `CurvePublishedValuesApplied`    | `Curve`                                               | A system curve took newly published values, whether or not a value changed | `previousPublishedThrough`       | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
+| `CurveForecastSurveyApplied`     | `Curve`                                               | It took a newer market survey, whether or not a value changed              | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which acts only on the SELIC curve's: the CDI curve takes the same survey |
+| `CurveDetailsChanged`            | `Curve`                                               | Its name or description changed                                            | none                             | none                                                                                                                                       |
+| `CurveDeleted`                   | `Curve`                                               | A curve was deleted                                                        | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
+| `UserIndexForecastStepsChanged`  | `UserIndexForecast`                                   | A user changed what they expect of an index                                | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                            |
+| `PublishedIndexValuesImported`   | `PublishedIndexSeries`                                | The importer stored values the Banco Central published                     | `index`, `values`                | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which ignores `SELIC_TARGET` and `USD_PTAX_SELL`                          |
+| `IndexForecastSurveyImported`    | `IndexForecastSurvey`                                 | The importer stored a new market survey of an index                        | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`): `IPCA` for the IPCA curve, `SELIC_TARGET` for the SELIC curve             |
+| `SimulationCreated`              | `Simulation`                                          | A simulation was created and waits for its calculation                     | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                              |
+| `SimulationEdited`               | `Simulation`                                          | A simulation was saved and waits for its calculation                       | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                              |
+| `SimulationCalculationRequested` | `Simulation`; the fan-out use cases record it in bulk | A calculation was asked for without changing the simulation                | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                              |
 
 ## Adding or Changing an Event
 
@@ -416,25 +428,27 @@ it adds.
 3. Raise it from aggregate behavior with `apply()`, or record it with
    `DomainEventRecorder` for bulk work that loads no aggregates.
 4. Route it: add its type to the event pattern of each consuming queue in
-   `infra/floci/init/provision.sh`, and an `@OnEvent` method to each consumer.
+   `infra/floci/init/provision.sh` and `infra/aws/src/messaging/messaging.stack.ts`, and an
+   `@OnEvent` method to each consumer. The AWS stack is deployed by hand before the release that raises the
+   event: one that no rule matches is lost with no error.
 5. Update the catalog above. Changing an existing payload is a new
    `version`.
 
 ## Where the Code Lives
 
-| Piece                                                          | Path                                                                     |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Outbox writer, relay, publisher, poller, broker port, recorder | `libs/shared/infrastructure/src/lib/messaging/outbox`                    |
-| Publishing latency benchmark (`pnpm bench:outbox`)             | `tools/benchmarks/outbox-latency.ts`                                     |
-| `UnitOfWork` and its commit hooks                              | `libs/shared/infrastructure/src/lib/persistence`                         |
-| EventBridge adapter                                            | `libs/shared/infrastructure/src/lib/messaging/eventbridge`               |
-| `EventDispatcher`, `@OnEvent`                                  | `libs/shared/infrastructure/src/lib/messaging/consumers`                 |
-| `SqsEventListener`, `SqsConsumersModule`                       | `libs/shared/infrastructure/src/lib/messaging/sqs`                       |
-| Queues, rules, dead-letter queues                              | `infra/floci/init/provision.sh`                                          |
-| Offer and curve events                                         | `libs/investment-simulator/domain/src/lib/offers`, `.../curves`          |
-| Simulation, calculation service                                | `libs/investment-simulator/domain/src/lib/simulations`                   |
-| Calculation, failure, retry, fan-out use cases                 | `libs/investment-simulator/application/src/lib/simulations`              |
-| Calculation, dead-letter, fan-out consumers                    | `libs/investment-simulator/infrastructure/src/lib/simulations/messaging` |
+| Piece                                                          | Path                                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Outbox writer, relay, publisher, poller, broker port, recorder | `libs/shared/infrastructure/src/lib/messaging/outbox`                                       |
+| Publishing latency benchmark (`pnpm bench:outbox`)             | `tools/benchmarks/outbox-latency.ts`                                                        |
+| `UnitOfWork` and its commit hooks                              | `libs/shared/infrastructure/src/lib/persistence`                                            |
+| EventBridge adapter                                            | `libs/shared/infrastructure/src/lib/messaging/eventbridge`                                  |
+| `EventDispatcher`, `@OnEvent`                                  | `libs/shared/infrastructure/src/lib/messaging/consumers`                                    |
+| `SqsEventListener`, `SqsConsumersModule`                       | `libs/shared/infrastructure/src/lib/messaging/sqs`                                          |
+| Queues, rules, dead-letter queues                              | `infra/floci/init/provision.sh`                                                             |
+| Offer, curve, and forecast events                              | `libs/investment-simulator/domain/src/lib/offers`, `.../curves`, `.../user-index-forecasts` |
+| Simulation, calculation service                                | `libs/investment-simulator/domain/src/lib/simulations`                                      |
+| Calculation, failure, retry, fan-out use cases                 | `libs/investment-simulator/application/src/lib/simulations`                                 |
+| Calculation, dead-letter, fan-out consumers                    | `libs/investment-simulator/infrastructure/src/lib/simulations/messaging`                    |
 
 ## Adding a New Consumer
 

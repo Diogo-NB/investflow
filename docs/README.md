@@ -8,11 +8,12 @@ other files link to it instead of repeating it.
 Product docs are in pt-BR and in product language: general terms such as DDD, event, or database are fine; implementation terms (use case, consumer, port, transaction, library names) belong in Architecture or Implementation.
 
 - [investment-simulator-prd.md](product/investment-simulator-prd.md): business rules, calculations, taxes, access. Read when: a change touches a business rule or calculation.
-- [index-value-curves.md](product/index-value-curves.md): curve rules: intervals, conventions, coverage, BCB curves. Read when: a change touches curves or index values.
+- [index-value-curves.md](product/index-value-curves.md): curve rules: intervals, conventions, coverage, BCB curves, the market's and the users' forecasts. Read when: a change touches curves, forecasts, or index values.
 - [screens/app-shell.md](product/screens/app-shell.md): login, session, logout, shell behavior. Read when: changing the shell or authentication in the browser.
 - [screens/simulations.md](product/screens/simulations.md): simulation list, workspace, and comparison behavior. Read when: changing a `/simulacoes` screen.
 - [screens/offers.md](product/screens/offers.md): offer screens behavior. Read when: changing an `/ofertas` screen.
 - [screens/curves.md](product/screens/curves.md): curve screens behavior. Read when: changing a `/curvas` screen.
+- [screens/user-index-forecasts.md](product/screens/user-index-forecasts.md): behavior of the screens for a user's index forecasts. Read when: changing a `/previsoes` screen or "Minhas previsões".
 - [screens/investment-plans.md](product/screens/investment-plans.md): investment plan screens behavior. Read when: changing a `/planos` screen.
 
 ## Implementation
@@ -26,7 +27,7 @@ What is built and what is pending, in English.
 
 - [project-structure.md](architecture/project-structure.md): apps and libraries, runtime portability, layers, folder taxonomy, file naming, imports. Read when: adding a project, file, or folder, or changing composition.
 - [queries.md](architecture/queries.md): query output contracts and screen-oriented queries (BFF). Read when: adding or changing a query handler or the data a screen reads.
-- [recalculation.md](architecture/recalculation.md): mutable offers and curves, revisions, asynchronous calculation and recalculation. Read when: changing offers, curves, simulations, or their calculation.
+- [recalculation.md](architecture/recalculation.md): mutable offers, curves, and users' forecasts, revisions, asynchronous calculation and recalculation. Read when: changing offers, curves, forecasts, simulations, or their calculation.
 - [messaging.md](architecture/messaging.md): outbox, relay, poller, EventBridge, SQS FIFO, consumers, hosts. Read when: changing how events are recorded, published, routed, or consumed.
 - [event-flow.md](architecture/event-flow.md): visual walkthrough of events and recalculation; the Event Catalog. Read when: adding or changing an event, or learning the flow.
 - [mcp-server.md](architecture/mcp-server.md): how AI assistants use InvestFlow: sign-in, token exchange, and how the tools behave. Read when: changing `apps/mcp`, a tool, or adding an assistant.

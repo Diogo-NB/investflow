@@ -26,7 +26,8 @@ garantia de retorno ou classificação obrigatória das curvas.
 
 O usuário ajusta suas curvas ao longo do tempo, e o sistema mantém curvas
 públicas atualizadas. As simulações que usam uma curva acompanham essas
-mudanças. O produto também precisa reconhecer quando os dados escolhidos não
+mudanças. Quem só espera algo diferente do mercado não precisa de uma curva: escreve
+uma [previsão](#previsão-do-usuário), e o sistema fornece o que já aconteceu. O produto também precisa reconhecer quando os dados escolhidos não
 cobrem o período necessário, em vez de produzir silenciosamente um resultado
 incompleto.
 
@@ -37,12 +38,13 @@ O usuário:
 1. Seleciona uma oferta.
 2. Informa a data de aplicação, que pode estar no passado.
 3. Informa o valor inicial.
-4. Seleciona uma curva do índice necessário à remuneração.
+4. Quando a remuneração depende de um índice, fica com os valores do mercado ou
+   escolhe uma previsão sua ou uma curva.
 5. Salva a simulação e acompanha seu resultado, calculado de forma assíncrona,
    com os valores de cada mês.
 
-Quando a curva muda, a simulação é recalculada e o resultado passa a refletir
-os novos valores.
+Quando a curva ou a previsão muda, a simulação é recalculada e o resultado passa
+a refletir os novos valores.
 
 O horizonte deste recorte termina no vencimento da oferta. Resgate antecipado
 e recebimentos antes do vencimento estão fora deste escopo, mesmo quando a
@@ -59,20 +61,23 @@ que eles possam ser trocados sem uma regra de negócio específica.
 
 ## Vocabulário
 
-| Conceito            | Significado no simulador                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------ |
-| Índice              | Referencial econômico identificado, como CDI, SELIC efetiva ou IPCA.                       |
-| Curva               | Trajetória de valores de um único índice, com nome, descrição opcional, intervalos e dono. |
-| Convenção           | Significado dos valores: unidade, periodicidade e base de capitalização, quando aplicável. |
-| Intervalo           | Período declarado ao qual um valor se refere.                                              |
-| Competência         | Período econômico medido por um índice, como um mês de inflação.                           |
-| Cobertura           | Disponibilidade dos valores necessários para um cálculo específico.                        |
-| Revisão             | Número da curva incrementado a cada alteração salva.                                       |
-| Revisão dos valores | Número incrementado quando intervalos ou valores mudam, salvo a extensão pela importação.  |
-| Oferta              | Título, emissor, remuneração, taxa, vencimento e liquidez de um investimento.              |
-| Simulação           | Hipótese de investir um valor em uma data sob uma oferta e, se indexada, uma curva.        |
-| Resultado           | Cálculo atual da simulação, com as revisões das premissas que usou.                        |
-| Rendimento do mês   | Saldo bruto no fim do mês menos o do mês anterior ou, no primeiro, o valor aplicado.       |
+| Conceito            | Significado no simulador                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| Índice              | Referencial econômico identificado, como CDI, SELIC efetiva ou IPCA.                                  |
+| Curva               | Trajetória de valores de um único índice, com nome, descrição opcional, intervalos e dono.            |
+| Convenção           | Significado dos valores: unidade, periodicidade e base de capitalização, quando aplicável.            |
+| Intervalo           | Período declarado ao qual um valor se refere.                                                         |
+| Competência         | Período econômico medido por um índice, como um mês de inflação.                                      |
+| Cobertura           | Disponibilidade dos valores necessários para um cálculo específico.                                   |
+| Previsão do mercado | O que a pesquisa Focus espera depois do último valor publicado, nas curvas do sistema.                |
+| Previsão do usuário | O que um usuário espera de um índice, como mudanças previstas. Nas telas, "Minha previsão".           |
+| Mudança prevista    | A data em que um valor esperado começa a valer, e o valor.                                            |
+| Revisão             | Número da curva incrementado a cada alteração salva.                                                  |
+| Revisão dos valores | Número incrementado quando intervalos ou valores mudam, salvo a extensão pela importação.             |
+| Oferta              | Título, emissor, remuneração, taxa, vencimento e liquidez de um investimento.                         |
+| Simulação           | Hipótese de investir um valor em uma data sob uma oferta e, se indexada, com os valores de um índice. |
+| Resultado           | Cálculo atual da simulação, com as revisões das premissas que usou.                                   |
+| Rendimento do mês   | Saldo bruto no fim do mês menos o do mês anterior ou, no primeiro, o valor aplicado.                  |
 
 Uma curva é uma trajetória de premissas do simulador. Não se presume que ela
 seja uma curva de juros a termo extraída de preços de mercado.
@@ -101,6 +106,8 @@ seja uma curva de juros a termo extraída de preços de mercado.
 | Último valor mantido         | Depois do fim do último intervalo, seu valor vale em diante, sempre identificado (decisão 2026-10-28).   |
 | Curvas do BCB                | O sistema mantém CDI, SELIC efetiva e IPCA com os valores do Banco Central e o último mantido em diante. |
 | Previsão do mercado          | As curvas do sistema seguem a pesquisa Focus depois do último valor publicado (decisão 2026-12-24).      |
+| Previsão do usuário          | O usuário informa só o que espera; os valores publicados vêm do sistema (decisão 2026-12-24).            |
+| Valores do mercado           | Sem outra escolha, uma simulação indexada usa a curva do sistema do seu índice (decisão 2026-12-24).     |
 
 ## Curva e Responsabilidades
 
@@ -324,8 +331,9 @@ importação que apenas estende o fim do último intervalo (ver
   antes de editá-la.
 - Cada alteração gera um evento que identifica a curva alterada. Curvas do
   sistema mantidas por processos de importação geram os mesmos eventos, e as
-  simulações de todos os usuários que as usam são recalculadas, salvo quando a
-  importação apenas estende o fim do último intervalo.
+  simulações de todos os usuários que as usam são recalculadas, salvo quando o
+  valor publicado é o que a curva já supunha. O que um valor publicado faz com
+  quem usa uma previsão está em [Previsão do Usuário](#previsão-do-usuário).
 
 Resultados passados não são reproduzíveis: o produto não preserva a trajetória
 anterior de uma curva editada nem os resultados calculados com ela.
@@ -407,13 +415,13 @@ curvas do sistema são as criadas pelo seed.
 - As simulações só são recalculadas pela importação quando o valor não é o que a
   curva supunha; no CDI e na SELIC, isso acontece quando o Copom surpreende e, no
   IPCA, em quase todos os meses. Um valor igual ao que a curva já supunha para a data não muda nenhum
-  resultado; as telas passam a mostrar a nova data sem recálculo.
+  resultado que siga o mercado; as telas passam a mostrar a nova data sem recálculo.
 - As telas da curva informam a data do último valor publicado e o que vale
   depois dela. Informar a origem dos valores está planejado (ver
   [Curve Values Source Label](../implementation/planned/curve-values-source-label.md)).
-- Quem quiser outra premissa para o futuro duplica a curva e edita os
-  intervalos futuros. A cópia é independente e não recebe os novos valores
-  publicados.
+- Quem quiser outra premissa para o futuro escreve uma
+  [previsão](#previsão-do-usuário), que continua recebendo os valores publicados.
+  Duplicar a curva ainda é possível, mas a cópia é independente e não os recebe.
 
 ### Previsão do Mercado
 
@@ -500,6 +508,67 @@ alterações extraordinárias (ver o PRD). Nesses dias, ele exige uma taxa que o
 Banco Central não publica. Provisoriamente, a importação repete o valor do dia
 útil anterior nesses dias, para que a curva continue sem lacunas. A decisão
 pode ser revista (ver [Pendências de Produto](#pendências-de-produto)).
+
+## Previsão do Usuário
+
+Decisão de 2026-12-24. Uma curva do usuário mistura um fato, o que o índice foi,
+com uma opinião, o que ele será. Para dizer "o CDI cai para 9%", era preciso informar
+também o passado; a cópia de uma curva do sistema nunca recebe os novos valores; e
+um passado inventado faz comparações parecerem válidas. Na previsão, o usuário escreve só a
+opinião.
+
+- Uma previsão tem um índice, que não muda depois da criação, um nome e de 1 a
+  120 mudanças previstas. Cada mudança diz "a partir desta data, este valor", na
+  [convenção do índice](#convenções). Não há data de fim, então não há lacunas nem
+  sobreposições.
+- Duas mudanças não podem começar na mesma data. No IPCA, cada uma começa no
+  primeiro dia de um mês, e seu valor é a variação de cada mês a partir dele.
+- A previsão é privada de quem a escreveu.
+
+Os valores que um cálculo usa:
+
+| Datas                                  | Valor                               |
+| -------------------------------------- | ----------------------------------- |
+| Até o último valor publicado           | O publicado, sempre.                |
+| Depois dele, antes da primeira mudança | O último publicado.                 |
+| A partir da primeira mudança           | O da última mudança que já começou. |
+| Depois da última mudança               | O dela, em diante.                  |
+
+Exemplo, com o CDI publicado até 23/12/2026 a 13,65%:
+
+| Previsão                                     | A partir de 24/12/2026     | A partir de 01/07/2027 |
+| -------------------------------------------- | -------------------------- | ---------------------: |
+| 9% a partir de 01/07/2027                    | 13,65%, o último publicado |                     9% |
+| 12% a partir de 01/12/2026, 9% de 01/07/2027 | 12%, a mudança já começou  |                     9% |
+
+- **Os fatos vencem.** Um valor publicado substitui o previsto para a sua data,
+  mesmo que os dois sejam diferentes.
+- **A opinião permanece.** Um valor publicado que contradiz a previsão muda só a sua
+  data: nas seguintes, a previsão continua valendo. Na previsão do mercado, uma taxa publicada
+  vale até a próxima mudança esperada. A do usuário não é renovada todo mês, e essa
+  regra apagaria uma previsão de uma única mudança.
+- **Ela não segue o Focus.** Só as curvas do sistema são atualizadas pelas
+  pesquisas. O usuário pode partir dos valores do Focus ao escrever a sua, mas depois eles
+  não mudam mais.
+- **Mudanças que já passaram** continuam na previsão. A última que começou vale para
+  as datas ainda não publicadas; as anteriores a ela não têm mais efeito.
+- **IPCA.** A variação de um mês, repetida, é uma projeção fraca (ver
+  [Previsão do Mercado](#previsão-do-mercado)). Quando a primeira mudança começa depois do
+  primeiro mês não publicado, os meses entre eles repetem a última variação publicada, e o
+  usuário é avisado.
+- **O passado não é informado.** Um valor anterior ao primeiro publicado continua
+  faltando, e a simulação que precisa dele requer ação.
+
+O que recalcula uma simulação que usa uma previsão:
+
+| Acontecimento                      | Recalcula                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| O usuário muda o que espera        | As simulações nessa previsão. Renomeá-la não recalcula nenhuma.         |
+| Um valor do índice é publicado     | As simulações em previsões do índice que ainda usam valores a publicar. |
+| Uma nova pesquisa Focus é aplicada | Nenhuma: só as que seguem o mercado.                                    |
+
+Uma previsão em uso não pode ser excluída: o usuário vê quantas simulações a usam,
+escolhe outra nelas ou as exclui, e então a exclui.
 
 ## Relação com os Cálculos
 

@@ -77,7 +77,7 @@ Dated 2026-12-21.
   not every client supports them.
 - A result that is not current always carries a warning
   ([Recalculation](./recalculation.md)). Known limit: for the
-  seconds before an offer or curve that was fixed is recalculated, an
+  seconds before an offer, curve, or forecast that was fixed is recalculated, an
   `INVALID` still answers its earlier reason. Changes to a premise do not
   mark its simulations, so the API does not say the reason is outdated.
 - **Notes say what a result rests on** (2026-12-23): the contract assumed for the
@@ -87,11 +87,17 @@ Dated 2026-12-21.
   descriptions say it. They are apart from `warning`,
   which means the result is not current. A result with a `warning` has no notes: the
   API describes the current terms, and that result may come from others.
-  `compare_simulations` warns when some current results follow a forecast.
+  `compare_simulations` warns when some current results follow a forecast, the market's or
+  the user's.
 - Edit tools take the `revision` the model read. A `409` tells it to read
   again; retrying automatically could override a change made elsewhere. A
-  field the API clears when it is left out, such as a simulation's curve, is
+  field the API clears when it is left out, such as a simulation's index values, is
   required.
+- **What a simulation assumes of its index is one field (decided 2026-12-24).** `indexValues` is the
+  market, a user's forecast, or a curve, and null only for a fixed rate, so a call cannot send two of them.
+  Opinions about the future go to `create_user_index_forecast`: `create_curve` says so, because it asks for a past
+  the assistant would have to invent. The answer to an IPCA forecast that starts after the first unpublished month
+  warns that the last published variation is repeated until then, and names the month to start from.
 - What was saved but could not be read back is answered as `UNREADABLE`, not
   as an error, so the assistant does not create it twice.
 - `list_index_values` answers a day without a published value, such as a
