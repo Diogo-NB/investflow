@@ -487,7 +487,7 @@ function OfferTermFields({
               inputMode={
                 REMUNERATIONS[kind].isRateOverIndex ? 'text' : 'decimal'
               }
-              suffix={REMUNERATIONS[kind].rateUnit}
+              suffix="%"
               placeholder={REMUNERATIONS[kind].rateExample}
             />
           )}
