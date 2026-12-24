@@ -109,7 +109,7 @@ this file in the same change that ships or changes a built behavior.
   polls every 3 seconds and shows the status and its cause ("Calculando",
   "Atualizado", "Requer ação" with the reason, "Falha técnica" with "Tentar
   novamente") over the last result, the summary, the tax explanation dialog,
-  and the balance evolution chart with monthly rows; the list tags rows that
+  and the balance evolution chart with its months; the list tags rows that
   are not up to date.
 - **Return rates and remaining term:** a result is an `InvestmentProjection`
   with a term (business and calendar days) and a gross and a net

@@ -36,7 +36,9 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   deploy per release.
 - **Migrations** run as the one-shot `investflow-migrate` service with the
   API image; `investflow-api` waits for it to complete successfully, so a
-  failed migration stops the deploy instead of looping the API. They cannot
+  failed migration stops the deploy instead of looping the API. Compose
+  replaces every container before it starts the migration, so no older API
+  runs beside it, and the API stays down if it fails. They cannot
   run in CI: reaching PostgreSQL from a runner would need a public port or
   an SSH key to the host. The API image therefore carries the Prisma CLI
   and its schema engine; their dependencies (Prisma Studio, PGlite,
