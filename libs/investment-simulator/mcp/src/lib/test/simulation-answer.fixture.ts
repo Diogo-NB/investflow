@@ -44,3 +44,35 @@ export function simulationAnswer({
     result: null,
   };
 }
+
+export function resultAnswer({
+  maturityDate,
+  paymentDate,
+  custodyFee,
+}: {
+  readonly maturityDate: string;
+  readonly paymentDate: string;
+  readonly custodyFee: string;
+}) {
+  const outcome = {
+    finalBalance: '11323.53',
+    earnings: '1323.53',
+    rateOfReturn: { forPeriod: '0.13', annual: '0.11', monthly: '0.009' },
+  };
+  const tax = { base: '1323.53', rate: '0.175', amount: '231.62', formula: '' };
+  return {
+    calculatedAt: '2026-12-21T12:00:00.000Z',
+    principal: '10000',
+    term: {
+      investmentDate: '2024-01-02',
+      maturityDate,
+      paymentDate,
+      businessDays: 292,
+      calendarDays: 428,
+    },
+    gross: outcome,
+    net: outcome,
+    taxes: { iof: tax, incomeTax: tax, total: '231.62' },
+    custodyFee,
+  };
+}

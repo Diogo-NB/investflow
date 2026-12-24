@@ -11,7 +11,7 @@ export class ListOffersRequest extends ToolRequest({
   titleType: titleType
     .optional()
     .describe(
-      'CDB pays income tax by term; LCI and LCA pay 5% when invested from 2027-01-01 ' +
+      'CDB and TREASURY_BOND (Tesouro Direto) pay income tax by term; LCI and LCA pay 5% when invested from 2027-01-01 ' +
         'and are exempt when invested earlier',
     ),
   origin: z

@@ -35,7 +35,8 @@ export const simulationTerms = z.discriminatedUnion('kind', [
         .max(100)
         .optional()
         .describe(
-          'The issuing bank; with basedOnOfferId, the one of that offer',
+          'The issuing bank; with basedOnOfferId, the one of that offer. Ignored for ' +
+            'TREASURY_BOND',
         ),
       maturityDate: calendarDate,
       redemptionTerms,

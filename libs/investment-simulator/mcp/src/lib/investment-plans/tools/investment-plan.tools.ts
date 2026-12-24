@@ -47,7 +47,8 @@ export class InvestmentPlanTools {
     name: 'get_investment_plan',
     title: 'Ver plano de investimento',
     description:
-      'Reads one plan and its totals: the amount invested, taxes, net balance and earnings, ' +
+      'Reads one plan and its totals: the amount invested, taxes, custody fee, net balance and ' +
+      'earnings, ' +
       'what matures in each month, and how much has daily liquidity. The totals add each ' +
       'simulation at its own maturity, without reinvesting. A plan has no rate of return of ' +
       'its own: do not calculate one, and do not say which plan is better. For its ' +

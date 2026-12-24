@@ -4,7 +4,8 @@ import { z } from 'zod';
 export class InvestmentRequest extends ToolRequest({
   principal: amount,
   investmentDate: calendarDate.describe(
-    'YYYY-MM-DD; a Brazilian business day before the maturity',
+    'YYYY-MM-DD; a Brazilian business day before the maturity. For TREASURY_BOND, the day ' +
+      'the purchase settles',
   ),
   // Required even when null: the API clears a curve that is left out.
   curveId: z

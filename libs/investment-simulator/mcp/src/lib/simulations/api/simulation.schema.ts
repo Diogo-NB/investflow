@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { economicIndex } from '../../curves/api/curve.schema';
 import {
   offer,
+  redemptionKind,
   remunerationKind,
   remunerationTerms,
   titleType,
@@ -138,12 +139,14 @@ export const simulation = z.object({
       term: z.object({
         investmentDate: calendarDate,
         maturityDate: calendarDate,
+        paymentDate: calendarDate,
         businessDays: z.int(),
         calendarDays: z.int(),
       }),
       gross: maturityOutcome,
       net: maturityOutcome,
       taxes: z.object({ iof: tax, incomeTax: tax, total: roundedAmount }),
+      custodyFee: roundedAmount,
     })
     .nullable(),
 });
@@ -172,6 +175,18 @@ export const simulationRules = z.object({
       ]),
       minimumTermMonths: z.int().nullable(),
       minimumTermMonthsWithPriceIndex: z.int().nullable(),
+      remunerations: z.array(
+        z.object({
+          kind: remunerationKind,
+          maturityDay: z.int().nullable(),
+          custodyFee: z
+            .object({ annualRate: fraction, exemptBalance: amount })
+            .nullable(),
+        }),
+      ),
+      redemptionKinds: z.array(redemptionKind),
+      canMatureOnNonBusinessDay: z.boolean(),
+      fixedIssuerName: z.string().nullable(),
     }),
   ),
   remunerations: z.array(

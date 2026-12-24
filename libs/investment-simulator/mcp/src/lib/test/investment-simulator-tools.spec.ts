@@ -3,6 +3,7 @@ import { InvestmentSimulatorMcpModule } from '../investment-simulator-mcp.module
 import {
   OFFER_ID,
   PLAN_ID,
+  resultAnswer,
   SIMULATION_ID,
   simulationAnswer,
 } from './simulation-answer.fixture';
@@ -120,6 +121,43 @@ describe('InvestmentSimulatorMcpModule', () => {
           expect.stringContaining('day 15 by the IPCA'),
           expect.stringContaining('market forecast surveyed on 2026-12-18'),
           expect.stringContaining('From 2031-01-01'),
+        ],
+      },
+    });
+  });
+
+  it('says when a bond is paid and what its fee assumes', async () => {
+    const answered = simulationAnswer();
+    const simulation = {
+      ...answered,
+      offer: {
+        ...answered.offer,
+        titleType: 'TREASURY_BOND',
+        issuerName: 'Tesouro Nacional',
+        maturityDate: '2025-03-01',
+        redemptionTerms: { kind: 'DAILY' },
+        remunerationTerms: { kind: 'SELIC_PLUS', rate: '0.001' },
+      },
+      priceIndexUpdate: { index: 'IPCA', dayOfMonth: 15, indexLagMonths: 1 },
+      result: resultAnswer({
+        maturityDate: '2025-03-01',
+        paymentDate: '2025-03-05',
+        custodyFee: '1.4871',
+      }),
+    };
+    await bench({ [WORKSPACE]: { body: simulation } });
+
+    const { answer } = await tools.call('get_simulation', {
+      simulationId: SIMULATION_ID,
+    });
+
+    expect(answer).toMatchObject({
+      outcome: {
+        result: { custodyFee: '1.49', term: { paymentDate: '2025-03-05' } },
+        notes: [
+          expect.stringContaining('paid on 2025-03-05'),
+          expect.stringContaining('all the user holds'),
+          expect.stringMatching(/1 month\(s\) before\.$/),
         ],
       },
     });

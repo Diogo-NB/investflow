@@ -1,7 +1,7 @@
 // How the tools work together, which no single one can say. Not every client
 // shows it to the model, so a rule a tool depends on is in its description too.
 export const SERVER_INSTRUCTIONS = `
-InvestFlow simulates Brazilian fixed-income investments (CDB, LCI, LCA). It never invests real money.
+InvestFlow simulates Brazilian fixed-income investments (CDB, LCI, LCA, and the bonds of the Tesouro Direto). It never invests real money.
 
 - Rates are decimal fractions ("0.12" is 12% a year, "1.1" is 110% of the index). Show them to the user as percentages.
 - To answer how much something returns, use create_simulation instead of calculating it yourself. Offers that pay the CDI, the Selic, or the IPCA also need a curve with the values to assume, from list_curves or create_curve.

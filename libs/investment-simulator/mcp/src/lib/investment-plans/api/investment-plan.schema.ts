@@ -31,6 +31,7 @@ export const investmentPlan = planOverview.extend({
       principal: amount,
       iof: roundedAmount,
       incomeTax: roundedAmount,
+      custodyFee: roundedAmount,
       netFinalBalance: roundedAmount,
       netEarnings: roundedAmount,
       period: z.object({ start: calendarDate, end: calendarDate }),
