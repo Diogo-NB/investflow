@@ -31,8 +31,18 @@ const MOVABLE_HOLIDAY_OFFSETS_FROM_EASTER = {
  * to become an instance passed to the code that needs it.
  */
 export abstract class BusinessDayCalendar {
+  // The market's convention for annual rates, whatever a year really has.
+  static readonly DAYS_PER_YEAR = 252;
+
   static isBusinessDay(date: CalendarDate): boolean {
     return !date.isWeekend && !BusinessDayCalendar.isBrazilianHoliday(date);
+  }
+
+  // Both endpoints included.
+  static businessDaysIn(range: CalendarDateRange): CalendarDate[] {
+    return range.datesBetween.filter((date) =>
+      BusinessDayCalendar.isBusinessDay(date),
+    );
   }
 
   // Holidays that fall on weekdays, both endpoints included; with weekends

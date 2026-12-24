@@ -1,5 +1,6 @@
 import {
   CalendarDate,
+  CalendarDateRange,
   AggregateRoot,
   generateUuid,
   Result,
@@ -12,7 +13,6 @@ import {
   CurveCoverageError,
   CurveIntervalGapError,
   CurveRevisionConflictError,
-  CurveValueNotFoundError,
   InvalidCurveError,
 } from './curve.error';
 import {
@@ -303,39 +303,34 @@ export class Curve extends AggregateRoot {
     return this.apply(new CurveDeleted(this.id, at));
   }
 
-  valueAt(
-    reference: CalendarDate,
-  ): Result<IndexValue, CurveValueNotFoundError> {
-    const interval = this.findInterval(reference);
-    return interval === undefined
-      ? Result.err(new CurveValueNotFoundError(this.id, reference))
-      : Result.ok(interval.value);
+  // What the index was worth over one of its periods: a day of a rate, or a
+  // month of a variation.
+  valueOver(period: CalendarDateRange): Result<IndexValue, CurveCoverageError> {
+    const interval = this.findInterval(period.start);
+    return interval
+      ? Result.ok(interval.value)
+      : Result.err(new CurveCoverageError(this.id, [period]));
   }
 
-  // Resolves all references or reports every uncovered one, never a partial list.
-  valuesAt(
-    references: readonly CalendarDate[],
-  ): Result<IndexValue[], CurveCoverageError> {
-    const values: IndexValue[] = [];
-    const missing: { start: CalendarDate; end: CalendarDate }[] = [];
-    let previousMissing = false;
-
-    for (const reference of references) {
-      const interval = this.findInterval(reference);
-      if (interval) {
-        values.push(interval.value);
-      } else if (previousMissing) {
-        // Adjacent requested references that are both missing form one gap.
-        missing[missing.length - 1].end = reference;
-      } else {
-        missing.push({ start: reference, end: reference });
+  // Fails with every period that has no value. Those that follow one another
+  // in the list form a single gap, whatever days lie between them.
+  checkCoverage(
+    periods: readonly CalendarDateRange[],
+  ): Result<void, CurveCoverageError> {
+    const gaps: CalendarDateRange[] = [];
+    let openGap: CalendarDateRange | null = null;
+    for (const period of periods) {
+      if (this.findInterval(period.start)) {
+        openGap = null;
+        continue;
       }
-      previousMissing = !interval;
+      if (openGap) gaps.pop();
+      openGap = CalendarDateRange.of((openGap ?? period).start, period.end);
+      gaps.push(openGap);
     }
-
-    return missing.length
-      ? Result.err(new CurveCoverageError(this.id, missing))
-      : Result.ok(values);
+    return gaps.length
+      ? Result.err(new CurveCoverageError(this.id, gaps))
+      : Result.ok(undefined);
   }
 
   override markPersisted(): this {

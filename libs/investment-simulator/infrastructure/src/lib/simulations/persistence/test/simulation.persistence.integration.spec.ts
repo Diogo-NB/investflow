@@ -1,3 +1,4 @@
+import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
   EEconomicIndex,
   ETitleType,
@@ -10,7 +11,6 @@ import {
   InvestmentInputs,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
   Simulation,
   SimulationCalculationCause,
   SimulationCalculationService,
@@ -22,7 +22,6 @@ import {
   EAppErrorCode,
   generateUuid,
   Money,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import { Clock } from '@investflow/shared-application';
@@ -39,6 +38,7 @@ import { ListSimulationMonthlyBalancesQueryHandler } from '../../queries/list-si
 import { ListSimulationsQueryHandler } from '../../queries/list-simulations.query-handler';
 import { PrismaSimulationRepository } from '../prisma-simulation.repository';
 import { PrismaSimulationResultValidityReader } from '../prisma-simulation-result-validity-reader';
+import { PrismaSimulationAssumptionsReader } from '../prisma-simulation-assumptions-reader';
 
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
@@ -171,10 +171,10 @@ describe('Simulation PostgreSQL persistence', () => {
         issuerName,
         maturityDate: CalendarDate.of('2027-01-04'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-        remunerationTerms: RemunerationTerms.create(
-          'CDI_PERCENTAGE',
-          Rate.of('1.05'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'CDI_PERCENTAGE',
+          rate: '1.05',
+        }),
       },
       at('2026-10-09'),
     );
@@ -457,6 +457,7 @@ describe('Simulation PostgreSQL persistence', () => {
       prisma,
       { today: () => CalendarDate.of('2026-10-16') } as Clock,
       validities,
+      new PrismaSimulationAssumptionsReader(prisma),
     );
     const list = new ListSimulationsQueryHandler(prisma, validities);
     const read = async () => ({
@@ -512,10 +513,10 @@ describe('Simulation PostgreSQL persistence', () => {
     const edited = (await offers.findById(offer.id)).value;
     edited.edit(
       {
-        remunerationTerms: RemunerationTerms.create(
-          'CDI_PERCENTAGE',
-          Rate.of('1.1'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'CDI_PERCENTAGE',
+          rate: '1.1',
+        }),
       },
       at('2026-10-10'),
     );

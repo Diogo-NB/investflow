@@ -103,8 +103,8 @@ carries per-type variation and why it is the minimum.
   check it.
 - Factories accept precise domain types (validated value objects, enums,
   literal unions) and return the object directly when no further invariant
-  can fail: `RemunerationTerms.create('PREFIXED', rate)` returns
-  `RemunerationTerms`. Do not widen inputs to `unknown`, add redundant
+  can fail: `FixedRateRemuneration.create(rate)` returns
+  `FixedRateRemuneration`. Do not widen inputs to `unknown`, add redundant
   `instanceof` checks, or return `Result` only to check types. Use
   `create()` returning `Result` when failure is expected from external
   input; keep throwing `of()` helpers internal and throw a typed

@@ -1,3 +1,4 @@
+import type { RemunerationKind } from '@investflow/investment-simulator-application';
 import { CalendarDate } from '@investflow/shared-domain';
 import { Prisma } from '@prisma/client';
 
@@ -14,11 +15,7 @@ export interface OfferSummary {
   readonly maturityDate: string;
   readonly redemptionTerms: { readonly kind: 'AT_MATURITY' | 'DAILY' };
   readonly remunerationTerms: {
-    readonly kind:
-      | 'PREFIXED'
-      | 'IPCA_PLUS'
-      | 'CDI_PERCENTAGE'
-      | 'SELIC_PERCENTAGE';
+    readonly kind: RemunerationKind;
     readonly rate: string;
   };
   readonly origin: OfferOrigin;

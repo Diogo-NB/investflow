@@ -3,11 +3,11 @@ import {
   RemunerationTerms,
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate } from '@investflow/shared-domain';
-import { CreateOfferCommand } from '../create/create-offer.command';
 import {
   EditOfferCommandInput,
   OfferIdCommandInput,
 } from '../shared/offer-command-input.type';
+import { RemunerationCodec } from '../shared/remuneration-codec';
 
 export class EditOfferCommand {
   private constructor(
@@ -38,7 +38,7 @@ export class EditOfferCommand {
       request.redemptionTerms &&
         RedemptionTerms.create(request.redemptionTerms.kind),
       request.remunerationTerms &&
-        CreateOfferCommand.toRemuneration(request.remunerationTerms),
+        RemunerationCodec.decode(request.remunerationTerms),
     );
   }
 }

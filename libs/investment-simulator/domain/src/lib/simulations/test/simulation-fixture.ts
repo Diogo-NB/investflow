@@ -2,7 +2,6 @@ import {
   CalendarDate,
   CalendarDateRange,
   Money,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import { InvestmentCalculator } from '../../calculations/investment-calculator.domain-service';
@@ -12,10 +11,8 @@ import { CurveInterval } from '../../curves/curve-interval.vo';
 import { IndexValue } from '../../curves/index-value.vo';
 import { Offer } from '../../offers/offer.aggregate';
 import { RedemptionTerms } from '../../offers/terms/redemption/redemption-terms.vo';
-import {
-  RemunerationKind,
-  RemunerationTerms,
-} from '../../offers/terms/remuneration/remuneration-terms.vo';
+import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
+import { fixedRate } from '../../offers/terms/remuneration/test/remuneration-fixture';
 import { ETitleType } from '../../offers/title-type.enum';
 import { InvestmentInputs } from '../investment-inputs.vo';
 import { SimulationCalculationService } from '../simulation-calculation.domain-service';
@@ -57,7 +54,7 @@ export function cdiCurve(): Curve {
 }
 
 export function offer(
-  kind: RemunerationKind = 'PREFIXED',
+  remunerationTerms: RemunerationTerms = fixedRate(),
   ownerId: string | null = null,
   maturityDate = '2026-01-06',
 ): Offer {
@@ -69,10 +66,7 @@ export function offer(
       issuerName: 'Banco Local',
       maturityDate: CalendarDate.of(maturityDate),
       redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-      remunerationTerms: RemunerationTerms.create(
-        kind,
-        Rate.of(kind === 'PREFIXED' ? '0.12' : '1'),
-      ),
+      remunerationTerms,
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
   );

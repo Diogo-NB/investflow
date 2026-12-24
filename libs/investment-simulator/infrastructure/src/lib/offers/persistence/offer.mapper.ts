@@ -1,11 +1,11 @@
+import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
   EOfferScope,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
   ETitleType,
 } from '@investflow/investment-simulator-domain';
-import { CalendarDate, Rate, UtcInstant } from '@investflow/shared-domain';
+import { CalendarDate, UtcInstant } from '@investflow/shared-domain';
 import { Offer as OfferRecord, Prisma } from '@prisma/client';
 
 export class OfferMapper {
@@ -18,10 +18,10 @@ export class OfferMapper {
       issuerName: record.issuerName,
       maturityDate: CalendarDate.fromUtcDate(record.maturityDate).value,
       redemptionTerms: RedemptionTerms.create(record.redemptionType),
-      remunerationTerms: RemunerationTerms.create(
-        record.remunerationType,
-        Rate.of(record.rateValue.toString()),
-      ),
+      remunerationTerms: RemunerationCodec.decode({
+        kind: record.remunerationType,
+        rate: record.rateValue.toString(),
+      }),
       revision: record.revision,
       termsRevision: record.termsRevision,
       scope: record.scope as EOfferScope,
@@ -33,6 +33,7 @@ export class OfferMapper {
   }
 
   static toPersistence(offer: Offer): Prisma.OfferUncheckedCreateInput {
+    const remuneration = RemunerationCodec.encode(offer.remunerationTerms);
     return {
       id: offer.id,
       ownerId: offer.ownerId,
@@ -41,8 +42,8 @@ export class OfferMapper {
       issuerName: offer.issuerName,
       maturityDate: offer.maturityDate.toUtcDate(),
       redemptionType: offer.redemptionTerms.kind,
-      remunerationType: offer.remunerationTerms.kind,
-      rateValue: offer.remunerationTerms.contractRate.value.toString(),
+      remunerationType: remuneration.kind,
+      rateValue: remuneration.rate,
       revision: offer.revision,
       termsRevision: offer.termsRevision,
       scope: offer.scope,

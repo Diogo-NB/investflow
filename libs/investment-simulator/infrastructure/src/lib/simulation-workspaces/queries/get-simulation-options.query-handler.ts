@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import {
-  InvestmentCalculator,
+  RemunerationCodec,
+  RemunerationKind,
+} from '@investflow/investment-simulator-application';
+import {
+  EEconomicIndex,
   INCOME_TAX_BRACKETS,
   IOF_DAILY_RATES,
   IOF_EXEMPT_FROM_CALENDAR_DAYS,
-  RemunerationKind,
-  RemunerationTerms,
   TITLE_TYPE_RULES,
-  UnsupportedCalculationCode,
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import { Result } from '@investflow/shared-domain';
@@ -27,8 +28,6 @@ import {
   catalogOfferWhere,
 } from '../../offers/queries/offer-projection';
 import { SimulationWorkspaceQueryError } from './simulation-workspace-query.error';
-
-type EEconomicIndex = 'CDI' | 'SELIC' | 'IPCA';
 
 export interface GetSimulationOptionsQuery {
   readonly viewerId: string;
@@ -50,12 +49,14 @@ export interface GetSimulationOptionsOutput {
   readonly titleTypes: readonly {
     readonly titleType: TitleType;
     readonly incomeTax: TitleTypeIncomeTax;
+    // Null without a minimum.
     readonly minimumTermMonths: number | null;
+    // For the remunerations a price index updates, such as IPCA_PLUS.
+    readonly minimumTermMonthsWithPriceIndex: number | null;
   }[];
   readonly remunerations: readonly {
     readonly kind: RemunerationKind;
     readonly index: EEconomicIndex | null;
-    readonly unsupportedReason: UnsupportedCalculationCode | null;
     // Visible curves of this kind's index.
     readonly curves: readonly CurveSummary[];
   }[];
@@ -76,17 +77,8 @@ export interface GetSimulationOptionsOutput {
     };
   };
   // Visible offers.
-  readonly offers: readonly (OfferSummary & {
-    readonly unsupportedReason: UnsupportedCalculationCode | null;
-  })[];
+  readonly offers: readonly OfferSummary[];
 }
-
-const REMUNERATION_KINDS: readonly RemunerationKind[] = [
-  'PREFIXED',
-  'CDI_PERCENTAGE',
-  'SELIC_PERCENTAGE',
-  'IPCA_PLUS',
-];
 
 const TITLE_TYPES: GetSimulationOptionsOutput['titleTypes'] = Object.entries(
   TITLE_TYPE_RULES,
@@ -101,7 +93,8 @@ const TITLE_TYPES: GetSimulationOptionsOutput['titleTypes'] = Object.entries(
           taxedFromInvestmentDate:
             rules.incomeTax.taxedFromInvestmentDate.toIsoString(),
         },
-  minimumTermMonths: rules.minimumTermMonths,
+  minimumTermMonths: rules.minimumTerm.standardMonths,
+  minimumTermMonthsWithPriceIndex: rules.minimumTerm.monthlyIndexationMonths,
 }));
 
 const TAX_RULES: GetSimulationOptionsOutput['taxRules'] = {
@@ -148,12 +141,11 @@ export class GetSimulationOptionsQueryHandler
         ]);
         return {
           titleTypes: TITLE_TYPES,
-          remunerations: REMUNERATION_KINDS.map((kind) => {
-            const index = RemunerationTerms.requiredIndex(kind);
+          remunerations: RemunerationCodec.KINDS.map((kind) => {
+            const index = RemunerationCodec.indexOf(kind);
             return {
               kind,
               index,
-              unsupportedReason: InvestmentCalculator.unsupportedReason(kind),
               curves: index
                 ? curves
                     .filter((curve) => curve.index === index)
@@ -161,12 +153,7 @@ export class GetSimulationOptionsQueryHandler
                 : [],
             };
           }),
-          offers: offers.map((record) => ({
-            ...toOfferSummary(record),
-            unsupportedReason: InvestmentCalculator.unsupportedReason(
-              record.remunerationType,
-            ),
-          })),
+          offers: offers.map((record) => toOfferSummary(record)),
           taxRules: TAX_RULES,
         };
       },

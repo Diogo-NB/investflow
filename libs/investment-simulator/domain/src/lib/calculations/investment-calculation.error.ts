@@ -4,12 +4,9 @@ import {
   DomainError,
   EAppErrorCode,
 } from '@investflow/shared-domain';
-
-export type UnsupportedCalculationCode =
-  EAppErrorCode.INVESTMENT_REMUNERATION_UNSUPPORTED;
+import type { CurveCoverageError } from '../curves/curve.error';
 
 export type InvestmentCalculationErrorCode =
-  | EAppErrorCode.INVESTMENT_REMUNERATION_UNSUPPORTED
   | EAppErrorCode.INVESTMENT_PERIOD_INVALID
   | EAppErrorCode.INVESTMENT_TERM_TOO_SHORT
   | EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID
@@ -49,13 +46,13 @@ export class InvestmentCalculationError extends DomainError {
     );
   }
 
-  static unsupported(
-    code: UnsupportedCalculationCode,
-    metadata: AppErrorMetadata,
-  ): InvestmentCalculationError {
+  static curveCoverageMissing({
+    message,
+    metadata,
+  }: CurveCoverageError): InvestmentCalculationError {
     return new InvestmentCalculationError(
-      code,
-      'O cálculo de IPCA+ ainda não está disponível.',
+      EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
+      message,
       metadata,
     );
   }

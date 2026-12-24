@@ -68,18 +68,17 @@ function setup() {
 }
 
 describe('GetSimulationOptionsQueryHandler', () => {
-  it('pairs each remuneration kind with its index, visible curves and support', async () => {
+  it('pairs each remuneration kind with its index and visible curves', async () => {
     const { handler } = setup();
 
     const { remunerations } = (await handler.execute({ viewerId: VIEWER }))
       .value;
 
     expect(remunerations).toEqual([
-      { kind: 'PREFIXED', index: null, unsupportedReason: null, curves: [] },
+      { kind: 'PREFIXED', index: null, curves: [] },
       {
         kind: 'CDI_PERCENTAGE',
         index: 'CDI',
-        unsupportedReason: null,
         curves: [
           {
             id: 'base',
@@ -106,19 +105,30 @@ describe('GetSimulationOptionsQueryHandler', () => {
       {
         kind: 'SELIC_PERCENTAGE',
         index: 'SELIC',
-        unsupportedReason: null,
+        curves: [],
+      },
+      {
+        kind: 'CDI_PLUS',
+        index: 'CDI',
+        curves: [
+          expect.objectContaining({ id: 'base' }),
+          expect.objectContaining({ id: 'own' }),
+        ],
+      },
+      {
+        kind: 'SELIC_PLUS',
+        index: 'SELIC',
         curves: [],
       },
       {
         kind: 'IPCA_PLUS',
         index: 'IPCA',
-        unsupportedReason: EAppErrorCode.INVESTMENT_REMUNERATION_UNSUPPORTED,
         curves: [],
       },
     ]);
   });
 
-  it('lists visible offers and flags those the calculator cannot price', async () => {
+  it('lists visible offers', async () => {
     const { client, handler } = setup();
 
     const { offers } = (await handler.execute({ viewerId: VIEWER })).value;
@@ -141,11 +151,7 @@ describe('GetSimulationOptionsQueryHandler', () => {
         },
       }),
     );
-    expect(offers.map((offer) => [offer.id, offer.unsupportedReason])).toEqual([
-      ['cdb', null],
-      ['ipca', EAppErrorCode.INVESTMENT_REMUNERATION_UNSUPPORTED],
-      ['lci', null],
-    ]);
+    expect(offers.map((offer) => offer.id)).toEqual(['cdb', 'ipca', 'lci']);
     expect(offers.map((offer) => offer.origin)).toEqual([
       'SYSTEM',
       'SYSTEM',
@@ -175,9 +181,20 @@ describe('GetSimulationOptionsQueryHandler', () => {
         titleType: 'CDB',
         incomeTax: { kind: 'REGRESSIVE' },
         minimumTermMonths: null,
+        minimumTermMonthsWithPriceIndex: 12,
       },
-      { titleType: 'LCI', incomeTax: flat, minimumTermMonths: 6 },
-      { titleType: 'LCA', incomeTax: flat, minimumTermMonths: 6 },
+      {
+        titleType: 'LCI',
+        incomeTax: flat,
+        minimumTermMonths: 6,
+        minimumTermMonthsWithPriceIndex: 36,
+      },
+      {
+        titleType: 'LCA',
+        incomeTax: flat,
+        minimumTermMonths: 6,
+        minimumTermMonthsWithPriceIndex: 12,
+      },
     ]);
 
     expect(taxRules.iof.exemptFromCalendarDays).toBe(30);

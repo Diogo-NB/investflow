@@ -1,6 +1,7 @@
 import {
   AppErrorMetadata,
   CalendarDate,
+  CalendarDateRange,
   ConflictError,
   DomainError,
   EAppErrorCode,
@@ -52,24 +53,8 @@ export class CurveReadOnlyError extends DomainError {
   }
 }
 
-export class CurveValueNotFoundError extends DomainError {
-  constructor(curveId: string, reference: CalendarDate) {
-    super('A curva não tem valor para a data solicitada.', {
-      code: EAppErrorCode.CURVE_VALUE_NOT_FOUND,
-      metadata: { curveId, reference: reference.toIsoString() },
-    });
-  }
-}
-
-export interface MissingCoverageRange {
-  readonly start: CalendarDate;
-  // Inclusive; equal to start for a single reference.
-  readonly end: CalendarDate;
-}
-
-function coverageMessage(missing: readonly MissingCoverageRange[]): string {
+function coverageMessage(missing: readonly CalendarDateRange[]): string {
   const [first, ...others] = missing;
-  if (!first) return 'A curva não cobre todo o período.';
   const gap = first.start.equals(first.end)
     ? `A curva não tem valor em ${first.start.toPtBrString()}`
     : `A curva não tem valores entre ${first.start.toPtBrString()} e ${first.end.toPtBrString()}`;
@@ -80,7 +65,7 @@ function coverageMessage(missing: readonly MissingCoverageRange[]): string {
 }
 
 export class CurveCoverageError extends DomainError {
-  constructor(curveId: string, missing: readonly MissingCoverageRange[]) {
+  constructor(curveId: string, missing: readonly CalendarDateRange[]) {
     super(coverageMessage(missing), {
       code: EAppErrorCode.CURVE_COVERAGE_MISSING,
       metadata: {

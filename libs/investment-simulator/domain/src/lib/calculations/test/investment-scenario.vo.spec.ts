@@ -3,7 +3,6 @@ import {
   CalendarDateRange,
   EAppErrorCode,
   Money,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
@@ -11,11 +10,16 @@ import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { IndexValue } from '../../curves/index-value.vo';
 import {
-  RemunerationKind,
-  RemunerationTerms,
-} from '../../offers/terms/remuneration/remuneration-terms.vo';
+  fixedRate,
+  indexPlus,
+  percentageOf,
+} from '../../offers/terms/remuneration/test/remuneration-fixture';
+import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import { ETitleType } from '../../offers/title-type.enum';
 import { InvestmentScenario } from '../investment-scenario.vo';
+
+// Long enough for every remuneration of a CDB.
+const LONG_TERM = { end: '2027-01-04' };
 
 function curve(index: EEconomicIndex) {
   return Curve.create(
@@ -38,7 +42,7 @@ function curve(index: EEconomicIndex) {
 }
 
 function create(
-  kind: RemunerationKind,
+  remuneration: RemunerationTerms,
   curve: Curve | null,
   dates: { start?: string; end?: string } = {},
   principal = Money.of('1000'),
@@ -49,21 +53,21 @@ function create(
     investmentDate: CalendarDate.of(dates.start ?? '2026-01-02'),
     maturityDate: CalendarDate.of(dates.end ?? '2026-01-06'),
     titleType,
-    remuneration: RemunerationTerms.create(kind, Rate.of('1')),
+    remuneration,
     curve,
   });
 }
 
 describe('InvestmentScenario', () => {
   it.each(['0', '-1'])('rejects a principal of %s', (amount) => {
-    expect(create('PREFIXED', null, {}, Money.of(amount)).error.code).toBe(
+    expect(create(fixedRate(), null, {}, Money.of(amount)).error.code).toBe(
       EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID,
     );
   });
 
   it('rejects a principal outside BRL', () => {
     expect(
-      create('PREFIXED', null, {}, Money.of('1000', 'USD')).error.code,
+      create(fixedRate(), null, {}, Money.of('1000', 'USD')).error.code,
     ).toBe(EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID);
   });
 
@@ -72,7 +76,7 @@ describe('InvestmentScenario', () => {
     (titleType) => {
       const at = (end: string) =>
         create(
-          'PREFIXED',
+          fixedRate(),
           null,
           { start: '2026-08-31', end },
           undefined,
@@ -89,39 +93,67 @@ describe('InvestmentScenario', () => {
   );
 
   it('has no minimum term for a CDB', () => {
-    expect(create('PREFIXED', null, { end: '2026-01-05' }).isOk()).toBe(true);
+    expect(create(fixedRate(), null, { end: '2026-01-05' }).isOk()).toBe(true);
   });
 
   it.each([
     ['2026-01-06', '2026-01-06'],
     ['2026-01-07', '2026-01-06'],
   ])('rejects investing on %s for maturity %s', (start, end) => {
-    expect(create('PREFIXED', null, { start, end }).error.code).toBe(
+    expect(create(fixedRate(), null, { start, end }).error.code).toBe(
       EAppErrorCode.INVESTMENT_PERIOD_INVALID,
     );
   });
 
   it('pairs each remuneration with the curve of its own index only', () => {
-    const pairs: [RemunerationKind, EEconomicIndex][] = [
-      ['CDI_PERCENTAGE', EEconomicIndex.CDI],
-      ['SELIC_PERCENTAGE', EEconomicIndex.SELIC],
-      ['IPCA_PLUS', EEconomicIndex.IPCA],
+    const remunerations = [
+      percentageOf(EEconomicIndex.CDI),
+      percentageOf(EEconomicIndex.SELIC),
+      indexPlus(EEconomicIndex.IPCA),
     ];
-    for (const [kind, index] of pairs) {
-      expect(create(kind, curve(index)).isOk()).toBe(true);
-      expect(create(kind, null).error.code).toBe(
+    for (const remuneration of remunerations) {
+      const { index } = remuneration;
+      expect(create(remuneration, curve(index), LONG_TERM).isOk()).toBe(true);
+      expect(create(remuneration, null, LONG_TERM).error.code).toBe(
         EAppErrorCode.INVESTMENT_CURVE_REQUIRED,
       );
-      for (const [, otherIndex] of pairs.filter(([, i]) => i !== index)) {
-        expect(create(kind, curve(otherIndex)).error.code).toBe(
-          EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
-        );
+      for (const { index: otherIndex } of remunerations.filter(
+        (other) => other.index !== index,
+      )) {
+        expect(
+          create(remuneration, curve(otherIndex), LONG_TERM).error.code,
+        ).toBe(EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE);
       }
     }
   });
 
+  it.each([
+    [ETitleType.CDB, '2027-08-31'],
+    [ETitleType.LCA, '2027-08-31'],
+    [ETitleType.LCI, '2029-08-31'],
+  ])(
+    'requires a longer term of %s when a price index updates it',
+    (titleType, minimumMaturityDate) => {
+      const ipca = curve(EEconomicIndex.IPCA);
+      const at = (end: string) =>
+        create(
+          indexPlus(EEconomicIndex.IPCA),
+          ipca,
+          { start: '2026-08-31', end },
+          undefined,
+          titleType,
+        );
+      const minimum = CalendarDate.of(minimumMaturityDate);
+
+      const error = at(minimum.addDays(-1).toIsoString()).error;
+      expect(error.code).toBe(EAppErrorCode.INVESTMENT_TERM_TOO_SHORT);
+      expect(error.metadata).toEqual({ titleType, minimumMaturityDate });
+      expect(at(minimumMaturityDate).isOk()).toBe(true);
+    },
+  );
+
   it('rejects a curve for a fixed rate', () => {
-    expect(create('PREFIXED', curve(EEconomicIndex.CDI)).error.code).toBe(
+    expect(create(fixedRate(), curve(EEconomicIndex.CDI)).error.code).toBe(
       EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
     );
   });
@@ -130,14 +162,8 @@ describe('InvestmentScenario', () => {
     const deleted = curve(EEconomicIndex.CDI).delete(
       UtcInstant.ofIso('2026-10-06T12:00:00Z'),
     );
-    expect(create('CDI_PERCENTAGE', deleted).error.code).toBe(
+    expect(create(percentageOf(EEconomicIndex.CDI), deleted).error.code).toBe(
       EAppErrorCode.INVESTMENT_CURVE_UNAVAILABLE,
     );
-  });
-
-  it('exposes the curve only through the indexed invariant', () => {
-    const cdi = curve(EEconomicIndex.CDI);
-    expect(create('CDI_PERCENTAGE', cdi).value.requireCurve()).toBe(cdi);
-    expect(() => create('PREFIXED', null).value.requireCurve()).toThrow();
   });
 });

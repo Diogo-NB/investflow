@@ -10,6 +10,7 @@ import {
   RecalculateCurveSimulationsUseCase,
   RecalculateOfferSimulationsUseCase,
   RecalculateSimulationUseCase,
+  SimulationAssumptionsReader,
   SimulationResultValidityReader,
   SimulationPremisesService,
   SimulationRepository,
@@ -25,6 +26,7 @@ import { SimulationCalculationFailureConsumer } from './simulations/messaging/si
 import { SimulationRecalculationConsumer } from './simulations/messaging/simulation-recalculation.consumer';
 import { SimulationCalculationConsumer } from './simulations/messaging/simulation-calculation.consumer';
 import { PrismaSimulationRepository } from './simulations/persistence/prisma-simulation.repository';
+import { PrismaSimulationAssumptionsReader } from './simulations/persistence/prisma-simulation-assumptions-reader';
 import { PrismaSimulationResultValidityReader } from './simulations/persistence/prisma-simulation-result-validity-reader';
 import { ListSimulationMonthlyBalancesQueryHandler } from './simulations/queries/list-simulation-monthly-balances.query-handler';
 import { ListSimulationsQueryHandler } from './simulations/queries/list-simulations.query-handler';
@@ -68,6 +70,10 @@ import { OffersModule } from './offers/offers.module';
     RecalculateOfferSimulationsUseCase,
     RecalculateCurveSimulationsUseCase,
     SimulationRecalculationConsumer,
+    {
+      provide: SimulationAssumptionsReader,
+      useClass: PrismaSimulationAssumptionsReader,
+    },
     {
       provide: SimulationResultValidityReader,
       useClass: PrismaSimulationResultValidityReader,

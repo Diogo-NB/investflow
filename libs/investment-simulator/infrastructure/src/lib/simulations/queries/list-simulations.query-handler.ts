@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { SimulationResultValidityReader } from '@investflow/investment-simulator-application';
+import {
+  type RemunerationKind,
+  SimulationResultValidityReader,
+} from '@investflow/investment-simulator-application';
 import { SimulationResultValidity } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import type { PaginatedResult } from '@investflow/shared-types';
@@ -19,11 +22,7 @@ export interface ListSimulationsQuery {
   // Only the members of this plan; none when it was deleted.
   readonly investmentPlanId?: string;
   readonly titleType?: 'CDB' | 'LCI' | 'LCA';
-  readonly remunerationKind?:
-    | 'PREFIXED'
-    | 'IPCA_PLUS'
-    | 'CDI_PERCENTAGE'
-    | 'SELIC_PERCENTAGE';
+  readonly remunerationKind?: RemunerationKind;
   readonly calculationStatus?: 'PENDING' | 'CALCULATED' | 'INVALID' | 'FAILED';
   // Newest first when omitted.
   readonly sort?: 'netAnnualReturn';
@@ -41,11 +40,7 @@ export interface SimulationListItem {
   readonly titleType: 'CDB' | 'LCI' | 'LCA';
   readonly issuerName: string | null;
   readonly remunerationTerms: {
-    readonly kind:
-      | 'PREFIXED'
-      | 'IPCA_PLUS'
-      | 'CDI_PERCENTAGE'
-      | 'SELIC_PERCENTAGE';
+    readonly kind: RemunerationKind;
     readonly rate: string;
   };
   // Null for fixed rates; kept after deletion so the row can say so.

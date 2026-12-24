@@ -1,13 +1,18 @@
 import {
   CalendarDate,
-  DomainError,
   EAppErrorCode,
   Money,
   Result,
   ValueObject,
 } from '@investflow/shared-domain';
 import { Curve } from '../curves/curve.aggregate';
-import { RemunerationTerms } from '../offers/terms/remuneration/remuneration-terms.vo';
+import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { Indexation } from '../offers/terms/indexation/indexation.vo';
+import {
+  FixedRateRemuneration,
+  IndexedRemuneration,
+  RemunerationTerms,
+} from '../offers/terms/remuneration/remuneration-terms.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { ETitleType } from '../offers/title-type.enum';
 import { InvestmentCalculationError } from './investment-calculation.error';
@@ -21,9 +26,31 @@ export interface InvestmentScenarioProps {
   readonly curve: Curve | null;
 }
 
+// What the investment earns, with the curve that says how its index evolves.
+export type InvestmentAccrual =
+  | {
+      readonly kind: 'FIXED_RATE';
+      readonly remuneration: FixedRateRemuneration;
+    }
+  | {
+      readonly kind: 'INDEXED';
+      readonly remuneration: IndexedRemuneration;
+      readonly indexation: Indexation;
+      // Of the index of the remuneration, and not deleted.
+      readonly curve: Curve;
+    };
+
+interface InvestmentScenarioState
+  extends Pick<
+    InvestmentScenarioProps,
+    'principal' | 'investmentDate' | 'maturityDate' | 'titleType'
+  > {
+  readonly accrual: InvestmentAccrual;
+}
+
 // Everything one calculation depends on, independent of how it is persisted.
 export class InvestmentScenario extends ValueObject<InvestmentScenario> {
-  private constructor(private readonly props: InvestmentScenarioProps) {
+  private constructor(private readonly props: InvestmentScenarioState) {
     super();
   }
 
@@ -61,9 +88,17 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
     }
     const termError = InvestmentScenario.checkMinimumTerm(props);
     if (termError) return Result.err(termError);
-    const curveError = InvestmentScenario.checkCurve(props);
-    if (curveError) return Result.err(curveError);
-    return Result.ok(new InvestmentScenario(props));
+    const { principal, investmentDate, maturityDate, titleType } = props;
+    return InvestmentScenario.accrualOf(props).map(
+      (accrual) =>
+        new InvestmentScenario({
+          principal,
+          investmentDate,
+          maturityDate,
+          titleType,
+          accrual,
+        }),
+    );
   }
 
   get principal(): Money {
@@ -82,24 +117,8 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
     return this.props.titleType;
   }
 
-  get remuneration(): RemunerationTerms {
-    return this.props.remuneration;
-  }
-
-  get curve(): Curve | null {
-    return this.props.curve;
-  }
-
-  // For indexed remunerations, which create() guarantees have a curve.
-  requireCurve(): Curve {
-    const curve = this.props.curve;
-    if (!curve) {
-      throw new DomainError('A remuneração indexada está sem curva.', {
-        code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
-        kind: 'unexpected',
-      });
-    }
-    return curve;
+  get accrual(): InvestmentAccrual {
+    return this.props.accrual;
   }
 
   equals(other: InvestmentScenario): boolean {
@@ -108,58 +127,85 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
       this.investmentDate.equals(other.investmentDate) &&
       this.maturityDate.equals(other.maturityDate) &&
       this.titleType === other.titleType &&
-      this.remuneration.equals(other.remuneration) &&
-      this.curve?.id === other.curve?.id
+      this.accrual.remuneration.equals(other.accrual.remuneration) &&
+      this.curveId === other.curveId
     );
+  }
+
+  private get curveId(): string | null {
+    return this.accrual.kind === 'INDEXED' ? this.accrual.curve.id : null;
   }
 
   private static checkMinimumTerm({
     titleType,
+    remuneration,
     investmentDate,
     maturityDate,
   }: InvestmentScenarioProps): InvestmentCalculationError | null {
-    const months = TITLE_TYPE_RULES[titleType].minimumTermMonths;
+    const { months, correctedBy } = TITLE_TYPE_RULES[
+      titleType
+    ].minimumTerm.requirementFor(remuneration.indexationUntil(maturityDate));
     if (months === null) return null;
     const minimumMaturityDate = investmentDate.addMonths(months);
     if (!maturityDate.isBefore(minimumMaturityDate)) return null;
     return new InvestmentCalculationError(
       EAppErrorCode.INVESTMENT_TERM_TOO_SHORT,
-      `${titleType} exige vencimento de ao menos ${months} meses após a aplicação (a partir de ${minimumMaturityDate.toPtBrString()}).`,
+      `${titleType}${correctedBy ? ` com ${correctedBy}` : ''} exige vencimento de ao menos ${months} meses após a aplicação (a partir de ${minimumMaturityDate.toPtBrString()}).`,
       { titleType, minimumMaturityDate: minimumMaturityDate.toIsoString() },
     );
   }
 
-  private static checkCurve(
-    props: InvestmentScenarioProps,
-  ): InvestmentCalculationError | null {
-    const requiredIndex = props.remuneration.requiredIndex;
-    const curve = props.curve;
-    if (requiredIndex && !curve) {
-      return new InvestmentCalculationError(
-        EAppErrorCode.INVESTMENT_CURVE_REQUIRED,
-        'Escolha a curva do índice.',
-        { index: requiredIndex },
+  private static accrualOf({
+    remuneration,
+    maturityDate,
+    curve,
+  }: InvestmentScenarioProps): Result<
+    InvestmentAccrual,
+    InvestmentCalculationError
+  > {
+    if (remuneration instanceof FixedRateRemuneration) {
+      return curve
+        ? Result.err(InvestmentScenario.incompatibleCurve(curve, null))
+        : Result.ok({ kind: 'FIXED_RATE', remuneration });
+    }
+    const { index } = remuneration;
+    if (!curve) {
+      return Result.err(
+        new InvestmentCalculationError(
+          EAppErrorCode.INVESTMENT_CURVE_REQUIRED,
+          'Escolha a curva do índice.',
+          { index },
+        ),
       );
     }
-    if (!curve) return null;
-    if (curve.index !== requiredIndex) {
-      return new InvestmentCalculationError(
-        EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
-        'A curva escolhida não é do índice desta remuneração.',
-        {
-          curveId: curve.id,
-          expectedIndex: requiredIndex,
-          actualIndex: curve.index,
-        },
-      );
+    if (curve.index !== index) {
+      return Result.err(InvestmentScenario.incompatibleCurve(curve, index));
     }
     if (curve.deletedAt) {
-      return new InvestmentCalculationError(
-        EAppErrorCode.INVESTMENT_CURVE_UNAVAILABLE,
-        'Sem curva, escolha outra.',
-        { curveId: curve.id },
+      return Result.err(
+        new InvestmentCalculationError(
+          EAppErrorCode.INVESTMENT_CURVE_UNAVAILABLE,
+          'Sem curva, escolha outra.',
+          { curveId: curve.id },
+        ),
       );
     }
-    return null;
+    return Result.ok({
+      kind: 'INDEXED',
+      remuneration,
+      indexation: remuneration.indexationUntil(maturityDate),
+      curve,
+    });
+  }
+
+  private static incompatibleCurve(
+    curve: Curve,
+    expectedIndex: EEconomicIndex | null,
+  ): InvestmentCalculationError {
+    return new InvestmentCalculationError(
+      EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
+      'A curva escolhida não é do índice desta remuneração.',
+      { curveId: curve.id, expectedIndex, actualIndex: curve.index },
+    );
   }
 }

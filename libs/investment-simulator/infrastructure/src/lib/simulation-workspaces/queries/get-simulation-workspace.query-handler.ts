@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  SimulationAssumptionsReader,
   SimulationNotFoundError,
   SimulationResultValidityReader,
 } from '@investflow/investment-simulator-application';
@@ -20,8 +21,9 @@ export interface GetSimulationWorkspaceQuery {
 
 export type GetSimulationWorkspaceOutput = SimulationWorkspaceProjection;
 
-// Whether the result holds comes from a read port in domain terms; this
-// handler reads what the screen shows and shapes the output.
+// Whether the result holds, and what the current terms take for granted, come
+// from read ports in domain terms; this handler reads what the screen shows and
+// shapes the output.
 @Injectable()
 export class GetSimulationWorkspaceQueryHandler
   implements
@@ -31,6 +33,7 @@ export class GetSimulationWorkspaceQueryHandler
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
     private readonly validities: SimulationResultValidityReader,
+    private readonly assumptions: SimulationAssumptionsReader,
   ) {}
 
   async execute({
@@ -39,10 +42,17 @@ export class GetSimulationWorkspaceQueryHandler
   }: GetSimulationWorkspaceQuery): Promise<
     Result<GetSimulationWorkspaceOutput, AppError>
   > {
-    const validities = await this.validities.findOwned(ownerId, [simulationId]);
+    const [validities, assumptionsById] = await Promise.all([
+      this.validities.findOwned(ownerId, [simulationId]),
+      this.assumptions.findOwned(ownerId, [simulationId]),
+    ]);
     if (validities.isErr()) return validities;
+    if (assumptionsById.isErr()) return assumptionsById;
     const validity = validities.value.get(simulationId);
-    if (!validity) return Result.err(new SimulationNotFoundError(simulationId));
+    const assumptions = assumptionsById.value.get(simulationId);
+    if (!validity || !assumptions) {
+      return Result.err(new SimulationNotFoundError(simulationId));
+    }
     const result = await Result.fromPromise(
       async () => {
         const record = await this.prisma.client.simulation.findFirst({
@@ -50,7 +60,12 @@ export class GetSimulationWorkspaceQueryHandler
           select: simulationWorkspaceSelect,
         });
         return record
-          ? toSimulationWorkspace(record, validity, this.clock.today())
+          ? toSimulationWorkspace(
+              record,
+              validity,
+              assumptions,
+              this.clock.today(),
+            )
           : null;
       },
       (cause) => new SimulationWorkspaceQueryError(cause),

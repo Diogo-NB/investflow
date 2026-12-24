@@ -1,9 +1,9 @@
 import {
   CalendarDate,
   EAppErrorCode,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
+import { EEconomicIndex } from '../curves/economic-index.enum';
 import { CreateOfferProps, Offer } from './offer.aggregate';
 import { EOfferScope } from './offer-scope.enum';
 import {
@@ -14,7 +14,10 @@ import {
   OfferTermsChanged,
 } from './offer.events';
 import { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
-import { RemunerationTerms } from './terms/remuneration/remuneration-terms.vo';
+import {
+  fixedRate,
+  percentageOf,
+} from './terms/remuneration/test/remuneration-fixture';
 import { ETitleType } from './title-type.enum';
 
 const AT = UtcInstant.ofIso('2026-10-04T12:00:00Z');
@@ -29,10 +32,7 @@ function props(overrides: Partial<CreateOfferProps> = {}): CreateOfferProps {
     issuerName: ' Banco Local ',
     maturityDate: MATURITY,
     redemptionTerms: RedemptionTerms.create('DAILY'),
-    remunerationTerms: RemunerationTerms.create(
-      'CDI_PERCENTAGE',
-      Rate.of('1.10'),
-    ),
+    remunerationTerms: percentageOf(EEconomicIndex.CDI, '1.10'),
     ...overrides,
   };
 }
@@ -144,7 +144,7 @@ describe('Offer', () => {
 
   it('edits supplied fields, increments both revisions once and raises both change events', () => {
     const offer = restore(create());
-    const remuneration = RemunerationTerms.create('PREFIXED', Rate.of('0.12'));
+    const remuneration = fixedRate('0.12');
 
     offer.edit(
       {
@@ -192,10 +192,7 @@ describe('Offer', () => {
   it.each([
     { maturityDate: CalendarDate.of('2031-02-03') },
     {
-      remunerationTerms: RemunerationTerms.create(
-        'CDI_PERCENTAGE',
-        Rate.of('1.20'),
-      ),
+      remunerationTerms: percentageOf(EEconomicIndex.CDI, '1.20'),
     },
   ])('raises the terms revision for a terms-only edit of %o', (edit) => {
     const offer = restore(create());
@@ -214,10 +211,7 @@ describe('Offer', () => {
       issuerName: 'Banco Local',
       maturityDate: CalendarDate.of('2030-01-02'),
       redemptionTerms: RedemptionTerms.create('DAILY'),
-      remunerationTerms: RemunerationTerms.create(
-        'CDI_PERCENTAGE',
-        Rate.of('1.100'),
-      ),
+      remunerationTerms: percentageOf(EEconomicIndex.CDI, '1.100'),
     },
   ])(
     'keeps the revision and raises nothing for an empty or identical edit',
