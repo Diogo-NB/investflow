@@ -43,7 +43,7 @@ Before deleting a script from the repository, check that production ran it:
 
 ```sh
 docker exec <postgres container> psql -U investflow investflow \
-  -c 'SELECT id, finished_at, output FROM post_migration_script_runs ORDER BY id'
+  -c 'SELECT id, finished_at, output FROM post_migration_script_runs ORDER BY finished_at'
 ```
 
 What they are is in
