@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0](https://github.com/Diogo-NB/investflow/compare/v1.1.0...v1.2.0) (2026-12-24)
+
+
+### Features
+
+* follow the market forecast after the last published IPCA ([#41](https://github.com/Diogo-NB/investflow/issues/41)) ([7e18ae7](https://github.com/Diogo-NB/investflow/commit/7e18ae73539b8545a3451be48483b45f61f66149))
+* show a simulation's balances by month, no longer by day ([#45](https://github.com/Diogo-NB/investflow/issues/45)) ([8472eba](https://github.com/Diogo-NB/investflow/commit/8472eba8f37783254f5993513d47d190bcc7b725))
+* simulate titles that pay the CDI, the SELIC, or the IPCA plus a rate ([#42](https://github.com/Diogo-NB/investflow/issues/42)) ([c9efe14](https://github.com/Diogo-NB/investflow/commit/c9efe147c91ed0d45e6438999b5b4d70a47d676a))
+
 ## [1.1.0](https://github.com/Diogo-NB/investflow/compare/v1.0.0...v1.1.0) (2026-12-24)
 
 
