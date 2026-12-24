@@ -10,7 +10,7 @@
   "scripts": {
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "db:setup": "docker compose down -v && docker compose up -d --wait && nx run shared-infrastructure:prisma-migrate-deploy && pnpm db:seed",
+    "db:setup": "docker compose down -v && docker compose up -d --wait && nx run shared-infrastructure:prisma-migrate-deploy && pnpm db:run-post-migration-scripts && pnpm db:seed",
     "start": "pnpm db:up && nx run-many -t serve -p api web mcp --parallel=3",
     "start:api": "nx serve api",
     "build:api": "nx build api",
@@ -20,6 +20,8 @@
     "test:web": "nx test web",
     "db:generate": "nx run shared-infrastructure:prisma-generate",
     "db:migrate": "nx run shared-infrastructure:prisma-migrate-dev",
+    "postdb:migrate": "if prisma migrate status --config=libs/shared/infrastructure/prisma/prisma.config.ts > /dev/null 2>&1; then pnpm db:run-post-migration-scripts; else echo 'Migrations are pending: the post-migration scripts did not run'; fi",
+    "db:run-post-migration-scripts": "prisma generate --config=libs/shared/infrastructure/prisma/prisma.config.ts && SWC_NODE_PROJECT=apps/api/tsconfig.app.json node -r @swc-node/register apps/api/src/run-post-migration-scripts.ts",
     "db:seed": "nx run shared-infrastructure:prisma-seed",
     "import:index-forecast-survey": "nx run index-values-importer:build:development && node dist/apps/index-values-importer/import-index-forecast-survey.js",
     "import:index-values": "nx run index-values-importer:build:development && node dist/apps/index-values-importer/main.js",

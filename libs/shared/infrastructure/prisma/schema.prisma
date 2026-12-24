@@ -360,3 +360,12 @@ model ProcessedEvent {
   @@id([consumer, eventId])
   @@map("processed_events")
 }
+
+// One row per post-migration script that ran. Inserting it is what keeps the
+// script from running again, so it stays after the script's file is deleted.
+model PostMigrationScriptRun {
+  scriptName String   @id @map("script_name")
+  ranAt      DateTime @default(now()) @map("ran_at") @db.Timestamptz(3)
+
+  @@map("post_migration_script_runs")
+}
