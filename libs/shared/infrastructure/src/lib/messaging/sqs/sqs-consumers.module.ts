@@ -16,7 +16,9 @@ import { EventDispatcher } from '../consumers/event-dispatcher.service';
 import { SqsEventListener } from './sqs-event-listener';
 
 export interface SqsConsumerBinding {
-  readonly consumer: Type<object>;
+  // Each gets every message of the queue. Bind a queue only once: two bindings
+  // would share its messages out instead.
+  readonly consumers: readonly Type<object>[];
   readonly queueUrlConfigKey: string;
 }
 
@@ -75,12 +77,14 @@ export class SqsConsumersModule
     if (this.bindings.length === 0) return;
 
     const sqsClient = new SQSClient({ region: this.aws.region });
-    for (const { consumer, queueUrlConfigKey } of this.bindings) {
+    for (const { consumers, queueUrlConfigKey } of this.bindings) {
       const listener = new SqsEventListener(
         sqsClient,
         this.queueUrls[queueUrlConfigKey],
         // Consumers are provided by the module that owns their dependencies.
-        this.moduleRef.get(consumer, { strict: false }),
+        consumers.map((consumer) =>
+          this.moduleRef.get(consumer, { strict: false }),
+        ),
         this.dispatcher,
       );
       listener.start();

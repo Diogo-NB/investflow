@@ -10,8 +10,10 @@ import {
   AppExceptionFilter,
 } from '@investflow/shared-infrastructure';
 import {
+  CdiCurveConsumer,
   InvestmentSimulatorInfrastructureModule,
-  PublishedIndexValuesConsumer,
+  IpcaCurveConsumer,
+  SelicCurveConsumer,
   SimulationCalculationConsumer,
   SimulationCalculationFailureConsumer,
   SimulationRecalculationConsumer,
@@ -31,19 +33,19 @@ import { serverConfig } from './server.config';
     PublishedIndexValuesHttpModule,
     SqsConsumersModule.register([
       {
-        consumer: SimulationCalculationConsumer,
+        consumers: [SimulationCalculationConsumer],
         queueUrlConfigKey: 'SIMULATION_CALCULATIONS_QUEUE_URL',
       },
       {
-        consumer: SimulationCalculationFailureConsumer,
+        consumers: [SimulationCalculationFailureConsumer],
         queueUrlConfigKey: 'SIMULATION_CALCULATIONS_DLQ_URL',
       },
       {
-        consumer: SimulationRecalculationConsumer,
+        consumers: [SimulationRecalculationConsumer],
         queueUrlConfigKey: 'SIMULATION_RECALCULATIONS_QUEUE_URL',
       },
       {
-        consumer: PublishedIndexValuesConsumer,
+        consumers: [CdiCurveConsumer, SelicCurveConsumer, IpcaCurveConsumer],
         queueUrlConfigKey: 'CURVE_PUBLISHED_INDEX_VALUES_QUEUE_URL',
       },
     ]),

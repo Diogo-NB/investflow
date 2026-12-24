@@ -5,6 +5,7 @@ import {
   ApplyPublishedIndexValuesCommand,
   ApplyPublishedIndexValuesUseCase,
 } from '@investflow/investment-simulator-application';
+import type { EEconomicIndex } from '@investflow/investment-simulator-domain';
 import {
   INDEX_FORECAST_SURVEY_IMPORTED,
   IndexForecastSurveyImportedContract,
@@ -37,11 +38,21 @@ const indexForecastSurveyImported = z.object({
   Pick<IndexForecastSurveyImportedContract, 'index' | 'surveyDate' | 'medians'>
 >;
 
+// Keeps one system curve up to date. Each curve has a consumer of its own on
+// the same queue, so a message changes one curve per transaction, and one that
+// fails is retried only for its curve.
+//
 // Throwing leaves the message in the queue, which retries it and finally
 // dead-letters it. A missing curve also throws: its absence is a deployment
 // fault, and the dead-letter queue is where it shows.
 @Injectable()
-export class PublishedIndexValuesConsumer {
+export abstract class SystemCurveConsumer {
+  protected abstract readonly curveIndex: `${EEconomicIndex}`;
+  // The index whose survey is the curve's forecast; null when none is.
+  protected abstract readonly surveyedIndex:
+    | IndexForecastSurveyImportedContract['index']
+    | null;
+
   constructor(
     private readonly applyPublishedIndexValues: ApplyPublishedIndexValuesUseCase,
     private readonly applyIndexForecastSurvey: ApplyIndexForecastSurveyUseCase,
@@ -50,11 +61,13 @@ export class PublishedIndexValuesConsumer {
   @OnEvent(PUBLISHED_INDEX_VALUES_IMPORTED)
   async onPublishedIndexValuesImported(payload: unknown): Promise<void> {
     const { index, values } = publishedIndexValuesImported.parse(payload);
-    // These feed no curve.
-    if (index === 'SELIC_TARGET' || index === 'USD_PTAX_SELL') return;
+    if (index !== this.curveIndex) return;
 
     const result = await this.applyPublishedIndexValues.execute(
-      ApplyPublishedIndexValuesCommand.fromRequest({ index, values }),
+      ApplyPublishedIndexValuesCommand.fromRequest({
+        index: this.curveIndex,
+        values,
+      }),
     );
     if (result.isErr()) throw result.error;
   }
@@ -63,11 +76,33 @@ export class PublishedIndexValuesConsumer {
   // is retried until that month does.
   @OnEvent(INDEX_FORECAST_SURVEY_IMPORTED)
   async onIndexForecastSurveyImported(payload: unknown): Promise<void> {
+    const { index, ...survey } = indexForecastSurveyImported.parse(payload);
+    if (index !== this.surveyedIndex) return;
+
     const result = await this.applyIndexForecastSurvey.execute(
-      ApplyIndexForecastSurveyCommand.fromRequest(
-        indexForecastSurveyImported.parse(payload),
-      ),
+      ApplyIndexForecastSurveyCommand.fromRequest({
+        index: this.curveIndex,
+        ...survey,
+      }),
     );
     if (result.isErr()) throw result.error;
   }
+}
+
+@Injectable()
+export class CdiCurveConsumer extends SystemCurveConsumer {
+  protected readonly curveIndex = 'CDI';
+  protected readonly surveyedIndex = null;
+}
+
+@Injectable()
+export class SelicCurveConsumer extends SystemCurveConsumer {
+  protected readonly curveIndex = 'SELIC';
+  protected readonly surveyedIndex = null;
+}
+
+@Injectable()
+export class IpcaCurveConsumer extends SystemCurveConsumer {
+  protected readonly curveIndex = 'IPCA';
+  protected readonly surveyedIndex = 'IPCA';
 }

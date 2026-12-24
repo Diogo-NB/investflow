@@ -5,7 +5,11 @@ import {
   EAppErrorCode,
   Result,
 } from '@investflow/shared-domain';
-import { PublishedIndexValuesConsumer } from './published-index-values.consumer';
+import {
+  CdiCurveConsumer,
+  IpcaCurveConsumer,
+  SelicCurveConsumer,
+} from './system-curve.consumer';
 
 vi.mock('@investflow/shared-infrastructure', () => ({
   OnEvent: () => () => undefined,
@@ -17,22 +21,27 @@ const payload = {
   values: [{ referenceDate: '2026-11-03', value: '0.1365' }],
 };
 
-function setup(result: Result<void, AppError> = Result.ok(undefined)) {
+type CurveConsumer =
+  | typeof CdiCurveConsumer
+  | typeof SelicCurveConsumer
+  | typeof IpcaCurveConsumer;
+
+function setup(
+  Consumer: CurveConsumer,
+  result: Result<void, AppError> = Result.ok(undefined),
+) {
   const useCase = { execute: vi.fn().mockResolvedValue(result) };
   const applySurvey = { execute: vi.fn().mockResolvedValue(result) };
   return {
     useCase,
     applySurvey,
-    consumer: new PublishedIndexValuesConsumer(
-      useCase as never,
-      applySurvey as never,
-    ),
+    consumer: new Consumer(useCase as never, applySurvey as never),
   };
 }
 
-describe('PublishedIndexValuesConsumer', () => {
-  it('applies the values in the payload', async () => {
-    const { useCase, consumer } = setup();
+describe('SystemCurveConsumer', () => {
+  it('applies the published values of its own curve', async () => {
+    const { useCase, consumer } = setup(SelicCurveConsumer);
 
     await consumer.onPublishedIndexValuesImported(payload);
 
@@ -44,10 +53,10 @@ describe('PublishedIndexValuesConsumer', () => {
     expect(command.values[0].value.value.toFixed()).toBe('0.1365');
   });
 
-  it.each(['SELIC_TARGET', 'USD_PTAX_SELL'])(
-    'applies nothing for %s, which feeds no curve',
+  it.each(['CDI', 'IPCA', 'SELIC_TARGET', 'USD_PTAX_SELL'])(
+    'applies nothing for %s, whose values are not of its curve',
     async (index) => {
-      const { useCase, consumer } = setup();
+      const { useCase, consumer } = setup(SelicCurveConsumer);
 
       await consumer.onPublishedIndexValuesImported({ ...payload, index });
 
@@ -63,7 +72,7 @@ describe('PublishedIndexValuesConsumer', () => {
       { index: 'CDI', values: [{ referenceDate: '03/11/2026', value: '0.1' }] },
     ],
   ])('throws on %s, without applying anything', async (_, invalid) => {
-    const { useCase, consumer } = setup();
+    const { useCase, consumer } = setup(SelicCurveConsumer);
 
     await expect(
       consumer.onPublishedIndexValuesImported(invalid),
@@ -76,7 +85,7 @@ describe('PublishedIndexValuesConsumer', () => {
       code: EAppErrorCode.CURVE_REVISION_CONFLICT,
       kind: 'conflict',
     });
-    const { consumer } = setup(Result.err(failure));
+    const { consumer } = setup(SelicCurveConsumer, Result.err(failure));
 
     await expect(consumer.onPublishedIndexValuesImported(payload)).rejects.toBe(
       failure,
@@ -94,7 +103,7 @@ describe('PublishedIndexValuesConsumer', () => {
     };
 
     it('applies the medians in the payload', async () => {
-      const { applySurvey, consumer } = setup();
+      const { applySurvey, consumer } = setup(IpcaCurveConsumer);
 
       await consumer.onIndexForecastSurveyImported(survey);
 
@@ -107,12 +116,23 @@ describe('PublishedIndexValuesConsumer', () => {
       expect(command.medians[0].value.value.toFixed()).toBe('0.0041');
     });
 
+    it.each([CdiCurveConsumer, SelicCurveConsumer])(
+      'is ignored by %o, whose curve follows another',
+      async (Consumer) => {
+        const { applySurvey, consumer } = setup(Consumer);
+
+        await consumer.onIndexForecastSurveyImported(survey);
+
+        expect(applySurvey.execute).not.toHaveBeenCalled();
+      },
+    );
+
     it('throws an unapplied one so the queue retries it', async () => {
       const failure = new AppError('Falhou.', {
         code: EAppErrorCode.CURVE_INTERVAL_GAP,
         kind: 'validation',
       });
-      const { consumer } = setup(Result.err(failure));
+      const { consumer } = setup(IpcaCurveConsumer, Result.err(failure));
 
       await expect(consumer.onIndexForecastSurveyImported(survey)).rejects.toBe(
         failure,

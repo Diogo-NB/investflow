@@ -86,6 +86,25 @@ class TestConsumer {
   }
 }
 
+// Shares TestConsumer's queue.
+@Injectable()
+class SecondTestConsumer {
+  readonly receivedEventIds: string[] = [];
+  readonly handledEventIds: string[] = [];
+  failuresLeft = 0;
+
+  @OnEvent('TestHappened')
+  async onTestHappened(payload: Record<string, unknown>): Promise<void> {
+    const eventId = String(payload['eventId']);
+    this.receivedEventIds.push(eventId);
+    if (this.failuresLeft > 0) {
+      this.failuresLeft -= 1;
+      throw new Error('handler failed');
+    }
+    this.handledEventIds.push(eventId);
+  }
+}
+
 async function eventually(assertion: () => Promise<void> | void) {
   const deadline = Date.now() + 15_000;
   for (;;) {
@@ -127,7 +146,11 @@ describe('Messaging through EventBridge and SQS', () => {
     const queue = await sqs.send(
       new CreateQueueCommand({
         QueueName: queueName,
-        Attributes: { FifoQueue: 'true', ContentBasedDeduplication: 'true' },
+        Attributes: {
+          FifoQueue: 'true',
+          ContentBasedDeduplication: 'true',
+          VisibilityTimeout: '3',
+        },
       }),
     );
     queueUrl = queue.QueueUrl ?? '';
@@ -172,10 +195,10 @@ describe('Messaging through EventBridge and SQS', () => {
         ClockModule,
         OutboxModule,
         SqsConsumersModule.register([
-          { consumer: TestConsumer, queueUrlConfigKey },
+          { consumers: [TestConsumer, SecondTestConsumer], queueUrlConfigKey },
         ]),
       ],
-      providers: [TestConsumer],
+      providers: [TestConsumer, SecondTestConsumer],
     }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -187,7 +210,9 @@ describe('Messaging through EventBridge and SQS', () => {
     try {
       await prisma?.client.outboxEvent.deleteMany({ where: { context } });
       await prisma?.client.processedEvent.deleteMany({
-        where: { consumer: TestConsumer.name },
+        where: {
+          consumer: { in: [TestConsumer.name, SecondTestConsumer.name] },
+        },
       });
       await app?.close();
     } finally {
@@ -256,9 +281,68 @@ describe('Messaging through EventBridge and SQS', () => {
       new AbortController().signal,
     );
 
-    await eventually(() => expect(dispatch).toHaveBeenCalledTimes(2));
-    await dispatch.mock.results[1].value;
+    await eventually(() => expect(dispatch).toHaveBeenCalledTimes(4));
+    await Promise.all(dispatch.mock.results.map(({ value }) => value));
+    dispatch.mockRestore();
     expect(consumer.handledEventIds).toEqual([event.eventId]);
+    expect(app.get(SecondTestConsumer).handledEventIds).toEqual([
+      event.eventId,
+    ]);
+  }, 30_000);
+
+  it('commits the consumers that succeed and redelivers the message only to the one that failed', async () => {
+    const aggregate = TestAggregate.happen();
+    const [{ eventId }] = aggregate.getDomainEvents();
+    const succeeding = app.get(TestConsumer);
+    const failing = app.get(SecondTestConsumer);
+    failing.failuresLeft = 1;
+    const processedBy = async () => {
+      const rows = await prisma.client.processedEvent.findMany({
+        where: { eventId },
+        orderBy: { consumer: 'asc' },
+      });
+      return rows.map(({ consumer }) => consumer);
+    };
+    const messagesInQueue = async () => {
+      const { Attributes } = await sqs.send(
+        new GetQueueAttributesCommand({
+          QueueUrl: queueUrl,
+          AttributeNames: [
+            'ApproximateNumberOfMessages',
+            'ApproximateNumberOfMessagesNotVisible',
+          ],
+        }),
+      );
+      return (
+        Number(Attributes?.['ApproximateNumberOfMessages']) +
+        Number(Attributes?.['ApproximateNumberOfMessagesNotVisible'])
+      );
+    };
+
+    await app
+      .get(UnitOfWork)
+      .run(() =>
+        new TestRepository(prisma, app.get(DomainEventRecorder)).save(
+          aggregate,
+        ),
+      );
+
+    await eventually(() => expect(failing.receivedEventIds).toContain(eventId));
+    expect(await processedBy()).toEqual([TestConsumer.name]);
+    expect(await messagesInQueue()).toBe(1);
+
+    await eventually(async () => {
+      expect(await processedBy()).toEqual([
+        SecondTestConsumer.name,
+        TestConsumer.name,
+      ]);
+      expect(await messagesInQueue()).toBe(0);
+    });
+    const countOf = (ids: readonly string[]) =>
+      ids.filter((id) => id === eventId).length;
+    expect(countOf(succeeding.handledEventIds)).toBe(1);
+    expect(countOf(failing.receivedEventIds)).toBe(2);
+    expect(countOf(failing.handledEventIds)).toBe(1);
   }, 30_000);
 
   it('publishes each stranded row once across concurrent pollers and leaves fresh rows to the relay', async () => {

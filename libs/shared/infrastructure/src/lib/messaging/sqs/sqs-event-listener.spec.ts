@@ -14,13 +14,13 @@ function eventBridgeBody(eventDetail: unknown = detail) {
   return JSON.stringify({ 'detail-type': 'TestHappened', detail: eventDetail });
 }
 
-function createFixture() {
+function createFixture(consumers: readonly object[] = [consumer]) {
   const send = vi.fn().mockResolvedValue({});
   const dispatch = vi.fn().mockResolvedValue(undefined);
   const listener = new SqsEventListener(
     { send } as unknown as SQSClient,
     'queue-url',
-    consumer,
+    consumers,
     { dispatch } as unknown as EventDispatcher,
   );
   return { listener, send, dispatch };
@@ -53,6 +53,53 @@ describe('SqsEventListener', () => {
     await listener.process(message(eventBridgeBody()));
 
     expect(send).not.toHaveBeenCalled();
+  });
+
+  describe('with several consumers', () => {
+    class FirstConsumer {}
+    class SecondConsumer {}
+    class ThirdConsumer {}
+    const consumers = [
+      new FirstConsumer(),
+      new SecondConsumer(),
+      new ThirdConsumer(),
+    ];
+
+    it('runs every consumer, then deletes the message once', async () => {
+      const { listener, send, dispatch } = createFixture(consumers);
+
+      await listener.process(message(eventBridgeBody()));
+
+      expect(dispatch.mock.calls.map(([called]) => called)).toEqual(consumers);
+      expect(send).toHaveBeenCalledOnce();
+    });
+
+    it('runs the others when one fails, names it, and keeps the message', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { listener, send, dispatch } = createFixture(consumers);
+      dispatch.mockResolvedValueOnce(undefined);
+      dispatch.mockRejectedValueOnce(new Error('handler failed'));
+
+      await listener.process(message(eventBridgeBody()));
+
+      expect(dispatch.mock.calls.map(([called]) => called)).toEqual(consumers);
+      expect(send).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn.mock.calls[0][0]).toContain('SecondConsumer');
+    });
+
+    it('deletes the redelivered message once the failed one succeeds', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { listener, send, dispatch } = createFixture(consumers);
+      dispatch.mockRejectedValueOnce(new Error('handler failed'));
+
+      await listener.process(message(eventBridgeBody()));
+      await listener.process(message(eventBridgeBody()));
+
+      expect(send).toHaveBeenCalledOnce();
+    });
   });
 
   it('resolves when deleting a handled message fails, leaving it to redelivery', async () => {

@@ -43,6 +43,37 @@ describe('EventDispatcher', () => {
     expect(consumer.handled).toEqual([event.payload]);
   });
 
+  it('calls a handler the consumer inherits, under its own name', async () => {
+    const { dispatcher, createMany } = createFixture();
+    class InheritingConsumer extends TestConsumer {}
+    const consumer = new InheritingConsumer();
+
+    await dispatcher.dispatch(consumer, event);
+
+    expect(createMany).toHaveBeenCalledWith({
+      data: [{ consumer: 'InheritingConsumer', eventId: 'event-1' }],
+      skipDuplicates: true,
+    });
+    expect(consumer.handled).toEqual([event.payload]);
+  });
+
+  it('calls an overriding handler instead of the inherited one', async () => {
+    const { dispatcher } = createFixture();
+    const overriding = vi.fn();
+    class OverridingConsumer extends TestConsumer {
+      @OnEvent('TestHappened')
+      override async onTestHappened(): Promise<void> {
+        overriding();
+      }
+    }
+    const consumer = new OverridingConsumer();
+
+    await dispatcher.dispatch(consumer, event);
+
+    expect(overriding).toHaveBeenCalledOnce();
+    expect(consumer.handled).toEqual([]);
+  });
+
   it('skips an event the consumer already processed', async () => {
     const { dispatcher } = createFixture(0);
     const consumer = new TestConsumer();
