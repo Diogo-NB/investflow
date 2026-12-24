@@ -36,7 +36,17 @@ export const simulationListItem = z.object({
   titleType,
   issuerName: z.string().nullable(),
   remunerationTerms,
-  curve: z.object({ name: z.string(), deleted: z.boolean() }).nullable(),
+  curve: z
+    .object({
+      name: z.string(),
+      deleted: z.boolean(),
+      followsMarket: z.boolean(),
+    })
+    .nullable(),
+  userForecast: z
+    .object({ name: z.string(), deleted: z.boolean() })
+    .nullable()
+    .describe("The user's forecast it uses instead of a curve"),
   calculationStatus,
   isSettled,
   result: z
@@ -80,6 +90,7 @@ export const simulation = z.object({
       principal: amount,
       investmentDate: calendarDate,
       curveId: z.string().nullable(),
+      userForecastId: z.string().nullable(),
     }),
   }),
   offer: offer.extend({
@@ -97,6 +108,7 @@ export const simulation = z.object({
       id: z.string(),
       name: z.string(),
       deleted: z.boolean(),
+      followsMarket: z.boolean(),
       lastIntervalEnd: calendarDate,
       assumedValues: z.object({
         forecast: z
@@ -110,6 +122,17 @@ export const simulation = z.object({
       }),
     })
     .nullable(),
+  userForecast: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      deleted: z.boolean(),
+      usedFrom: calendarDate
+        .nullable()
+        .describe('Null when every value used is already published'),
+    })
+    .nullable()
+    .describe("The user's forecast it uses instead of a curve"),
   priceIndexUpdate: z
     .object({
       index: economicIndex,

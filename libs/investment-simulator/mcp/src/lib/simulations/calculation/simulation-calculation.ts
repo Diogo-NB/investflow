@@ -2,7 +2,7 @@ import type { Simulation } from '../api/simulation.schema';
 
 type CalculationState = Pick<Simulation, 'isSettled' | 'calculation'>;
 
-// Calculations follow every save and every change to an offer or curve; an
+// Calculations follow every save and every change to an offer, curve, or forecast; an
 // INVALID or FAILED one lasts until the user changes something.
 export function isCalculationPending({
   isSettled,
@@ -33,7 +33,7 @@ export function outdatedResultWarning({
       // A premise change recalculates on its own; a change of calculation rules
       // does not, and the API does not say which it was.
       return (
-        'The result shown is from before a change to the offer, curve, or calculation ' +
+        'The result shown is from before a change to the offer, index values, or calculation ' +
         'rules. If nothing was just changed, calling edit_simulation with the same values ' +
         'recalculates it.'
       );
@@ -48,6 +48,7 @@ export function resultBasisNotes({
   offer,
   result,
   curve,
+  userForecast,
   priceIndexUpdate,
   custodyFeeRule,
 }: Pick<
@@ -56,6 +57,7 @@ export function resultBasisNotes({
   | 'offer'
   | 'result'
   | 'curve'
+  | 'userForecast'
   | 'priceIndexUpdate'
   | 'custodyFeeRule'
 >): string[] {
@@ -91,6 +93,12 @@ export function resultBasisNotes({
           ? '.'
           : ", the default contract of B3. The user's title may use another one, and should " +
             'be checked.'),
+    );
+  }
+  if (userForecast?.usedFrom) {
+    notes.push(
+      `From ${userForecast.usedFrom} on, the values are not published yet, and the result uses ` +
+        `the user's own forecast "${userForecast.name}".`,
     );
   }
   if (!curve) return notes;

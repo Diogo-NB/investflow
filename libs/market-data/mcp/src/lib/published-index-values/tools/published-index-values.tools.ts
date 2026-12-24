@@ -30,8 +30,8 @@ export class PublishedIndexValuesTools {
       'rate or the IPCA, and of 0.25% for the dollar. SELIC_TARGET is the target the Copom sets (Selic Meta), ' +
       'which people usually mean by "the Selic", and SELIC the effective rate (Selic Over). ' +
       'Always tell the referenceDate, which may be some days old, and say so ' +
-      'when an index the user asked for is absent. Simulations use the values of their ' +
-      'curve, not these.',
+      'when an index the user asked for is absent. A simulation also assumes values for the ' +
+      'dates ahead: its notes say which.',
     effect: 'read',
     output: latestIndexValues,
   })

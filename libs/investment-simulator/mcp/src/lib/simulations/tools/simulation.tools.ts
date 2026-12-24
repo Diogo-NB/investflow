@@ -22,6 +22,7 @@ import {
 } from '../calculation/simulation-result-reader';
 import { CreateSimulationRequest } from './requests/create-simulation.request';
 import { EditSimulationRequest } from './requests/edit-simulation.request';
+import { toInvestmentInput } from './requests/investment.request';
 import { ListSimulationsRequest } from './requests/list-simulations.request';
 import { SimulationIdRequest } from './requests/simulation-id.request';
 import type { SimulationTerms } from './requests/simulation-terms';
@@ -75,7 +76,8 @@ export class SimulationTools {
     name: 'get_simulation',
     title: 'Ver simulação',
     description:
-      'Reads one simulation: its investment, offer, curve, revision, and result at ' +
+      'Reads one simulation: its investment, offer, index values (a curve or a forecast of ' +
+      "the user's), revision, and result at " +
       'maturity, gross and net of IOF, income tax, and the custody fee ' +
       'of the titles that have one. offer.scope is CATALOG when it follows ' +
       'an offer, and SIMULATION when its terms are its own, with offer.basedOn the offer they ' +
@@ -95,7 +97,9 @@ export class SimulationTools {
       "Saves a simulation of an investment until its maturity, in the user's account, and " +
       'returns it with its result. It takes an offer or, for a question such as "what would a ' +
       '12% CDB return by 2028?" or "and the Tesouro IPCA+ 2032 at 7.4%?", terms of its own. No ' +
-      'real investment is made. Tell the user what you assumed and what its notes say. To change a simulation that ' +
+      'real investment is made. An offer that pays an index follows what the market expects ' +
+      '(MARKET) unless the user says what they expect: then use create_user_index_forecast ' +
+      'first. Tell the user what you assumed and what its notes say. To change a simulation that ' +
       'exists use edit_simulation, and to tell which of several is better use ' +
       'compare_simulations.',
     effect: 'create',
@@ -104,7 +108,7 @@ export class SimulationTools {
   async create({ terms, investment }: CreateSimulationRequest) {
     const { simulationId } = await this.simulations.create({
       offerId: await this.saveTerms(terms),
-      investment,
+      investment: toInvestmentInput(investment),
     });
     return this.results.readAfterSaving(simulationId);
   }
@@ -130,7 +134,7 @@ export class SimulationTools {
     await this.simulations.edit(simulationId, {
       revision,
       offerId: await this.saveTerms(terms),
-      investment,
+      investment: toInvestmentInput(investment),
     });
     return this.results.readAfterSaving(simulationId);
   }
@@ -140,7 +144,7 @@ export class SimulationTools {
     title: 'Excluir simulação',
     description:
       'Permanently deletes a simulation, also from the investment plans that include it. ' +
-      'Its offer and curve stay. It cannot be undone, so confirm with the user which one ' +
+      'Its offer, curve, and forecast stay. It cannot be undone, so confirm with the user which one ' +
       'first.',
     effect: 'change',
     output: z.object({ deletedSimulationId: z.string() }),

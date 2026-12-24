@@ -20,6 +20,12 @@ export class ListSimulationsRequest extends ToolRequest({
     .uuid()
     .optional()
     .describe('Only simulations using this curve, from list_curves'),
+  userForecastId: z
+    .uuid()
+    .optional()
+    .describe(
+      "Only simulations on this forecast of the user's, from list_user_index_forecasts",
+    ),
   investmentPlanId: z
     .uuid()
     .optional()

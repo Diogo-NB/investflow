@@ -13,5 +13,9 @@ export class EditSimulationRequest extends ToolRequest({
     'OFFER with offer.id to keep the terms, with another offer to follow it instead, or with ' +
       'offer.basedOn.id to go back to the original one; OWN for new terms',
   ),
-  investment: InvestmentRequest.schema,
+  investment: InvestmentRequest.schema.describe(
+    'To keep the index values read with get_simulation: USER_FORECAST when userForecast is ' +
+      'not null, MARKET when curve.followsMarket is true, CURVE with any other curve, null ' +
+      'when both are null',
+  ),
 }) {}

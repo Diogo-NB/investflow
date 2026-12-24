@@ -7,13 +7,15 @@ import { z } from 'zod';
 
 export const economicIndex = z.enum(['CDI', 'SELIC', 'IPCA']);
 
+export const indexValue = fraction.describe(
+  'Decimal fraction, never a percentage. CDI and SELIC: rate per year, "0.105" is ' +
+    '10.5% a year. IPCA: change in each month, "0.004" is 0.4% a month',
+);
+
 export const curveInterval = z.object({
   startDate: calendarDate,
   endDate: calendarDate.describe('YYYY-MM-DD, inclusive'),
-  value: fraction.describe(
-    'Decimal fraction, never a percentage. CDI and SELIC: rate per year, "0.105" is ' +
-      '10.5% a year. IPCA: change in each month, "0.004" is 0.4% a month',
-  ),
+  value: indexValue,
 });
 
 const curveDetails = z.object({
@@ -24,6 +26,11 @@ const curveDetails = z.object({
   origin: z
     .enum(['SYSTEM', 'OWN'])
     .describe('SYSTEM curves are visible to everybody and read-only'),
+  followsMarket: z
+    .boolean()
+    .describe(
+      'The published values of the index, then what the market expects',
+    ),
   revision: z.int(),
 });
 

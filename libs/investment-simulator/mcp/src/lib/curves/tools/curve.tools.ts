@@ -18,8 +18,9 @@ export class CurveTools {
     description:
       'Lists the index curves the user can simulate with: their own and the read-only ones ' +
       'everybody sees (SYSTEM). A curve is the values of one index that a simulation ' +
-      'assumes over time: a simulation of an offer that pays the CDI, the Selic, or the IPCA ' +
-      'needs one. coverage is the dates with values. After it, a curve with a forecast follows ' +
+      'assumes over time. The one that followsMarket is what simulations use by default, so ' +
+      'listing curves is not needed before create_simulation; what the user expects is in ' +
+      'list_user_index_forecasts. coverage is the dates with values. After it, a curve with a forecast follows ' +
       'what the market expects, from the Banco Central Focus survey of surveyDate, until its ' +
       'endDate. The last value holds afterwards. Read the values with get_curve.',
     effect: 'read',
@@ -55,8 +56,11 @@ export class CurveTools {
     name: 'create_curve',
     title: 'Criar curva',
     description:
-      'Saves an index curve with the values the user wants to assume, such as "Selic falling ' +
-      'to 10% in 2028", visible only to them, and returns its curveId for create_simulation. ' +
+      'For anything about the future, such as "the Selic falls to 10% in 2028", use ' +
+      'create_user_index_forecast instead, which keeps the published values up to date. Use ' +
+      'this only to assume values for dates before the published ones, for an older ' +
+      'investment. Saves an index curve visible only to the user, and returns its curveId for ' +
+      'create_simulation (CURVE). ' +
       'Intervals cannot overlap or leave a business day between them; those of IPCA cover ' +
       'whole months. The last value holds after the end, but dates before the first interval ' +
       'have no value, so start by the investment date. For a variation of an existing ' +
@@ -93,7 +97,7 @@ export class CurveTools {
     title: 'Excluir curva',
     description:
       "Permanently deletes one of the user's own curves. The simulations that use it stay, " +
-      'but cannot be calculated until edit_simulation gives them another curve, so check them ' +
+      'but cannot be calculated until edit_simulation gives them other index values, so check them ' +
       'first with list_simulations (curveId). It cannot be undone: confirm with the user, ' +
       'naming the curve and how many simulations use it.',
     effect: 'change',

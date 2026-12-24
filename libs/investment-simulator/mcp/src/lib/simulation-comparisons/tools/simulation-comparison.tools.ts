@@ -66,7 +66,7 @@ function comparisonWarnings({
         'balances or earnings.',
     );
   }
-  // An outdated result may come from other terms than the curve shown.
+  // An outdated result may come from other terms than the curve or forecast shown.
   const current = simulations.filter((simulation) => simulation.isSettled);
   const onForecast = current.filter(
     ({ curve }) => curve?.assumedValues.forecast,
@@ -76,15 +76,26 @@ function comparisonWarnings({
     ({ curve }) =>
       curve?.assumedValues.heldFrom && !curve.assumedValues.forecast,
   ).length;
-  if (onForecast > 0) {
-    const held =
-      onHeldValue > 0
-        ? `, and ${onHeldValue} assume the last value of their curve holds ` +
-          '(curve.assumedValues.heldFrom)'
-        : '';
+  const onUserForecast = current.filter(
+    ({ userForecast }) => userForecast?.usedFrom,
+  );
+  if (onForecast > 0 || onUserForecast.length > 0) {
+    const names = new Set(
+      onUserForecast.map(({ userForecast }) => `"${userForecast?.name}"`),
+    );
+    const assumptions = [
+      onForecast > 0 &&
+        `${onForecast} follow a market forecast after the last published value ` +
+          '(curve.assumedValues.forecast)',
+      onUserForecast.length > 0 &&
+        `${onUserForecast.length} follow the user's own forecast after it ` +
+          `(${[...names].join(', ')})`,
+      onHeldValue > 0 &&
+        `${onHeldValue} assume the last value of their curve holds ` +
+          '(curve.assumedValues.heldFrom)',
+    ].filter((assumption) => assumption !== false);
     warnings.push(
-      `Among the current results, ${onForecast} follow a market forecast after ` +
-        `the last published value (curve.assumedValues.forecast)${held}: the order can change ` +
+      `Among the current results, ${assumptions.join(', and ')}: the order can change ` +
         'if these assumptions do not come true.',
     );
   }

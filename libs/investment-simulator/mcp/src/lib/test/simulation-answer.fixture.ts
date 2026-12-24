@@ -15,6 +15,7 @@ export function simulationAnswer({
         principal: '10000',
         investmentDate: '2026-12-21',
         curveId: null,
+        userForecastId: null,
       },
     },
     offer: {
@@ -32,6 +33,12 @@ export function simulationAnswer({
       basedOn: null,
     },
     curve: null,
+    userForecast: null as {
+      id: string;
+      name: string;
+      deleted: boolean;
+      usedFrom: string | null;
+    } | null,
     priceIndexUpdate: null,
     custodyFeeRule: null as {
       annualRate: string;
