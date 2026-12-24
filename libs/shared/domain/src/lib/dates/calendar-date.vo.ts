@@ -182,8 +182,13 @@ export class CalendarDate extends ValueObject<CalendarDate> {
     return !this.isBefore(other);
   }
 
+  // From 0, Sunday, to 6, Saturday.
+  get dayOfWeek(): number {
+    return this.toUtcDate().getUTCDay();
+  }
+
   get isWeekend(): boolean {
-    const dayOfWeek = this.toUtcDate().getUTCDay();
+    const { dayOfWeek } = this;
     return dayOfWeek === SUNDAY || dayOfWeek === SATURDAY;
   }
 

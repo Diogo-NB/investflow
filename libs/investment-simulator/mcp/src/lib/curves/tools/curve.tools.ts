@@ -18,10 +18,10 @@ export class CurveTools {
     description:
       'Lists the index curves the user can simulate with: their own and the read-only ones ' +
       'everybody sees (SYSTEM). A curve is the values of one index that a simulation ' +
-      'assumes over time: a simulation of an offer that pays the CDI or the Selic needs one. ' +
-      'coverage is the dates with values. After it, a curve with a forecast follows what the ' +
-      'market expects, from the Banco Central Focus survey of surveyDate, until its endDate. ' +
-      'The last value holds afterwards. Read the values with get_curve.',
+      'assumes over time: a simulation of an offer that pays the CDI, the Selic, or the IPCA ' +
+      'needs one. coverage is the dates with values. After it, a curve with a forecast follows ' +
+      'what the market expects, from the Banco Central Focus survey of surveyDate, until its ' +
+      'endDate. The last value holds afterwards. Read the values with get_curve.',
     effect: 'read',
     output: z.object({ items: z.array(curve) }),
   })
@@ -38,8 +38,12 @@ export class CurveTools {
       'year for CDI and SELIC, the change in each month for IPCA. intervals are published ' +
       'values, or the ones the user entered. forecast is not published: it is what the ' +
       'market expects, from the Banco Central Focus survey of surveyDate, so say which dates ' +
-      'rest on it. heldValue is the value of every later date, and annualEquivalent what it ' +
-      'amounts to in a year.',
+      'rest on it. For CDI and SELIC it is the target Selic the market expects at each Copom ' +
+      'meeting, less 0.10 points; the first of its intervals is the current rate until the ' +
+      'next change expected. Copom meetings with no date announced yet are estimated, and in ' +
+      'later years the rate moves to each surveyed year end in equal steps, so do not present ' +
+      'those dates as Copom decisions. heldValue is the value of every later date, and ' +
+      'annualEquivalent what it amounts to in a year.',
     effect: 'read',
     output: curveWithIntervals,
   })
@@ -57,8 +61,7 @@ export class CurveTools {
       'whole months. The last value holds after the end, but dates before the first interval ' +
       'have no value, so start by the investment date. For a variation of an existing ' +
       'curve, read it with get_curve and send its intervals, then those of its forecast, with ' +
-      'the changes. Tell the user the values assumed. Simulations ' +
-      'cannot use IPCA yet.',
+      'the changes. Tell the user the values assumed.',
     effect: 'create',
     output: z.object({ curveId: z.string() }),
   })

@@ -5,12 +5,15 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
+import { CopomCalendar } from '../copom-meetings/copom-calendar.vo';
+import { CopomMeeting } from '../copom-meetings/copom-meeting.vo';
 
-// The median of what respondents expect for a whole month or a whole year.
+// The median of what respondents expect for a period. What it says of the period
+// depends on the index (FORECAST_MEDIAN_CONVENTIONS).
 export class ForecastMedian extends ValueObject<ForecastMedian> {
   private constructor(
     readonly period: CalendarDateRange,
-    // In the index's own unit over the period: a fraction for the IPCA.
+    // A fraction: 0.41% is 0.0041.
     readonly value: Decimal,
   ) {
     super();
@@ -28,6 +31,14 @@ export class ForecastMedian extends ValueObject<ForecastMedian> {
       ),
       value,
     );
+  }
+
+  static ofMeeting(
+    meeting: CopomMeeting,
+    calendar: CopomCalendar,
+    value: Decimal,
+  ): ForecastMedian {
+    return new ForecastMedian(calendar.inForce(meeting), value);
   }
 
   // For periods already stored.

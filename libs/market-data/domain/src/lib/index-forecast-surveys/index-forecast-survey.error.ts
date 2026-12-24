@@ -1,5 +1,6 @@
 import {
   CalendarDate,
+  CalendarDateRange,
   DomainError,
   EAppErrorCode,
 } from '@investflow/shared-domain';
@@ -12,6 +13,27 @@ export class IndexForecastSurveyEmptyError extends DomainError {
       {
         code: EAppErrorCode.INDEX_FORECAST_SURVEY_EMPTY,
         metadata: { index, surveyDate: surveyDate.toIsoString() },
+      },
+    );
+  }
+}
+
+export class ForecastMedianPeriodInvalidError extends DomainError {
+  constructor(
+    index: ForecastIndex,
+    surveyDate: CalendarDate,
+    { start, end }: CalendarDateRange,
+  ) {
+    super(
+      `A pesquisa de ${surveyDate.toPtBrString()} tem uma previsão de ${index} para um período inválido: de ${start.toPtBrString()} a ${end.toPtBrString()}.`,
+      {
+        code: EAppErrorCode.INDEX_FORECAST_MEDIAN_PERIOD_INVALID,
+        metadata: {
+          index,
+          surveyDate: surveyDate.toIsoString(),
+          startDate: start.toIsoString(),
+          endDate: end.toIsoString(),
+        },
       },
     );
   }

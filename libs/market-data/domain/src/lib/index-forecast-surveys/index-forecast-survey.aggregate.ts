@@ -6,8 +6,12 @@ import {
   UtcInstant,
 } from '@investflow/shared-domain';
 import { ForecastIndex } from './forecast-index.type';
+import { FORECAST_MEDIAN_CONVENTIONS } from './forecast-median-convention.domain-service';
 import { ForecastMedian } from './forecast-median.vo';
-import { IndexForecastSurveyEmptyError } from './index-forecast-survey.error';
+import {
+  ForecastMedianPeriodInvalidError,
+  IndexForecastSurveyEmptyError,
+} from './index-forecast-survey.error';
 import { IndexForecastSurveyImported } from './index-forecast-survey.events';
 
 export interface IndexForecastSurveyProps {
@@ -29,10 +33,22 @@ export class IndexForecastSurvey extends AggregateRoot {
   static create(
     props: IndexForecastSurveyProps,
     occurredAt: UtcInstant,
-  ): Result<IndexForecastSurvey, IndexForecastSurveyEmptyError> {
+  ): Result<
+    IndexForecastSurvey,
+    IndexForecastSurveyEmptyError | ForecastMedianPeriodInvalidError
+  > {
     const { index, surveyDate, medians } = props;
     if (medians.length === 0) {
       return Result.err(new IndexForecastSurveyEmptyError(index, surveyDate));
+    }
+    const convention = FORECAST_MEDIAN_CONVENTIONS[index];
+    const invalid = medians.find(
+      ({ period }) => !convention.acceptsPeriod(period),
+    );
+    if (invalid) {
+      return Result.err(
+        new ForecastMedianPeriodInvalidError(index, surveyDate, invalid.period),
+      );
     }
     const survey = new IndexForecastSurvey(generateUuid(), {
       index,
