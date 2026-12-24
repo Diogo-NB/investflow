@@ -6,6 +6,7 @@ import { simulation, type Simulation } from '../api/simulation.schema';
 import {
   isCalculationPending,
   outdatedResultWarning,
+  resultBasisNotes,
 } from './simulation-calculation';
 
 export const calculatedSimulation = simulation.extend({
@@ -13,6 +14,9 @@ export const calculatedSimulation = simulation.extend({
     .string()
     .nullable()
     .describe('Why the result shown is not current; tell the user'),
+  notes: z
+    .array(z.string())
+    .describe('What a current result rests on; tell the user'),
 });
 
 type CalculatedSimulation = z.output<typeof calculatedSimulation>;
@@ -43,6 +47,7 @@ export class SimulationResultReader {
       isPending: isCalculationPending,
       toOutcome: (current) => ({
         warning: outdatedResultWarning(current),
+        notes: resultBasisNotes(current),
         ...current,
       }),
     };

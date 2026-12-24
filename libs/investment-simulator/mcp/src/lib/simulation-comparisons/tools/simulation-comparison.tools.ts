@@ -52,6 +52,7 @@ export class SimulationComparisonTools {
 function comparisonWarnings({
   isSettled,
   areAmountsComparable,
+  simulations,
 }: SimulationComparison): string[] {
   const warnings: string[] = [];
   if (!isSettled) {
@@ -63,6 +64,28 @@ function comparisonWarnings({
     warnings.push(
       'The simulations differ in amount or dates: compare their annual returns, not their ' +
         'balances or earnings.',
+    );
+  }
+  // An outdated result may come from other terms than the curve shown.
+  const current = simulations.filter((simulation) => simulation.isSettled);
+  const onForecast = current.filter(
+    ({ curve }) => curve?.assumedValues.forecast,
+  ).length;
+  // A fixed rate, or a curve that declares every value read, holds none.
+  const onHeldValue = current.filter(
+    ({ curve }) =>
+      curve?.assumedValues.heldFrom && !curve.assumedValues.forecast,
+  ).length;
+  if (onForecast > 0) {
+    const held =
+      onHeldValue > 0
+        ? `, and ${onHeldValue} assume the last value of their curve holds ` +
+          '(curve.assumedValues.heldFrom)'
+        : '';
+    warnings.push(
+      `Among the current results, ${onForecast} follow a market forecast after ` +
+        `the last published value (curve.assumedValues.forecast)${held}: the order can change ` +
+        'if these assumptions do not come true.',
     );
   }
   return warnings;

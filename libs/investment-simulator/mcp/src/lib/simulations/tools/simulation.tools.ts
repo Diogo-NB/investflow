@@ -44,8 +44,8 @@ export class SimulationTools {
       'by term. A REGRESSIVE title type follows the brackets by term. ' +
       'FLAT_FROM_INVESTMENT_DATE (LCI and LCA) pays its rate when the investment date is ' +
       'on or after taxedFromInvestmentDate and is exempt when it is earlier. Use it to explain a tax or a rule to the user. It is not needed ' +
-      'before create_simulation, which applies the rules itself. A remuneration with an ' +
-      'unsupportedReason cannot be simulated.',
+      'before create_simulation, which applies the rules itself. minimumTermMonths is null when ' +
+      'there is none, and minimumTermMonthsWithPriceIndex applies to IPCA_PLUS instead.',
     effect: 'read',
     output: simulationRules,
   })
@@ -74,7 +74,8 @@ export class SimulationTools {
       'Reads one simulation: its investment, offer, curve, revision, and result at ' +
       'maturity, gross and net of IOF and income tax. offer.scope is CATALOG when it follows ' +
       'an offer, and SIMULATION when its terms are its own, with offer.basedOn the offer they ' +
-      'came from. When warning is not null, the result is not current: tell the user why.',
+      'came from. When warning is not null, the result is not current: tell the user why. Tell ' +
+      'the user what its notes say.',
     effect: 'read',
     output: pendingWorkAnswer(calculatedSimulation),
   })
@@ -89,7 +90,7 @@ export class SimulationTools {
       "Saves a simulation of an investment until its maturity, in the user's account, and " +
       'returns it with its result. It takes an offer or, for a question such as "what would a ' +
       '12% CDB return by 2028?" or "and if it paid 110% of the CDI?", terms of its own. No ' +
-      'real investment is made. Tell the user what you assumed. To change a simulation that ' +
+      'real investment is made. Tell the user what you assumed and what its notes say. To change a simulation that ' +
       'exists use edit_simulation, and to tell which of several is better use ' +
       'compare_simulations.',
     effect: 'create',

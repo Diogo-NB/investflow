@@ -39,3 +39,37 @@ export function outdatedResultWarning({
       );
   }
 }
+
+// In the answer because assistants may not be shown the output schema. None for
+// a result that is not current: the simulation describes its current terms, and
+// that result may come from others, such as another index.
+export function resultBasisNotes({
+  isSettled,
+  curve,
+  priceIndexUpdate,
+}: Pick<Simulation, 'isSettled' | 'curve' | 'priceIndexUpdate'>): string[] {
+  if (!isSettled) return [];
+  const notes: string[] = [];
+  if (priceIndexUpdate) {
+    const { index, dayOfMonth, indexLagMonths } = priceIndexUpdate;
+    notes.push(
+      `The balance is corrected every month on day ${dayOfMonth} by the ${index} of ` +
+        `${indexLagMonths} month(s) before, the default contract of B3. The user's title may ` +
+        'use another one, and should be checked.',
+    );
+  }
+  if (!curve) return notes;
+  const { lastIntervalEnd, assumedValues } = curve;
+  if (assumedValues.forecast) {
+    notes.push(
+      `After ${lastIntervalEnd} the curve follows the market forecast surveyed on ` +
+        `${assumedValues.forecast.surveyDate}, which may not come true.`,
+    );
+  }
+  if (assumedValues.heldFrom) {
+    notes.push(
+      `From ${assumedValues.heldFrom} on, the last value of the curve is assumed to hold.`,
+    );
+  }
+  return notes;
+}

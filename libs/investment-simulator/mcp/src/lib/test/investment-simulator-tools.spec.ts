@@ -88,6 +88,95 @@ describe('InvestmentSimulatorMcpModule', () => {
     expect(tools.requests).toHaveLength(2);
   });
 
+  it('says what a result with the IPCA rests on', async () => {
+    const simulation = {
+      ...simulationAnswer(),
+      curve: {
+        id: OFFER_ID,
+        name: 'IPCA',
+        deleted: false,
+        lastIntervalEnd: '2026-11-30',
+        assumedValues: {
+          forecast: {
+            surveyDate: '2026-12-18',
+            startDate: '2026-12-01',
+            endDate: '2030-12-31',
+          },
+          heldFrom: '2031-01-01',
+        },
+      },
+      priceIndexUpdate: { index: 'IPCA', dayOfMonth: 15, indexLagMonths: 1 },
+    };
+    await bench({ [WORKSPACE]: { body: simulation } });
+
+    const { answer } = await tools.call('get_simulation', {
+      simulationId: SIMULATION_ID,
+    });
+
+    expect(answer).toMatchObject({
+      outcome: {
+        warning: null,
+        notes: [
+          expect.stringContaining('day 15 by the IPCA'),
+          expect.stringContaining('market forecast surveyed on 2026-12-18'),
+          expect.stringContaining('From 2031-01-01'),
+        ],
+      },
+    });
+  });
+
+  describe('a result from before a change of index', () => {
+    const cdiCurve = {
+      id: OFFER_ID,
+      name: 'CDI',
+      deleted: false,
+      lastIntervalEnd: '2026-10-30',
+      assumedValues: { forecast: null, heldFrom: '2026-10-31' },
+    };
+    const ipcaCurve = {
+      ...cdiCurve,
+      name: 'IPCA',
+      assumedValues: {
+        forecast: {
+          surveyDate: '2026-12-18',
+          startDate: '2026-12-01',
+          endDate: '2030-12-31',
+        },
+        heldFrom: null,
+      },
+    };
+    const priceIndexUpdate = {
+      index: 'IPCA',
+      dayOfMonth: 15,
+      indexLagMonths: 1,
+    };
+
+    it.each([
+      ['CDI to IPCA', 'INVALID', { curve: cdiCurve, priceIndexUpdate }],
+      ['IPCA to CDI', 'INVALID', { curve: ipcaCurve }],
+      [
+        'a failed calculation',
+        'FAILED',
+        { curve: ipcaCurve, priceIndexUpdate },
+      ],
+    ])('is only said to be outdated: %s', async (_, status, terms) => {
+      await bench({
+        [WORKSPACE]: {
+          body: { ...simulationAnswer({ status, isSettled: false }), ...terms },
+        },
+      });
+
+      const { answer } = await tools.call('get_simulation', {
+        simulationId: SIMULATION_ID,
+      });
+
+      expect(answer).toMatchObject({
+        state: 'DONE',
+        outcome: { warning: expect.any(String), notes: [] },
+      });
+    });
+  });
+
   it('answers a revision conflict without retrying the edit', async () => {
     const conflict = {
       code: 'SIMULATION_REVISION_CONFLICT',
@@ -186,6 +275,103 @@ describe('InvestmentSimulatorMcpModule', () => {
       },
     });
     expect(tools.requests).toHaveLength(1);
+  });
+
+  describe('comparing on a market forecast', () => {
+    const forecast = {
+      surveyDate: '2026-12-18',
+      startDate: '2026-12-01',
+      endDate: '2030-12-31',
+    };
+    const reading = (assumedValues: {
+      forecast: typeof forecast | null;
+      heldFrom: string | null;
+    }) => ({
+      id: OFFER_ID,
+      name: 'Curve',
+      deleted: false,
+      lastIntervalEnd: '2026-11-30',
+      assumedValues,
+    });
+    const FIXED_RATE = null;
+    const DECLARED = reading({ forecast: null, heldFrom: null });
+    const HELD = reading({ forecast: null, heldFrom: '2026-12-01' });
+    const FORECAST = reading({ forecast, heldFrom: null });
+    const FORECAST_THEN_HELD = reading({ forecast, heldFrom: '2031-01-01' });
+
+    const warningsOf = async (
+      ...curves: (ReturnType<typeof reading> | null)[]
+    ) => {
+      await bench({
+        [`GET ${BASE}/simulation-comparisons?ids=${SIMULATION_ID}%2C${OFFER_ID}`]:
+          {
+            body: {
+              isSettled: true,
+              areAmountsComparable: true,
+              simulations: curves.map((curve) => ({
+                ...simulationAnswer(),
+                curve,
+                standing: null,
+              })),
+            },
+          },
+      });
+      const { answer } = await tools.call('compare_simulations', {
+        simulationIds: [SIMULATION_ID, OFFER_ID],
+      });
+      return (answer as { outcome: { warnings: string[] } }).outcome.warnings;
+    };
+
+    it.each([
+      ['a fixed rate', [FORECAST, FIXED_RATE]],
+      ['a curve that declares every value', [FORECAST, DECLARED]],
+      ['another forecast', [FORECAST, FORECAST_THEN_HELD]],
+    ])('says nothing of held values against %s', async (_, curves) => {
+      const [warning, ...others] = await warningsOf(...curves);
+
+      expect(warning).toContain('follow a market forecast');
+      expect(warning).not.toContain('holds');
+      expect(others).toEqual([]);
+    });
+
+    it('counts only the simulations that hold their last value', async () => {
+      const [warning] = await warningsOf(FORECAST, HELD, FIXED_RATE);
+
+      expect(warning).toContain('Among the current results, 1 follow');
+      expect(warning).toContain('1 assume the last value');
+    });
+
+    it('leaves out the outdated results, which it calls provisional', async () => {
+      const outdated = simulationAnswer({
+        status: 'INVALID',
+        isSettled: false,
+      });
+      await bench({
+        [`GET ${BASE}/simulation-comparisons?ids=${SIMULATION_ID}%2C${OFFER_ID}`]:
+          {
+            body: {
+              isSettled: false,
+              areAmountsComparable: true,
+              simulations: [
+                { ...simulationAnswer(), curve: HELD, standing: null },
+                { ...outdated, curve: FORECAST, standing: null },
+              ],
+            },
+          },
+      });
+
+      const { answer } = await tools.call('compare_simulations', {
+        simulationIds: [SIMULATION_ID, OFFER_ID],
+      });
+
+      expect(answer).toMatchObject({
+        outcome: { warnings: [expect.stringContaining('provisional')] },
+      });
+    });
+
+    it('does not warn when no simulation follows a forecast', async () => {
+      expect(await warningsOf(HELD, FIXED_RATE)).toEqual([]);
+    });
   });
 
   it('saves own terms apart from the offers, then the simulation that uses them', async () => {
