@@ -30,8 +30,53 @@ export interface CurveChartData {
   readonly points: readonly CurveChartPoint[];
   readonly ticks: readonly CurveChartTick[];
   readonly domain: readonly [number, number];
-  // Monthly variations can be negative; the zero line marks the change.
-  readonly crossesZero: boolean;
+}
+
+export interface MonthlyCurveChartPoint {
+  // "YYYY-MM"
+  readonly month: string;
+  // Percent, for plotting only. Both are null past the last end, where no
+  // month has a value of its own.
+  readonly value: number | null;
+  readonly forecastValue: number | null;
+  readonly interval: CurveInterval;
+  readonly basis: 'DECLARED' | 'FORECAST' | 'HELD';
+}
+
+export interface MonthlyCurveChartData {
+  readonly points: readonly MonthlyCurveChartPoint[];
+  readonly ticks: readonly { readonly month: string; readonly label: string }[];
+  readonly heldMonths: number;
+  // Percent.
+  readonly heldValue: number;
+}
+
+function monthsBetween(firstMonth: string, lastMonth: string): string[] {
+  const months: string[] = [];
+  for (
+    let month = firstMonth;
+    month <= lastMonth;
+    month = monthAfter(month, 1)
+  ) {
+    months.push(month);
+  }
+  return months;
+}
+
+// Roughly six to twelve labels, aligned to quarters or years.
+function labeledMonths(months: readonly string[]) {
+  const yearStep = Math.max(1, Math.ceil(months.length / 12 / 10));
+  return months
+    .filter((iso) => {
+      const month = Number(iso.slice(5, 7));
+      if (months.length <= 12) return true;
+      if (months.length <= 36) return (month - 1) % 3 === 0;
+      return month === 1 && Number(iso.slice(0, 4)) % yearStep === 0;
+    })
+    .map((iso) => ({
+      month: iso,
+      label: months.length > 36 ? iso.slice(0, 4) : formatShortMonth(iso),
+    }));
 }
 
 function monthTicks(
@@ -40,42 +85,17 @@ function monthTicks(
   from: number,
   to: number,
 ): CurveChartTick[] {
-  let [year, month] = firstMonth.split('-').map(Number);
-  const [lastYear, lastMonthNumber] = lastMonth.split('-').map(Number);
-  const months: string[] = [];
-  while (year < lastYear || (year === lastYear && month <= lastMonthNumber)) {
-    months.push(`${year}-${String(month).padStart(2, '0')}`);
-    month += 1;
-    if (month === 13) {
-      month = 1;
-      year += 1;
-    }
-  }
-  const years = months.length / 12;
-  // Roughly six to twelve labels, aligned to quarters or years.
-  const keep = (iso: string) => {
-    const m = Number(iso.slice(5, 7));
-    const y = Number(iso.slice(0, 4));
-    if (months.length <= 12) return true;
-    if (months.length <= 36) return (m - 1) % 3 === 0;
-    return m === 1 && y % Math.max(1, Math.ceil(years / 10)) === 0;
-  };
-  return months
-    .filter(keep)
-    .map((iso) => ({
-      day: dayNumber(`${iso}-01`),
-      label: months.length > 36 ? iso.slice(0, 4) : formatShortMonth(iso),
-    }))
+  return labeledMonths(monthsBetween(firstMonth, lastMonth))
+    .map(({ month, label }) => ({ day: dayNumber(`${month}-01`), label }))
     .filter((tick) => tick.day >= from && tick.day <= to);
 }
 
-// The first day of the month a number of months after an ISO date's month.
-function monthStartAfter(iso: string, months: number): string {
-  let month = iso.slice(0, 7);
+function monthAfter(isoMonth: string, months: number): string {
+  let month = isoMonth;
   for (let i = 0; i < months; i++) {
     month = nextDay(lastDayOfMonth(month)).slice(0, 7);
   }
-  return `${month}-01`;
+  return month;
 }
 
 /**
@@ -138,7 +158,7 @@ export function curveChartData(
   let ticks = monthTicks(
     first.startDate.slice(0, 7),
     // monthTicks drops the months past `to`.
-    monthStartAfter(last.endDate, Math.ceil(heldDays / 28)).slice(0, 7),
+    monthAfter(last.endDate.slice(0, 7), Math.ceil(heldDays / 28)),
     from,
     to,
   );
@@ -149,10 +169,58 @@ export function curveChartData(
     }));
   }
 
+  return { points, ticks, domain: [from, to] };
+}
+
+/**
+ * One point per month of a monthly curve, its forecast included: an interval
+ * gives its value to each month it covers. After the last end come empty
+ * months, a sixth of the span before them and at least two, to show the
+ * value held.
+ */
+export function monthlyCurveChartData(
+  intervals: readonly CurveInterval[],
+  forecastIntervals: readonly CurveInterval[] = [],
+): MonthlyCurveChartData | null {
+  const points: MonthlyCurveChartPoint[] = [
+    ...intervals.map((interval) => ({ interval, basis: 'DECLARED' as const })),
+    ...forecastIntervals.map((interval) => ({
+      interval,
+      basis: 'FORECAST' as const,
+    })),
+  ]
+    .sort((a, b) => a.interval.startDate.localeCompare(b.interval.startDate))
+    .flatMap(({ interval, basis }) => {
+      const value = Number(interval.value) * 100;
+      return monthsBetween(
+        interval.startDate.slice(0, 7),
+        interval.endDate.slice(0, 7),
+      ).map((month) => ({
+        month,
+        value: basis === 'DECLARED' ? value : null,
+        forecastValue: basis === 'FORECAST' ? value : null,
+        interval,
+        basis,
+      }));
+    });
+  const last = points.at(-1);
+  if (!last) return null;
+
+  const heldMonths = Math.max(2, Math.round(points.length / 6));
+  const heldValue = Number(last.interval.value) * 100;
+  for (let i = 1; i <= heldMonths; i++) {
+    points.push({
+      month: monthAfter(last.month, i),
+      value: null,
+      forecastValue: null,
+      interval: last.interval,
+      basis: 'HELD',
+    });
+  }
   return {
     points,
-    ticks,
-    domain: [from, to],
-    crossesZero: sorted.some((interval) => interval.value.startsWith('-')),
+    ticks: labeledMonths(points.map((point) => point.month)),
+    heldMonths,
+    heldValue,
   };
 }

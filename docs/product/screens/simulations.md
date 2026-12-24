@@ -227,9 +227,13 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   As taxas pertencem ao resultado: são marcadas como anteriores às mudanças
   junto com ele e escondidas quando nunca houve resultado bem sucedido.
 
-- "Evolução do saldo" abre com um gráfico de área do saldo bruto no fim de cada
-  mês (eixo em reais abreviado; o destaque mostra o saldo exato e o rendimento
-  acumulado) e lista uma linha por mês (dias úteis, rendimento do mês,
+- "Evolução do saldo" abre com um gráfico de barras do saldo bruto no fim de
+  cada mês, a partir de zero. Cada barra empilha o valor aplicado (listrado,
+  embaixo) e o rendimento acumulado (liso, em cima), nomeados em uma legenda.
+  A barra sempre termina no saldo bruto: com rendimento acumulado negativo não
+  há segmento de rendimento, e o valor aplicado desenhado encurta até o saldo.
+  O eixo é em reais abreviado, e o destaque mostra o saldo exato e o
+  rendimento acumulado. A seção lista uma linha por mês (dias úteis, rendimento do mês,
   rendimento acumulado e saldo bruto no fim do mês).
 - Tributos: as linhas de IOF e IR nomeiam a alíquota aplicada ("IOF · isento
   pelo prazo", "Imposto de renda · 22,5%", "Imposto de renda · 5%" ou

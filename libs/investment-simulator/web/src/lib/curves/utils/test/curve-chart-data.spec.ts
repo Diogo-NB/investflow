@@ -1,6 +1,6 @@
 import { dayNumber } from '../../../dates/calendar-date';
 import type { CurveInterval } from '../../models/curve.types';
-import { curveChartData } from '../curve-chart-data';
+import { curveChartData, monthlyCurveChartData } from '../curve-chart-data';
 
 const october: CurveInterval = {
   startDate: '2026-10-01',
@@ -42,7 +42,6 @@ describe('curveChartData', () => {
       dayNumber('2026-10-01'),
       dayNumber('2027-01-01'),
     ]);
-    expect(data?.crossesZero).toBe(false);
   });
 
   it('draws the forecast apart, from the end of the intervals to its own', () => {
@@ -75,18 +74,17 @@ describe('curveChartData', () => {
     const fromTuesday: CurveInterval = {
       startDate: '2026-11-03',
       endDate: '2026-11-30',
-      value: '-0.0025',
+      value: '0.11',
     };
     const data = curveChartData([untilFriday, fromTuesday]);
 
     expect(data?.points.map((point) => [point.day, point.value])).toEqual([
       [dayNumber('2026-10-26'), 12],
       [dayNumber('2026-11-03'), 12],
-      [dayNumber('2026-11-03'), -0.25],
-      [dayNumber('2026-12-01'), -0.25],
+      [dayNumber('2026-11-03'), 11],
+      [dayNumber('2026-12-01'), 11],
       [dayNumber('2027-01-01'), null],
     ]);
-    expect(data?.crossesZero).toBe(true);
   });
 
   it('labels months for short curves and years for long ones', () => {
@@ -120,5 +118,61 @@ describe('curveChartData', () => {
 
   it('has nothing to plot without intervals', () => {
     expect(curveChartData([])).toBeNull();
+  });
+});
+
+describe('monthlyCurveChartData', () => {
+  const firstQuarter: CurveInterval = {
+    startDate: '2026-01-01',
+    endDate: '2026-03-31',
+    value: '0.004',
+  };
+  const april: CurveInterval = {
+    startDate: '2026-04-01',
+    endDate: '2026-04-30',
+    value: '-0.0025',
+  };
+
+  it('gives each covered month its value and leaves the held months empty', () => {
+    const data = monthlyCurveChartData([firstQuarter], [april]);
+
+    expect(
+      data?.points.map(({ month, value, forecastValue, basis }) => [
+        month,
+        value,
+        forecastValue,
+        basis,
+      ]),
+    ).toEqual([
+      ['2026-01', 0.4, null, 'DECLARED'],
+      ['2026-02', 0.4, null, 'DECLARED'],
+      ['2026-03', 0.4, null, 'DECLARED'],
+      ['2026-04', null, -0.25, 'FORECAST'],
+      ['2026-05', null, null, 'HELD'],
+      ['2026-06', null, null, 'HELD'],
+    ]);
+    expect(data?.heldMonths).toBe(2);
+    expect(data?.heldValue).toBe(-0.25);
+  });
+
+  it('labels years on long curves', () => {
+    const data = monthlyCurveChartData([
+      { startDate: '2024-01-01', endDate: '2028-12-31', value: '0.004' },
+    ]);
+
+    // A sixth of 60 months is held.
+    expect(data?.heldMonths).toBe(10);
+    expect(data?.ticks.map((tick) => tick.month)).toEqual([
+      '2024-01',
+      '2025-01',
+      '2026-01',
+      '2027-01',
+      '2028-01',
+      '2029-01',
+    ]);
+  });
+
+  it('has nothing to plot without intervals', () => {
+    expect(monthlyCurveChartData([])).toBeNull();
   });
 });
