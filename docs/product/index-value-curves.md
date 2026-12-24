@@ -39,7 +39,7 @@ O usuário:
 3. Informa o valor inicial.
 4. Seleciona uma curva do índice necessário à remuneração.
 5. Salva a simulação e acompanha seu resultado, calculado de forma assíncrona,
-   com os valores de todos os dias úteis.
+   com os valores de cada mês.
 
 Quando a curva muda, a simulação é recalculada e o resultado passa a refletir
 os novos valores.
@@ -72,7 +72,7 @@ que eles possam ser trocados sem uma regra de negócio específica.
 | Oferta              | Título, emissor, remuneração, taxa, vencimento e liquidez de um investimento.              |
 | Simulação           | Hipótese de investir um valor em uma data sob uma oferta e, se indexada, uma curva.        |
 | Resultado           | Cálculo atual da simulação, com as revisões das premissas que usou.                        |
-| Rendimento diário   | Diferença entre o saldo bruto calculado e o saldo bruto anterior.                          |
+| Rendimento do mês   | Saldo bruto no fim do mês menos o do mês anterior ou, no primeiro, o valor aplicado.       |
 
 Uma curva é uma trajetória de premissas do simulador. Não se presume que ela
 seja uma curva de juros a termo extraída de preços de mercado.
@@ -94,7 +94,7 @@ seja uma curva de juros a termo extraída de preços de mercado.
 | Cadastro completo            | Sem dias úteis (ou meses, no IPCA) faltando entre o primeiro e o último intervalo (decisão 2026-10-13).  |
 | Convenções iniciais          | CDI e SELIC efetiva em taxa anual base 252; IPCA em variação mensal.                                     |
 | Valores                      | Juros não negativos; inflação maior que −100%; zero é permitido.                                         |
-| Resultado diário             | O cálculo fornece rendimento e acumulação brutos para todos os dias úteis do período.                    |
+| Resultado por mês            | O cálculo passa por todos os dias úteis e fornece rendimento e acumulação brutos de cada mês.            |
 | Tributos                     | IOF e IR são apurados e apresentados somente no resumo do vencimento.                                    |
 | Horizonte atual              | O cálculo não considera saída ou recebimento antecipado.                                                 |
 | Cadastro de intervalos       | Tabela editável com uma linha por intervalo (início, fim e valor), mantida contígua; no IPCA, meses.     |
@@ -284,7 +284,8 @@ muda o primeiro início pode mudar essa suficiência.
 
 Para o IPCA, as competências exigidas podem anteceder a data da aplicação,
 conforme a defasagem contratual. Uma busca simples por datas dentro do
-período investido não basta para verificar a cobertura de inflação.
+período investido não basta para verificar a cobertura de inflação. Com o contrato
+padrão, a primeira pode ser a de dois meses antes.
 
 ## Visibilidade e Propriedade
 
@@ -380,8 +381,8 @@ Decisão de 2026-10-28, que substitui o intervalo sem fim de 2026-10-17.
 - Em uma curva com previsão, o valor mantido é o último da previsão.
 - A taxa mantida é sempre explícita. As telas que mostram uma curva informam
   que o último valor vale em diante, e o gráfico identifica o trecho mantido.
-  O resultado de uma simulação informa até quando a curva tem valores e que,
-  depois, a taxa é mantida.
+  O resultado de uma simulação que usa valores depois do fim da curva informa até
+  quando ela os tem e se o restante é previsão ou o último valor mantido.
 
 ### Curvas do BCB
 
@@ -527,10 +528,10 @@ aniversários. Quando o índice fechado está indisponível, há tratamento com
 projeções. Essa referência não define uma regra universal para CDBs.
 [Guia de metodologias ANBIMA, páginas 45–46](https://www.anbima.com.br/data/files/41/33/64/17/5EAB77103EDB69776B2BA2A8/Guia%20de%20metodologias%20ANBIMA%20de%20Precificacao_161120.pdf).
 
-Distribuir automaticamente uma variação pelos dias úteis do mês civil é uma
-simplificação insuficiente para afirmar reprodução de um contrato real. A
-escolha do perfil de atualização por IPCA fica para depois da primeira versão
-(ver a Evolução Futura no [PRD](./investment-simulator-prd.md#evolução-futura)).
+Distribuir uma variação pelos dias úteis do mês civil não reproduz um contrato
+real. O cálculo usa os períodos entre aniversários do contrato padrão da B3, descrito
+em [IPCA Mais Taxa](./investment-simulator-prd.md#ipca-mais-taxa) no PRD. As
+responsabilidades se dividem assim:
 
 | Responsabilidade da curva                    | Responsabilidade da oferta                   |
 | -------------------------------------------- | -------------------------------------------- |
@@ -585,7 +586,7 @@ não é necessária, pois o último intervalo usa a taxa do dia útil anterior.
 3. Determinar as datas ou competências exigidas até o vencimento.
 4. Verificar toda a cobertura; se faltar algum dado, impedir o cálculo e
    registrar o motivo com os períodos descobertos.
-5. Calcular a trajetória bruta e os resultados de todos os dias úteis.
+5. Calcular a trajetória bruta por todos os dias úteis e o resultado de cada mês.
 6. Apurar os tributos e o montante líquido no vencimento.
 7. Substituir o resultado atual, registrando as revisões da oferta e da
    curva usadas e a versão da metodologia, somente se essas entradas não
@@ -631,7 +632,6 @@ depois do fim é regra da curva, sempre identificada.
   ajustes.
 - Preenchimento automático de dados ausentes.
 - Substituição automática de um índice por outro.
-- Cálculo de títulos híbridos por IPCA.
 - Resgate, recebimento antecipado e reinvestimento.
 - Definição completa da carteira.
 

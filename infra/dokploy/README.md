@@ -33,11 +33,15 @@ service's **Deploy** button in Dokploy does the same.
 
 ## Release the monthly balances
 
-The release after `v1.1.0` replaces the daily balances of every simulation
-result with monthly ones and deletes the days. `v1.1.0` and older cannot read
-the new table, so **do not roll back to them**: the Rollback workflow does not
-refuse, but calculations, and editing, deleting, or showing the balances of a
-calculated simulation, would fail.
+`v1.2.0` replaces the daily balances of every simulation result with monthly
+ones and deletes the days. It also adds the offers that pay the CDI or the SELIC
+plus a rate. `v1.1.0` and older cannot read either, so **do not roll back to
+them**: the Rollback workflow does not refuse, but calculations, and editing,
+deleting, or showing the balances of a calculated simulation, would fail, and a
+user with one of the new offers could not open Ofertas or Simulações.
+
+Before it, deploy the AWS stack, as in
+[Import the IPCA forecast](#import-the-ipca-forecast).
 
 1. Just before publishing the release, back up the database from a shell on the
    VPS, and check that the file is not empty:
@@ -50,24 +54,43 @@ calculated simulation, would fail.
    it deploys, as in every release. Calculations requested just before wait in
    the queue, without using up their retries, and finish by themselves within
    about a minute of the API starting.
-3. Reload any page of the web app left open during the release: opening a month
-   in the old one fails.
+3. Reload any page of the web app left open during the release: the old one fails
+   when opening a month and does not know the new offers.
 
-If `investflow-migrate` fails, the database is as it was, but the API stays down
-until this is done:
+If `investflow-migrate` fails, the API stays down until this is done. Its log
+names the migration that failed, and what to do depends on whether the days are
+still in the database.
+
+**`20261224021754_store_simulation_balances_by_month`, or one before it:** they
+are, and the migration that failed changed nothing. For the monthly balances, the
+log says how many results did not match.
 
 1. Mark the migration as not applied, with the `DATABASE_URL` from Dokploy.
    Until then every version refuses to start:
 
    ```sh
    docker run --rm --network dokploy-network -e DATABASE_URL='<url>' \
-     ghcr.io/diogo-nb/investflow-api:v1.1.0 node_modules/.bin/prisma migrate resolve \
-     --rolled-back 20261224021754_store_simulation_balances_by_month \
-     --config=prisma/prisma.config.ts
+     ghcr.io/diogo-nb/investflow-api:v1.2.0 node_modules/.bin/prisma migrate resolve \
+     --rolled-back <migration> --config=prisma/prisma.config.ts
    ```
 
-2. Run the **Rollback** workflow with `v1.1.0`. Only here is that safe, since the
-   days are still there. The migration's log says how many results did not match.
+2. Run the **Rollback** workflow with `v1.1.0`. Only here is that safe.
+
+**`20261224023501_add_index_plus_rate_remunerations`:** they are gone, so do not
+roll back; finish the release instead. One of its two values may have been added,
+and running it again would then fail.
+
+1. Add what is missing, from a shell on the VPS:
+
+   ```sh
+   docker exec <postgres container> psql -U investflow investflow \
+     -c "ALTER TYPE investment_remuneration_type ADD VALUE IF NOT EXISTS 'CDI_PLUS'" \
+     -c "ALTER TYPE investment_remuneration_type ADD VALUE IF NOT EXISTS 'SELIC_PLUS'"
+   ```
+
+2. Mark the migration as applied: the `docker run` command above, with
+   `--applied` instead of `--rolled-back`.
+3. Press **Deploy** in the compose service in Dokploy.
 
 To return to `v1.1.0` after the release succeeded, stop the API, restore the
 backup into an emptied database, and then run the Rollback workflow. Everything

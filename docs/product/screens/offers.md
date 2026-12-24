@@ -29,7 +29,8 @@ nenhum agrupamento é guardado. As regras estão no
 - No editor, o tipo de título aparece como informação fixa. Mudar o tipo de
   remuneração limpa a taxa, porque sua unidade mudou. Abaixo da taxa, o último
   valor publicado serve de referência ("CDI em 03/11/2026: 13,65% a.a."): o CDI
-  em "% do CDI" e em "Prefixado", a SELIC em "% da SELIC" e nada em "IPCA+". É só
+  em "% do CDI", "CDI + taxa" e "Prefixado", a SELIC em "% da SELIC" e "SELIC +
+  taxa", e nada em "IPCA + taxa". É só
   informativo: não preenche nem valida a taxa, e não aparece se não puder ser
   carregado. Enquanto a edição muda
   os termos (vencimento ou remuneração; uma taxa ainda inválida conta como

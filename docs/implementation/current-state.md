@@ -83,7 +83,8 @@ this file in the same change that ships or changes a built behavior.
   simulation-scoped offer is accepted for one simulation only. "Duplicar"
   opens a new simulation with the same choices, own terms based on the same
   offer. CDB, LCI, and LCA
-  with prefixed, CDI, or effective SELIC remuneration on the 252 business-day
+  with a fixed rate, a percentage of the CDI or the effective SELIC, or the CDI, the
+  effective SELIC, or the IPCA plus a rate, on the 252 business-day
   convention, with IOF and income tax: LCI and LCA are exempt when invested
   through 2026-12-31 and pay 5% from 2027.
 - **Asynchronous calculation:** saving validates every rule except curve
@@ -119,7 +120,8 @@ this file in the same change that ships or changes a built behavior.
   `simulation_result` also stores the rates and business days as a read model
   for sorting and aggregation. The workspace query returns the result in the
   same shape (term, gross, net, taxes), the curve with its `lastIntervalEnd`
-  (its last declared date, after which its last value holds), and the remaining
+  (its last declared date) and the values the result assumes after it, when a price
+  index corrects the balance, and the remaining
   term (phase,
   calendar days, and their years, months, and days) computed at read time
   from `Clock.today()` and the current dates, in any status. The results panel shows the term above the status, the net annual

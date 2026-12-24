@@ -176,12 +176,16 @@ que recalcula as simulações que a usam) ou salvá-los como uma oferta em
 Ofertas, que a simulação passa a seguir. Ofertas do sistema não podem ser
 editadas, mas podem servir de base para termos próprios.
 
-Tipos de remuneração: prefixado ou pós-fixado por CDI ou SELIC efetiva. O
-híbrido por IPCA e o resgate antecipado ficam fora da primeira versão (ver
-[Evolução Futura](#evolução-futura)).
+Tipos de remuneração de CDB, LCI e LCA:
 
-O calculador suporta CDB, LCI e LCA prefixados, por percentual do CDI ou por
-percentual da SELIC efetiva. O cálculo produz a trajetória bruta de todos os
+| Tipo          | Exemplo                                  |
+| ------------- | ---------------------------------------- |
+| Prefixado     | 12,5% a.a.                               |
+| % do índice   | 110% do CDI, 100% da SELIC               |
+| Índice + taxa | CDI + 1,5%, SELIC + 0,1%, IPCA + 6% a.a. |
+
+SELIC é sempre a efetiva. O resgate antecipado fica fora da primeira versão (ver
+[Evolução Futura](#evolução-futura)). O cálculo produz a trajetória bruta de todos os
 dias úteis até o vencimento, sem recebimentos antecipados. IOF e IR aparecem somente no resumo do vencimento.
 
 ### Cálculos de Simulação
@@ -314,13 +318,25 @@ PDF/CSV ficam fora do escopo.
   título emitido até essa data e comprado depois no mercado secundário, que
   continua isento, não é modelado.
 - O IOF segue a mesma tabela do CDB, mas o prazo mínimo o torna sempre zero.
-- O vencimento deve ser de ao menos 6 meses após a aplicação, prazo mínimo do
-  CMN para LCI e LCA não atualizadas por índice de preços (Resolução CMN nº
-  5.215, de 22/05/2025). A regra vigente é
-  aplicada a qualquer data de aplicação, sem reproduzir os prazos anteriores
-  (90 dias até fevereiro de 2024; 12 meses para LCI entre fevereiro e agosto de
-  2024; 9 meses até maio de 2025). Títulos indexados ao IPCA, com prazos maiores, ficam para quando o IPCA
-  for calculável.
+
+### Prazo Mínimo
+
+| Título | Sem IPCA | Com IPCA |
+| ------ | -------: | -------: |
+| CDB    |   nenhum | 12 meses |
+| LCI    |  6 meses | 36 meses |
+| LCA    |  6 meses | 12 meses |
+
+- Os prazos de LCI e LCA são das Resoluções CMN nº
+  [4.410](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/48547/Res_4410_v7_P.pdf)
+  e nº
+  [5.006](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&numero=5006),
+  alteradas em 22/05/2025 pela nº
+  [5.215](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&numero=5215).
+  O do CDB corrigido todo mês está no caderno de fórmulas da B3, seção 2.2.
+- A regra vigente é aplicada a qualquer data de aplicação, sem reproduzir os
+  prazos anteriores (90 dias até fevereiro de 2024; 12 meses para LCI entre
+  fevereiro e agosto de 2024; 9 meses até maio de 2025).
 - Somando um mês civil, o dia é mantido ou limitado ao último dia do mês:
   aplicação em 31/08 exige vencimento a partir de 28/02 (29/02 em ano
   bissexto).
@@ -396,6 +412,41 @@ saldo_bruto = saldo_bruto_anterior * fator_diario_aplicacao
 
 Usar a mesma convenção de datas do CDI. A remuneração exige uma curva de SELIC;
 uma curva de CDI não pode substituí-la. Não há conversão implícita da meta SELIC, que o sistema guarda e mostra apenas como referência.
+
+### CDI ou SELIC Mais Taxa
+
+A taxa anual contratada rende sobre o índice, dia a dia:
+
+```text
+fator_diario = (1 + indice_anual) ^ (1 / 252) * (1 + taxa_anual) ^ (1 / 252)
+```
+
+A curva, as datas e a SELIC efetiva seguem as mesmas regras do percentual.
+
+### IPCA Mais Taxa
+
+Decisão de 2026-12-23. A correção segue o contrato padrão da B3, definido só pela
+data de vencimento; o resultado avisa que o título do usuário pode ter outro.
+
+```text
+fator_diario = (1 + IPCA_do_mes) ^ (1 / dias_uteis_do_periodo) * (1 + taxa_anual) ^ (1 / 252)
+```
+
+- **Aniversário:** todo mês, no dia do vencimento, ou no último dia de um mês mais
+  curto. Os períodos vão de um aniversário ao outro.
+- **Mês usado:** o anterior ao do fim do período. Se o aniversário é antes do dia
+  15, o de dois meses antes, porque o IPCA sai na primeira quinzena do mês seguinte.
+- **Primeiro período:** quando a aplicação cai entre dois aniversários, conta só os
+  seus dias úteis, sobre todos os do período.
+- **Deflação** reduz o saldo; não há piso.
+- **Depois do último mês publicado**, vale a [previsão do
+  mercado](./index-value-curves.md#previsão-do-mercado), e o resultado diz isso.
+- Correção anual e outras defasagens não são modeladas. A outra defasagem mudaria o
+  saldo em 0,36%, em média, em dois anos.
+- A rentabilidade é nominal: inclui a inflação.
+
+Referência: [caderno de fórmulas de CDB da B3](https://b3.com.br/data/files/2C/84/37/A0/A394F6109A4874F6AC094EA8/Caderno%20de%20Formulas%20-%20CDBs-DIs-DPGE-LAM-LC-LF-LFS-LFSC-LFSN-IECI-RDB.pdf),
+seções 2, 5.4 e 6.
 
 ### Imposto de Renda
 
@@ -588,7 +639,6 @@ quando:
 
 - autocadastro;
 - saldo hoje: o valor de uma simulação antes do vencimento;
-- títulos híbridos por IPCA;
 - resgate antecipado e o que acontece com o investimento após o vencimento;
 - edição de ofertas e curvas do sistema por usuários;
 - indicar qual plano de investimento é melhor ou comparar planos entre si;
@@ -603,11 +653,6 @@ quando:
   por exemplo quando novos valores chegam a uma curva do sistema.
 - Importar outros índices e fontes, como ANBIMA ou BrasilAPI, para manter as
   curvas do sistema.
-- Calcular títulos híbridos por IPCA, definindo antes o perfil contratual de
-  atualização (aniversário, defasagem, proporcionalização e extremidades), a
-  fórmula completa e os prazos mínimos de LCI e LCA indexadas a índice de
-  preços. A pesquisa de mercado está em
-  [IPCA: Atualização e Parcela Fixa](./index-value-curves.md#ipca-atualização-e-parcela-fixa).
 - Calcular o resgate antecipado das ofertas com liquidez diária, com
   rendimento, IR e IOF na data efetiva do resgate, e definir o que acontece
   com o investimento após o vencimento.
