@@ -152,10 +152,9 @@ on them stays the foreground color.
   icon in muted text. "Investimento" (principal,
   investment date, curve) follows below a rule, with "Salvar e calcular"
   and a hint saying what saving does last. Results lead with the net value,
-  then a definition list of amounts; the balance evolution (month rows that
-  expand to their business days on a background-colored band) is a native
-  disclosure. Rejections use the error token and also mark the responsible
-  field; staleness uses the warning token with text.
+  then a definition list of amounts; the balance evolution (a chart and one
+  row per month) is a native disclosure. Rejections use the error token and
+  also mark the responsible field; staleness uses the warning token with text.
 - Tax explanation: a short scrollable Dialog (max 36rem) opened by a quiet
   text action with an inline SVG info icon under the result amounts. One
   section per tax separated by rules: a one-line rule, the filled-in formula

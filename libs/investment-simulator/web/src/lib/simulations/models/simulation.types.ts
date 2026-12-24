@@ -256,13 +256,6 @@ export interface RemainingTerm {
   readonly days: number;
 }
 
-export interface DailyBalance {
-  readonly date: string;
-  readonly grossBalance: string;
-  readonly dailyGrossEarnings: string;
-  readonly accumulatedGrossEarnings: string;
-}
-
 export interface MonthlyBalance {
   // "YYYY-MM"
   readonly month: string;
@@ -271,7 +264,6 @@ export interface MonthlyBalance {
   // As of the month's last business day.
   readonly accumulatedGrossEarnings: string;
   readonly closingGrossBalance: string;
-  readonly days: readonly DailyBalance[];
 }
 
 export interface SimulationInput {

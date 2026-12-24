@@ -1,5 +1,5 @@
-import { Fragment, lazy, Suspense, useState } from 'react';
-import { formatIsoDate, formatMonth } from '../../dates/calendar-date';
+import { lazy, Suspense, useState } from 'react';
+import { formatMonth } from '../../dates/calendar-date';
 import { formatMoney } from '../../decimals/format-decimal';
 import type { MonthlyBalance } from '../models/simulation.types';
 
@@ -19,16 +19,6 @@ export function MonthlyBalanceTable({
   readonly months: readonly MonthlyBalance[];
 }) {
   const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-
-  function toggle(month: string) {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(month)) next.delete(month);
-      else next.add(month);
-      return next;
-    });
-  }
 
   return (
     <details
@@ -54,12 +44,14 @@ export function MonthlyBalanceTable({
         <div className="overflow-x-auto border-t border-border">
           <table className="w-full border-collapse text-sm tabular-nums">
             <caption className="sr-only">
-              Saldo bruto e rendimento por mês; abra um mês para ver cada dia
-              útil
+              Saldo bruto e rendimento por mês
             </caption>
             <thead>
               <tr className="border-b border-border text-muted">
-                <th scope="col" className="px-6 py-2 text-left font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-0 pl-4 text-left font-medium sm:pl-6"
+                >
                   Mês
                 </th>
                 <th scope="col" className={`${CELL} font-medium`}>
@@ -71,82 +63,41 @@ export function MonthlyBalanceTable({
                 >
                   Rendimento acumulado
                 </th>
-                <th scope="col" className="px-6 py-2 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-4 pl-3 text-right font-medium sm:pr-6"
+                >
                   Saldo bruto
                 </th>
               </tr>
             </thead>
-            {months.map((month) => {
-              const isExpanded = expanded.has(month.month);
-              const daysId = `days-${month.month}`;
-              return (
-                <Fragment key={month.month}>
-                  <tbody>
-                    <tr className="border-b border-border">
-                      <th
-                        scope="row"
-                        className="px-3 py-1 text-left font-normal"
-                      >
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-controls={daysId}
-                          onClick={() => toggle(month.month)}
-                          className="grid min-h-11 cursor-pointer grid-cols-[1rem_auto] items-center gap-x-2 rounded-control px-3 text-left hover:bg-accent-soft"
-                        >
-                          <span aria-hidden="true" className="text-muted">
-                            {isExpanded ? '▾' : '▸'}
-                          </span>
-                          <span className="font-medium first-letter:uppercase">
-                            {formatMonth(month.month)}
-                          </span>
-                          <span className="col-start-2 text-muted">
-                            {month.businessDays}{' '}
-                            {month.businessDays === 1
-                              ? 'dia útil'
-                              : 'dias úteis'}
-                          </span>
-                        </button>
-                      </th>
-                      <td className={CELL}>
-                        {formatMoney(month.monthGrossEarnings)}
-                      </td>
-                      <td className={`${CELL} hidden md:table-cell`}>
-                        {formatMoney(month.accumulatedGrossEarnings)}
-                      </td>
-                      <td className="px-6 py-2 text-right font-medium">
-                        {formatMoney(month.closingGrossBalance)}
-                      </td>
-                    </tr>
-                  </tbody>
-                  <tbody id={daysId} hidden={!isExpanded} className="bg-bg">
-                    {isExpanded &&
-                      month.days.map((day) => (
-                        <tr
-                          key={day.date}
-                          className="border-b border-border text-muted"
-                        >
-                          <th
-                            scope="row"
-                            className="py-1.5 pr-3 pl-14 text-left font-normal"
-                          >
-                            {formatIsoDate(day.date)}
-                          </th>
-                          <td className={CELL}>
-                            {formatMoney(day.dailyGrossEarnings)}
-                          </td>
-                          <td className={`${CELL} hidden md:table-cell`}>
-                            {formatMoney(day.accumulatedGrossEarnings)}
-                          </td>
-                          <td className="px-6 py-1.5 text-right">
-                            {formatMoney(day.grossBalance)}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </Fragment>
-              );
-            })}
+            <tbody>
+              {months.map((month) => (
+                <tr key={month.month} className="border-b border-border">
+                  <th
+                    scope="row"
+                    className="py-2 pr-0 pl-4 text-left font-normal whitespace-nowrap sm:pl-6"
+                  >
+                    <span className="block font-medium first-letter:uppercase">
+                      {formatMonth(month.month)}
+                    </span>
+                    <span className="block text-muted">
+                      {month.businessDays}{' '}
+                      {month.businessDays === 1 ? 'dia útil' : 'dias úteis'}
+                    </span>
+                  </th>
+                  <td className={CELL}>
+                    {formatMoney(month.monthGrossEarnings)}
+                  </td>
+                  <td className={`${CELL} hidden md:table-cell`}>
+                    {formatMoney(month.accumulatedGrossEarnings)}
+                  </td>
+                  <td className="py-2 pr-4 pl-3 text-right font-medium sm:pr-6">
+                    {formatMoney(month.closingGrossBalance)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       )}
