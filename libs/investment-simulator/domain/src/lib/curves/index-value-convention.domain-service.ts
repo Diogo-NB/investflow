@@ -5,6 +5,8 @@ import {
   CalendarMonth,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
+import type { ForecastStep } from '../user-index-forecasts/forecast-step.vo';
+import { InvalidUserIndexForecastError } from '../user-index-forecasts/user-index-forecast.error';
 import { CurveForecast } from './curve-forecast.vo';
 import { CurveInterval } from './curve-interval.vo';
 import { InvalidCurveError } from './curve.error';
@@ -41,6 +43,10 @@ export abstract class IndexValueConvention {
   abstract readonly isAnnualRate: boolean;
 
   abstract validateInterval(interval: CurveInterval): InvalidCurveError | null;
+
+  abstract validateStep(
+    step: ForecastStep,
+  ): InvalidUserIndexForecastError | null;
 
   // From the first to the last date that needs a value and has none.
   abstract missingBetween(
@@ -79,6 +85,17 @@ export class AnnualRateConvention extends IndexValueConvention {
   validateInterval({ value }: CurveInterval): InvalidCurveError | null {
     return value.value.lessThan(0)
       ? new InvalidCurveError('As taxas não podem ser negativas.')
+      : null;
+  }
+
+  validateStep({
+    startDate,
+    value,
+  }: ForecastStep): InvalidUserIndexForecastError | null {
+    return value.value.lessThan(0)
+      ? new InvalidUserIndexForecastError('As taxas não podem ser negativas.', {
+          startDate: startDate.toIsoString(),
+        })
       : null;
   }
 
@@ -217,6 +234,17 @@ export class MonthlyVariationConvention extends IndexValueConvention {
       ? null
       : new InvalidCurveError(
           'Intervalos mensais devem cobrir meses completos.',
+        );
+  }
+
+  validateStep({
+    startDate,
+  }: ForecastStep): InvalidUserIndexForecastError | null {
+    return startDate.isFirstDayOfMonth
+      ? null
+      : new InvalidUserIndexForecastError(
+          'As mudanças mensais devem começar no primeiro dia do mês.',
+          { startDate: startDate.toIsoString() },
         );
   }
 

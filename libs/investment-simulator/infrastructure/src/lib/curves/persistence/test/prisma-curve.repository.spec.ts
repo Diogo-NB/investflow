@@ -199,7 +199,7 @@ describe('PrismaCurveRepository', () => {
       const result = await test.repository.save(curve);
 
       expect(result.error.code).toBe(
-        EAppErrorCode.CURVE_VALUE_NOT_REPRESENTABLE,
+        EAppErrorCode.INDEX_VALUE_NOT_REPRESENTABLE,
       );
       expect(result.error.kind).toBe('validation');
       expect(test.curve.updateMany).not.toHaveBeenCalled();

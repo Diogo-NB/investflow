@@ -33,6 +33,7 @@ const record: SimulationRecord = {
   ownerId: 'owner-id',
   offerId: 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c',
   curveId: 'c51b8f16-2b90-4d24-a2f9-5923eb77c16c',
+  userForecastId: null,
   principal: decimal('1000.123456789012345678901234567891'),
   investmentDate: new Date('2026-01-02T00:00:00.000Z'),
   revision: 3,

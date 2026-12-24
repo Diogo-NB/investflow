@@ -15,7 +15,10 @@ import {
   TransactionalPrismaClient,
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
-import { EconomicIndex as PersistedEconomicIndex } from '@prisma/client';
+import {
+  EconomicIndex as PersistedEconomicIndex,
+  Prisma,
+} from '@prisma/client';
 import { curveInclude, CurveMapper, CurveRecord } from './curve.mapper';
 
 @Injectable()
@@ -51,16 +54,23 @@ export class PrismaCurveRepository
     return this.findOne(
       () =>
         this.prisma.client.curve.findFirst({
-          where: {
-            ownerId: null,
-            index: index as PersistedEconomicIndex,
-            name,
-            deletedAt: null,
-          },
+          where: PrismaCurveRepository.systemCurveWhere(index, name),
           include: curveInclude,
         }),
       name,
     );
+  }
+
+  static systemCurveWhere(
+    index: EEconomicIndex,
+    name: string,
+  ): Prisma.CurveWhereInput {
+    return {
+      ownerId: null,
+      index: index as PersistedEconomicIndex,
+      name,
+      deletedAt: null,
+    };
   }
 
   private async findOne(

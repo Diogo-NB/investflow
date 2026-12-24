@@ -14,7 +14,10 @@ export interface IndexValuePathProps {
   // Both sorted, with no overlaps. What a user's own curve declares counts as
   // published.
   readonly published: readonly CurveInterval[];
-  // All after the last published date; empty when nothing is expected.
+  // The last published value, over the dates until the first expected one; null
+  // when none is left without one.
+  readonly repeated: CurveInterval | null;
+  // After the dates above; empty when nothing is expected.
   readonly expected: readonly CurveInterval[];
 }
 
@@ -25,7 +28,11 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
 
   private constructor(private readonly props: IndexValuePathProps) {
     super();
-    this.intervals = [...props.published, ...props.expected];
+    this.intervals = [
+      ...props.published,
+      ...(props.repeated ? [props.repeated] : []),
+      ...props.expected,
+    ];
   }
 
   static of(props: IndexValuePathProps): IndexValuePath {
@@ -38,6 +45,10 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
 
   get published(): readonly CurveInterval[] {
     return this.props.published;
+  }
+
+  get repeated(): CurveInterval | null {
+    return this.props.repeated;
   }
 
   get expected(): readonly CurveInterval[] {

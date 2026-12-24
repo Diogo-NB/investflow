@@ -20,7 +20,7 @@ const pathOf = (
   published: readonly CurveInterval[],
   expected: readonly CurveInterval[] = [],
   index = EEconomicIndex.CDI,
-) => IndexValuePath.of({ index, published, expected });
+) => IndexValuePath.of({ index, published, repeated: null, expected });
 
 const dayOf = (iso: string) =>
   CalendarDateRange.of(CalendarDate.of(iso), CalendarDate.of(iso));

@@ -6,16 +6,15 @@ import {
   IndexValue,
 } from '@investflow/investment-simulator-domain';
 import {
-  AppError,
   CalendarDate,
   CalendarDateRange,
-  EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
   EconomicIndex as PersistedEconomicIndex,
   Prisma,
 } from '@prisma/client';
+import { IndexValueMapper } from './index-value.mapper';
 
 export const curveInclude = {
   intervals: { orderBy: { startDate: 'asc' } },
@@ -68,8 +67,11 @@ export class CurveMapper {
     };
   }
 
-  private static intervalToDomain(
-    record: CurveRecord['intervals'][number],
+  static intervalToDomain(
+    record: Pick<
+      CurveRecord['intervals'][number],
+      'startDate' | 'endDate' | 'value'
+    >,
   ): CurveInterval {
     return CurveInterval.create(
       CalendarDateRange.of(
@@ -85,25 +87,11 @@ export class CurveMapper {
     curveId: string,
     intervals: readonly CurveInterval[],
   ): Prisma.CurveIntervalCreateManyInput[] {
-    return intervals.map((interval) => {
-      const value = interval.value.value;
-      // DECIMAL(65, 30) would round silently.
-      if (value.decimalPlaces() > 30 || value.abs().gte('1e35')) {
-        throw new AppError(
-          'O valor do índice não pode ser armazenado sem arredondamento.',
-          {
-            code: EAppErrorCode.CURVE_VALUE_NOT_REPRESENTABLE,
-            kind: 'validation',
-            metadata: { curveId, value: value.toString() },
-          },
-        );
-      }
-      return {
-        curveId,
-        startDate: interval.range.start.toUtcDate(),
-        endDate: interval.range.end.toUtcDate(),
-        value: value.toString(),
-      };
-    });
+    return intervals.map((interval) => ({
+      curveId,
+      startDate: interval.range.start.toUtcDate(),
+      endDate: interval.range.end.toUtcDate(),
+      value: IndexValueMapper.toPersistence(interval.value),
+    }));
   }
 }

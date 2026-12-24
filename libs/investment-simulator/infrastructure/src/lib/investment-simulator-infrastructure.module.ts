@@ -39,9 +39,15 @@ import { GetSimulationWorkspaceQueryHandler } from './simulation-workspaces/quer
 import { CurvesModule } from './curves/curves.module';
 import { InvestmentPlansModule } from './investment-plans/investment-plans.module';
 import { OffersModule } from './offers/offers.module';
+import { UserIndexForecastsModule } from './user-index-forecasts/user-index-forecasts.module';
 
 @Module({
-  imports: [CurvesModule, OffersModule, InvestmentPlansModule],
+  imports: [
+    CurvesModule,
+    OffersModule,
+    InvestmentPlansModule,
+    UserIndexForecastsModule,
+  ],
   controllers: [
     SimulationController,
     SimulationWorkspaceController,
