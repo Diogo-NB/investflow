@@ -1,4 +1,5 @@
-import { ValueObject } from '@investflow/shared-domain';
+import { Result, ValueObject } from '@investflow/shared-domain';
+import { InvalidCopomMeetingError } from './copom-meeting.error';
 
 const MEETINGS_PER_YEAR = 8;
 
@@ -11,8 +12,22 @@ export class CopomMeeting extends ValueObject<CopomMeeting> {
     super();
   }
 
+  static create(
+    number: number,
+    year: number,
+  ): Result<CopomMeeting, InvalidCopomMeetingError> {
+    if (!Number.isInteger(number) || number < 1 || number > MEETINGS_PER_YEAR) {
+      return Result.err(
+        new InvalidCopomMeetingError(number, year, MEETINGS_PER_YEAR),
+      );
+    }
+    return Result.ok(new CopomMeeting(number, year));
+  }
+
   static of(number: number, year: number): CopomMeeting {
-    return new CopomMeeting(number, year);
+    const result = CopomMeeting.create(number, year);
+    if (result.isErr()) throw result.error;
+    return result.value;
   }
 
   static lastOf(year: number): CopomMeeting {

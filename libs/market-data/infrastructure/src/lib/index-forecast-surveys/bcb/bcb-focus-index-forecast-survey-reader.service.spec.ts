@@ -127,9 +127,12 @@ describe('BcbFocusIndexForecastSurveyReader', () => {
     ].map(([periodo, DataReferencia2]) => ({ periodo, DataReferencia2 }));
 
     // By resource, since the reader makes its requests at the same time.
-    function respondWithTargetSelic(dates: unknown = DATES) {
+    function respondWithTargetSelic(
+      dates: unknown = DATES,
+      meetings: unknown = MEETINGS,
+    ) {
       const answers: Readonly<Record<string, unknown>> = {
-        ExpectativasMercadoSelic: MEETINGS,
+        ExpectativasMercadoSelic: meetings,
         ExpectativasMercadoAnuais: YEAR_ENDS,
         DatasReferencia: dates,
       };
@@ -169,6 +172,20 @@ describe('BcbFocusIndexForecastSurveyReader', () => {
         );
       }
     });
+
+    it.each([
+      ['median', DATES, [{ ...MEETINGS[0], Reuniao: 'R9/2027' }]],
+      ['date', [{ ...DATES[0], periodo: 'R9/2027' }, ...DATES], MEETINGS],
+    ])(
+      'fails on the %s of a meeting that does not exist',
+      async (_, dates, meetings) => {
+        respondWithTargetSelic(dates, meetings);
+
+        expect((await fetchTargetSelic()).error.code).toBe(
+          EAppErrorCode.INDEX_FORECAST_SURVEY_FETCH_FAILED,
+        );
+      },
+    );
 
     it('fails when the date of a meeting cannot even be estimated', async () => {
       respondWithTargetSelic(DATES.slice(0, 3));

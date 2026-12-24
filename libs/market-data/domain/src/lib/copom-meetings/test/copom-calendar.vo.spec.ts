@@ -1,6 +1,6 @@
 import { CalendarDate, EAppErrorCode } from '@investflow/shared-domain';
-import { CopomCalendar } from './copom-calendar.vo';
-import { CopomMeeting } from './copom-meeting.vo';
+import { CopomCalendar } from '../copom-calendar.vo';
+import { CopomMeeting } from '../copom-meeting.vo';
 
 const calendarOf = (
   decisions: readonly (readonly [number, number, string])[],
