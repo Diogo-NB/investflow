@@ -1,5 +1,5 @@
 import { pickSearch } from '../../pagination/page-search';
-import type { TitleType } from '../models/offer-terms';
+import { TITLE_TYPES, type TitleType } from '../models/offer-terms';
 import type { ContentOrigin } from '../models/offer.types';
 
 export interface OfferListFilters {
@@ -10,7 +10,6 @@ export interface OfferListFilters {
 
 export type OfferListFilter = keyof OfferListFilters;
 
-const TITLE_TYPES: readonly string[] = ['CDB', 'LCI', 'LCA'];
 const ORIGINS: readonly string[] = ['SYSTEM', 'OWN'];
 
 export function parseOfferListFilters(params: URLSearchParams): {
@@ -23,7 +22,9 @@ export function parseOfferListFilters(params: URLSearchParams): {
   const titleType = params.get('titleType');
   const validQ = q !== null && q.trim() === q && q !== '' && q.length <= 100;
   if (q !== null && !validQ) invalid.push('q');
-  const validType = titleType !== null && TITLE_TYPES.includes(titleType);
+  const validType =
+    titleType !== null &&
+    (TITLE_TYPES as readonly string[]).includes(titleType);
   if (titleType !== null && !validType) invalid.push('titleType');
   const origin = params.get('origin');
   const validOrigin = origin !== null && ORIGINS.includes(origin);

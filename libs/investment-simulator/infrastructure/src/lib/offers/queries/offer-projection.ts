@@ -1,4 +1,5 @@
 import type { RemunerationKind } from '@investflow/investment-simulator-application';
+import type { ETitleType } from '@investflow/investment-simulator-domain';
 import { CalendarDate } from '@investflow/shared-domain';
 import { Prisma } from '@prisma/client';
 
@@ -9,7 +10,7 @@ export type OfferOrigin = 'SYSTEM' | 'OWN';
 
 export interface OfferSummary {
   readonly id: string;
-  readonly titleType: 'CDB' | 'LCI' | 'LCA';
+  readonly titleType: `${ETitleType}`;
   readonly name: string | null;
   readonly issuerName: string | null;
   readonly maturityDate: string;

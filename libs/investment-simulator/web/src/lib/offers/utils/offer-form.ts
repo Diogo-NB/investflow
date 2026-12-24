@@ -6,6 +6,7 @@ import {
 import { isIsoDate, todayInSaoPaulo } from '../../dates/calendar-date';
 import {
   fitsDecimalStorage,
+  isAboveMinusOne,
   isPositiveDecimal,
   parseBrazilianDecimal,
   shiftDecimal,
@@ -13,6 +14,8 @@ import {
 } from '../../decimals/decimal-string';
 import {
   REMUNERATION_KINDS,
+  REMUNERATIONS,
+  TITLE_TYPES,
   type RedemptionKind,
   type RemunerationKind,
   type TitleType,
@@ -22,6 +25,12 @@ import type {
   OfferSummary,
   OfferTermsInput,
 } from '../models/offer.types';
+import type { TitleTypeOption } from '../../simulations/models/simulation.types';
+import {
+  maturityDayMessage,
+  titleRemuneration,
+  titleTypeOption,
+} from './title-type-terms';
 
 // Refinements don't abort, so object-level rules still run; each one passes
 // what an earlier refinement already reports to keep one message per field.
@@ -37,18 +46,19 @@ export const requiredDate = z
     { error: () => outsideAcceptedYearsMessage(todayInSaoPaulo()) },
   );
 
-export function decimalText(empty: string, positive: string) {
+export function decimalText(empty: string) {
   return z
     .string()
     .refine((value) => value.trim() !== '', empty)
     .refine(
       (value) => value.trim() === '' || parseBrazilianDecimal(value) !== null,
       'Use apenas números, como 10.000,50.',
-    )
-    .refine((value) => {
-      const decimal = parseBrazilianDecimal(value);
-      return decimal === null || isPositiveDecimal(decimal);
-    }, positive);
+    );
+}
+
+export function isPositiveOrUnreadable(text: string): boolean {
+  const decimal = parseBrazilianDecimal(text);
+  return decimal === null || isPositiveDecimal(decimal);
 }
 
 export function validatedDecimal(text: string): string {
@@ -59,15 +69,12 @@ export function validatedDecimal(text: string): string {
 
 /** The fields every offer's terms are typed with, in any form. */
 export const offerTermFields = {
-  titleType: z.enum(['CDB', 'LCI', 'LCA']),
+  titleType: z.enum(TITLE_TYPES),
   issuerName: z.string().max(100, 'Use até 100 caracteres.'),
   remunerationKind: z.enum(REMUNERATION_KINDS),
   // Percentage in the kind's unit: "110" (% do CDI), "12,5" (% a.a.) or "1,5"
   // (CDI + 1,5% a.a.).
-  rate: decimalText(
-    'Informe a taxa.',
-    'A taxa deve ser maior que zero.',
-  ).refine((value) => {
+  rate: decimalText('Informe a taxa.').refine((value) => {
     const decimal = parseBrazilianDecimal(value);
     return decimal === null || fitsDecimalStorage(shiftDecimal(decimal, -2));
   }, 'Taxa com casas decimais demais.'),
@@ -89,10 +96,66 @@ export interface OfferFormValues {
 
 export type OfferField = keyof OfferFormValues;
 
-export const offerFormSchema = z.object({
-  name: z.string().max(100, 'Use até 100 caracteres.'),
-  ...offerTermFields,
-});
+/** The rules that relate one term to another, in any form that types them. */
+export function refineOfferTerms(
+  {
+    titleType,
+    remunerationKind,
+    rate,
+    maturityDate,
+  }: Pick<
+    OfferFormValues,
+    'titleType' | 'remunerationKind' | 'rate' | 'maturityDate'
+  >,
+  titleTypes: readonly TitleTypeOption[],
+  context: z.RefinementCtx,
+): void {
+  const { maturityDay = null } =
+    titleRemuneration(
+      titleTypeOption(titleTypes, titleType),
+      remunerationKind,
+    ) ?? {};
+  if (
+    maturityDay !== null &&
+    isIsoDate(maturityDate) &&
+    Number(maturityDate.slice(8)) !== maturityDay
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['maturityDate'],
+      message: maturityDayMessage(maturityDay),
+    });
+  }
+  if (!REMUNERATIONS[remunerationKind].isRateOverIndex) {
+    if (!isPositiveOrUnreadable(rate)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['rate'],
+        message: 'A taxa deve ser maior que zero.',
+      });
+    }
+    return;
+  }
+  const decimal = parseBrazilianDecimal(rate);
+  if (decimal !== null && !isAboveMinusOne(shiftDecimal(decimal, -2))) {
+    context.addIssue({
+      code: 'custom',
+      path: ['rate'],
+      message: 'A taxa somada ao índice deve ser maior que -100%.',
+    });
+  }
+}
+
+export function offerFormSchema(titleTypes: readonly TitleTypeOption[]) {
+  return z
+    .object({
+      name: z.string().max(100, 'Use até 100 caracteres.'),
+      ...offerTermFields,
+    })
+    .superRefine((values, context) =>
+      refineOfferTerms(values, titleTypes, context),
+    );
+}
 
 export function blankOfferValues(): OfferFormValues {
   return {

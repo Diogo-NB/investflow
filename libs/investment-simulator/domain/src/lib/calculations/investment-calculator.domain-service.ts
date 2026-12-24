@@ -2,9 +2,11 @@ import {
   BusinessDayCalendar,
   CalendarDate,
   CalendarDateRange,
+  Money,
   Result,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
+import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { TaxCalculator } from '../taxes/tax-calculator.domain-service';
 import { BalanceEvolution, DailyGrossBalance } from './balance-evolution.vo';
 import { InvestmentCalculationError } from './investment-calculation.error';
@@ -21,33 +23,9 @@ interface GrowthPeriod {
 export class InvestmentCalculator {
   private readonly taxes = new TaxCalculator();
 
-  // The rules a calculation can break before its rates are read; curve
-  // coverage is found only by calculate().
-  check(
-    scenario: InvestmentScenario,
-  ): Result<void, InvestmentCalculationError> {
-    const { investmentDate, maturityDate } = scenario;
-    if (!BusinessDayCalendar.isBusinessDay(investmentDate)) {
-      return Result.err(
-        InvestmentCalculationError.notBusinessDay(
-          'investmentDate',
-          investmentDate,
-        ),
-      );
-    }
-    if (!BusinessDayCalendar.isBusinessDay(maturityDate)) {
-      return Result.err(
-        InvestmentCalculationError.notBusinessDay('maturityDate', maturityDate),
-      );
-    }
-    return Result.ok(undefined);
-  }
-
   calculate(
     scenario: InvestmentScenario,
   ): Result<InvestmentProjection, InvestmentCalculationError> {
-    const checked = this.check(scenario);
-    if (checked.isErr()) return checked;
     const growthPeriods = this.growthPeriods(scenario);
     if (growthPeriods.isErr()) return growthPeriods;
 
@@ -108,29 +86,40 @@ export class InvestmentCalculator {
     growthPeriods: readonly GrowthPeriod[],
   ): InvestmentProjection {
     const { principal, titleType, investmentDate, maturityDate } = scenario;
-    const dailyBalances = this.accrue(scenario, growthPeriods);
+    const businessDays = growthPeriods.reduce(
+      (total, { accrualDays }) => total + accrualDays.length,
+      0,
+    );
     const term = InvestmentTerm.of({
       investmentDate,
       maturityDate,
-      businessDays: dailyBalances.length,
+      businessDays,
     });
+    const dailyBalances = this.accrue(principal, term, growthPeriods);
     const balanceEvolution = BalanceEvolution.fromDays(
       principal,
       dailyBalances,
     );
     const grossEarnings =
       balanceEvolution.finalGrossBalance.subtract(principal);
+    const custodyFee = TITLE_TYPE_RULES[titleType].remunerations.ruleFor(
+      scenario.accrual.remuneration,
+    )?.custodyFee;
     return InvestmentProjection.create({
       term,
       balanceEvolution,
       taxes: this.taxes.assess(titleType, grossEarnings, term),
+      custodyFee:
+        custodyFee?.feeOn(dailyBalances) ?? Money.zero(principal.currency),
     });
   }
 
   // A day's balance is what the days before it earned. The investment date has
-  // none before it, and maturity earns nothing.
+  // none before it, and the payment date, which gets the last one, earns
+  // nothing.
   private accrue(
-    { principal, investmentDate, maturityDate }: InvestmentScenario,
+    principal: Money,
+    { investmentDate, paymentDate }: InvestmentTerm,
     growthPeriods: readonly GrowthPeriod[],
   ): readonly DailyGrossBalance[] {
     const balances: DailyGrossBalance[] = [];
@@ -143,7 +132,7 @@ export class InvestmentCalculator {
         grossBalance = grossBalance.times(dailyGrowth);
       }
     }
-    balances.push({ date: maturityDate, grossBalance });
+    balances.push({ date: paymentDate, grossBalance });
     return balances;
   }
 }

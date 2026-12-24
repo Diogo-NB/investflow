@@ -225,7 +225,7 @@ function FirstSimulationGuide() {
     >
       <p className="m-0 font-medium">Comece em três passos:</p>
       <ol className="mt-2 mb-0 grid list-decimal gap-1 pl-5 text-muted">
-        <li>Escolha a oferta de um CDB, LCI ou LCA.</li>
+        <li>Escolha a oferta de um CDB, LCI, LCA ou Tesouro Direto.</li>
         <li>Informe o valor e a data da aplicação.</li>
         <li>Veja o resultado líquido e compare com outras simulações.</li>
       </ol>

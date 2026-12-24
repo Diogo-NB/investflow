@@ -1,13 +1,15 @@
 import {
+  AnnualSpread,
   EEconomicIndex,
   EIndexedRemunerationForm,
   FixedRateRemuneration,
   IndexedRemuneration,
+  RemunerationBasis,
   RemunerationTerms,
 } from '@investflow/investment-simulator-domain';
 import { Rate } from '@investflow/shared-domain';
 
-const CONTRACTS = {
+const BASES = {
   PREFIXED: null,
   CDI_PERCENTAGE: {
     index: EEconomicIndex.CDI,
@@ -29,12 +31,9 @@ const CONTRACTS = {
     index: EEconomicIndex.IPCA,
     form: EIndexedRemunerationForm.INDEX_PLUS_RATE,
   },
-} as const satisfies Record<
-  string,
-  { index: EEconomicIndex; form: EIndexedRemunerationForm } | null
->;
+} as const satisfies Record<string, RemunerationBasis>;
 
-export type RemunerationKind = keyof typeof CONTRACTS;
+export type RemunerationKind = keyof typeof BASES;
 
 // The remuneration as the API and the database write it.
 export interface EncodedRemuneration {
@@ -44,31 +43,48 @@ export interface EncodedRemuneration {
 }
 
 export abstract class RemunerationCodec {
-  static readonly KINDS = Object.keys(CONTRACTS) as readonly RemunerationKind[];
+  static readonly KINDS = Object.keys(BASES) as readonly RemunerationKind[];
 
   static decode({ kind, rate }: EncodedRemuneration): RemunerationTerms {
-    const contract = CONTRACTS[kind];
-    return contract
-      ? IndexedRemuneration.create({ ...contract, rate: Rate.of(rate) })
-      : FixedRateRemuneration.create(Rate.of(rate));
+    const basis = BASES[kind];
+    switch (basis?.form) {
+      case undefined:
+        return FixedRateRemuneration.create(Rate.of(rate));
+      case EIndexedRemunerationForm.INDEX_PERCENTAGE:
+        return IndexedRemuneration.create({ ...basis, rate: Rate.of(rate) });
+      case EIndexedRemunerationForm.INDEX_PLUS_RATE:
+        return IndexedRemuneration.create({
+          ...basis,
+          rate: AnnualSpread.of(rate),
+        });
+    }
   }
 
   static encode(terms: RemunerationTerms): EncodedRemuneration {
-    if (terms instanceof FixedRateRemuneration) {
-      return { kind: 'PREFIXED', rate: terms.annualRate.value.toString() };
-    }
-    const { index, form, rate } = terms;
+    const rate =
+      terms instanceof FixedRateRemuneration ? terms.annualRate : terms.rate;
+    return {
+      kind: RemunerationCodec.kindOf(terms.basis),
+      rate: rate.value.toString(),
+    };
+  }
+
+  static kindOf(basis: RemunerationBasis): RemunerationKind {
     const kind = RemunerationCodec.KINDS.find(
       (candidate) =>
-        CONTRACTS[candidate]?.index === index &&
-        CONTRACTS[candidate]?.form === form,
+        BASES[candidate]?.index === basis?.index &&
+        BASES[candidate]?.form === basis?.form,
     );
-    if (!kind) throw new Error(`No remuneration kind for ${index} ${form}`);
-    return { kind, rate: rate.value.toString() };
+    if (!kind) {
+      throw new Error(
+        `No remuneration kind for ${basis?.index} ${basis?.form}`,
+      );
+    }
+    return kind;
   }
 
   // Null for a fixed rate.
   static indexOf(kind: RemunerationKind): EEconomicIndex | null {
-    return CONTRACTS[kind]?.index ?? null;
+    return BASES[kind]?.index ?? null;
   }
 }

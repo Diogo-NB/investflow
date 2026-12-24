@@ -3,6 +3,7 @@ import { ComparedSimulationReader } from '@investflow/investment-simulator-appli
 import {
   ComparedSimulation,
   ESimulationCalculationStatus,
+  InvestmentTerm,
 } from '@investflow/investment-simulator-domain';
 import {
   CalendarDate,
@@ -29,6 +30,7 @@ const comparedSimulationSelect = {
       principal: true,
       investmentDate: true,
       maturityDate: true,
+      businessDays: true,
       netBalance: true,
       netAnnualReturn: true,
     },
@@ -83,8 +85,11 @@ export class PrismaComparedSimulationReader
       lastResult: result && {
         inputFingerprint: InputFingerprint.restore(result.inputFingerprint),
         principal: Money.of(result.principal.toFixed()),
-        investmentDate: CalendarDate.fromUtcDate(result.investmentDate).value,
-        maturityDate: CalendarDate.fromUtcDate(result.maturityDate).value,
+        term: InvestmentTerm.of({
+          investmentDate: CalendarDate.fromUtcDate(result.investmentDate).value,
+          maturityDate: CalendarDate.fromUtcDate(result.maturityDate).value,
+          businessDays: result.businessDays,
+        }),
         netFinalBalance: Money.of(result.netBalance.toFixed()),
         netAnnualReturn: new Decimal(result.netAnnualReturn.toFixed()),
       },

@@ -1,5 +1,6 @@
 import type { OfferSummary } from '../models/offer.types';
 import { todayInSaoPaulo } from '../../dates/calendar-date';
+import { options, treasuryOffer } from '../../testing/simulator-fixtures';
 import {
   changesOfferTerms,
   offerEdit,
@@ -49,16 +50,67 @@ describe('offerEdit', () => {
 });
 
 describe('offerFormSchema', () => {
+  it('requires the day of the month a bond matures on', () => {
+    const values = offerValues(treasuryOffer);
+    const schema = offerFormSchema(options.titleTypes);
+
+    expect(schema.safeParse(values).success).toBe(true);
+    const wrongDay = schema.safeParse({
+      ...values,
+      maturityDate: '2032-08-16',
+    });
+    expect(wrongDay.error?.issues.map(({ path }) => path[0])).toEqual([
+      'maturityDate',
+    ]);
+  });
+
   it('accepts an offer without a name, sent as null', () => {
     const values = { ...offerValues(offer), name: '  ' };
 
-    expect(offerFormSchema.safeParse(values).success).toBe(true);
+    expect(offerFormSchema(options.titleTypes).safeParse(values).success).toBe(
+      true,
+    );
     expect(toOfferInput(values).name).toBeNull();
+  });
+
+  it.each([
+    ['SELIC_PLUS', '0', []],
+    ['IPCA_PLUS', '-1,58', []],
+    [
+      'IPCA_PLUS',
+      '-100',
+      ['A taxa somada ao índice deve ser maior que -100%.'],
+    ],
+    ['CDI_PERCENTAGE', '-110', ['A taxa deve ser maior que zero.']],
+    ['PREFIXED', '0', ['A taxa deve ser maior que zero.']],
+    ['PREFIXED', '', ['Informe a taxa.']],
+  ] as const)('checks a rate of %s %s', (remunerationKind, rate, messages) => {
+    const result = offerFormSchema(options.titleTypes).safeParse({
+      ...offerValues(offer),
+      remunerationKind,
+      rate,
+    });
+
+    expect(result.error?.issues.map(({ message }) => message) ?? []).toEqual(
+      messages,
+    );
+  });
+
+  it('sends a negative rate over an index as a fraction and reads it back', () => {
+    const values = {
+      ...offerValues(offer),
+      remunerationKind: 'IPCA_PLUS' as const,
+      rate: '-1,58',
+    };
+    const { remunerationTerms } = toOfferInput(values);
+
+    expect(remunerationTerms).toEqual({ kind: 'IPCA_PLUS', rate: '-0.0158' });
+    expect(offerValues({ ...offer, remunerationTerms }).rate).toBe('-1,58');
   });
 
   it('rejects a maturity outside the years the page accepts', () => {
     const year = Number(todayInSaoPaulo().slice(0, 4));
-    const result = offerFormSchema.safeParse({
+    const result = offerFormSchema(options.titleTypes).safeParse({
       ...offerValues(offer),
       maturityDate: `${year + 101}-01-02`,
     });

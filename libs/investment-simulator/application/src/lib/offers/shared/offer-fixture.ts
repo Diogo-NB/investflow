@@ -52,7 +52,7 @@ export function offerFixture(spy: Spy) {
         }),
       },
       NOW,
-    ).markPersisted();
+    ).value.markPersisted();
     offers.set(offer.id, offer);
     return offer;
   }
@@ -75,7 +75,7 @@ export function offerFixture(spy: Spy) {
         }),
       },
       NOW,
-    ).markPersisted();
+    ).value.markPersisted();
     offers.set(offer.id, offer);
     return offer;
   }

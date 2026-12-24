@@ -11,6 +11,8 @@ enum InvestmentTitleType {
   CDB
   LCI
   LCA
+  // Tesouro Direto; the remuneration says which bond it is.
+  TREASURY_BOND
 
   @@map("investment_title_type")
 }
@@ -177,14 +179,17 @@ model SimulationResult {
   iof                       Decimal                   @db.Decimal(65, 30)
   incomeTax                 Decimal                   @map("income_tax") @db.Decimal(65, 30)
   totalTaxes                Decimal                   @map("total_taxes") @db.Decimal(65, 30)
+  // B3's charge for keeping the title; zero for the titles that pay none.
+  custodyFee                Decimal                   @default(0) @map("custody_fee") @db.Decimal(65, 30)
   netBalance                Decimal                   @map("net_balance") @db.Decimal(65, 30)
-  // What IOF and income tax were derived from; a null rate means exempt.
+  // What IOF and income tax were derived from; a null rate means exempt. The
+  // holding period runs to the payment date.
   holdingPeriodCalendarDays Int                       @map("holding_period_calendar_days")
   taxableEarnings           Decimal                   @map("taxable_earnings") @db.Decimal(65, 30)
   incomeTaxBase             Decimal                   @map("income_tax_base") @db.Decimal(65, 30)
   iofRate                   Decimal?                  @map("iof_rate") @db.Decimal(65, 30)
   incomeTaxRate             Decimal?                  @map("income_tax_rate") @db.Decimal(65, 30)
-  // Business days from the investment date (excluded) to maturity (included),
+  // Business days from the investment date (excluded) to payment (included),
   // which annualize the returns.
   businessDays              Int                       @map("business_days")
   // Read model for sorting and aggregation: written from the domain, which

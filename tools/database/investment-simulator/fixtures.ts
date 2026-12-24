@@ -42,6 +42,15 @@ export const offers = [
     redemptionTerms: { kind: 'AT_MATURITY' },
     remunerationTerms: { kind: 'IPCA_PLUS', rate: '0.06' },
   },
+  // Production has no system offer of the Tesouro Direto: everyone lists those,
+  // and a release before it could not read them after a rollback.
+  {
+    titleType: 'TREASURY_BOND',
+    issuerName: 'Tesouro Nacional',
+    maturityDate: '2032-08-15',
+    redemptionTerms: { kind: 'DAILY' },
+    remunerationTerms: { kind: 'IPCA_PLUS', rate: '0.0743' },
+  },
 ] as const;
 
 // Snapshot as of 2026-10-05; seeding never fetches market data.

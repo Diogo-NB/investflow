@@ -150,7 +150,8 @@ current at the deletion.
   is asked for per investment date, so the 2027 LCI and LCA income tax leaves
   results of earlier investments current. A new version queues nothing: the
   affected results read "Desatualizado" until the simulation is saved again,
-  or its offer or curve changes.
+  or its offer or curve changes. A rule that only adds a figure, such as the custody
+  fee of Tesouro Direto, which is zero for every other title, changes no version.
 
 ## Recalculation
 
@@ -190,9 +191,8 @@ state is kept; there is no transition history.
 - **Requests validate synchronously, then calculate asynchronously.** Creating
   or editing a simulation checks visibility in the application and calls
   `SimulationCalculationService.validate()`: the `InvestmentScenario` rules
-  (principal, period, minimum term, curve required, compatible, and not
-  deleted) plus `InvestmentCalculator.check()` (supported remuneration,
-  business days). Curve coverage is checked only by the calculation. The use
+  (principal, period, minimum term, business days, and a curve that is
+  present when required, compatible, and not deleted). Curve coverage is checked only by the calculation. The use
   case then persists the simulation as `PENDING` and raises the event of what
   happened (`SimulationCreated`, `SimulationEdited`, or, for "Tentar
   novamente", `SimulationCalculationRequested`) in the same transaction; the

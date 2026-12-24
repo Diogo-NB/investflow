@@ -1,4 +1,4 @@
-import { workspace } from '../../../testing/simulator-fixtures';
+import { treasuryOffer, workspace } from '../../../testing/simulator-fixtures';
 import type { SimulationWorkspace } from '../../models/simulation.types';
 import {
   curveAssumption,
@@ -52,9 +52,7 @@ it('describes when a price index corrects the balance', () => {
       dayOfMonth: 15,
       indexLagMonths: 1,
     }),
-  ).toBe(
-    'Corrigido todo dia 15 pelo IPCA do mês anterior, a regra padrão da B3. Confira a do seu título.',
-  );
+  ).toBe('Corrigido todo dia 15 pelo IPCA do mês anterior');
   expect(
     describePriceIndexUpdate({
       index: 'IPCA',
@@ -123,11 +121,34 @@ describe('describeResultBasis', () => {
     expect(cdi.annualReturnNote).toContain('curva de CDI');
   });
 
+  it('explains the custody fee of a bond, and no other contract', () => {
+    const notesOf = (exemptBalance: string) =>
+      describeResultBasis({
+        ...workspace,
+        ...IPCA,
+        curve: null,
+        offer: { ...workspace.offer, ...treasuryOffer },
+        custodyFeeRule: { annualRate: '0.002', exemptBalance },
+      }).notes;
+
+    expect(notesOf('0')).toEqual([
+      expect.stringContaining('0,2% ao ano de custódia sobre o saldo'),
+      'Corrigido todo dia 15 pelo IPCA do mês anterior.',
+    ]);
+    expect(notesOf('10000')[0]).toContain('só sobre o que passa de');
+  });
+
   it.each([
     // The curve is still the CDI's, which the new terms cannot use.
     ['CDI changed to IPCA', outdated('INVALID', { ...IPCA, curve: CDI.curve })],
     ['IPCA changed to CDI', outdated('INVALID', { ...CDI, curve: IPCA.curve })],
     ['a recalculation that failed', outdated('FAILED', IPCA)],
+    [
+      'a change that added a custody fee',
+      outdated('PENDING', {
+        custodyFeeRule: { annualRate: '0.002', exemptBalance: '0' },
+      }),
+    ],
     ['a recalculation still to run', outdated('PENDING', IPCA)],
     ['a premise that has just changed', outdated('CALCULATED', IPCA)],
   ])('says nothing of a result from before %s', (_, simulation) => {

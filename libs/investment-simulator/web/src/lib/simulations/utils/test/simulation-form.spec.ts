@@ -48,7 +48,7 @@ const typedOffer = (values: SimulationFormValues) =>
   toOfferInput(offerFormValues(values));
 
 function errors(values: SimulationFormValues) {
-  const result = simulationFormSchema(remunerations).safeParse(values);
+  const result = simulationFormSchema(options).safeParse(values);
   return result.success
     ? {}
     : Object.fromEntries(

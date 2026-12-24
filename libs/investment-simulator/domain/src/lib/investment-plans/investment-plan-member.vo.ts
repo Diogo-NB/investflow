@@ -15,6 +15,7 @@ export interface InvestmentPlanMemberResult {
   readonly principal: Money;
   readonly iof: Money;
   readonly incomeTax: Money;
+  readonly custodyFee: Money;
   readonly netFinalBalance: Money;
   readonly investmentDate: CalendarDate;
   readonly maturityDate: CalendarDate;
@@ -87,6 +88,7 @@ function sameResult(
     a.principal.equals(b.principal) &&
     a.iof.equals(b.iof) &&
     a.incomeTax.equals(b.incomeTax) &&
+    a.custodyFee.equals(b.custodyFee) &&
     a.netFinalBalance.equals(b.netFinalBalance) &&
     a.investmentDate.equals(b.investmentDate) &&
     a.maturityDate.equals(b.maturityDate)

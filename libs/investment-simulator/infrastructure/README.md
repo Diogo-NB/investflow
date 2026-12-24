@@ -127,7 +127,7 @@ Simulations belong to their owner only; another user's id answers 404
   any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
   calendar days left, split into years, months and days. It is null without an
   offer.
-- `curve.assumedValues` and `priceIndexUpdate` come from `SimulationAssumptionsReader`, which
+- `curve.assumedValues`, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
   answers the domain's `SimulationAssumptions`.
 - `result` is the last successful calculation, or null; `isSettled` is false
   when the simulation, offer, curve or methodology changed since. Its shape:
@@ -139,6 +139,7 @@ Simulations belong to their owner only; another user's id answers 404
   "term": {
     "investmentDate": "2026-11-03",
     "maturityDate": "2028-12-29",
+    "paymentDate": "2028-12-29",
     "businessDays": 539,
     "calendarDays": 787
   },
@@ -156,13 +157,16 @@ Simulations belong to their owner only; another user's id answers 404
     "iof": { "base": "…", "rate": null, "amount": "0", "formula": "Isento: prazo de 30 dias ou mais" },
     "incomeTax": { "base": "…", "rate": "0.15", "amount": "526.89…", "formula": "R$ 3.512,61 × 15% = R$ 526,89" },
     "total": "526.89…"
-  }
+  },
+  "custodyFee": "0"
 }
 ```
 
 Field meanings:
 
-- `gross` is before taxes and `net` after IOF and income tax.
+- `gross` is before taxes and `net` after IOF, income tax and `custodyFee`.
+- `paymentDate` is the maturity, or the next business day when a Tesouro Direto bond
+  matures on another day. `calendarDays` counts until it.
 - Annual returns spread the period's return over 252 business days.
 - `monthly` is the equivalent constant monthly rate.
 - A tax `rate` is null when the tax is exempt.
@@ -179,7 +183,8 @@ What the result rests on is outside it, from the current premises:
       "heldFrom": "2031-01-01"
     }
   },
-  "priceIndexUpdate": { "index": "IPCA", "dayOfMonth": 15, "indexLagMonths": 1 }
+  "priceIndexUpdate": { "index": "IPCA", "dayOfMonth": 15, "indexLagMonths": 1 },
+  "custodyFeeRule": null
 }
 ```
 
@@ -187,6 +192,9 @@ What the result rests on is outside it, from the current premises:
   `forecast` those of the market survey, and `heldFrom` the first date that holds the
   last known one. Both are null when every value is declared.
 - `priceIndexUpdate` is null unless a price index corrects the balance.
+- `custodyFeeRule` has the `annualRate` and the `exemptBalance` of the title's custody
+  fee, null for a title without one. The exemption is for all an investor holds in the
+  title, but each simulation gets it in full.
 
 ### Simulation options
 
@@ -220,6 +228,30 @@ Each of `titleTypes` in `GET /simulation-options` says how it pays income tax:
 
 `minimumTermMonthsWithPriceIndex` applies to the remunerations a price index
 updates (`IPCA_PLUS`), and `minimumTermMonths` to the others. Null means none.
+
+Each title type also says what its offers accept. For Tesouro Direto:
+
+```json
+{
+  "titleType": "TREASURY_BOND",
+  "remunerations": [
+    {
+      "kind": "SELIC_PLUS",
+      "maturityDay": 1,
+      "custodyFee": { "annualRate": "0.002", "exemptBalance": "10000" }
+    }
+  ],
+  "redemptionKinds": ["DAILY"],
+  "canMatureOnNonBusinessDay": true,
+  "fixedIssuerName": "Tesouro Nacional"
+}
+```
+
+- `maturityDay` is null when a title can mature on any day, and `custodyFee` when it
+  pays none.
+- Other terms answer 422 `OFFER_REMUNERATION_NOT_ALLOWED`,
+  `OFFER_MATURITY_DAY_NOT_ALLOWED` or `OFFER_REDEMPTION_NOT_ALLOWED`. An `issuerName`
+  sent for a title with a fixed issuer is ignored.
 
 ### Business calendar
 

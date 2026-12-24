@@ -19,6 +19,8 @@ import {
   issuerAndNameLabel,
   offerTermsLabel,
   REDEMPTION_LABELS,
+  TITLE_TYPE_LABELS,
+  TITLE_TYPES,
   type TitleType,
 } from '../models/offer-terms';
 import type { ContentOrigin, OfferSummary } from '../models/offer.types';
@@ -38,9 +40,9 @@ const ORIGIN_OPTIONS: SelectOption[] = [
 
 const TITLE_TYPE_OPTIONS: SelectOption[] = [
   { value: ALL, label: 'Todos' },
-  ...(['CDB', 'LCI', 'LCA'] as const).map((type) => ({
+  ...TITLE_TYPES.map((type) => ({
     value: type,
-    label: type,
+    label: TITLE_TYPE_LABELS[type],
   })),
 ];
 
@@ -91,7 +93,7 @@ function OfferGroupSection({
         id={id}
         className="m-0 border-b border-border bg-bg px-4 py-2 text-sm font-semibold tracking-wide text-muted uppercase"
       >
-        {group.titleType} · {ORIGIN_LABELS[group.origin]}
+        {TITLE_TYPE_LABELS[group.titleType]} · {ORIGIN_LABELS[group.origin]}
       </h2>
       <ul className="m-0 grid list-none p-0">
         {group.offers.map((offer) => (
@@ -256,8 +258,8 @@ export function OfferListPage() {
               <p className="m-0">Nenhuma oferta corresponde à busca.</p>
             ) : (
               <p className="m-0">
-                Ainda não há ofertas. Cadastre os termos de um CDB, LCI ou LCA
-                para usá-los nas simulações.
+                Ainda não há ofertas. Cadastre os termos de um CDB, LCI, LCA ou
+                Tesouro Direto para usá-los nas simulações.
               </p>
             )}
           </EmptyState>

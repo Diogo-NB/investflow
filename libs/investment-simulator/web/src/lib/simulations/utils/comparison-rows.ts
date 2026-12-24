@@ -1,4 +1,5 @@
 import { formatIsoDate } from '../../dates/calendar-date';
+import { isPositiveDecimal } from '../../decimals/decimal-string';
 import {
   formatMoney,
   formatPercentagePoints,
@@ -49,7 +50,14 @@ export const NET_ANNUAL_RETURN_ROW: ComparisonRow = {
   ranking: 'netAnnualReturn',
 };
 
-export const COMPARISON_ROW_GROUPS: readonly ComparisonRowGroup[] = [
+const CUSTODY_FEE_ROW: ComparisonRow = {
+  label: 'Taxa de custódia',
+  value: fromResult(({ custodyFee }) =>
+    isPositiveDecimal(custodyFee) ? formatMoney(custodyFee) : 'Sem cobrança',
+  ),
+};
+
+const ROW_GROUPS: readonly ComparisonRowGroup[] = [
   {
     title: 'Premissas',
     // Each column's heading already names the offer by its terms and issuer.
@@ -74,7 +82,10 @@ export const COMPARISON_ROW_GROUPS: readonly ComparisonRowGroup[] = [
       },
       {
         label: 'Vencimento',
-        value: ({ offer }) => formatIsoDate(offer.maturityDate),
+        value: ({ offer, result, isSettled }) =>
+          isSettled && result && result.term.paymentDate !== offer.maturityDate
+            ? `${formatIsoDate(offer.maturityDate)}, pago em ${formatIsoDate(result.term.paymentDate)}`
+            : formatIsoDate(offer.maturityDate),
       },
       {
         label: 'Prazo restante',
@@ -116,7 +127,7 @@ export const COMPARISON_ROW_GROUPS: readonly ComparisonRowGroup[] = [
     ],
   },
   {
-    title: 'Tributos',
+    title: 'Tributos e taxas',
     rows: [
       { label: 'IOF', value: fromResult(({ taxes }) => tax(taxes.iof)) },
       {
@@ -127,6 +138,7 @@ export const COMPARISON_ROW_GROUPS: readonly ComparisonRowGroup[] = [
         label: 'Total de tributos',
         value: fromResult(({ taxes }) => formatMoney(taxes.total)),
       },
+      CUSTODY_FEE_ROW,
     ],
   },
   {
@@ -149,6 +161,20 @@ export const COMPARISON_ROW_GROUPS: readonly ComparisonRowGroup[] = [
     ],
   },
 ];
+
+/** Every row, without the custody fee when no simulation pays one. */
+export function comparisonRowGroups(
+  simulations: readonly ComparedSimulation[],
+): readonly ComparisonRowGroup[] {
+  const paysCustodyFee = simulations.some(
+    ({ result }) => result !== null && isPositiveDecimal(result.custodyFee),
+  );
+  if (paysCustodyFee) return ROW_GROUPS;
+  return ROW_GROUPS.map((group) => ({
+    ...group,
+    rows: group.rows.filter((row) => row !== CUSTODY_FEE_ROW),
+  }));
+}
 
 /** Only the rows whose shown values differ, dropping groups left empty. */
 export function onlyDifferences(

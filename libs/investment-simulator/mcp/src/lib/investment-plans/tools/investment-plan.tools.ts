@@ -22,6 +22,12 @@ const calculatedPlan = investmentPlan.extend({ warnings: z.array(z.string()) });
 
 type CalculatedPlan = z.output<typeof calculatedPlan>;
 
+// The totals do not say which titles they add, so the plan cannot warn only when
+// this happens.
+const CUSTODY_FEE_LIMIT =
+  'The custody fee can be too low in a plan with several Tesouro Selic simulations: each one ' +
+  'gets in full an exemption that is for all of them together. Tell the user when that is the case.';
+
 @Injectable()
 export class InvestmentPlanTools {
   constructor(
@@ -47,11 +53,13 @@ export class InvestmentPlanTools {
     name: 'get_investment_plan',
     title: 'Ver plano de investimento',
     description:
-      'Reads one plan and its totals: the amount invested, taxes, net balance and earnings, ' +
+      'Reads one plan and its totals: the amount invested, taxes, custody fee, net balance and ' +
+      'earnings, ' +
       'what matures in each month, and how much has daily liquidity. The totals add each ' +
       'simulation at its own maturity, without reinvesting. A plan has no rate of return of ' +
       'its own: do not calculate one, and do not say which plan is better. For its ' +
-      'simulations use list_simulations (investmentPlanId). Tell the user what warnings say.',
+      'simulations use list_simulations (investmentPlanId). Tell the user what warnings say. ' +
+      CUSTODY_FEE_LIMIT,
     effect: 'read',
     output: pendingWorkAnswer(calculatedPlan),
   })
@@ -66,7 +74,8 @@ export class InvestmentPlanTools {
       'Saves a plan with the simulations the user would invest in together, and returns it ' +
       'with its totals. Create the simulations first and send their ids. Simulations that ' +
       'are alternatives to each other do not belong in one plan: use compare_simulations. ' +
-      'If a simulation is refused, nothing is saved.',
+      'If a simulation is refused, nothing is saved. ' +
+      CUSTODY_FEE_LIMIT,
     effect: 'create',
     output: pendingWorkAnswer(calculatedPlan),
   })
@@ -102,7 +111,8 @@ export class InvestmentPlanTools {
       'Adds simulations to a plan, removes them from it, or both, and returns the plan with ' +
       'its new totals. A removed simulation is not deleted, and one can be in several plans. ' +
       'Removals come first, to make room, and stay even if an addition is then refused. ' +
-      'It is safe to repeat. INVESTMENT_PLAN_SIMULATION_LIMIT means the plan is full.',
+      'It is safe to repeat. INVESTMENT_PLAN_SIMULATION_LIMIT means the plan is full. ' +
+      CUSTODY_FEE_LIMIT,
     effect: 'change',
     output: pendingWorkAnswer(calculatedPlan),
   })

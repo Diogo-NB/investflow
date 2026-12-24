@@ -18,12 +18,21 @@ const exchangeRate = new Intl.NumberFormat('pt-BR', {
 
 const percent = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 4,
+  signDisplay: 'negative',
 });
 
 const twoDecimalPercent = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  signDisplay: 'negative',
 });
+
+// Intl writes a hyphen, which reads as a range beside digits.
+function formatShifted(format: Intl.NumberFormat, fraction: string): string {
+  return format
+    .format(shiftDecimal(fraction, 2) as NumericString)
+    .replace('-', '−');
+}
 
 export function formatMoney(decimal: string): string {
   return money.format(decimal as NumericString);
@@ -35,26 +44,19 @@ export function formatExchangeRate(decimal: string): string {
 
 /** Formats a fraction as a percentage number: "1.1" → "110", "0.125" → "12,5". */
 export function formatPercentOf(fraction: string): string {
-  return percent.format(shiftDecimal(fraction, 2) as NumericString);
+  return formatShifted(percent, fraction);
 }
 
 export function formatReturnPercent(fraction: string): string {
-  return `${twoDecimalPercent.format(shiftDecimal(fraction, 2) as NumericString)}%`;
-}
-
-/** A change that can be negative, such as a month's inflation. */
-export function formatVariationPercent(fraction: string): string {
-  return fraction.startsWith('-')
-    ? `−${formatReturnPercent(fraction.slice(1))}`
-    : formatReturnPercent(fraction);
+  return `${formatShifted(twoDecimalPercent, fraction)}%`;
 }
 
 // A part of a whole, such as the principal with daily liquidity.
 export function formatSharePercent(fraction: string): string {
-  return `${twoDecimalPercent.format(shiftDecimal(fraction, 2) as NumericString)}%`;
+  return `${formatShifted(twoDecimalPercent, fraction)}%`;
 }
 
 /** A difference between two rates of return, in percentage points. */
 export function formatPercentagePoints(fraction: string): string {
-  return `${twoDecimalPercent.format(shiftDecimal(fraction, 2) as NumericString)} p.p.`;
+  return `${formatShifted(twoDecimalPercent, fraction)} p.p.`;
 }

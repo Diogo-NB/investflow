@@ -155,8 +155,8 @@ export function SimulationListPage() {
             >
               <p className="m-0">
                 Você ainda não tem simulações. Informe o valor, as datas e os
-                termos de um CDB, LCI ou LCA para ver o resultado líquido no
-                vencimento.
+                termos de um CDB, LCI, LCA ou Tesouro Direto para ver o
+                resultado líquido no vencimento.
               </p>
             </EmptyState>
           ))}

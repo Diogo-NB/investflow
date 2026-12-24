@@ -100,7 +100,7 @@ export class BalanceEvolution extends ValueObject<BalanceEvolution> {
     return (
       this.businessDays === term.businessDays &&
       lastMonth !== undefined &&
-      lastMonth.equals(CalendarMonth.containing(term.maturityDate))
+      lastMonth.equals(CalendarMonth.containing(term.paymentDate))
     );
   }
 

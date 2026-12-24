@@ -1,7 +1,14 @@
 import { calendarDate, fraction } from '@investflow/shared-mcp';
 import { z } from 'zod';
 
-export const titleType = z.enum(['CDB', 'LCI', 'LCA']);
+export const titleType = z
+  .enum(['CDB', 'LCI', 'LCA', 'TREASURY_BOND'])
+  .describe(
+    'TREASURY_BOND is a bond of the Tesouro Direto without semiannual interest, and its ' +
+      'remuneration says which: PREFIXED is the Tesouro Prefixado and SELIC_PLUS the ' +
+      'Tesouro Selic, which mature on day 1 of a month; IPCA_PLUS is the Tesouro IPCA+, which ' +
+      'matures on day 15. No other remuneration is accepted, and its redemption is DAILY',
+  );
 
 export const remunerationKind = z
   .enum([
@@ -23,17 +30,19 @@ export const remunerationTerms = z.object({
   kind: remunerationKind,
   rate: fraction.describe(
     'Decimal fraction, never a percentage: "0.12" is 12% a year, "1.1" is 110% of the ' +
-      'index, "0.015" is CDI or Selic + 1.5% a year, "0.06" is IPCA + 6% a year',
+      'index, "0.015" is CDI or Selic + 1.5% a year, "0.06" is IPCA + 6% a year. Over an ' +
+      'index it can be zero or negative ("-0.001" is the index less 0.1% a year); otherwise ' +
+      'it is above zero',
   ),
 });
 
-export const redemptionTerms = z.object({
-  kind: z
-    .enum(['AT_MATURITY', 'DAILY'])
-    .describe(
-      'DAILY can be redeemed any day (liquidez diária); AT_MATURITY only at the end',
-    ),
-});
+export const redemptionKind = z
+  .enum(['AT_MATURITY', 'DAILY'])
+  .describe(
+    'DAILY can be redeemed any day (liquidez diária); AT_MATURITY only at the end',
+  );
+
+export const redemptionTerms = z.object({ kind: redemptionKind });
 
 export const offer = z.object({
   id: z.string(),

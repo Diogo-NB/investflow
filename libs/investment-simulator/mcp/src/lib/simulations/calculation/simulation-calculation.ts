@@ -45,17 +45,52 @@ export function outdatedResultWarning({
 // that result may come from others, such as another index.
 export function resultBasisNotes({
   isSettled,
+  offer,
+  result,
   curve,
   priceIndexUpdate,
-}: Pick<Simulation, 'isSettled' | 'curve' | 'priceIndexUpdate'>): string[] {
+  custodyFeeRule,
+}: Pick<
+  Simulation,
+  | 'isSettled'
+  | 'offer'
+  | 'result'
+  | 'curve'
+  | 'priceIndexUpdate'
+  | 'custodyFeeRule'
+>): string[] {
   if (!isSettled) return [];
   const notes: string[] = [];
+  if (result && result.term.paymentDate !== result.term.maturityDate) {
+    notes.push(
+      `The maturity, ${result.term.maturityDate}, is not a business day: the title is paid on ` +
+        `${result.term.paymentDate}, with no earnings after the maturity.`,
+    );
+  }
+  if (custodyFeeRule) {
+    const { annualRate, exemptBalance } = custodyFeeRule;
+    const fee =
+      'The net result also deducts the custody fee of the title (custodyFee), a yearly ' +
+      `fraction of ${annualRate} of the balance`;
+    notes.push(
+      Number(exemptBalance) > 0
+        ? `${fee} above R$ ${exemptBalance}. This is a simplification: that exemption is for ` +
+            'everything the user holds in this kind of title together, and each simulation gets it ' +
+            'in full, as if it were the only one. If the user holds more, or simulates several, ' +
+            'the real fee can be higher.'
+        : `${fee}.`,
+    );
+  }
   if (priceIndexUpdate) {
     const { index, dayOfMonth, indexLagMonths } = priceIndexUpdate;
     notes.push(
       `The balance is corrected every month on day ${dayOfMonth} by the ${index} of ` +
-        `${indexLagMonths} month(s) before, the default contract of B3. The user's title may ` +
-        'use another one, and should be checked.',
+        `${indexLagMonths} month(s) before` +
+        // Each bank writes its own contract; every bond follows this one.
+        (offer.titleType === 'TREASURY_BOND'
+          ? '.'
+          : ", the default contract of B3. The user's title may use another one, and should " +
+            'be checked.'),
     );
   }
   if (!curve) return notes;

@@ -179,7 +179,7 @@ Only the current state is kept; a calculation history is outside the MVP
 | -------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Domain         | `Simulation`                                | Sets `PENDING` with a cause and raises `SimulationCreated`, `SimulationEdited`, or `SimulationCalculationRequested`; accepts an outcome only for its current revision. |
 | Domain         | `SimulationCalculationService`              | `validate()`: the rules checked in the request. `calculate()`: a `CALCULATED` or `INVALID` outcome; throws on technical failure.                                       |
-| Domain         | `InvestmentCalculator`                      | `check()`: supported remuneration and business days. `calculate()`: the numbers, including curve coverage.                                                             |
+| Domain         | `InvestmentCalculator`                      | `calculate()`: the numbers, including curve coverage. `InvestmentScenario` has checked every other rule.                                                               |
 | Application    | Create, edit, retry use cases               | Check visibility, validate, save.                                                                                                                                      |
 | Application    | `CalculateSimulationUseCase`                | Load current state, calculate, record, save; a conflict is a discard.                                                                                                  |
 | Infrastructure | `SimulationCalculationConsumer`             | One `@OnEvent` per event above, all calculating; throws on technical failure so SQS retries.                                                                           |
@@ -213,8 +213,8 @@ sequenceDiagram
 ```
 
 Every rule except curve coverage is checked in the request: principal,
-period, minimum term, curve required, compatible and not deleted, supported
-remuneration, and business days. Coverage needs the whole calculation, so
+period, minimum term, curve required, compatible and not deleted, and
+business days. Coverage needs the whole calculation, so
 only the worker finds it.
 
 ### Walkthrough 2: Saving Again During a Calculation

@@ -36,7 +36,11 @@ when an offer is renamed.
 - `FixedRateRemuneration`: an annual rate, with no index.
 - `IndexedRemuneration`: an index, a form and a rate. `INDEX_PERCENTAGE` pays a share
   of what the index earns each day (110% of the CDI), and only of an index quoted as an
-  annual rate. `INDEX_PLUS_RATE` compounds a yearly rate over the index (IPCA + 6%).
+  annual rate. `INDEX_PLUS_RATE` compounds an `AnnualSpread` over the index (IPCA + 6%):
+  above -100%, so it can be zero or negative, unlike every other `Rate`.
+
+Its `basis` is the remuneration without the rate: the index and the form, or null for a
+fixed rate.
 
 The codes the API and the database use for them (`CDI_PLUS`) belong to
 `RemunerationCodec`, in the application layer.
@@ -64,13 +68,19 @@ such as a yearly correction, would be another `Indexation`.
 `TITLE_TYPE_RULES` (`offers/title-type-rules.ts`) is the single place that says
 what differs by title, keyed exhaustively by `ETitleType` so a new title does
 not compile until its rules exist: the methodology version for an investment
-date, the regulated minimum terms in months, and the income-tax policy. CDB uses
-`RegressiveIncomeTaxPolicy`. LCI and LCA use
+date, the regulated minimum terms in months, the income-tax policy, and what an offer
+of the title accepts. CDB and `TREASURY_BOND` use `RegressiveIncomeTaxPolicy`. LCI and LCA use
 `FlatIncomeTaxFromInvestmentDatePolicy` (exempt under Lei nº 11.033/2004 when
 invested before 2027-01-01, 5% under Lei nº 15.588/2026 from then on). `MinimumTerm`
 is longer for a title corrected monthly, and applies to every investment date: none or
 12 months for a CDB, 6 or 36 for an LCI, 6 or 12 for an LCA. Consumers read the table instead of branching on the title.
 Accrual does not vary by title, so there is no per-title calculator.
+
+`TitleRemunerations` says which remunerations a title is sold with, and for each the day
+of the month it matures and its `CustodyFeePolicy`. Banks sell any
+(`unrestricted()`). `TREASURY_BOND` accepts three, one per bond of the Tesouro Direto.
+`Offer` checks them, the redemption, and the issuer on creation and on edit, so a bond
+and its maturity change together.
 
 ## Curves
 
@@ -120,11 +130,12 @@ It knows nothing of the titles that read it.
 
 `AssumedCurveValues` says which of the values read from a curve are not declared in it:
 the dates on the market forecast, and the first one that holds the last known value.
-`SimulationAssumptions` joins it to the title's `Indexation`, as what calculating a simulation's
+`SimulationAssumptions` joins it to the title's `Indexation` and `CustodyFeePolicy`, as what calculating a simulation's
 current terms takes for granted.
 
 Technical creation and update timestamps remain in persistence. Offers do not
-validate future or business-day maturity dates at this stage. Deletion does
+validate future or business-day maturity dates at this stage, only the day of the
+month of a title that has one. Deletion does
 not restrict catalog aggregate updates; command repositories exclude deleted offers
 from lookups and report them as not found.
 
@@ -149,23 +160,24 @@ if (scenario.isErr()) return scenario;
 const result = calculator.calculate(scenario.value);
 ```
 
-`InvestmentScenario.create()` validates everything that does not depend on the
-calendar: the investment date precedes maturity, the title's minimum term
-(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), and a curve is present exactly
-when the remuneration requires one, matches its index, and is not deleted. The
-calculator then runs a linear pipeline:
+`InvestmentScenario.create()` validates everything but the values of the curve: the
+investment date precedes maturity, the title's minimum term
+(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), a curve is
+present exactly when the remuneration requires one, matches its index, and is not
+deleted, and both dates are business days (only the investment date for a title that
+can mature on another day). The calculator then runs a linear pipeline:
 
-1. The investment and maturity dates must be business days.
-2. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
+1. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
    and `Curve.checkCoverage()` reports every one it lacks at once; gaps are never
    filled. `IndexedRemuneration.dailyGrowth()` applies the rate to each, calculated once
    per distinct value. A fixed rate has a single growth and reads no index.
-3. Balances compound the growth of each business day, which shows on the next one.
+2. Balances compound the growth of each business day, which shows on the next one.
    The days exist only here: `BalanceEvolution.fromDays()` keeps their months.
-4. `TaxCalculator` assesses IOF and income tax on the gross earnings over the
-   term's calendar days, and the result is an `InvestmentProjection`.
+3. `TaxCalculator` assesses IOF and income tax on the gross earnings over the
+   term's calendar days, `CustodyFeePolicy` charges the balance of each day, and the
+   result is an `InvestmentProjection`.
 
-Only steps 1 and 2 return expected failures. Steps 3 and 4 are plain
+Only step 1 returns expected failures. Steps 2 and 3 are plain
 arithmetic, wrapped once so that numeric overflow becomes
 `INVESTMENT_CALCULATION_FAILED`. Every title type is calculable. SELIC
 means effective SELIC annualized on a 252-business-day basis. Rates use decimal
@@ -184,16 +196,18 @@ Friday's rate. Maturity needs no index value of its own.
 `InvestmentProjection` is the investment held to maturity. It stores only what
 the calculation produced and derives the rest, so its figures cannot disagree:
 
-- the `InvestmentTerm`: investment and maturity dates, business days (interest
-  and returns) and calendar days (taxes).
+- the `InvestmentTerm`: investment and maturity dates, the payment date (the next
+  business day when maturity is not one), business days (interest and returns) and
+  calendar days until the payment (taxes).
 - `balanceEvolution`, a `BalanceEvolution`: the principal and each month's
   business days and closing balance, gross, since taxes are due only at
   maturity. It derives what each month earned, alone and accumulated, is built
   from days or from stored months, and must cover the term.
 - `taxes`, the `TaxAssessment` of IOF and income tax with their bases, rates,
   and total.
+- `custodyFee`, which is not a tax and lowers none; zero for a title without one.
 - `gross` and `net`, two `MaturityOutcome`s on the same principal: the final
-  balance (the evolution's last one, or that less every tax), the earnings
+  balance (the evolution's last one, or that less every tax and the custody fee), the earnings
   (rendimento), and the `RateOfReturn` (rentabilidade) for the period,
   annualized over 252 business days (so a prefixed offer's gross annual
   return equals its rate), and as the equivalent constant monthly rate.
@@ -238,7 +252,7 @@ calculation is pending. `SimulationCalculation.appliesTo()` tells whether a
 into the calculable `InvestmentScenario`. `validate()` returns the first rule
 that breaks: principal positive BRL, investment before maturity, minimum term,
 a curve exactly when the remuneration requires one, of its index and not
-deleted, supported remuneration, and business days (`InvestmentCalculator.check()`).
+deleted, and business days.
 `calculate()` also checks curve coverage and returns a `CALCULATED` outcome with
 the result or an `INVALID` one with the broken rule; a numeric failure throws
 so the calculation is retried, and passing a curve other than the referenced

@@ -176,24 +176,66 @@ describe('GetSimulationOptionsQueryHandler', () => {
       rate: '0.05',
       taxedFromInvestmentDate: '2027-01-01',
     };
+    const bankTitle = {
+      remunerations: [
+        'PREFIXED',
+        'CDI_PERCENTAGE',
+        'CDI_PLUS',
+        'SELIC_PERCENTAGE',
+        'SELIC_PLUS',
+        'IPCA_PLUS',
+      ].map((kind) => ({ kind, maturityDay: null, custodyFee: null })),
+      redemptionKinds: ['AT_MATURITY', 'DAILY'],
+      canMatureOnNonBusinessDay: false,
+      fixedIssuerName: null,
+    };
     expect(titleTypes).toEqual([
       {
+        ...bankTitle,
         titleType: 'CDB',
         incomeTax: { kind: 'REGRESSIVE' },
         minimumTermMonths: null,
         minimumTermMonthsWithPriceIndex: 12,
       },
       {
+        ...bankTitle,
         titleType: 'LCI',
         incomeTax: flat,
         minimumTermMonths: 6,
         minimumTermMonthsWithPriceIndex: 36,
       },
       {
+        ...bankTitle,
         titleType: 'LCA',
         incomeTax: flat,
         minimumTermMonths: 6,
         minimumTermMonthsWithPriceIndex: 12,
+      },
+      {
+        titleType: 'TREASURY_BOND',
+        incomeTax: { kind: 'REGRESSIVE' },
+        minimumTermMonths: null,
+        minimumTermMonthsWithPriceIndex: null,
+        remunerations: [
+          {
+            kind: 'PREFIXED',
+            maturityDay: 1,
+            custodyFee: { annualRate: '0.002', exemptBalance: '0' },
+          },
+          {
+            kind: 'SELIC_PLUS',
+            maturityDay: 1,
+            custodyFee: { annualRate: '0.002', exemptBalance: '10000' },
+          },
+          {
+            kind: 'IPCA_PLUS',
+            maturityDay: 15,
+            custodyFee: { annualRate: '0.002', exemptBalance: '0' },
+          },
+        ],
+        redemptionKinds: ['DAILY'],
+        canMatureOnNonBusinessDay: true,
+        fixedIssuerName: 'Tesouro Nacional',
       },
     ]);
 

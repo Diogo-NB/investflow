@@ -1,4 +1,5 @@
 import {
+  BusinessDayCalendar,
   CalendarDate,
   DomainError,
   EAppErrorCode,
@@ -8,7 +9,7 @@ import {
 export interface InvestmentTermProps {
   readonly investmentDate: CalendarDate;
   readonly maturityDate: CalendarDate;
-  // Business days from the investment date (excluded) to maturity (included),
+  // Business days from the investment date (excluded) to payment (included),
   // one per accrual period.
   readonly businessDays: number;
 }
@@ -16,8 +17,15 @@ export interface InvestmentTermProps {
 // The period an investment is held, in the two counts the rules use: business
 // days for interest and returns, calendar days for taxes.
 export class InvestmentTerm extends ValueObject<InvestmentTerm> {
+  // When the money arrives: maturity, or the next business day when maturity is
+  // not one. The balance earns nothing in between.
+  readonly paymentDate: CalendarDate;
+
   private constructor(private readonly props: InvestmentTermProps) {
     super();
+    this.paymentDate = BusinessDayCalendar.businessDayOnOrAfter(
+      props.maturityDate,
+    );
   }
 
   static of(props: InvestmentTermProps): InvestmentTerm {
@@ -54,9 +62,9 @@ export class InvestmentTerm extends ValueObject<InvestmentTerm> {
   }
 
   // The holding period for IOF and income tax: the investment date is not
-  // counted and maturity is.
+  // counted and the payment date is.
   get calendarDays(): number {
-    return this.investmentDate.daysUntil(this.maturityDate);
+    return this.investmentDate.daysUntil(this.paymentDate);
   }
 
   equals(other: InvestmentTerm): boolean {

@@ -86,7 +86,22 @@ this file in the same change that ships or changes a built behavior.
   with a fixed rate, a percentage of the CDI or the effective SELIC, or the CDI, the
   effective SELIC, or the IPCA plus a rate, on the 252 business-day
   convention, with IOF and income tax: LCI and LCA are exempt when invested
-  through 2026-12-31 and pay 5% from 2027.
+  through 2026-12-31 and pay 5% from 2027. A rate over an index can be zero or
+  negative.
+- **Tesouro Direto:** the title type `TREASURY_BOND` covers the bonds without
+  semiannual interest. The remuneration says which: `PREFIXED` (Tesouro Prefixado),
+  `SELIC_PLUS` (Tesouro Selic), or `IPCA_PLUS` (Tesouro IPCA+). `TITLE_TYPE_RULES`
+  holds what an offer of it accepts (remuneration, day of maturity, daily redemption,
+  one issuer) and its custody fee, and `GET simulation-options` answers it to the
+  forms and the MCP tools. A bond that matures on a weekend or
+  holiday is paid on the next business day (`term.paymentDate`). The fee is stored in
+  `simulation_result.custody_fee`, zero for the other titles, and summed in a plan's
+  totals. The rules nobody confirmed are in the
+  [PRD](../product/investment-simulator-prd.md#suposições-não-confirmadas). After a rollback
+  to `v1.2.0` or earlier, which cannot read a bond, the simulation and plan screens fail
+  for whoever has one, and for everybody if a system offer is a bond; an offer with a zero
+  or negative rate over an index is listed but cannot be simulated. Other users and
+  titles work, and returning to the newer version recovers everything.
 - **Asynchronous calculation:** saving validates every rule except curve
   coverage on the request's fields, stores the calculation `PENDING` with its
   cause in `simulation_calculation`, and raises `SimulationCreated` or
@@ -152,7 +167,7 @@ this file in the same change that ships or changes a built behavior.
   `SimulationComparison` value object, which ranks them by the net annual
   return of their last successful result, current or not: position, leader,
   and the gap to the leader in rate and, when every ranked result has the
-  same principal and dates (`areAmountsComparable`), in money; `isSettled`
+  same principal, investment date, and payment date (`areAmountsComparable`), in money; `isSettled`
   says whether every simulation is settled, and each simulation carries its
   own `isSettled`. Nothing is stored. `/simulacoes` selects simulations with
   checkboxes kept in the `comparar` URL parameter and a sticky bar, the
@@ -179,8 +194,8 @@ this file in the same change that ships or changes a built behavior.
   details. The details also return `totals` (null without any result),
   computed at read time by `InvestmentPlanTotalsCalculator` from each live
   member's last successful result, current or not, and its offer's current
-  redemption type: the summed principal, IOF, income tax, net amount, and
-  net earnings, the period, the maturity schedule by month, the principal
+  redemption type: the summed principal, IOF, income tax, custody fee, net
+  amount, and net earnings, the period, the maturity schedule by month, the principal
   split by liquidity, how many members were left out without a result, and
   whether the totals are provisional. Both are built in the application
   (`BuildInvestmentPlanStatusesUseCase`, `BuildInvestmentPlanTotalsUseCase`)

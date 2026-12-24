@@ -18,7 +18,7 @@ export class EditOfferRequest extends ToolRequest({
     .string()
     .max(100)
     .nullish()
-    .describe('The issuing bank; null clears it'),
+    .describe('The issuing bank; ignored for a TREASURY_BOND; null clears it'),
   maturityDate: calendarDate.optional(),
   redemptionTerms: redemptionTerms.optional(),
   remunerationTerms: remunerationTerms.optional(),

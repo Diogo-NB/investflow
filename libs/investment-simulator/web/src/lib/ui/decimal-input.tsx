@@ -18,9 +18,9 @@ export function DecimalInput({ prefix, suffix, ...input }: DecimalInputProps) {
         </span>
       )}
       <input
+        inputMode="decimal"
         {...input}
         type="text"
-        inputMode="decimal"
         autoComplete="off"
         className={`${bareInput} text-right tabular-nums`}
       />

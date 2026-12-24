@@ -1,6 +1,10 @@
 import { formatIsoDate } from '../../dates/calendar-date';
 import type { SelectGroup, SelectOption } from '../../ui/select-field';
-import { issuerAndNameLabel, offerTermsLabel } from '../models/offer-terms';
+import {
+  issuerAndNameLabel,
+  offerTermsLabel,
+  TITLE_TYPE_LABELS,
+} from '../models/offer-terms';
 import type { ContentOrigin, OfferSummary } from '../models/offer.types';
 
 export const ORIGIN_LABELS: Record<ContentOrigin, string> = {
@@ -22,7 +26,7 @@ export function offerSelectGroups(
 ): SelectGroup[] {
   const groups = new Map<string, SelectOption[]>();
   for (const offer of offers) {
-    const label = `${offer.titleType} · ${ORIGIN_LABELS[offer.origin]}`;
+    const label = `${TITLE_TYPE_LABELS[offer.titleType]} · ${ORIGIN_LABELS[offer.origin]}`;
     groups.set(label, [...(groups.get(label) ?? []), offerOption(offer)]);
   }
   return [...groups].map(([label, options]) => ({ label, options }));

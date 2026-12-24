@@ -242,7 +242,7 @@ export function TaxExplanationDialog({
             Incidem sobre o rendimento. Prazo da aplicação:{' '}
             <strong className="font-semibold">{days} dias corridos</strong> (
             {formatIsoDate(calculation.term.investmentDate)} a{' '}
-            {formatIsoDate(calculation.term.maturityDate)}).
+            {formatIsoDate(calculation.term.paymentDate)}).
           </Dialog.Description>
 
           <Section

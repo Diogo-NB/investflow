@@ -24,6 +24,7 @@ import {
 import {
   issuerAndNameLabel,
   offerTermsLabel,
+  titleLabel,
   REDEMPTION_LABELS,
   REMUNERATIONS,
   remunerationLabel,
@@ -46,7 +47,7 @@ function simulationCount(total: number): string {
 
 function OfferTerms({ offer }: { readonly offer: OfferSummary }) {
   const terms: [string, string][] = [
-    ['Título', offer.titleType],
+    ['Título', titleLabel(offer)],
     ['Emissor', offer.issuerName ?? 'Sem emissor'],
     ['Remuneração', REMUNERATIONS[offer.remunerationTerms.kind].label],
     ['Taxa', remunerationLabel(offer.remunerationTerms)],

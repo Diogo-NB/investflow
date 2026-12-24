@@ -22,9 +22,30 @@ describe('RemunerationTerms', () => {
       indexPlus(IPCA, '0.06').dailyGrowth(INDEX_GROWTH),
       '1.000731368187',
     ],
+    // 1.0005 * 0.9842 ^ (1/252)
+    [
+      'an index less a rate',
+      indexPlus(IPCA, '-0.0158').dailyGrowth(INDEX_GROWTH),
+      '1.000436771388',
+    ],
   ])('grows each day by %s', (_, growth, expected) => {
     expect(growth.toDecimalPlaces(12).toFixed()).toBe(expected);
   });
+
+  it('pays exactly its index with no rate over it', () => {
+    expect(indexPlus(SELIC, '0').dailyGrowth(INDEX_GROWTH)).toEqual(
+      percentageOf(SELIC, '1').dailyGrowth(INDEX_GROWTH),
+    );
+  });
+
+  it.each(['-1', '-1.5', 'NaN', 'Infinity', 'abc'])(
+    'rejects %s as a rate over an index',
+    (rate) => {
+      expect(() => indexPlus(CDI, rate)).toThrow(
+        expect.objectContaining({ code: EAppErrorCode.INVALID_RATE }),
+      );
+    },
+  );
 
   it('pays no percentage of a variation', () => {
     expect(() => percentageOf(IPCA)).toThrow(

@@ -2,6 +2,7 @@ import {
   ComparedSimulation,
   ESimulationCalculationStatus,
   ETitleType,
+  InvestmentTerm,
   SimulationResult,
 } from '@investflow/investment-simulator-domain';
 import {
@@ -32,8 +33,11 @@ function compared(id: string, netAnnualReturn: string): ComparedSimulation {
     lastResult: {
       inputFingerprint: INPUT_FINGERPRINT,
       principal: Money.of('1000'),
-      investmentDate: CalendarDate.of('2026-01-02'),
-      maturityDate: CalendarDate.of('2027-01-04'),
+      term: InvestmentTerm.of({
+        investmentDate: CalendarDate.of('2026-01-02'),
+        maturityDate: CalendarDate.of('2027-01-04'),
+        businessDays: 250,
+      }),
       netFinalBalance: Money.of('1100'),
       netAnnualReturn: new Decimal(netAnnualReturn),
     },

@@ -5,9 +5,11 @@ import {
 } from '@investflow/investment-simulator-application';
 import {
   EEconomicIndex,
+  type ETitleType,
   INCOME_TAX_BRACKETS,
   IOF_DAILY_RATES,
   IOF_EXEMPT_FROM_CALENDAR_DAYS,
+  type RedemptionKind,
   TITLE_TYPE_RULES,
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
@@ -33,8 +35,6 @@ export interface GetSimulationOptionsQuery {
   readonly viewerId: string;
 }
 
-type TitleType = 'CDB' | 'LCI' | 'LCA';
-
 // REGRESSIVE follows taxRules.incomeTax.brackets. The flat rate applies to
 // investments from the date on; earlier ones are exempt.
 type TitleTypeIncomeTax =
@@ -47,12 +47,28 @@ type TitleTypeIncomeTax =
 
 export interface GetSimulationOptionsOutput {
   readonly titleTypes: readonly {
-    readonly titleType: TitleType;
+    readonly titleType: `${ETitleType}`;
     readonly incomeTax: TitleTypeIncomeTax;
     // Null without a minimum.
     readonly minimumTermMonths: number | null;
     // For the remunerations a price index updates, such as IPCA_PLUS.
     readonly minimumTermMonthsWithPriceIndex: number | null;
+    // Those the title is sold with.
+    readonly remunerations: readonly {
+      readonly kind: RemunerationKind;
+      // The day of the month it always matures on; null for any day.
+      readonly maturityDay: number | null;
+      // A yearly share of the balance above the exempt one; null for none.
+      readonly custodyFee: {
+        readonly annualRate: string;
+        readonly exemptBalance: string;
+      } | null;
+    }[];
+    readonly redemptionKinds: readonly RedemptionKind[];
+    // When true, a maturity that is not a business day is paid on the next one.
+    readonly canMatureOnNonBusinessDay: boolean;
+    // The title's only issuer; null when several issue it.
+    readonly fixedIssuerName: string | null;
   }[];
   readonly remunerations: readonly {
     readonly kind: RemunerationKind;
@@ -83,7 +99,7 @@ export interface GetSimulationOptionsOutput {
 const TITLE_TYPES: GetSimulationOptionsOutput['titleTypes'] = Object.entries(
   TITLE_TYPE_RULES,
 ).map(([titleType, rules]) => ({
-  titleType: titleType as TitleType,
+  titleType: titleType as ETitleType,
   incomeTax:
     rules.incomeTax.kind === 'REGRESSIVE'
       ? { kind: rules.incomeTax.kind }
@@ -95,6 +111,19 @@ const TITLE_TYPES: GetSimulationOptionsOutput['titleTypes'] = Object.entries(
         },
   minimumTermMonths: rules.minimumTerm.standardMonths,
   minimumTermMonthsWithPriceIndex: rules.minimumTerm.monthlyIndexationMonths,
+  remunerations: rules.remunerations.rules.map(
+    ({ basis, maturityDay, custodyFee }) => ({
+      kind: RemunerationCodec.kindOf(basis),
+      maturityDay,
+      custodyFee: custodyFee && {
+        annualRate: custodyFee.annualRate.value.toFixed(),
+        exemptBalance: custodyFee.exemptBalance.amount.toFixed(),
+      },
+    }),
+  ),
+  redemptionKinds: rules.redemptionKinds,
+  canMatureOnNonBusinessDay: rules.canMatureOnNonBusinessDay,
+  fixedIssuerName: rules.fixedIssuerName,
 }));
 
 const TAX_RULES: GetSimulationOptionsOutput['taxRules'] = {

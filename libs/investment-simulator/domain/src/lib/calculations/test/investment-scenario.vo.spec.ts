@@ -59,6 +59,32 @@ function create(
 }
 
 describe('InvestmentScenario', () => {
+  it.each([
+    ['investmentDate', '2026-01-03', { start: '2026-01-03' }],
+    ['maturityDate', '2026-01-10', { end: '2026-01-10' }],
+    // Good Friday.
+    [
+      'investmentDate',
+      '2026-04-03',
+      { start: '2026-04-03', end: '2026-04-06' },
+    ],
+    ['maturityDate', '2026-04-03', { start: '2026-04-02', end: '2026-04-03' }],
+  ])('rejects a %s that is not a business day', (field, date, dates) => {
+    expect(create(fixedRate(), null, dates).error).toEqual(
+      expect.objectContaining({
+        code: EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY,
+        metadata: { field, date },
+      }),
+    );
+  });
+
+  it('reports a missing curve before a date that is not a business day', () => {
+    expect(
+      create(percentageOf(EEconomicIndex.CDI), null, { start: '2026-01-03' })
+        .error.code,
+    ).toBe(EAppErrorCode.INVESTMENT_CURVE_REQUIRED);
+  });
+
   it.each(['0', '-1'])('rejects a principal of %s', (amount) => {
     expect(create(fixedRate(), null, {}, Money.of(amount)).error.code).toBe(
       EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID,
@@ -78,17 +104,17 @@ describe('InvestmentScenario', () => {
         create(
           fixedRate(),
           null,
-          { start: '2026-08-31', end },
+          { start: '2026-09-01', end },
           undefined,
           titleType,
         );
-      const error = at('2027-02-27').error;
+      const error = at('2027-02-28').error;
       expect(error.code).toBe(EAppErrorCode.INVESTMENT_TERM_TOO_SHORT);
       expect(error.metadata).toEqual({
         titleType,
-        minimumMaturityDate: '2027-02-28',
+        minimumMaturityDate: '2027-03-01',
       });
-      expect(at('2027-02-28').isOk()).toBe(true);
+      expect(at('2027-03-01').isOk()).toBe(true);
     },
   );
 

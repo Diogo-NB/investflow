@@ -15,6 +15,17 @@ describe('InvestmentTerm value object', () => {
     expect(value.businessDays).toBe(2);
   });
 
+  it('is paid at maturity, or on the next business day', () => {
+    expect(term('2026-01-02', '2026-01-06', 2).paymentDate.toIsoString()).toBe(
+      '2026-01-06',
+    );
+
+    const newYear = term('2025-12-03', '2026-01-01', 20);
+    expect(newYear.paymentDate.toIsoString()).toBe('2026-01-02');
+    // Taxes count to the payment.
+    expect(newYear.calendarDays).toBe(30);
+  });
+
   it.each([
     ['a maturity not after the investment', '2026-01-06', '2026-01-06', 1],
     ['no business days', '2026-01-02', '2026-01-06', 0],

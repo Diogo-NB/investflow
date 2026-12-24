@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { formatIsoDate } from '../../dates/calendar-date';
 import {
   formatMoney,
-  formatVariationPercent,
+  formatReturnPercent,
 } from '../../decimals/format-decimal';
 import { offerTermsLabel } from '../../offers/models/offer-terms';
 import { EmptyState } from '../../ui/empty-state';
@@ -68,7 +68,7 @@ function heldValueText(curve: CurveDetail): string {
   const { value, annualEquivalent } = curve.heldValue;
   const held = `${formatCurveValue(curve.index, value)} em diante`;
   return isMonthly(curve.index)
-    ? `${held}, ou ${formatVariationPercent(annualEquivalent)} ao ano`
+    ? `${held}, ou ${formatReturnPercent(annualEquivalent)} ao ano`
     : held;
 }
 

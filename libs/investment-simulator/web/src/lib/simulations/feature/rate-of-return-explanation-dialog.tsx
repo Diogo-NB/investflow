@@ -48,8 +48,8 @@ export function RateOfReturnExplanationDialog({
             ainda não é calculado.
           </Dialog.Description>
           <Section title="Líquida e bruta">
-            A líquida desconta o IOF e o imposto de renda; a bruta é o
-            rendimento antes dos tributos.
+            A líquida desconta o IOF, o imposto de renda e, no Tesouro Direto, a
+            taxa de custódia; a bruta é o rendimento antes deles.
           </Section>
           <Section title="No período">
             Quanto o valor aplicado rende da aplicação até o vencimento.

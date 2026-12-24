@@ -1,6 +1,9 @@
 import { formatIsoDate } from '../../dates/calendar-date';
 import type { RemunerationKind } from '../../offers/models/offer-terms';
+import { isPositiveDecimal } from '../../decimals/decimal-string';
+import { formatMoney, formatPercentOf } from '../../decimals/format-decimal';
 import type {
+  CustodyFeeRule,
   PriceIndexUpdate,
   SimulationWorkspace,
 } from '../models/simulation.types';
@@ -30,9 +33,10 @@ export function describeResultBasis({
   offer,
   curve,
   priceIndexUpdate,
+  custodyFeeRule,
 }: Pick<
   SimulationWorkspace,
-  'isSettled' | 'offer' | 'curve' | 'priceIndexUpdate'
+  'isSettled' | 'offer' | 'curve' | 'priceIndexUpdate' | 'custodyFeeRule'
 >): {
   readonly notes: readonly string[];
   readonly annualReturnNote: string | null;
@@ -40,11 +44,26 @@ export function describeResultBasis({
   if (!isSettled) return { notes: [], annualReturnNote: null };
   return {
     notes: [
-      priceIndexUpdate && describePriceIndexUpdate(priceIndexUpdate),
+      custodyFeeRule && describeCustodyFee(custodyFeeRule),
+      priceIndexUpdate &&
+        // Each bank writes its own contract; every bond follows this one.
+        (offer.titleType === 'TREASURY_BOND'
+          ? `${describePriceIndexUpdate(priceIndexUpdate)}.`
+          : `${describePriceIndexUpdate(priceIndexUpdate)}, a regra padrão da B3. Confira a do seu título.`),
       curve && describeAssumedValues(curve),
     ].filter((note) => note !== null),
     annualReturnNote: ANNUAL_RETURN_NOTES[offer.remunerationTerms.kind],
   };
+}
+
+export function describeCustodyFee({
+  annualRate,
+  exemptBalance,
+}: CustodyFeeRule): string {
+  const fee = `A B3 cobra ${formatPercentOf(annualRate)}% ao ano de custódia`;
+  return isPositiveDecimal(exemptBalance)
+    ? `${fee} só sobre o que passa de ${formatMoney(exemptBalance)}. O limite vale para a soma dos seus títulos deste tipo; aqui, esta simulação conta como a única.`
+    : `${fee} sobre o saldo de cada dia, descontados no vencimento.`;
 }
 
 // What the current result assumes after the values its curve declares; null
@@ -88,5 +107,5 @@ export function describePriceIndexUpdate({
       : `Corrigido todo dia ${dayOfMonth}`;
   const month =
     indexLagMonths === 1 ? 'do mês anterior' : 'de dois meses antes';
-  return `${day} pelo ${index} ${month}, a regra padrão da B3. Confira a do seu título.`;
+  return `${day} pelo ${index} ${month}`;
 }

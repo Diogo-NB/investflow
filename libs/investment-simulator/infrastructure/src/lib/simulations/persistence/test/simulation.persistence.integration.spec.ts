@@ -116,11 +116,13 @@ describe('Simulation PostgreSQL persistence', () => {
       await prisma.client.simulation.deleteMany({ where: simulation });
       const offerIds = (
         await prisma.client.offer.findMany({
-          where: { issuerName },
+          where: { OR: [{ issuerName }, { ownerId }] },
           select: { id: true },
         })
       ).map(({ id }) => id);
-      await prisma.client.offer.deleteMany({ where: { issuerName } });
+      await prisma.client.offer.deleteMany({
+        where: { id: { in: offerIds } },
+      });
       await prisma.client.curveInterval.deleteMany({
         where: { curveId: { in: curveIds } },
       });
@@ -177,7 +179,7 @@ describe('Simulation PostgreSQL persistence', () => {
         }),
       },
       at('2026-10-09'),
-    );
+    ).value;
     const created = Simulation.create(
       { ownerId, offerId: offer.id, investment: investmentOf(curve) },
       cause(),
@@ -198,7 +200,7 @@ describe('Simulation PostgreSQL persistence', () => {
   async function calculated(
     id: string,
     offer: Offer,
-    curve: Curve,
+    curve: Curve | null,
     iso: string,
   ) {
     const simulation = await load(id);
@@ -367,6 +369,57 @@ describe('Simulation PostgreSQL persistence', () => {
     );
   });
 
+  it('restores a Tesouro with its custody fee and the day it is paid', async () => {
+    const offer = Offer.create(
+      {
+        // Its issuer is fixed, so the cleanup finds it by owner.
+        ownerId,
+        titleType: ETitleType.TREASURY_BOND,
+        name: null,
+        issuerName: null,
+        maturityDate: CalendarDate.of('2026-01-01'),
+        redemptionTerms: RedemptionTerms.create('DAILY'),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'PREFIXED',
+          rate: '0.0968',
+        }),
+      },
+      at('2026-10-09'),
+    ).value;
+    expect((await offers.save(offer)).isOk()).toBe(true);
+    const created = Simulation.create(
+      {
+        ownerId,
+        offerId: offer.id,
+        investment: InvestmentInputs.create({
+          principal: Money.of('10000'),
+          investmentDate: CalendarDate.of('2024-01-16'),
+          curveId: null,
+        }),
+      },
+      cause(),
+      at('2026-10-09'),
+    );
+    expect((await simulations.save(created)).isOk()).toBe(true);
+    const { result } = await calculated(created.id, offer, null, '2026-10-09');
+
+    const loaded = (await load(created.id)).result?.projection;
+
+    expect(loaded?.equals(result!.projection)).toBe(true);
+    expect(loaded?.custodyFee.amount.toFixed(2)).toBe('43.08');
+    expect(loaded?.net.finalBalance.amount.toFixed(2)).toBe('11598.72');
+    expect(loaded?.term.paymentDate.toIsoString()).toBe('2026-01-02');
+    const row = await prisma.client.simulationResult.findUniqueOrThrow({
+      where: { simulationId: created.id },
+    });
+    // The workspace reads the payment date from these two columns.
+    expect(
+      CalendarDate.fromUtcDate(row.investmentDate)
+        .value.addDays(row.holdingPeriodCalendarDays)
+        .toIsoString(),
+    ).toBe('2026-01-02');
+  });
+
   it('stores an LCI income tax exemption as a null rate', async () => {
     const { simulation, offer, curve } = await savedSimulation(ETitleType.LCI);
 
@@ -394,7 +447,7 @@ describe('Simulation PostgreSQL persistence', () => {
         remunerationTerms: offer.remunerationTerms,
       },
       at('2026-10-10'),
-    );
+    ).value;
     expect((await offers.save(shorter)).isOk()).toBe(true);
 
     loaded.edit(

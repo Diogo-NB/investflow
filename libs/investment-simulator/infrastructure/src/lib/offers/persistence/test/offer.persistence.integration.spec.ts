@@ -87,7 +87,7 @@ describe('Offer PostgreSQL persistence', () => {
         }),
       },
       AT,
-    );
+    ).value;
     offerIds.push(offer.id);
     const saved = await inUnitOfWork(
       unitOfWork,
@@ -181,7 +181,7 @@ describe('Offer PostgreSQL persistence', () => {
         }),
       },
       AT,
-    );
+    ).value;
     offerIds.push(own.id);
     const offers = inUnitOfWork(
       unitOfWork,
@@ -214,7 +214,7 @@ describe('Offer PostgreSQL persistence', () => {
         }),
       },
       AT,
-    );
+    ).value;
     offerIds.push(own.id);
     await inUnitOfWork(
       unitOfWork,

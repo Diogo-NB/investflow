@@ -13,6 +13,7 @@ export interface MemberOptions {
   readonly principal?: string;
   readonly iof?: string;
   readonly incomeTax?: string;
+  readonly custodyFee?: string;
   readonly netFinalBalance?: string;
   readonly investmentDate?: string;
   readonly maturityDate?: string;
@@ -36,6 +37,7 @@ export function member({
   principal = '1000',
   iof = '0',
   incomeTax = '20',
+  custodyFee = '0',
   netFinalBalance = '1080',
   investmentDate = '2026-01-02',
   maturityDate = '2027-01-04',
@@ -54,6 +56,7 @@ export function member({
             principal: Money.of(principal),
             iof: Money.of(iof),
             incomeTax: Money.of(incomeTax),
+            custodyFee: Money.of(custodyFee),
             netFinalBalance: Money.of(netFinalBalance),
             investmentDate: CalendarDate.of(investmentDate),
             maturityDate: CalendarDate.of(maturityDate),

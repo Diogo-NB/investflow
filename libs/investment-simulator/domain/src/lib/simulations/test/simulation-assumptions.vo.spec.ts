@@ -1,5 +1,6 @@
 import { CalendarDate } from '@investflow/shared-domain';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
+import { ETitleType } from '../../offers/title-type.enum';
 import { MonthlyIndexation } from '../../offers/terms/indexation/indexation.vo';
 import {
   fixedRate,
@@ -10,14 +11,16 @@ import {
   SimulationAssumptionsProps,
 } from '../simulation-assumptions.vo';
 
-const { CDI, IPCA } = EEconomicIndex;
+const { CDI, IPCA, SELIC } = EEconomicIndex;
 
 const assumptionsOf = (
   remuneration: SimulationAssumptionsProps['remuneration'],
   maturityDate: string,
   curve: { index: EEconomicIndex; lastDeclaredDate: string } | null,
+  titleType = ETitleType.CDB,
 ) =>
   SimulationAssumptions.of({
+    titleType,
     remuneration,
     maturityDate: CalendarDate.of(maturityDate),
     curve: curve && {
@@ -36,6 +39,24 @@ describe('SimulationAssumptions', () => {
     );
     expect(indexation).toBeNull();
     expect(assumedValues).toBeNull();
+  });
+
+  it('assumes the custody fee of the title and its remuneration', () => {
+    const feeOf = (
+      titleType: ETitleType,
+      remuneration: SimulationAssumptionsProps['remuneration'],
+    ) => assumptionsOf(remuneration, '2029-03-01', null, titleType).custodyFee;
+
+    expect(feeOf(ETitleType.CDB, indexPlus(SELIC))).toBeNull();
+    expect(
+      feeOf(
+        ETitleType.TREASURY_BOND,
+        indexPlus(SELIC),
+      )?.exemptBalance.amount.toFixed(),
+    ).toBe('10000');
+    expect(
+      feeOf(ETitleType.TREASURY_BOND, fixedRate())?.exemptBalance.isZero,
+    ).toBe(true);
   });
 
   it('assumes values only for the dates its contract reads', () => {

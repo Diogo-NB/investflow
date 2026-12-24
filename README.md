@@ -31,7 +31,7 @@ produção.
 O InvestFlow é uma aplicação web para planejar, simular e comparar
 investimentos brasileiros de renda fixa. Ele responde à pergunta de quem vai
 investir: **quanto recebo líquido no vencimento e quão bom isso é?** O usuário
-escolhe uma oferta (CDB, LCI ou LCA, prefixada ou atrelada ao CDI ou à SELIC),
+escolhe uma oferta (CDB, LCI, LCA ou Tesouro Direto, prefixada ou atrelada ao CDI, à SELIC ou ao IPCA),
 informa o valor e a data da aplicação, escolhe uma curva com a trajetória do
 índice e recebe o resultado dia útil a dia útil, com IOF, imposto de renda e
 rentabilidade líquida.

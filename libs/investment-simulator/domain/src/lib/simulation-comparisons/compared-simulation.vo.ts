@@ -1,10 +1,10 @@
 import {
-  CalendarDate,
   InputFingerprint,
   Money,
   ValueObject,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
+import type { InvestmentTerm } from '../calculations/investment-term.vo';
 import { ESimulationCalculationStatus } from '../simulations/simulation-calculation.vo';
 import { SimulationResultValidity } from '../simulations/simulation-result-validity.vo';
 
@@ -13,8 +13,7 @@ import { SimulationResultValidity } from '../simulations/simulation-result-valid
 export interface ComparedResult {
   readonly inputFingerprint: InputFingerprint;
   readonly principal: Money;
-  readonly investmentDate: CalendarDate;
-  readonly maturityDate: CalendarDate;
+  readonly term: InvestmentTerm;
   readonly netFinalBalance: Money;
   readonly netAnnualReturn: Decimal;
 }
@@ -87,8 +86,7 @@ function sameResult(
   return (
     a.inputFingerprint.equals(b.inputFingerprint) &&
     a.principal.equals(b.principal) &&
-    a.investmentDate.equals(b.investmentDate) &&
-    a.maturityDate.equals(b.maturityDate) &&
+    a.term.equals(b.term) &&
     a.netFinalBalance.equals(b.netFinalBalance) &&
     a.netAnnualReturn.equals(b.netAnnualReturn)
   );

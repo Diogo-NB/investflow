@@ -34,7 +34,8 @@ export interface RateOfReturnOutput {
   readonly monthly: string;
 }
 
-// What the investor has at maturity on one basis, gross or net of taxes.
+// What the investor has at maturity on one basis, gross or net of taxes and the
+// custody fee.
 export interface MaturityOutcomeOutput {
   readonly finalBalance: string;
   readonly earnings: string;
@@ -58,6 +59,8 @@ export interface SimulationResultOutput {
   readonly term: {
     readonly investmentDate: string;
     readonly maturityDate: string;
+    // Maturity, or the next business day when it is not one.
+    readonly paymentDate: string;
     readonly businessDays: number;
     readonly calendarDays: number;
   };
@@ -71,6 +74,8 @@ export interface SimulationResultOutput {
     readonly incomeTax: TaxOutput;
     readonly total: string;
   };
+  // Zero for the titles that pay none.
+  readonly custodyFee: string;
 }
 
 export interface SimulationCalculationOutput {
@@ -134,6 +139,13 @@ export interface SimulationWorkspaceProjection {
     readonly dayOfMonth: number;
     readonly indexLagMonths: number;
   } | null;
+  // What the title charges for its custody, on the balance above the exempt
+  // one. The exemption is applied as if the owner had no other such title. Null
+  // when it charges nothing.
+  readonly custodyFeeRule: {
+    readonly annualRate: string;
+    readonly exemptBalance: string;
+  } | null;
   readonly calculation: SimulationCalculationOutput;
   // Calculated from the current premises with nothing queued, so the result
   // shown is final. The premises are the simulation, its offer's terms, its
@@ -162,6 +174,7 @@ const resultSelect = {
   iof: true,
   incomeTax: true,
   totalTaxes: true,
+  custodyFee: true,
   netBalance: true,
   holdingPeriodCalendarDays: true,
   taxableEarnings: true,
@@ -250,7 +263,7 @@ type ResultRecord = NonNullable<SimulationWorkspaceRecord['result']>;
 export function toSimulationWorkspace(
   record: SimulationWorkspaceRecord,
   validity: SimulationResultValidity,
-  { indexation, assumedValues }: SimulationAssumptions,
+  { indexation, assumedValues, custodyFee }: SimulationAssumptions,
   today: CalendarDate,
 ): SimulationWorkspaceProjection {
   const { offer, curve, calculation } = record;
@@ -292,6 +305,10 @@ export function toSimulationWorkspace(
             indexLagMonths: indexation.lagMonths,
           }
         : null,
+    custodyFeeRule: custodyFee && {
+      annualRate: custodyFee.annualRate.value.toFixed(),
+      exemptBalance: custodyFee.exemptBalance.amount.toFixed(),
+    },
     calculation: {
       status: calculation.status,
       changedAt: calculation.changedAt.toISOString(),
@@ -341,16 +358,19 @@ function toWorkspaceCurve(
 }
 
 function toResultOutput(record: ResultRecord): SimulationResultOutput {
+  const investmentDate = CalendarDate.fromUtcDate(record.investmentDate).value;
   return {
     calculatedAt: record.calculatedAt.toISOString(),
     principal: record.principal.toFixed(),
     term: {
-      investmentDate: CalendarDate.fromUtcDate(
-        record.investmentDate,
-      ).value.toIsoString(),
+      investmentDate: investmentDate.toIsoString(),
       maturityDate: CalendarDate.fromUtcDate(
         record.maturityDate,
       ).value.toIsoString(),
+      // The holding period the taxes counted ends on it.
+      paymentDate: investmentDate
+        .addDays(record.holdingPeriodCalendarDays)
+        .toIsoString(),
       businessDays: record.businessDays,
       calendarDays: record.holdingPeriodCalendarDays,
     },
@@ -395,5 +415,6 @@ function toResultOutput(record: ResultRecord): SimulationResultOutput {
       },
       total: record.totalTaxes.toFixed(),
     },
+    custodyFee: record.custodyFee.toFixed(),
   };
 }

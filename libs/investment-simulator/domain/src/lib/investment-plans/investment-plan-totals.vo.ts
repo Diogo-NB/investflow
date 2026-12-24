@@ -35,6 +35,7 @@ export interface InvestmentPlanTotalsProps {
   readonly principal: Money;
   readonly iof: Money;
   readonly incomeTax: Money;
+  readonly custodyFee: Money;
   // From the first investment date to the last maturity.
   readonly period: CalendarDateRange;
   // Ascending, only the months with a maturity.
@@ -102,6 +103,10 @@ export class InvestmentPlanTotals extends ValueObject<InvestmentPlanTotals> {
     return this.props.incomeTax;
   }
 
+  get custodyFee(): Money {
+    return this.props.custodyFee;
+  }
+
   get period(): CalendarDateRange {
     return this.props.period;
   }
@@ -115,6 +120,7 @@ export class InvestmentPlanTotals extends ValueObject<InvestmentPlanTotals> {
       mine.principal.equals(theirs.principal) &&
       mine.iof.equals(theirs.iof) &&
       mine.incomeTax.equals(theirs.incomeTax) &&
+      mine.custodyFee.equals(theirs.custodyFee) &&
       mine.period.equals(theirs.period) &&
       mine.dailyPrincipal.equals(theirs.dailyPrincipal) &&
       mine.maturityMonths.length === theirs.maturityMonths.length &&

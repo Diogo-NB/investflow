@@ -23,16 +23,23 @@ export function acceptedYears(today: string): AcceptedYears {
 
 const pad = (year: number) => String(year).padStart(4, '0');
 
-export function isInAcceptedYears(isoDate: string, today: string): boolean {
+/** The first and last dates of the accepted years. */
+export function acceptedDates(today: string): {
+  readonly first: string;
+  readonly last: string;
+} {
   const { fromYear, toYear } = acceptedYears(today);
-  return (
-    isoDate >= `${pad(fromYear)}-01-01` && isoDate <= `${pad(toYear)}-12-31`
-  );
+  return { first: `${pad(fromYear)}-01-01`, last: `${pad(toYear)}-12-31` };
+}
+
+export function isInAcceptedYears(isoDate: string, today: string): boolean {
+  const { first, last } = acceptedDates(today);
+  return isoDate >= first && isoDate <= last;
 }
 
 export function outsideAcceptedYearsMessage(today: string): string {
-  const { fromYear, toYear } = acceptedYears(today);
-  return `Use datas entre ${formatIsoDate(`${pad(fromYear)}-01-01`)} e ${formatIsoDate(`${pad(toYear)}-12-31`)}.`;
+  const { first, last } = acceptedDates(today);
+  return `Use datas entre ${formatIsoDate(first)} e ${formatIsoDate(last)}.`;
 }
 
 export interface BusinessCalendar {
