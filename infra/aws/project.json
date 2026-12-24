@@ -44,6 +44,15 @@
         "description": "Drops the local Floci settings that Nx loads from .env, so CDK reaches AWS with the caller's profile."
       }
     },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/infra/floci/init/provision.sh",
+        { "externalDependencies": ["vitest"] },
+        { "env": "CI" }
+      ]
+    },
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
