@@ -6,6 +6,7 @@ import { EAppErrorCode, Result } from '@investflow/shared-domain';
 import { offerFixture, OTHER_USER, USER } from '../shared/offer-fixture';
 import { EditOfferCommand } from './edit-offer.command';
 import { EditOfferUseCase } from './edit-offer.use-case';
+import { RemunerationCodec } from '../shared/remuneration-codec';
 
 function setup() {
   const fixture = offerFixture(vi.fn);
@@ -31,10 +32,10 @@ describe('EditOfferUseCase', () => {
     expect(command.issuerName).toBeNull();
     expect(command.maturityDate?.toIsoString()).toBe('2031-06-21');
     expect(command.redemptionTerms).toBeUndefined();
-    expect(command.remunerationTerms?.kind).toBe('IPCA_PLUS');
-    expect(command.remunerationTerms?.contractRate.value.toString()).toBe(
-      '7.5',
-    );
+    expect(
+      command.remunerationTerms &&
+        RemunerationCodec.encode(command.remunerationTerms),
+    ).toEqual({ kind: 'IPCA_PLUS', rate: '7.5' });
   });
 
   it('edits an own offer at its current revision and saves its change events', async () => {
@@ -61,7 +62,7 @@ describe('EditOfferUseCase', () => {
     expect(result.isOk()).toBe(true);
     expect(offer.revision).toBe(2);
     expect(offer.name).toBe('CDB 120% do CDI');
-    expect(offer.remunerationTerms.contractRate.value.toString()).toBe('1.2');
+    expect(RemunerationCodec.encode(offer.remunerationTerms).rate).toBe('1.2');
     expect(offer.issuerName).toBe('Banco Local');
     expect(events).toEqual([
       expect.any(OfferTermsChanged),

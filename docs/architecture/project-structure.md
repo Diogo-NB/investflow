@@ -238,9 +238,13 @@ domain/src/lib/offers/
     redemption/
       redemption-terms.vo.ts
       redemption-terms.vo.spec.ts
+    indexation/
+      indexation.vo.ts
+      indexation-period.vo.ts
+      test/
     remuneration/
       remuneration-terms.vo.ts
-      remuneration-terms.vo.spec.ts
+      test/
 
 application/src/lib/offers/
   create/

@@ -80,6 +80,11 @@ Dated 2026-12-21.
   seconds before an offer or curve that was fixed is recalculated, an
   `INVALID` still answers its earlier reason. Changes to a premise do not
   mark its simulations, so the API does not say the reason is outdated.
+- **Notes say what a result rests on** (2026-12-23): the contract assumed for the
+  IPCA, and the values that are a forecast or held. They are apart from `warning`,
+  which means the result is not current. A result with a `warning` has no notes: the
+  API describes the current terms, and that result may come from others.
+  `compare_simulations` warns when some current results follow a forecast.
 - Edit tools take the `revision` the model read. A `409` tells it to read
   again; retrying automatically could override a change made elsewhere. A
   field the API clears when it is left out, such as a simulation's curve, is

@@ -1,1 +1,5 @@
-export { EInvestmentType as EEconomicIndex } from '@investflow/shared-domain';
+export enum EEconomicIndex {
+  CDI = 'CDI',
+  SELIC = 'SELIC',
+  IPCA = 'IPCA',
+}

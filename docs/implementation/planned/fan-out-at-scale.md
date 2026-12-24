@@ -18,6 +18,10 @@ events per second per instance at a 30 ms round trip, bounded by the
 `PutEvents` quota), but the relay takes at most 5,000 rows of a burst; the
 poller publishes the rest after the grace period, 100 rows per claim.
 
+The IPCA curve changes about twice a month, when a month is published and when the
+forecast is refreshed, and each change recalculates every simulation on it. That
+includes matured ones whose values are all published, which nothing can change.
+
 ## Decisions needed first
 
 - How fan-out records through the outbox in bounded chunks: a dispatcher

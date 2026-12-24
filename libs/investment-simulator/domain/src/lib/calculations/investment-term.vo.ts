@@ -5,9 +5,6 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 
-// Capitalization and annualized returns both count 252 business days a year.
-export const BUSINESS_DAYS_PER_YEAR = 252;
-
 export interface InvestmentTermProps {
   readonly investmentDate: CalendarDate;
   readonly maturityDate: CalendarDate;

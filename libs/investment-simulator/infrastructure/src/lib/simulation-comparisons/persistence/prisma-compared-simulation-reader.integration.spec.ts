@@ -1,4 +1,7 @@
-import { BuildSimulationComparisonUseCase } from '@investflow/investment-simulator-application';
+import {
+  BuildSimulationComparisonUseCase,
+  RemunerationCodec,
+} from '@investflow/investment-simulator-application';
 import {
   ESimulationCalculationCauseKind,
   ESimulationCalculationStatus,
@@ -7,7 +10,6 @@ import {
   InvestmentInputs,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
   Simulation,
   SimulationCalculationService,
 } from '@investflow/investment-simulator-domain';
@@ -17,7 +19,6 @@ import {
   EAppErrorCode,
   generateUuid,
   Money,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
@@ -30,6 +31,7 @@ import { PrismaOfferRepository } from '../../offers/persistence/prisma-offer.rep
 import { PrismaSimulationRepository } from '../../simulations/persistence/prisma-simulation.repository';
 import { GetSimulationComparisonQueryHandler } from '../queries/get-simulation-comparison.query-handler';
 import { PrismaComparedSimulationReader } from './prisma-compared-simulation-reader';
+import { PrismaSimulationAssumptionsReader } from '../../simulations/persistence/prisma-simulation-assumptions-reader';
 
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
 if (!connectionString) {
@@ -125,7 +127,7 @@ describe('Compared simulations PostgreSQL read', () => {
         issuerName,
         maturityDate: CalendarDate.of('2027-01-04'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-        remunerationTerms: RemunerationTerms.create('PREFIXED', Rate.of(rate)),
+        remunerationTerms: RemunerationCodec.decode({ kind: 'PREFIXED', rate }),
       },
       at('2026-10-01'),
     );
@@ -169,6 +171,7 @@ describe('Compared simulations PostgreSQL read', () => {
       new BuildSimulationComparisonUseCase(
         new PrismaComparedSimulationReader(prisma),
       ),
+      new PrismaSimulationAssumptionsReader(prisma),
     );
 
   it("reads the owner's live simulations to the exact decimal", async () => {
@@ -229,10 +232,10 @@ describe('Compared simulations PostgreSQL read', () => {
     const edited = (await offers.findById(changing.id)).value;
     edited.edit(
       {
-        remunerationTerms: RemunerationTerms.create(
-          'PREFIXED',
-          Rate.of('0.11'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'PREFIXED',
+          rate: '0.11',
+        }),
       },
       at('2026-10-03'),
     );

@@ -27,10 +27,9 @@ import {
 import { useUnsavedChangesGuard } from '../../ui/use-unsaved-changes-guard';
 import {
   offerTermsLabel,
-  RATE_UNITS,
+  REMUNERATIONS,
   REDEMPTION_LABELS,
-  REMUNERATION_LABELS,
-  UNSUPPORTED_LABELS,
+  REMUNERATION_KINDS,
   type RemunerationKind,
   type TitleType,
 } from '../models/offer-terms';
@@ -49,14 +48,9 @@ const TITLE_TYPE_OPTIONS: SelectOption[] = (['CDB', 'LCI', 'LCA'] as const).map(
   (type) => ({ value: type, label: type }),
 );
 
-const KIND_OPTIONS: SelectOption[] = (
-  ['PREFIXED', 'CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'IPCA_PLUS'] as const
-).map((kind) => ({
+const KIND_OPTIONS: SelectOption[] = REMUNERATION_KINDS.map((kind) => ({
   value: kind,
-  label: REMUNERATION_LABELS[kind],
-  ...(kind === 'IPCA_PLUS'
-    ? { detail: UNSUPPORTED_LABELS.INVESTMENT_REMUNERATION_UNSUPPORTED }
-    : {}),
+  label: REMUNERATIONS[kind].label,
 }));
 
 const REDEMPTION_OPTIONS: SelectOption[] = (
@@ -226,7 +220,7 @@ function OfferEditorForm({
               )}
             />
             <FormField
-              label={`Taxa (${RATE_UNITS[kind]})`}
+              label={`Taxa (${REMUNERATIONS[kind].rateUnit})`}
               error={errors.rate?.message}
               hint={rateReferenceHint}
             >
@@ -234,8 +228,8 @@ function OfferEditorForm({
                 <DecimalInput
                   {...control}
                   {...form.register('rate')}
-                  suffix={RATE_UNITS[kind]}
-                  placeholder={kind === 'PREFIXED' ? '12,5' : '110'}
+                  suffix={REMUNERATIONS[kind].rateUnit}
+                  placeholder={REMUNERATIONS[kind].rateExample}
                 />
               )}
             </FormField>

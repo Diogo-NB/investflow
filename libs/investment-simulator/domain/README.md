@@ -29,29 +29,48 @@ and a stale client revision is `OFFER_REVISION_CONFLICT`. Besides the
 revision, `termsRevision` rises only with the terms, so results stay current
 when an offer is renamed.
 
-The catalog model is prepared for CDB, LCI, and LCA titles and for prefixed,
-CDI percentage, Selic percentage, and IPCA-plus remuneration. `RemunerationTerms`
-is a discriminated union whose variants name their rate by meaning:
-`PrefixedRemuneration.annualRate`, `IndexPercentageRemuneration.percentage`
-(CDI or SELIC), and `IpcaPlusRemuneration.annualSpread`. Each variant exposes
-`requiredIndex` and the boundary-facing `contractRate`; `RemunerationTerms.create()`
-builds the variant from the persisted or transported kind and rate.
+## Remuneration and indexation
+
+`RemunerationTerms` (`offers/terms/remuneration`) is what a title pays, one of two:
+
+- `FixedRateRemuneration`: an annual rate, with no index.
+- `IndexedRemuneration`: an index, a form and a rate. `INDEX_PERCENTAGE` pays a share
+  of what the index earns each day (110% of the CDI), and only of an index quoted as an
+  annual rate. `INDEX_PLUS_RATE` compounds a yearly rate over the index (IPCA + 6%).
+
+The codes the API and the database use for them (`CDI_PLUS`) belong to
+`RemunerationCodec`, in the application layer.
+
+`Indexation` (`offers/terms/indexation`) is how a title follows its index until
+maturity. `periodsFrom(investmentDate)` answers `IndexationPeriod`s: the business days
+that earn, the period of the index whose value they earn, and the share of it each day
+earns.
+
+- `DailyIndexation`: each business day earns 1/252 of the annual rate in force on it.
+- `MonthlyIndexation`: the title is corrected on a monthly anniversary by the variation
+  of one month, `lagMonths` before the anniversary's. The variation is spread over all
+  the business days between two anniversaries, even those before the investment.
+  Anniversaries are counted from maturity, so a 31st does not become a 28th after a
+  February.
+
+No contract is stored, so `Indexation.underB3Default()` applies B3's default one. Its
+table is the only place that chooses daily or monthly by index, and a new index does
+not compile without an entry. The IPCA of two months before applies when the maturity
+day is before the 15th, and of one month before otherwise. A contract of another kind,
+such as a yearly correction, would be another `Indexation`.
 
 ## Title type rules
 
 `TITLE_TYPE_RULES` (`offers/title-type-rules.ts`) is the single place that says
 what differs by title, keyed exhaustively by `ETitleType` so a new title does
 not compile until its rules exist: the methodology version for an investment
-date, the regulated minimum term in months, and the income-tax policy. CDB uses
-`RegressiveIncomeTaxPolicy` and has no minimum term. LCI and LCA use
+date, the regulated minimum terms in months, and the income-tax policy. CDB uses
+`RegressiveIncomeTaxPolicy`. LCI and LCA use
 `FlatIncomeTaxFromInvestmentDatePolicy` (exempt under Lei nº 11.033/2004 when
-invested before 2027-01-01, 5% under Lei nº 15.588/2026 from then on) and must
-mature at least 9 months after the investment (CMN rule for titles not updated
-by a price index, applied to every investment date). Consumers read the table instead of branching on the title.
+invested before 2027-01-01, 5% under Lei nº 15.588/2026 from then on). `MinimumTerm`
+is longer for a title corrected monthly, and applies to every investment date: none or
+12 months for a CDB, 6 or 36 for an LCI, 6 or 12 for an LCA. Consumers read the table instead of branching on the title.
 Accrual does not vary by title, so there is no per-title calculator.
-
-Index curves expose the domain name `EEconomicIndex` as an alias of the shared
-`EInvestmentType` enum, reusing its CDI, SELIC, and IPCA definitions.
 
 ## Curves
 
@@ -73,7 +92,7 @@ Published values and forecasts raise the revision alone, with no event, when eve
 date keeps the value the curve already assumed for it.
 
 `CurveForecast` holds what a market survey expects after the last interval, apart
-from the intervals. `Curve.valueAt()` answers from the intervals, then the
+from the intervals. `Curve.valueOver(period)` answers from the intervals, then the
 forecast, then the last value, which holds onwards. `applyPublishedValues()`
 shortens the forecast as its dates are published; `applyForecastSurvey()` replaces
 it with a newer survey. Duplicating turns it into intervals of the copy.
@@ -83,12 +102,13 @@ it with a newer survey. Duplicating turns it into intervals of the copy.
 ## Index value conventions
 
 `INDEX_VALUE_CONVENTIONS` (`curves/index-value-convention.domain-service.ts`) is
-the single place that says what differs by index, keyed exhaustively by
+the single place that says what a value of each index means, keyed exhaustively by
 `EEconomicIndex` so a new index does not compile until it has one. An
 `IndexValueConvention` decides which intervals are valid, which dates between two
 intervals are missing a value, how a published value continues the last
-interval, how a survey's medians become values, and what a value amounts to in a
-year. `Curve` delegates to it and never branches on the index.
+interval, how a survey's medians become values, whether a value is an annual rate, and
+what it amounts to in a year. `Curve` delegates to it and never branches on the index.
+It knows nothing of the titles that read it.
 
 - `AnnualRateConvention` (CDI and SELIC): an effective annual rate, base 252,
   never negative. Only business days need a value, and a rate stays in force over
@@ -97,6 +117,11 @@ year. `Curve` delegates to it and never branches on the index.
   can be negative. Intervals cover whole months, and a month with nothing
   published is a gap. A year's median is spread evenly over the months after the last
   one surveyed on its own.
+
+`AssumedCurveValues` says which of the values read from a curve are not declared in it:
+the dates on the market forecast, and the first one that holds the last known value.
+`SimulationAssumptions` joins it to the title's `Indexation`, as what calculating a simulation's
+current terms takes for granted.
 
 Technical creation and update timestamps remain in persistence. Offers do not
 validate future or business-day maturity dates at this stage. Deletion does
@@ -114,8 +139,8 @@ offer the simulation references.
 `InvestmentCalculator` is a synchronous, framework-free domain service under
 `src/lib/calculations/investment-calculator.domain-service.ts`. It calculates an
 `InvestmentScenario`: principal, investment and maturity dates, title type,
-remuneration, and the curve when the remuneration needs one. It does not
-know aggregates, persistence, or clocks.
+and what the investment earns (`InvestmentAccrual`): a fixed rate, or an indexed
+remuneration with its indexation and curve. It does not know aggregates, persistence, or clocks.
 
 ```typescript
 const calculator = new InvestmentCalculator();
@@ -130,17 +155,13 @@ calendar: the investment date precedes maturity, the title's minimum term
 when the remuneration requires one, matches its index, and is not deleted. The
 calculator then runs a linear pipeline:
 
-1. Accrual periods: the investment and maturity dates must be business days,
-   and consecutive business days pair into periods.
-2. Accrual rates: an exhaustive switch over the remuneration kind prices every
-   period as a percentage of an annual effective rate (base 252): a fixed rate
-   at 100%, or the curve value at the contracted percentage.
-   `Curve.valuesAt()` reports every uncovered reference at once; gaps are
-   never filled. IPCA-plus returns an explicit unsupported error, and
-   `InvestmentCalculator.unsupportedReason()` tells screens which terms cannot
-   be priced yet.
-3. Daily balances compound the daily accrual factor, cached per rate. They
-   exist only here: `BalanceEvolution.fromDays()` keeps their months.
+1. The investment and maturity dates must be business days.
+2. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
+   and `Curve.checkCoverage()` reports every one it lacks at once; gaps are never
+   filled. `IndexedRemuneration.dailyGrowth()` applies the rate to each, calculated once
+   per distinct value. A fixed rate has a single growth and reads no index.
+3. Balances compound the growth of each business day, which shows on the next one.
+   The days exist only here: `BalanceEvolution.fromDays()` keeps their months.
 4. `TaxCalculator` assesses IOF and income tax on the gross earnings over the
    term's calendar days, and the result is an `InvestmentProjection`.
 
@@ -152,6 +173,9 @@ fractions: `0.12` is 12% annually and `1.05` is 105% of an index. Each result
 fingerprints its title's `methodologyVersionFor(investmentDate)` from
 `TITLE_TYPE_RULES`; change it for the investment dates whose figures a change to
 formulas, conventions, taxes, or the business calendar affects.
+
+Results differ from B3's by cents, because it rounds each step and InvestFlow does
+not. The specs compare them with published CDI, SELIC, and IPCA values.
 
 The rate on an interval's starting business day produces the balance at its
 ending business day. A Friday-to-Monday interval accrues one factor using

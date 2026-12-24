@@ -30,6 +30,9 @@ export interface SurveyedIndexMedian {
 // What a value of an index means, and so which period it covers. Everything a
 // curve does differently from one index to another is here.
 export abstract class IndexValueConvention {
+  // Whether a value is a rate in force, and not a change that happened.
+  abstract readonly isAnnualRate: boolean;
+
   abstract validateInterval(interval: CurveInterval): InvalidCurveError | null;
 
   // From the first to the last date that needs a value and has none.
@@ -57,6 +60,8 @@ export abstract class IndexValueConvention {
 
 // An effective annual rate, base 252, in force on each business day.
 export class AnnualRateConvention extends IndexValueConvention {
+  readonly isAnnualRate = true;
+
   validateInterval({ value }: CurveInterval): InvalidCurveError | null {
     return value.value.lessThan(0)
       ? new InvalidCurveError('As taxas não podem ser negativas.')
@@ -110,6 +115,8 @@ export class AnnualRateConvention extends IndexValueConvention {
 
 // The change over each calendar month, which can be negative.
 export class MonthlyVariationConvention extends IndexValueConvention {
+  readonly isAnnualRate = false;
+
   validateInterval({ range }: CurveInterval): InvalidCurveError | null {
     return range.start.isFirstDayOfMonth && range.end.isLastDayOfMonth
       ? null

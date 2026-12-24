@@ -11,17 +11,14 @@ import {
   Min,
 } from 'class-validator';
 import {
+  RemunerationCodec,
+  type RemunerationKind,
+} from '@investflow/investment-simulator-application';
+import {
   ESimulationCalculationStatus,
   ETitleType,
 } from '@investflow/investment-simulator-domain';
 import { ListSimulationsQuery } from '../../queries/list-simulations.query-handler';
-
-const REMUNERATION_KINDS = [
-  'PREFIXED',
-  'CDI_PERCENTAGE',
-  'SELIC_PERCENTAGE',
-  'IPCA_PLUS',
-] as const;
 
 export class ListSimulationsRequest
   implements Omit<ListSimulationsQuery, 'ownerId'>
@@ -63,8 +60,8 @@ export class ListSimulationsRequest
   titleType?: ETitleType;
 
   @IsOptional()
-  @IsIn(REMUNERATION_KINDS)
-  remunerationKind?: (typeof REMUNERATION_KINDS)[number];
+  @IsIn(RemunerationCodec.KINDS)
+  remunerationKind?: RemunerationKind;
 
   @IsOptional()
   @IsEnum(ESimulationCalculationStatus)

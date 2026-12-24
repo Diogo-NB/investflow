@@ -7,7 +7,6 @@ import {
   InvestmentPlanTotalsCalculator,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
   Simulation,
   SimulationCalculationService,
 } from '@investflow/investment-simulator-domain';
@@ -16,12 +15,12 @@ import {
   EAppErrorCode,
   generateUuid,
   Money,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
   BuildInvestmentPlanStatusesUseCase,
   BuildInvestmentPlanTotalsUseCase,
+  RemunerationCodec,
 } from '@investflow/investment-simulator-application';
 import { Clock } from '@investflow/shared-application';
 import {
@@ -159,10 +158,10 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
         issuerName,
         maturityDate: CalendarDate.of(maturityDate),
         redemptionTerms: RedemptionTerms.create(redemption),
-        remunerationTerms: RemunerationTerms.create(
-          'PREFIXED',
-          Rate.of('0.12'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'PREFIXED',
+          rate: '0.12',
+        }),
       },
       at('2026-10-01'),
     );
@@ -381,10 +380,10 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     const edited = (await offers.findById(changingOffer.id)).value;
     edited.edit(
       {
-        remunerationTerms: RemunerationTerms.create(
-          'PREFIXED',
-          Rate.of('0.13'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'PREFIXED',
+          rate: '0.13',
+        }),
       },
       at('2026-10-03'),
     );
@@ -551,10 +550,10 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     const edited = (await offers.findById(changing.id)).value;
     edited.edit(
       {
-        remunerationTerms: RemunerationTerms.create(
-          'PREFIXED',
-          Rate.of('0.13'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'PREFIXED',
+          rate: '0.13',
+        }),
       },
       at('2026-10-03'),
     );

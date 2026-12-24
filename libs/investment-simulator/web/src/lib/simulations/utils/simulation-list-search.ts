@@ -1,7 +1,8 @@
 import { pickSearch, toSearch } from '../../pagination/page-search';
-import type {
-  RemunerationKind,
-  TitleType,
+import {
+  REMUNERATION_KINDS,
+  type RemunerationKind,
+  type TitleType,
 } from '../../offers/models/offer-terms';
 import type { CalculationStatus } from '../models/simulation.types';
 import {
@@ -34,9 +35,7 @@ const FILTER_VALUES: Record<SimulationListFilter, (value: string) => boolean> =
     curveId: (value) => UUID.test(value),
     titleType: (value) => ['CDB', 'LCI', 'LCA'].includes(value),
     remunerationKind: (value) =>
-      ['PREFIXED', 'CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'IPCA_PLUS'].includes(
-        value,
-      ),
+      (REMUNERATION_KINDS as readonly string[]).includes(value),
     calculationStatus: (value) =>
       ['PENDING', 'CALCULATED', 'INVALID', 'FAILED'].includes(value),
   };

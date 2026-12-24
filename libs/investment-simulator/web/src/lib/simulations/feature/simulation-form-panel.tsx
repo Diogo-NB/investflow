@@ -3,10 +3,8 @@ import { Controller } from 'react-hook-form';
 import { formatIsoDate } from '../../dates/calendar-date';
 import { formatPercentOf } from '../../decimals/format-decimal';
 import {
-  RATE_UNITS,
+  REMUNERATIONS,
   REDEMPTION_LABELS,
-  REMUNERATION_LABELS,
-  UNSUPPORTED_LABELS,
   issuerAndNameLabel,
   offerTermsLabel,
   type RemunerationKind,
@@ -40,8 +38,8 @@ import {
   secondaryButton,
   surface,
 } from '../../ui/styles';
+import type { OfferSummary } from '../../offers/models/offer.types';
 import type {
-  OfferOption,
   SimulationOffer,
   SimulationOptions,
   SimulationWorkspace,
@@ -60,6 +58,20 @@ const REDEMPTION_OPTIONS: SelectOption[] = (
 const legendClass =
   'float-left mb-4 w-full p-0 text-sm font-semibold tracking-wide text-muted uppercase';
 
+function minimumTermFact({
+  minimumTermMonths,
+  minimumTermMonthsWithPriceIndex,
+}: TitleTypeOption): string | null {
+  const terms = [
+    minimumTermMonths && `${minimumTermMonths} meses`,
+    minimumTermMonthsWithPriceIndex &&
+      `${minimumTermMonthsWithPriceIndex} meses com IPCA`,
+  ].filter(Boolean);
+  return terms.length > 0
+    ? `vencimento mínimo de ${terms.join(', ou ')}`
+    : null;
+}
+
 function titleTypeHint(
   option: TitleTypeOption | undefined,
 ): string | undefined {
@@ -69,9 +81,7 @@ function titleTypeHint(
     incomeTax.kind === 'REGRESSIVE'
       ? 'IR regressivo de 22,5% a 15%'
       : `IR de ${formatPercentOf(incomeTax.rate)}% em aplicações a partir de ${formatIsoDate(incomeTax.taxedFromInvestmentDate)}; isento antes`,
-    option.minimumTermMonths
-      ? `vencimento mínimo de ${option.minimumTermMonths} meses`
-      : null,
+    minimumTermFact(option),
   ];
   return facts.filter(Boolean).join(' · ');
 }
@@ -83,7 +93,7 @@ function OfferPicker({
   pending,
 }: {
   readonly simulation: SimulationForm;
-  readonly offers: readonly OfferOption[];
+  readonly offers: readonly OfferSummary[];
   readonly savedOffer: SimulationWorkspace['offer'] | null;
   readonly pending: boolean;
 }) {
@@ -400,13 +410,9 @@ function OfferTermFields({
   const { errors } = form.formState;
   const kind = values.remunerationKind;
   const rateReferenceHint = useRateReferenceHint(kind);
-  // Kinds the calculator cannot price stay visible but cannot be chosen.
   const kindOptions: SelectOption[] = options.remunerations.map((option) => ({
     value: option.kind,
-    label: REMUNERATION_LABELS[option.kind],
-    ...(option.unsupportedReason
-      ? { disabled: true, detail: UNSUPPORTED_LABELS[option.unsupportedReason] }
-      : {}),
+    label: REMUNERATIONS[option.kind].label,
   }));
 
   return (
@@ -455,7 +461,7 @@ function OfferTermFields({
           )}
         />
         <FormField
-          label={`Taxa (${RATE_UNITS[kind]})`}
+          label={`Taxa (${REMUNERATIONS[kind].rateUnit})`}
           error={errors.rate?.message}
           hint={rateReferenceHint}
         >
@@ -463,8 +469,8 @@ function OfferTermFields({
             <DecimalInput
               {...control}
               {...form.register('rate')}
-              suffix={RATE_UNITS[kind]}
-              placeholder={kind === 'PREFIXED' ? '12,5' : '110'}
+              suffix={REMUNERATIONS[kind].rateUnit}
+              placeholder={REMUNERATIONS[kind].rateExample}
             />
           )}
         </FormField>
@@ -532,7 +538,10 @@ function InvestmentFieldset({
     if (startsBeforeCurve) {
       return `A curva começa em ${formatIsoDate(curve.coverage.startDate)} e não cobre a data da aplicação.`;
     }
-    return `Cobertura de ${formatIsoDate(curve.coverage.startDate)} a ${formatIsoDate(curve.coverage.endDate)}; o último valor vale em diante.`;
+    const forecast = curve.forecast
+      ? `, com previsão do mercado até ${formatIsoDate(curve.forecast.endDate)}`
+      : '';
+    return `Cobertura de ${formatIsoDate(curve.coverage.startDate)} a ${formatIsoDate(curve.coverage.endDate)}${forecast}; o último valor vale em diante.`;
   })();
   const curveGroups = (['SYSTEM', 'OWN'] as const)
     .map((origin) => ({

@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import {
   BuildSimulationComparisonQuery,
   BuildSimulationComparisonUseCase,
+  SimulationAssumptionsReader,
   SimulationNotFoundError,
 } from '@investflow/investment-simulator-application';
 import {
   ComparedSimulation,
+  SimulationAssumptions,
   SimulationComparison,
 } from '@investflow/investment-simulator-domain';
 import { Clock, QueryHandler } from '@investflow/shared-application';
@@ -53,9 +55,9 @@ export interface GetSimulationComparisonOutput {
   readonly simulations: readonly ComparedSimulationOutput[];
 }
 
-// The comparison comes from the application, which reads the simulations in
-// domain terms; this handler reads what the screen shows of each and shapes
-// the output.
+// The comparison and what each simulation takes for granted come from the
+// application in domain terms; this handler reads what the screen shows of each
+// and shapes the output.
 @Injectable()
 export class GetSimulationComparisonQueryHandler
   implements
@@ -65,6 +67,7 @@ export class GetSimulationComparisonQueryHandler
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
     private readonly buildComparison: BuildSimulationComparisonUseCase,
+    private readonly assumptions: SimulationAssumptionsReader,
   ) {}
 
   async execute({
@@ -77,28 +80,40 @@ export class GetSimulationComparisonQueryHandler
       BuildSimulationComparisonQuery.of(ownerId, ids),
     );
     if (comparison.isErr()) return comparison;
-    const records = await Result.fromPromise(
-      async () => {
-        const found = await this.prisma.client.simulation.findMany({
-          where: { id: { in: [...ids] }, ownerId, deletedAt: null },
-          select: simulationWorkspaceSelect,
-        });
-        return new Map(found.map((record) => [record.id, record]));
-      },
-      (cause) => new SimulationComparisonQueryError(cause),
-    );
+    const [assumptionsById, records] = await Promise.all([
+      this.assumptions.findOwned(ownerId, ids),
+      Result.fromPromise(
+        async () => {
+          const found = await this.prisma.client.simulation.findMany({
+            where: { id: { in: [...ids] }, ownerId, deletedAt: null },
+            select: simulationWorkspaceSelect,
+          });
+          return new Map(found.map((record) => [record.id, record]));
+        },
+        (cause) => new SimulationComparisonQueryError(cause),
+      ),
+    ]);
+    if (assumptionsById.isErr()) return assumptionsById;
     if (records.isErr()) return records;
     // Deleted after the comparison was built.
-    const missingId = ids.find((id) => !records.value.has(id));
+    const missingId = ids.find(
+      (id) => !records.value.has(id) || !assumptionsById.value.has(id),
+    );
     if (missingId) return Result.err(new SimulationNotFoundError(missingId));
     return Result.ok(
-      this.toOutput(comparison.value, records.value, this.clock.today()),
+      this.toOutput(
+        comparison.value,
+        records.value,
+        assumptionsById.value,
+        this.clock.today(),
+      ),
     );
   }
 
   private toOutput(
     comparison: SimulationComparison,
     records: ReadonlyMap<string, SimulationWorkspaceRecord>,
+    assumptionsById: ReadonlyMap<string, SimulationAssumptions>,
     today: CalendarDate,
   ): GetSimulationComparisonOutput {
     return {
@@ -109,6 +124,7 @@ export class GetSimulationComparisonQueryHandler
           comparison,
           simulation,
           records.get(simulation.id) as SimulationWorkspaceRecord,
+          assumptionsById.get(simulation.id) as SimulationAssumptions,
           today,
         ),
       ),
@@ -119,11 +135,12 @@ export class GetSimulationComparisonQueryHandler
     comparison: SimulationComparison,
     simulation: ComparedSimulation,
     record: SimulationWorkspaceRecord,
+    assumptions: SimulationAssumptions,
     today: CalendarDate,
   ): ComparedSimulationOutput {
     const standing = comparison.standingOf(simulation.id);
     return {
-      ...toSimulationWorkspace(record, simulation.validity, today),
+      ...toSimulationWorkspace(record, simulation.validity, assumptions, today),
       standing: standing && {
         position: standing.position,
         isLeader: standing.isLeader,

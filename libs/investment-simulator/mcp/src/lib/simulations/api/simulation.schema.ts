@@ -92,6 +92,23 @@ export const simulation = z.object({
       name: z.string(),
       deleted: z.boolean(),
       lastIntervalEnd: calendarDate,
+      assumedValues: z.object({
+        forecast: z
+          .object({
+            surveyDate: calendarDate,
+            startDate: calendarDate,
+            endDate: calendarDate,
+          })
+          .nullable(),
+        heldFrom: calendarDate.nullable(),
+      }),
+    })
+    .nullable(),
+  priceIndexUpdate: z
+    .object({
+      index: economicIndex,
+      dayOfMonth: z.int(),
+      indexLagMonths: z.int(),
     })
     .nullable(),
   calculation: z.object({
@@ -154,13 +171,13 @@ export const simulationRules = z.object({
         }),
       ]),
       minimumTermMonths: z.int().nullable(),
+      minimumTermMonthsWithPriceIndex: z.int().nullable(),
     }),
   ),
   remunerations: z.array(
     z.object({
       kind: remunerationKind,
       index: economicIndex.nullable(),
-      unsupportedReason: z.string().nullable(),
     }),
   ),
   taxRules: z.object({

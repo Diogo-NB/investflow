@@ -2,65 +2,30 @@ import {
   BusinessDayCalendar,
   CalendarDate,
   CalendarDateRange,
-  EAppErrorCode,
-  Money,
   Result,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
-import type { RemunerationKind } from '../offers/terms/remuneration/remuneration-terms.vo';
 import { TaxCalculator } from '../taxes/tax-calculator.domain-service';
 import { BalanceEvolution, DailyGrossBalance } from './balance-evolution.vo';
-import {
-  InvestmentCalculationError,
-  UnsupportedCalculationCode,
-} from './investment-calculation.error';
+import { InvestmentCalculationError } from './investment-calculation.error';
 import { InvestmentProjection } from './investment-projection.vo';
 import { InvestmentScenario } from './investment-scenario.vo';
-import { BUSINESS_DAYS_PER_YEAR, InvestmentTerm } from './investment-term.vo';
+import { InvestmentTerm } from './investment-term.vo';
 
-const FULL_RATE = new Decimal(1);
-
-// The rate of one business day remunerates until the next business day, where
-// the resulting balance is presented.
-interface AccrualPeriod {
-  readonly rateReferenceDate: CalendarDate;
-  readonly balanceDate: CalendarDate;
-}
-
-// A period priced as a percentage of an annual effective rate (base 252).
-// A fixed rate is earned in full; an index rate in the contracted percentage.
-interface AccrualRate extends AccrualPeriod {
-  readonly annualRate: Decimal;
-  readonly percentage: Decimal;
+// Business days that grow the balance by the same factor.
+interface GrowthPeriod {
+  readonly accrualDays: readonly CalendarDate[];
+  readonly dailyGrowth: Decimal;
 }
 
 export class InvestmentCalculator {
   private readonly taxes = new TaxCalculator();
-
-  // The IPCA contractual profile is not defined yet.
-  static unsupportedReason(
-    remunerationKind: RemunerationKind,
-  ): UnsupportedCalculationCode | null {
-    return remunerationKind === 'IPCA_PLUS'
-      ? EAppErrorCode.INVESTMENT_REMUNERATION_UNSUPPORTED
-      : null;
-  }
 
   // The rules a calculation can break before its rates are read; curve
   // coverage is found only by calculate().
   check(
     scenario: InvestmentScenario,
   ): Result<void, InvestmentCalculationError> {
-    const unsupported = InvestmentCalculator.unsupportedReason(
-      scenario.remuneration.kind,
-    );
-    if (unsupported) {
-      return Result.err(
-        InvestmentCalculationError.unsupported(unsupported, {
-          remunerationKind: scenario.remuneration.kind,
-        }),
-      );
-    }
     const { investmentDate, maturityDate } = scenario;
     if (!BusinessDayCalendar.isBusinessDay(investmentDate)) {
       return Result.err(
@@ -83,93 +48,75 @@ export class InvestmentCalculator {
   ): Result<InvestmentProjection, InvestmentCalculationError> {
     const checked = this.check(scenario);
     if (checked.isErr()) return checked;
-    const rates = this.accrualRates(scenario, this.accrualPeriods(scenario));
-    if (rates.isErr()) return rates;
+    const growthPeriods = this.growthPeriods(scenario);
+    if (growthPeriods.isErr()) return growthPeriods;
 
     // Inputs are validated; only numeric overflow can fail from here on.
     return Result.fromThrowable(
-      () => this.compute(scenario, rates.value),
+      () => this.project(scenario, growthPeriods.value),
       InvestmentCalculationError.failed,
     );
   }
 
-  // InvestmentScenario guarantees the investment date precedes maturity, and
-  // check() that both are business days.
-  private accrualPeriods({
+  private growthPeriods({
+    accrual,
     investmentDate,
     maturityDate,
-  }: InvestmentScenario): AccrualPeriod[] {
-    // Each business day closes the period opened by the previous one; the
-    // investment date only opens the first period.
-    const businessDays = CalendarDateRange.of(
+  }: InvestmentScenario): Result<
+    readonly GrowthPeriod[],
+    InvestmentCalculationError
+  > {
+    if (accrual.kind === 'FIXED_RATE') {
+      return Result.ok([
+        {
+          accrualDays: BusinessDayCalendar.businessDaysIn(
+            CalendarDateRange.of(investmentDate, maturityDate.addDays(-1)),
+          ),
+          dailyGrowth: accrual.remuneration.dailyGrowth,
+        },
+      ]);
+    }
+    const { remuneration, indexation, curve } = accrual;
+    const periods = indexation.periodsFrom(investmentDate);
+    const covered = curve.checkCoverage(
+      periods.map(({ valuePeriod }) => valuePeriod),
+    );
+    if (covered.isErr()) {
+      return Result.err(
+        InvestmentCalculationError.curveCoverageMissing(covered.error),
+      );
+    }
+
+    // Fractional powers are costly, and an index keeps its value over many
+    // periods: 25 years of CDI have thousands of periods and few values.
+    const growths = new Map<string, Decimal>();
+    return Result.ok(
+      periods.map((period) => {
+        const value = curve.valueOver(period.valuePeriod).value;
+        const key = `${value.value}|${period.dailyShare}`;
+        const dailyGrowth =
+          growths.get(key) ??
+          remuneration.dailyGrowth(period.dailyGrowthAt(value));
+        growths.set(key, dailyGrowth);
+        return { accrualDays: period.accrualDays, dailyGrowth };
+      }),
+    );
+  }
+
+  private project(
+    scenario: InvestmentScenario,
+    growthPeriods: readonly GrowthPeriod[],
+  ): InvestmentProjection {
+    const { principal, titleType, investmentDate, maturityDate } = scenario;
+    const dailyBalances = this.accrue(scenario, growthPeriods);
+    const term = InvestmentTerm.of({
       investmentDate,
       maturityDate,
-    ).datesBetween.filter((date) => BusinessDayCalendar.isBusinessDay(date));
-
-    return businessDays.slice(1).map((balanceDate, index) => ({
-      rateReferenceDate: businessDays[index],
-      balanceDate,
-    }));
-  }
-
-  private accrualRates(
-    scenario: InvestmentScenario,
-    periods: readonly AccrualPeriod[],
-  ): Result<AccrualRate[], InvestmentCalculationError> {
-    const remuneration = scenario.remuneration;
-    switch (remuneration.kind) {
-      case 'PREFIXED':
-        return Result.ok(
-          periods.map((period) => ({
-            ...period,
-            annualRate: remuneration.annualRate.value,
-            percentage: FULL_RATE,
-          })),
-        );
-      case 'CDI_PERCENTAGE':
-      case 'SELIC_PERCENTAGE':
-        return scenario
-          .requireCurve()
-          .valuesAt(periods.map((period) => period.rateReferenceDate))
-          .map((values) =>
-            periods.map((period, index) => ({
-              ...period,
-              annualRate: values[index].value,
-              percentage: remuneration.percentage.value,
-            })),
-          )
-          .mapError(
-            (error) =>
-              new InvestmentCalculationError(
-                EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
-                error.message,
-                error.metadata,
-              ),
-          );
-      case 'IPCA_PLUS':
-        // check() rejects it earlier through unsupportedReason().
-        return Result.err(
-          InvestmentCalculationError.unsupported(
-            EAppErrorCode.INVESTMENT_REMUNERATION_UNSUPPORTED,
-            { remunerationKind: remuneration.kind },
-          ),
-        );
-    }
-  }
-
-  private compute(
-    scenario: InvestmentScenario,
-    rates: readonly AccrualRate[],
-  ): InvestmentProjection {
-    const { principal, titleType } = scenario;
-    const term = InvestmentTerm.of({
-      investmentDate: scenario.investmentDate,
-      maturityDate: scenario.maturityDate,
-      businessDays: rates.length,
+      businessDays: dailyBalances.length,
     });
     const balanceEvolution = BalanceEvolution.fromDays(
       principal,
-      this.accrue(principal, rates),
+      dailyBalances,
     );
     const grossEarnings =
       balanceEvolution.finalGrossBalance.subtract(principal);
@@ -180,35 +127,23 @@ export class InvestmentCalculator {
     });
   }
 
+  // A day's balance is what the days before it earned. The investment date has
+  // none before it, and maturity earns nothing.
   private accrue(
-    principal: Money,
-    rates: readonly AccrualRate[],
-  ): DailyGrossBalance[] {
-    // Curves repeat rates across many days; the fractional power is costly.
-    const factors = new Map<string, Decimal>();
+    { principal, investmentDate, maturityDate }: InvestmentScenario,
+    growthPeriods: readonly GrowthPeriod[],
+  ): readonly DailyGrossBalance[] {
+    const balances: DailyGrossBalance[] = [];
     let grossBalance = principal;
-    return rates.map(({ balanceDate, annualRate, percentage }) => {
-      const key = `${annualRate}|${percentage}`;
-      let factor = factors.get(key);
-      if (!factor) {
-        factor = this.dailyAccrualFactor(annualRate, percentage);
-        factors.set(key, factor);
+    for (const { accrualDays, dailyGrowth } of growthPeriods) {
+      for (const day of accrualDays) {
+        if (day.isAfter(investmentDate)) {
+          balances.push({ date: day, grossBalance });
+        }
+        grossBalance = grossBalance.times(dailyGrowth);
       }
-      grossBalance = grossBalance.times(factor);
-      return { date: balanceDate, grossBalance };
-    });
-  }
-
-  // Converts an annual effective rate (base 252) to its daily equivalent and
-  // earns the contracted percentage of it: 1 + ((1 + annual)^(1/252) - 1) * pct.
-  private dailyAccrualFactor(
-    annualRate: Decimal,
-    percentage: Decimal,
-  ): Decimal {
-    const dailyRate = annualRate
-      .plus(1)
-      .pow(new Decimal(1).div(BUSINESS_DAYS_PER_YEAR))
-      .minus(1);
-    return dailyRate.times(percentage).plus(1);
+    }
+    balances.push({ date: maturityDate, grossBalance });
+    return balances;
   }
 }

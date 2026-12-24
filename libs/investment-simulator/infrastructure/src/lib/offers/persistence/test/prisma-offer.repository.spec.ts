@@ -1,14 +1,13 @@
+import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
   ETitleType,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
 } from '@investflow/investment-simulator-domain';
 import {
   CalendarDate,
   DomainEventRecorder,
   EAppErrorCode,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
@@ -84,10 +83,10 @@ describe('PrismaOfferRepository', () => {
     expect(offer.issuerName).toBeNull();
     expect(offer.maturityDate.toIsoString()).toBe('2030-05-20');
     expect(offer.redemptionTerms.kind).toBe('AT_MATURITY');
-    expect(offer.remunerationTerms.kind).toBe('CDI_PERCENTAGE');
-    expect(offer.remunerationTerms.contractRate.value.toString()).toBe(
-      '0.123456789012345678901234567891',
-    );
+    expect(RemunerationCodec.encode(offer.remunerationTerms)).toEqual({
+      kind: 'CDI_PERCENTAGE',
+      rate: '0.123456789012345678901234567891',
+    });
     expect(offer.revision).toBe(3);
   });
 
@@ -114,10 +113,10 @@ describe('PrismaOfferRepository', () => {
         name: 'CDB prefixado',
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationTerms.create(
-          'PREFIXED',
-          Rate.of('0.12'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'PREFIXED',
+          rate: '0.12',
+        }),
       },
       AT,
     );

@@ -32,6 +32,7 @@ export function simulationAnswer({
       basedOn: null,
     },
     curve: null,
+    priceIndexUpdate: null,
     calculation: {
       status,
       changedAt: '2026-12-21T12:00:00.000Z',

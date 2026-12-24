@@ -14,6 +14,9 @@ it('labels each remuneration with its own unit', () => {
   expect(remunerationLabel({ kind: 'PREFIXED', rate: '0.125' })).toBe(
     '12,5% a.a.',
   );
+  expect(remunerationLabel({ kind: 'CDI_PLUS', rate: '0.015' })).toBe(
+    'CDI + 1,5% a.a.',
+  );
   expect(remunerationLabel({ kind: 'IPCA_PLUS', rate: '0.06' })).toBe(
     'IPCA + 6% a.a.',
   );

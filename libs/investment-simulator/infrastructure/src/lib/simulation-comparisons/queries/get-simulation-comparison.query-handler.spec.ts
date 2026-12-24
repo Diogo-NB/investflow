@@ -8,6 +8,7 @@ import { CalendarDate, EAppErrorCode } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import { PrismaComparedSimulationReader } from '../persistence/prisma-compared-simulation-reader';
+import { PrismaSimulationAssumptionsReader } from '../../simulations/persistence/prisma-simulation-assumptions-reader';
 import { GetSimulationComparisonQueryHandler } from './get-simulation-comparison.query-handler';
 
 const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -100,6 +101,9 @@ function setup(records: unknown[]) {
     new BuildSimulationComparisonUseCase(
       new PrismaComparedSimulationReader(prisma),
     ),
+    new PrismaSimulationAssumptionsReader({
+      client: { simulation: { findMany: async () => records } },
+    } as unknown as PrismaService),
   );
   return {
     findMany,

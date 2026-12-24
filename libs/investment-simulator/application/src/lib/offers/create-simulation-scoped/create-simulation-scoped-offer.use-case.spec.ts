@@ -7,6 +7,7 @@ import { EAppErrorCode, Result } from '@investflow/shared-domain';
 import { offerFixture, OTHER_USER, USER } from '../shared/offer-fixture';
 import { CreateSimulationScopedOfferCommand } from './create-simulation-scoped-offer.command';
 import { CreateSimulationScopedOfferUseCase } from './create-simulation-scoped-offer.use-case';
+import { RemunerationCodec } from '../shared/remuneration-codec';
 
 const TERMS = {
   titleType: ETitleType.CDB,
@@ -42,9 +43,9 @@ describe('CreateSimulationScopedOfferUseCase', () => {
     expect(created?.scope).toBe(EOfferScope.SIMULATION);
     expect(created?.basedOnOfferId).toBe(base.id);
     expect(created?.ownerId).toBe(USER);
-    expect(created?.remunerationTerms.contractRate.value.toString()).toBe(
-      '1.15',
-    );
+    expect(
+      created && RemunerationCodec.encode(created.remunerationTerms).rate,
+    ).toBe('1.15');
   });
 
   it('saves own terms typed from scratch without a base', async () => {

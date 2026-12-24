@@ -127,6 +127,8 @@ Simulations belong to their owner only; another user's id answers 404
   any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
   calendar days left, split into years, months and days. It is null without an
   offer.
+- `curve.assumedValues` and `priceIndexUpdate` come from `SimulationAssumptionsReader`, which
+  answers the domain's `SimulationAssumptions`.
 - `result` is the last successful calculation, or null; `isSettled` is false
   when the simulation, offer, curve or methodology changed since. Its shape:
 
@@ -166,6 +168,26 @@ Field meanings:
 - A tax `rate` is null when the tax is exempt.
 - `formula` is pt-BR text for display.
 
+What the result rests on is outside it, from the current premises:
+
+```json
+{
+  "curve": {
+    "lastIntervalEnd": "2026-11-30",
+    "assumedValues": {
+      "forecast": { "surveyDate": "2026-12-18", "startDate": "2026-12-01", "endDate": "2030-12-31" },
+      "heldFrom": "2031-01-01"
+    }
+  },
+  "priceIndexUpdate": { "index": "IPCA", "dayOfMonth": 15, "indexLagMonths": 1 }
+}
+```
+
+- `assumedValues` says which values read until maturity the curve does not declare:
+  `forecast` those of the market survey, and `heldFrom` the first date that holds the
+  last known one. Both are null when every value is declared.
+- `priceIndexUpdate` is null unless a price index corrects the balance.
+
 ### Simulation options
 
 Each of `titleTypes` in `GET /simulation-options` says how it pays income tax:
@@ -176,7 +198,12 @@ Each of `titleTypes` in `GET /simulation-options` says how it pays income tax:
 ```json
 {
   "titleTypes": [
-    { "titleType": "CDB", "incomeTax": { "kind": "REGRESSIVE" }, "minimumTermMonths": null },
+    {
+      "titleType": "CDB",
+      "incomeTax": { "kind": "REGRESSIVE" },
+      "minimumTermMonths": null,
+      "minimumTermMonthsWithPriceIndex": 12
+    },
     {
       "titleType": "LCI",
       "incomeTax": {
@@ -184,11 +211,15 @@ Each of `titleTypes` in `GET /simulation-options` says how it pays income tax:
         "rate": "0.05",
         "taxedFromInvestmentDate": "2027-01-01"
       },
-      "minimumTermMonths": 9
+      "minimumTermMonths": 6,
+      "minimumTermMonthsWithPriceIndex": 36
     }
   ]
 }
 ```
+
+`minimumTermMonthsWithPriceIndex` applies to the remunerations a price index
+updates (`IPCA_PLUS`), and `minimumTermMonths` to the others. Null means none.
 
 ### Business calendar
 

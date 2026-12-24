@@ -12,10 +12,10 @@ CDI and SELIC curves still hold their last published rate for the whole term.
 the SELIC to fall, from 13.75% to 10% at the end of 2030, and the curves do not
 know it. For R$ 10,000 over five years from December 2026, before taxes:
 
-| Title           | Today                             | With the forecast |
-| --------------- | --------------------------------- | ----------------- |
-| 100% of the CDI | R$ 18,960                         | about R$ 16,900   |
-| IPCA + 6%       | about R$ 16,560 (already with it) | about R$ 16,560   |
+| Title           | Today                       | With the forecast |
+| --------------- | --------------------------- | ----------------- |
+| 100% of the CDI | R$ 18,890                   | about R$ 16,900   |
+| IPCA + 6%       | R$ 16,530 (already with it) | R$ 16,530         |
 
 The CDI figure with the forecast is approximate: it uses the average rate of each
 year between the surveyed year ends, minus 0.10 points.
@@ -31,6 +31,18 @@ users before or when it ships.
 - Focus surveys the target SELIC, not the CDI: by Copom meeting for two years
   (series `ExpectativasMercadoSelic`) and at each year end for five
   (`ExpectativasMercadoAnuais`).
+
+## What differs from the IPCA
+
+- **Values arrive every business day.** Each published one replaces the forecast for its
+  date, so a forecast even slightly off the published rate would recalculate every
+  simulation on the curve daily. The current rate should hold until the next Copom
+  meeting, and the forecast start there.
+- **One survey updates two curves.** Focus surveys the target SELIC, which moves both
+  the CDI and the SELIC curves; an IPCA survey updates one.
+- **Focus gives the SELIC as a level**, at a meeting or at a year end, not as a change
+  over a period like the IPCA. `ForecastMedian` holds a month or a year today, so a
+  survey value must say which of the two it is.
 
 ## Decisions needed first
 

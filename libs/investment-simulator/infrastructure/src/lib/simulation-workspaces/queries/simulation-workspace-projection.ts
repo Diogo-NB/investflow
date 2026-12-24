@@ -1,7 +1,11 @@
 import {
+  type AssumedCurveValues,
+  type EEconomicIndex,
   IOF_EXEMPT_FROM_CALENDAR_DAYS,
   LCI_LCA_TAXED_FROM,
+  MonthlyIndexation,
   RemainingTerm,
+  type SimulationAssumptions,
   SimulationResultValidity,
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate } from '@investflow/shared-domain';
@@ -108,8 +112,27 @@ export interface SimulationWorkspaceProjection {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;
-    // The curve's last declared date; its last value holds after it.
+    // The curve's last declared date.
     readonly lastIntervalEnd: string;
+    // What the calculation reads after it, until the current maturity.
+    readonly assumedValues: {
+      // Dates that follow the market forecast; null when none does.
+      readonly forecast: {
+        readonly surveyDate: string;
+        readonly startDate: string;
+        readonly endDate: string;
+      } | null;
+      // The first date that holds the last value known; null when none does.
+      readonly heldFrom: string | null;
+    };
+  } | null;
+  // When a price index corrects the balance, by the market's usual contract:
+  // every month on this day, or on the last one of a shorter month, by the
+  // index of so many months before. Null for the other remunerations.
+  readonly priceIndexUpdate: {
+    readonly index: EEconomicIndex;
+    readonly dayOfMonth: number;
+    readonly indexLagMonths: number;
   } | null;
   readonly calculation: SimulationCalculationOutput;
   // Calculated from the current premises with nothing queued, so the result
@@ -227,6 +250,7 @@ type ResultRecord = NonNullable<SimulationWorkspaceRecord['result']>;
 export function toSimulationWorkspace(
   record: SimulationWorkspaceRecord,
   validity: SimulationResultValidity,
+  { indexation, assumedValues }: SimulationAssumptions,
   today: CalendarDate,
 ): SimulationWorkspaceProjection {
   const { offer, curve, calculation } = record;
@@ -234,13 +258,10 @@ export function toSimulationWorkspace(
     throw new Error(`Simulation ${record.id} without a calculation row`);
   }
   const investmentDate = CalendarDate.fromUtcDate(record.investmentDate).value;
+  const maturityDate = CalendarDate.fromUtcDate(offer.maturityDate).value;
   const remainingTerm = offer.deletedAt
     ? null
-    : RemainingTerm.at(
-        today,
-        investmentDate,
-        CalendarDate.fromUtcDate(offer.maturityDate).value,
-      );
+    : RemainingTerm.at(today, investmentDate, maturityDate);
   return {
     simulation: {
       id: record.id,
@@ -260,16 +281,17 @@ export function toSimulationWorkspace(
         deleted: offer.basedOnOffer.deletedAt !== null,
       },
     },
-    curve: curve
-      ? {
-          id: curve.id,
-          name: curve.name,
-          deleted: curve.deletedAt !== null,
-          lastIntervalEnd: CalendarDate.fromUtcDate(
-            curve.intervals[0].endDate,
-          ).value.toIsoString(),
-        }
-      : null,
+    // Also null when the curve was chosen between the two reads; the screen asks
+    // again while that change is calculated.
+    curve: curve && assumedValues && toWorkspaceCurve(curve, assumedValues),
+    priceIndexUpdate:
+      indexation instanceof MonthlyIndexation
+        ? {
+            index: indexation.index,
+            dayOfMonth: indexation.anniversaryDay,
+            indexLagMonths: indexation.lagMonths,
+          }
+        : null,
     calculation: {
       status: calculation.status,
       changedAt: calculation.changedAt.toISOString(),
@@ -293,6 +315,28 @@ export function toSimulationWorkspace(
       days: remainingTerm.days,
     },
     result: record.result && toResultOutput(record.result),
+  };
+}
+
+function toWorkspaceCurve(
+  curve: NonNullable<SimulationWorkspaceRecord['curve']>,
+  { forecast, heldFrom }: AssumedCurveValues,
+): NonNullable<SimulationWorkspaceProjection['curve']> {
+  return {
+    id: curve.id,
+    name: curve.name,
+    deleted: curve.deletedAt !== null,
+    lastIntervalEnd: CalendarDate.fromUtcDate(
+      curve.intervals[0].endDate,
+    ).value.toIsoString(),
+    assumedValues: {
+      forecast: forecast && {
+        surveyDate: forecast.surveyDate.toIsoString(),
+        startDate: forecast.range.start.toIsoString(),
+        endDate: forecast.range.end.toIsoString(),
+      },
+      heldFrom: heldFrom?.toIsoString() ?? null,
+    },
   };
 }
 

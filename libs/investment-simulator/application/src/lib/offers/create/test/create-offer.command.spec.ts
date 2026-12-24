@@ -4,6 +4,7 @@ import {
   InvalidRateError,
 } from '@investflow/shared-domain';
 import { CreateOfferCommand } from '../create-offer.command';
+import { RemunerationCodec } from '../../shared/remuneration-codec';
 
 const ISSUER_NAME = 'Banco Local';
 const USER = 'user-1';
@@ -26,9 +27,8 @@ describe('CreateOfferCommand', () => {
 
     expect(command.maturityDate.toIsoString()).toBe('2030-05-20');
     expect(command.redemptionTerms.kind).toBe('AT_MATURITY');
-    expect(command.remunerationTerms.kind).toBe(remunerationTerms.kind);
-    expect(command.remunerationTerms.contractRate.value.toString()).toBe(
-      remunerationTerms.rate,
+    expect(RemunerationCodec.encode(command.remunerationTerms)).toEqual(
+      remunerationTerms,
     );
   });
 
@@ -45,10 +45,10 @@ describe('CreateOfferCommand', () => {
       },
     });
 
-    expect(command.remunerationTerms.kind).toBe('CDI_PERCENTAGE');
-    expect(command.remunerationTerms.contractRate.value.toString()).toBe(
-      '105.12345678901234567890123456789',
-    );
+    expect(RemunerationCodec.encode(command.remunerationTerms)).toEqual({
+      kind: 'CDI_PERCENTAGE',
+      rate: '105.12345678901234567890123456789',
+    });
   });
 
   it('rejects invalid dates and rates', () => {

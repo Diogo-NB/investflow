@@ -14,8 +14,7 @@ regras estão no [PRD](../investment-simulator-prd.md).
   de remuneração e situação do cálculo, com "Limpar filtros".
   - Uma oferta ou curva que não existe mais aparece como "Oferta excluída" ou
     "Curva excluída". Não há filtro por índice: o tipo de remuneração já o
-    define. Ofertas que ainda não podem ser calculadas continuam selecionáveis,
-    e "Calculada" avisa que inclui resultados desatualizados.
+    define. "Calculada" avisa que inclui resultados desatualizados.
   - A barra se organiza pela própria largura, pois o diálogo de planos a reusa:
     abaixo de 36rem (cerca de 656px nesta página), os filtros se recolhem em
     "Filtros (N)", com N contando os filtros ativos, inclusive a busca.
@@ -64,7 +63,9 @@ regras estão no [PRD](../investment-simulator-prd.md).
   aplicação e vencimento), em R$. Ele diz quando só uma tem resultado, nomeia
   as que não têm e chama a comparação de provisória enquanto alguma não está
   atualizada. Resultados desatualizados continuam no ranking, marcados como
-  "Resultado anterior".
+  "Resultado anterior". Quando alguma atualizada usa a previsão do mercado,
+  nomeia, entre as atualizadas, as que a usam e as que mantêm o último valor da
+  curva, pois se apoiam em premissas diferentes.
 - No desktop, uma tabela com uma coluna por simulação, na ordem da seleção,
   para que as colunas não mudem de lugar enquanto os resultados chegam, com a
   coluna de rótulos fixa e os grupos Premissas, Líquido, Tributos e Bruto. O
@@ -129,12 +130,15 @@ valor aplicado, o período e a origem da oferta.
     manter estes termos só nesta simulação."
   - Abaixo da taxa, o último valor publicado serve de referência, como no editor
     de [ofertas](./offers.md).
+- O tipo de título mostra sua tributação e os prazos mínimos ("vencimento mínimo de
+  6 meses, ou 36 meses com IPCA").
 - Mudar o tipo de remuneração limpa a taxa e a curva. A liquidez começa em
   "No vencimento".
 - "Investimento": valor aplicado, data da aplicação e a curva, nos tipos
   indexados. As curvas são filtradas pelo índice da oferta e agrupadas por
   origem ("Do sistema", "Minhas"); uma curva única é escolhida sozinha e
-  mostra sua cobertura com o último valor mantido em diante. Quando a data da
+  mostra sua cobertura, até quando há previsão do mercado, e que o último valor é
+  mantido em diante. Quando a data da
   aplicação é anterior à curva, mostra um aviso ("A curva começa em 01/01/2024
   e não cobre a data da aplicação.").
 - Os calendários da aplicação e do vencimento apagam fins de semana e
@@ -166,7 +170,8 @@ valor aplicado, o período e a origem da oferta.
   sucesso mostra só a situação.
 - "Requer ação" mostra o motivo e como resolver: escolher outra curva ou
   oferta quando foi excluída ("Sem curva, escolha outra", "Sem oferta, escolha
-  outra") ou corrigir o campo. A falta de cobertura, que só acontece antes do
+  outra") ou corrigir o campo. Um prazo abaixo do mínimo diz a partir de quando o
+  vencimento é aceito. A falta de cobertura, que só acontece antes do
   início de uma curva, nomeia os períodos sem valor ("A curva não tem valores
   entre 02/01/2023 e 29/12/2023") e leva à curva ("Ver curva <nome>").
   Depois que a oferta muda de índice, o motivo nomeia o índice novo ("A curva
@@ -192,10 +197,15 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   ("10,28% ao ano, já descontados os tributos"), respondendo às duas primeiras
   perguntas do usuário: quanto recebe e quão bom isso é. Depois vêm o bloco
   "Rentabilidade" e valor aplicado, saldo bruto, rendimento bruto, IOF, IR,
-  total de tributos e valor líquido, com as datas, os dias úteis, o último fim
-  da curva em toda simulação com curva ("A curva tem valores até 31/12/2028;
-  depois, a taxa é mantida.") e o instante do cálculo no horário de São Paulo.
-  "Evolução do saldo" fica recolhida.
+  total de tributos e valor líquido, com as datas, os dias úteis e o instante do
+  cálculo no horário de São Paulo. "Evolução do saldo" fica recolhida.
+- Notas dizem em que o resultado se apoia, só quando se aplicam e só num resultado
+  atualizado; um desatualizado pode vir de outros termos e mostra apenas seu aviso:
+  - com o IPCA, a regra de correção: "Corrigido todo dia 15 pelo IPCA do mês
+    anterior, a regra padrão da B3. Confira a do seu título.";
+  - depois do último valor da curva: "A curva tem valores até 30/11/2026; depois, o
+    resultado usa a previsão do mercado de 18/12/2026, que pode não se confirmar.",
+    ou "depois, o último valor é mantido".
 - "Rentabilidade" é uma pequena tabela com as linhas "Ao ano", "Ao mês" e "No
   período" e as colunas "Líquida" (primeiro) e "Bruta", com duas casas
   decimais. Quando as duas são iguais, como em LCI e LCA isentas, mostra uma só coluna,
@@ -205,8 +215,10 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   - líquida é depois de IOF e IR;
   - "ao ano" distribui o rendimento do período em 252 dias úteis por ano,
     nomeando os dias úteis usados; por isso, numa oferta prefixada, a
-    rentabilidade bruta anual coincide com a taxa, e no CDI ou na SELIC o
-    rendimento segue os valores da curva vezes o percentual contratado;
+    rentabilidade bruta anual coincide com a taxa, no CDI ou na SELIC o
+    rendimento segue os valores da curva vezes o percentual contratado, ou somados
+    à taxa, e no IPCA ele inclui a inflação. Num resultado desatualizado, essa parte
+    sobre a remuneração não aparece;
   - "ao mês" é a taxa mensal constante equivalente, não o que cada mês civil
     rendeu, que aparece em "Evolução do saldo";
   - toda taxa supõe o dinheiro aplicado até o vencimento, pois o resgate

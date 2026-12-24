@@ -1,6 +1,10 @@
-import { Money, ValueObject } from '@investflow/shared-domain';
+import {
+  BusinessDayCalendar,
+  Money,
+  ValueObject,
+} from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
-import { BUSINESS_DAYS_PER_YEAR, InvestmentTerm } from './investment-term.vo';
+import { InvestmentTerm } from './investment-term.vo';
 
 // What an amount earned relative to the principal (rentabilidade), as decimal
 // fractions: 0.1028 is 10.28%. Not to be confused with Rate, which holds
@@ -26,12 +30,11 @@ export class RateOfReturn extends ValueObject<RateOfReturn> {
     const forPeriod = finalBalance.amount.div(principal.amount).minus(1);
     const annual = forPeriod
       .plus(1)
-      .pow(new Decimal(BUSINESS_DAYS_PER_YEAR).div(term.businessDays))
+      .pow(
+        new Decimal(BusinessDayCalendar.DAYS_PER_YEAR).div(term.businessDays),
+      )
       .minus(1);
-    const monthly = annual
-      .plus(1)
-      .pow(new Decimal(1).div(12))
-      .minus(1);
+    const monthly = annual.plus(1).pow(new Decimal(1).div(12)).minus(1);
     return new RateOfReturn(forPeriod, annual, monthly);
   }
 

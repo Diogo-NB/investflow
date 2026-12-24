@@ -4,6 +4,11 @@ import {
   EAppErrorCode,
   Money,
 } from '@investflow/shared-domain';
+import { EEconomicIndex } from '../../curves/economic-index.enum';
+import {
+  fixedRate,
+  percentageOf,
+} from '../../offers/terms/remuneration/test/remuneration-fixture';
 import { Curve } from '../../curves/curve.aggregate';
 import { Offer } from '../../offers/offer.aggregate';
 import { ETitleType } from '../../offers/title-type.enum';
@@ -69,8 +74,11 @@ describe('SimulationCalculationService', () => {
         ).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY);
       expect(
-        calculationService.validate(investment(), offer('CDI_PERCENTAGE'), null)
-          .error.code,
+        calculationService.validate(
+          investment(),
+          offer(percentageOf(EEconomicIndex.CDI)),
+          null,
+        ).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_CURVE_REQUIRED);
     });
 
@@ -84,7 +92,7 @@ describe('SimulationCalculationService', () => {
               curveId: curve.id,
               investmentDate: UNCOVERED_INVESTMENT_DATE,
             }),
-            offer('CDI_PERCENTAGE'),
+            offer(percentageOf(EEconomicIndex.CDI)),
             curve,
           )
           .isOk(),
@@ -96,7 +104,7 @@ describe('SimulationCalculationService', () => {
     it('returns the result of the premises with their revisions', () => {
       const curve = cdiCurve();
       const outcome = calculate(
-        offer('CDI_PERCENTAGE'),
+        offer(percentageOf(EEconomicIndex.CDI)),
         investment({ curveId: curve.id }),
         curve,
       );
@@ -120,7 +128,7 @@ describe('SimulationCalculationService', () => {
     });
 
     it('returns a broken rule as an invalid outcome', () => {
-      const outcome = calculate(offer('CDI_PERCENTAGE'));
+      const outcome = calculate(offer(percentageOf(EEconomicIndex.CDI)));
 
       if (outcome.kind !== 'INVALID') throw new Error(outcome.kind);
       expect(outcome.simulationRevision).toBe(1);
@@ -139,7 +147,7 @@ describe('SimulationCalculationService', () => {
 
     it('returns missing curve coverage as an invalid outcome', () => {
       const curve = cdiCurve();
-      const chosen = offer('CDI_PERCENTAGE');
+      const chosen = offer(percentageOf(EEconomicIndex.CDI));
 
       const outcome = calculate(
         chosen,
@@ -158,7 +166,7 @@ describe('SimulationCalculationService', () => {
     it('refuses a curve other than the referenced one', () => {
       expect(() =>
         calculate(
-          offer('CDI_PERCENTAGE'),
+          offer(percentageOf(EEconomicIndex.CDI)),
           investment({ curveId: 'other-curve' }),
           cdiCurve(),
         ),
@@ -182,7 +190,9 @@ describe('SimulationCalculationService', () => {
       'is current once a %s outcome is recorded for the premises',
       (kind) => {
         const chosen = offer(
-          kind === 'CALCULATED' ? 'PREFIXED' : 'CDI_PERCENTAGE',
+          kind === 'CALCULATED'
+            ? fixedRate()
+            : percentageOf(EEconomicIndex.CDI),
         );
         const recorded = simulation(chosen, investment());
         recorded.recordCalculation(

@@ -25,7 +25,7 @@ import {
   issuerAndNameLabel,
   offerTermsLabel,
   REDEMPTION_LABELS,
-  REMUNERATION_LABELS,
+  REMUNERATIONS,
   remunerationLabel,
 } from '../models/offer-terms';
 import type { OfferSummary } from '../models/offer.types';
@@ -48,7 +48,7 @@ function OfferTerms({ offer }: { readonly offer: OfferSummary }) {
   const terms: [string, string][] = [
     ['Título', offer.titleType],
     ['Emissor', offer.issuerName ?? 'Sem emissor'],
-    ['Remuneração', REMUNERATION_LABELS[offer.remunerationTerms.kind]],
+    ['Remuneração', REMUNERATIONS[offer.remunerationTerms.kind].label],
     ['Taxa', remunerationLabel(offer.remunerationTerms)],
     ['Vencimento', formatIsoDate(offer.maturityDate)],
     ['Liquidez', REDEMPTION_LABELS[offer.redemptionTerms.kind]],

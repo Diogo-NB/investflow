@@ -29,7 +29,6 @@ const CONFLICT_CODES: ReadonlySet<string> = new Set([
 const TERM_FIELD_BY_CODE: Readonly<Record<string, SimulationField>> = {
   INVESTMENT_PERIOD_INVALID: 'maturityDate',
   INVESTMENT_TERM_TOO_SHORT: 'maturityDate',
-  INVESTMENT_REMUNERATION_UNSUPPORTED: 'remunerationKind',
   INVALID_RATE: 'rate',
 };
 

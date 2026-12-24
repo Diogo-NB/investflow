@@ -9,6 +9,7 @@ import { Clock } from '@investflow/shared-application';
 import { CalendarDate, EAppErrorCode, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
+import { PrismaSimulationAssumptionsReader } from '../../../simulations/persistence/prisma-simulation-assumptions-reader';
 import { GetSimulationWorkspaceQueryHandler } from '../get-simulation-workspace.query-handler';
 
 const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -65,7 +66,9 @@ function setup(
 ) {
   const findFirst = vi.fn().mockResolvedValue(record);
   const prisma = {
-    client: { simulation: { findFirst } },
+    client: {
+      simulation: { findFirst, findMany: async () => (record ? [record] : []) },
+    },
   } as unknown as PrismaService;
   const clock = { today: () => CalendarDate.of(today) } as Clock;
   const validities: SimulationResultValidityReader = {
@@ -76,6 +79,8 @@ function setup(
     prisma,
     clock,
     validities,
+    // The record holds every field both this reader and the screen select.
+    new PrismaSimulationAssumptionsReader(prisma),
   );
   return (simulationId = 'simulation-id') =>
     handler.execute({ ownerId: 'owner-id', simulationId });
@@ -111,9 +116,12 @@ function workspace(
     },
     curve: {
       id: 'curve-id',
+      index: 'CDI',
       name: 'CDI base',
       deletedAt: null,
       intervals: [{ endDate: date('2026-02-02') }],
+      forecastSurveyDate: null,
+      forecastIntervals: [],
       ...overrides.curve,
     },
     calculation: {
@@ -185,7 +193,9 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       name: 'CDI base',
       deleted: false,
       lastIntervalEnd: '2026-02-02',
+      assumedValues: { forecast: null, heldFrom: '2026-02-03' },
     });
+    expect(output.value.priceIndexUpdate).toBeNull();
     expect(output.value.calculation).toEqual({
       status: 'CALCULATED',
       changedAt: '2026-10-10T12:00:00.000Z',
@@ -235,6 +245,38 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
         },
         total: '0.1125',
       },
+    });
+  });
+
+  it('says when the IPCA corrects the balance and which values are forecast', async () => {
+    const { value } = await setup(
+      workspace({
+        offer: {
+          remunerationType: 'IPCA_PLUS',
+          rateValue: new Prisma.Decimal('0.06'),
+          maturityDate: date('2032-03-10'),
+        },
+        curve: {
+          index: 'IPCA',
+          intervals: [{ endDate: date('2026-11-30') }],
+          forecastSurveyDate: date('2026-12-18'),
+          forecastIntervals: [{ endDate: date('2030-12-31') }],
+        },
+      }),
+    )();
+
+    expect(value.priceIndexUpdate).toEqual({
+      index: 'IPCA',
+      dayOfMonth: 10,
+      indexLagMonths: 2,
+    });
+    expect(value.curve?.assumedValues).toEqual({
+      forecast: {
+        surveyDate: '2026-12-18',
+        startDate: '2026-12-01',
+        endDate: '2030-12-31',
+      },
+      heldFrom: '2031-01-01',
     });
   });
 

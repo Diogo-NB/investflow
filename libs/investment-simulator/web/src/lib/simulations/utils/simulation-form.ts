@@ -22,7 +22,6 @@ import type {
 } from '../../offers/models/offer-terms';
 import type {
   CurveOption,
-  OfferOption,
   RemunerationOption,
   SimulationInput,
   SimulationOptions,
@@ -234,7 +233,7 @@ export function duplicateValues(
 
 /** The term fields an offer fills; the investment itself is kept. */
 export function offerTermValues(
-  offer: Omit<OfferOption, 'unsupportedReason'>,
+  offer: OfferSummary,
   current: Pick<SimulationFormValues, 'curveId'>,
   remunerations: readonly RemunerationOption[],
 ): Pick<

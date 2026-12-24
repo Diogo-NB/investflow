@@ -1,6 +1,7 @@
 import {
   CalendarDate,
   CalendarDateRange,
+  CalendarMonth,
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
@@ -56,6 +57,9 @@ function restore(curve: Curve): Curve {
     deletedAt: curve.deletedAt,
   });
 }
+
+const dayOf = (iso: string) =>
+  CalendarDateRange.of(CalendarDate.of(iso), CalendarDate.of(iso));
 
 describe('Curve', () => {
   it('creates distinct identities at revision 1, normalizes metadata and raises a creation event', () => {
@@ -280,9 +284,9 @@ describe('Curve', () => {
     input.pop();
     expect(curve.intervals).toEqual([earlier, later]);
     expect(curve.intervals).not.toBe(curve.intervals);
-    expect(
-      curve.valueAt(CalendarDate.of('2026-10-08')).value.value.toString(),
-    ).toBe('0.11');
+    expect(curve.valueOver(dayOf('2026-10-08')).value.value.toString()).toBe(
+      '0.11',
+    );
   });
 
   it.each(['2026-10-01', '2026-10-15', '2026-10-31'])(
@@ -290,20 +294,18 @@ describe('Curve', () => {
     (reference) => {
       const curve = create().value;
       expect(
-        curve
-          .valueAt(CalendarDate.of(reference))
-          .value.equals(IndexValue.of('0.12')),
+        curve.valueOver(dayOf(reference)).value.equals(IndexValue.of('0.12')),
       ).toBe(true);
     },
   );
 
   it('reports absence before the first start', () => {
     const curve = create().value;
-    const result = curve.valueAt(CalendarDate.of('2026-09-30'));
-    expect(result.error.code).toBe(EAppErrorCode.CURVE_VALUE_NOT_FOUND);
+    const result = curve.valueOver(dayOf('2026-09-30'));
+    expect(result.error.code).toBe(EAppErrorCode.CURVE_COVERAGE_MISSING);
     expect(result.error.metadata).toEqual({
       curveId: curve.id,
-      reference: '2026-09-30',
+      missingRanges: [{ start: '2026-09-30', end: '2026-09-30' }],
     });
   });
 
@@ -316,9 +318,9 @@ describe('Curve', () => {
           interval('2026-10-16', '2026-10-31', '0.11'),
         ],
       }).value;
-      expect(
-        curve.valueAt(CalendarDate.of(reference)).value.value.toString(),
-      ).toBe('0.11');
+      expect(curve.valueOver(dayOf(reference)).value.value.toString()).toBe(
+        '0.11',
+      );
     },
   );
 
@@ -341,9 +343,9 @@ describe('Curve', () => {
         index,
         intervals: [interval('2026-10-05', '2026-10-05', '0')],
       }).value;
-      expect(
-        curve.valueAt(CalendarDate.of('2026-10-05')).value.value.isZero(),
-      ).toBe(true);
+      expect(curve.valueOver(dayOf('2026-10-05')).value.value.isZero()).toBe(
+        true,
+      );
     }
   });
 
@@ -453,14 +455,14 @@ describe('Curve', () => {
       ],
     }).value;
     for (const reference of ['2024-02-01', '2024-02-15', '2024-02-29']) {
-      expect(
-        curve.valueAt(CalendarDate.of(reference)).value.value.toString(),
-      ).toBe('-0.004');
+      expect(curve.valueOver(dayOf(reference)).value.value.toString()).toBe(
+        '-0.004',
+      );
     }
-    expect(
-      curve.valueAt(CalendarDate.of('2024-04-30')).value.value.toString(),
-    ).toBe('0.003');
-    expect(curve.valueAt(CalendarDate.of('2024-01-01')).isErr()).toBe(true);
+    expect(curve.valueOver(dayOf('2024-04-30')).value.value.toString()).toBe(
+      '0.003',
+    );
+    expect(curve.valueOver(dayOf('2024-01-01')).isErr()).toBe(true);
   });
 
   it.each([
@@ -476,55 +478,54 @@ describe('Curve', () => {
     ).toBe(true);
   });
 
-  it('resolves many references in order or reports every uncovered one', () => {
-    const curve = create({
-      intervals: [
-        interval('2026-10-01', '2026-10-02', '0.10'),
-        interval('2026-10-05', '2026-10-05', '0.11'),
-      ],
-    }).value;
-    const dates = (...isos: string[]) =>
-      isos.map((iso) => CalendarDate.of(iso));
+  describe('checkCoverage', () => {
+    it('accepts periods with a value, declared or held', () => {
+      const curve = create({
+        intervals: [interval('2026-10-01', '2026-10-02', '0.10')],
+      }).value;
 
-    expect(
-      curve
-        .valuesAt(dates('2026-10-02', '2026-10-05', '2026-10-01'))
-        .value.map((value: IndexValue) => value.value.toString()),
-    ).toEqual(['0.1', '0.11', '0.1']);
-    const missing = curve.valuesAt(
-      dates('2026-10-02', '2026-10-03', '2026-10-04', '2026-10-06'),
-    );
-    expect(missing.error.code).toBe(EAppErrorCode.CURVE_COVERAGE_MISSING);
-    // Adjacent in the request, so one gap; 10-06 holds the last value.
-    expect(missing.error.metadata?.['missingRanges']).toEqual([
-      { start: '2026-10-03', end: '2026-10-04' },
-    ]);
-  });
+      const covered = curve.checkCoverage(
+        ['2026-10-02', '2026-10-05'].map(dayOf),
+      );
+      expect(covered.isOk()).toBe(true);
+    });
 
-  it('groups consecutive missing references into ranges', () => {
-    const curve = create({
-      intervals: [
-        interval('2026-10-05', '2026-10-06', '0.10'),
-        interval('2026-10-07', '2026-10-09', '0.11'),
-      ],
-    }).value;
-    const references = [
-      '2026-10-01',
-      '2026-10-02',
-      '2026-10-05',
-      '2026-10-06',
-      '2026-10-07',
-      '2026-10-08',
-      '2026-10-09',
-      '2026-10-13',
-    ].map((iso) => CalendarDate.of(iso));
+    it('reports periods in a row without a value as one gap', () => {
+      const curve = create({
+        intervals: [
+          interval('2026-10-05', '2026-10-06', '0.10'),
+          interval('2026-10-07', '2026-10-30', '0.10'),
+        ],
+      }).value;
 
-    const error = curve.valuesAt(references).error;
-    // 10-13 is after the last end, so it holds the last value.
-    expect(error.metadata?.['missingRanges']).toEqual([
-      { start: '2026-10-01', end: '2026-10-02' },
-    ]);
-    expect(error.metadata?.['curveId']).toBe(curve.id);
+      const { error } = curve.checkCoverage(
+        ['2026-10-01', '2026-10-02', '2026-10-05', '2026-09-30'].map(dayOf),
+      );
+      expect(error.code).toBe(EAppErrorCode.CURVE_COVERAGE_MISSING);
+      expect(error.metadata).toEqual({
+        curveId: curve.id,
+        missingRanges: [
+          { start: '2026-10-01', end: '2026-10-02' },
+          { start: '2026-09-30', end: '2026-09-30' },
+        ],
+      });
+    });
+
+    it('reports whole months without a variation', () => {
+      const curve = create({
+        index: EEconomicIndex.IPCA,
+        intervals: [interval('2026-09-01', '2026-10-31', '0.004')],
+      }).value;
+
+      const { error } = curve.checkCoverage(
+        ['2026-07-01', '2026-08-01', '2026-09-01'].map(
+          (month) => CalendarMonth.containing(CalendarDate.of(month)).days,
+        ),
+      );
+      expect(error.metadata?.['missingRanges']).toEqual([
+        { start: '2026-07-01', end: '2026-08-31' },
+      ]);
+    });
   });
 });
 
@@ -784,7 +785,7 @@ describe('Curve.applyForecastSurvey', () => {
   }
 
   const valueOn = (curve: Curve, date: string) =>
-    curve.valueAt(day(date)).value.value.toFixed();
+    curve.valueOver(dayOf(date)).value.value.toFixed();
 
   it('follows the surveyed months, then spreads each year over its other months', () => {
     const curve = surveyedCurve();

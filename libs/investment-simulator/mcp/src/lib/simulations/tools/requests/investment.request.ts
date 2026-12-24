@@ -11,7 +11,7 @@ export class InvestmentRequest extends ToolRequest({
     .uuid()
     .nullable()
     .describe(
-      "Curve with the values to assume for the offer's index, from list_curves or " +
-        'create_curve. Null for PREFIXED, required for the other kinds',
+      "Curve with the values to assume for the offer's index (CDI, SELIC, or IPCA), from " +
+        'list_curves or create_curve. Null for PREFIXED, required for the other kinds',
     ),
 }) {}

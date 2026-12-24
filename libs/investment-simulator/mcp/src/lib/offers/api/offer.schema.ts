@@ -4,18 +4,26 @@ import { z } from 'zod';
 export const titleType = z.enum(['CDB', 'LCI', 'LCA']);
 
 export const remunerationKind = z
-  .enum(['PREFIXED', 'CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'IPCA_PLUS'])
+  .enum([
+    'PREFIXED',
+    'CDI_PERCENTAGE',
+    'SELIC_PERCENTAGE',
+    'CDI_PLUS',
+    'SELIC_PLUS',
+    'IPCA_PLUS',
+  ])
   .describe(
     'PREFIXED is a fixed annual rate; CDI_PERCENTAGE and SELIC_PERCENTAGE pay a ' +
-      'percentage of the index; IPCA_PLUS pays inflation plus a fixed annual rate and ' +
-      'cannot be simulated yet',
+      'percentage of the index (110% do CDI); CDI_PLUS and SELIC_PLUS pay the index plus a ' +
+      'fixed annual rate (CDI + 1,5%); IPCA_PLUS pays inflation (the IPCA) plus a fixed ' +
+      'annual rate (IPCA + 6%), and its result is not net of inflation',
   );
 
 export const remunerationTerms = z.object({
   kind: remunerationKind,
   rate: fraction.describe(
     'Decimal fraction, never a percentage: "0.12" is 12% a year, "1.1" is 110% of the ' +
-      'index, "0.06" is IPCA + 6% a year',
+      'index, "0.015" is CDI or Selic + 1.5% a year, "0.06" is IPCA + 6% a year',
   ),
 });
 

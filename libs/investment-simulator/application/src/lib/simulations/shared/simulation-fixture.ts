@@ -7,7 +7,6 @@ import {
   IndexValue,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
   InvestmentInputs,
   Simulation,
   SimulationCalculation,
@@ -17,10 +16,10 @@ import {
   CalendarDate,
   CalendarDateRange,
   Money,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import { InvestmentCommandInput } from './simulation-command-input.type';
+import { RemunerationCodec } from '../../offers/shared/remuneration-codec';
 
 export const OWNER_ID = 'owner-id';
 
@@ -33,7 +32,10 @@ export function catalogOffer(ownerId: string | null = null) {
       issuerName: 'Banco Local',
       maturityDate: CalendarDate.of('2030-01-02'),
       redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-      remunerationTerms: RemunerationTerms.create('PREFIXED', Rate.of('0.12')),
+      remunerationTerms: RemunerationCodec.decode({
+        kind: 'PREFIXED',
+        rate: '0.12',
+      }),
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
   );
@@ -48,7 +50,10 @@ export function simulationScopedOffer() {
       titleType: ETitleType.CDB,
       maturityDate: CalendarDate.of('2030-01-02'),
       redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-      remunerationTerms: RemunerationTerms.create('PREFIXED', Rate.of('0.13')),
+      remunerationTerms: RemunerationCodec.decode({
+        kind: 'PREFIXED',
+        rate: '0.13',
+      }),
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
   );
@@ -63,10 +68,10 @@ export function cdiOffer() {
       issuerName: 'Banco Local',
       maturityDate: CalendarDate.of('2031-01-02'),
       redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-      remunerationTerms: RemunerationTerms.create(
-        'CDI_PERCENTAGE',
-        Rate.of('1'),
-      ),
+      remunerationTerms: RemunerationCodec.decode({
+        kind: 'CDI_PERCENTAGE',
+        rate: '1',
+      }),
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
   );

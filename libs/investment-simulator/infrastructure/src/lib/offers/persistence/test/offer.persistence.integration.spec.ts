@@ -1,14 +1,13 @@
+import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
   EOfferScope,
   ETitleType,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
 } from '@investflow/investment-simulator-domain';
 import {
   CalendarDate,
   EAppErrorCode,
-  Rate,
   UtcInstant,
 } from '@investflow/shared-domain';
 import { Clock } from '@investflow/shared-application';
@@ -82,10 +81,10 @@ describe('Offer PostgreSQL persistence', () => {
         issuerName: 'Banco Local',
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationTerms.create(
-          'CDI_PERCENTAGE',
-          Rate.of('1.123456789012345678901234567891'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'CDI_PERCENTAGE',
+          rate: '1.123456789012345678901234567891',
+        }),
       },
       AT,
     );
@@ -110,7 +109,7 @@ describe('Offer PostgreSQL persistence', () => {
 
     expect(loaded.name).toBe('CDB 110% do CDI');
     expect(loaded.revision).toBe(1);
-    expect(loaded.remunerationTerms.contractRate.value.toString()).toBe(
+    expect(RemunerationCodec.encode(loaded.remunerationTerms).rate).toBe(
       '1.123456789012345678901234567891',
     );
     expect(
@@ -176,10 +175,10 @@ describe('Offer PostgreSQL persistence', () => {
         titleType: ETitleType.CDB,
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationTerms.create(
-          'CDI_PERCENTAGE',
-          Rate.of('1.2'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'CDI_PERCENTAGE',
+          rate: '1.2',
+        }),
       },
       AT,
     );
@@ -209,7 +208,10 @@ describe('Offer PostgreSQL persistence', () => {
         titleType: ETitleType.LCA,
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationTerms.create('PREFIXED', Rate.of('0.1')),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'PREFIXED',
+          rate: '0.1',
+        }),
       },
       AT,
     );

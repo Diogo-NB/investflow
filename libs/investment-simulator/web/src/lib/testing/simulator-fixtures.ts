@@ -1,8 +1,8 @@
+import type { OfferSummary } from '../offers/models/offer.types';
 import type {
   SimulationResult,
   TaxRules,
   CurveOption,
-  OfferOption,
   RemunerationOption,
   SimulationOptions,
   SimulationWorkspace,
@@ -14,6 +14,7 @@ export const cdiCurve: CurveOption = {
   description: null,
   origin: 'SYSTEM',
   coverage: { startDate: '2026-01-01', endDate: '2028-12-31' },
+  forecast: null,
 };
 
 export const selicCurve: CurveOption = {
@@ -23,28 +24,25 @@ export const selicCurve: CurveOption = {
 };
 
 export const remunerations: RemunerationOption[] = [
-  { kind: 'PREFIXED', index: null, unsupportedReason: null, curves: [] },
+  { kind: 'PREFIXED', index: null, curves: [] },
   {
     kind: 'CDI_PERCENTAGE',
     index: 'CDI',
-    unsupportedReason: null,
     curves: [cdiCurve],
   },
   {
     kind: 'SELIC_PERCENTAGE',
     index: 'SELIC',
-    unsupportedReason: null,
     curves: [selicCurve],
   },
   {
     kind: 'IPCA_PLUS',
     index: 'IPCA',
-    unsupportedReason: 'INVESTMENT_REMUNERATION_UNSUPPORTED',
     curves: [],
   },
 ];
 
-export const selicOffer: OfferOption = {
+export const selicOffer: OfferSummary = {
   id: 'offer',
   titleType: 'CDB',
   name: null,
@@ -54,10 +52,9 @@ export const selicOffer: OfferOption = {
   maturityDate: '2028-12-29',
   redemptionTerms: { kind: 'AT_MATURITY' },
   remunerationTerms: { kind: 'SELIC_PERCENTAGE', rate: '1' },
-  unsupportedReason: null,
 };
 
-export const cdiOffer: OfferOption = {
+export const cdiOffer: OfferSummary = {
   id: 'cdi-offer',
   titleType: 'CDB',
   name: 'Reserva',
@@ -67,7 +64,6 @@ export const cdiOffer: OfferOption = {
   maturityDate: '2026-03-02',
   redemptionTerms: { kind: 'DAILY' },
   remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.05' },
-  unsupportedReason: null,
 };
 
 const IOF_PERCENTAGES = [
@@ -99,6 +95,7 @@ export const options: SimulationOptions = {
       titleType: 'CDB',
       incomeTax: { kind: 'REGRESSIVE' },
       minimumTermMonths: null,
+      minimumTermMonthsWithPriceIndex: 12,
     },
     {
       titleType: 'LCI',
@@ -107,7 +104,8 @@ export const options: SimulationOptions = {
         rate: '0.05',
         taxedFromInvestmentDate: '2027-01-01',
       },
-      minimumTermMonths: 9,
+      minimumTermMonths: 6,
+      minimumTermMonthsWithPriceIndex: 36,
     },
     {
       titleType: 'LCA',
@@ -116,7 +114,8 @@ export const options: SimulationOptions = {
         rate: '0.05',
         taxedFromInvestmentDate: '2027-01-01',
       },
-      minimumTermMonths: 9,
+      minimumTermMonths: 6,
+      minimumTermMonthsWithPriceIndex: 12,
     },
   ],
   remunerations,
@@ -202,7 +201,9 @@ export const workspace: SimulationWorkspace = {
     name: 'CDI Local',
     deleted: false,
     lastIntervalEnd: '2028-12-31',
+    assumedValues: { forecast: null, heldFrom: null },
   },
+  priceIndexUpdate: null,
   calculation: {
     status: 'CALCULATED',
     changedAt: '2026-10-10T12:00:00.000Z',

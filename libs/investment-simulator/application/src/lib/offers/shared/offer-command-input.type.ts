@@ -1,16 +1,9 @@
-import {
-  RemunerationTerms,
-  ETitleType,
-} from '@investflow/investment-simulator-domain';
+import { ETitleType } from '@investflow/investment-simulator-domain';
+import type { EncodedRemuneration } from './remuneration-codec';
 
 export type RedemptionTermsCommandInput = {
   readonly kind: 'AT_MATURITY' | 'DAILY';
 };
-
-export interface RemunerationTermsCommandInput {
-  readonly kind: RemunerationTerms['kind'];
-  readonly rate: string;
-}
 
 export interface CreateOfferCommandInput {
   readonly titleType: ETitleType;
@@ -18,7 +11,7 @@ export interface CreateOfferCommandInput {
   readonly issuerName?: string | null;
   readonly maturityDate: string;
   readonly redemptionTerms: RedemptionTermsCommandInput;
-  readonly remunerationTerms: RemunerationTermsCommandInput;
+  readonly remunerationTerms: EncodedRemuneration;
 }
 
 export interface CreateSimulationScopedOfferCommandInput
@@ -37,7 +30,7 @@ export interface EditOfferCommandInput {
   readonly issuerName?: string | null;
   readonly maturityDate?: string;
   readonly redemptionTerms?: RedemptionTermsCommandInput;
-  readonly remunerationTerms?: RemunerationTermsCommandInput;
+  readonly remunerationTerms?: EncodedRemuneration;
 }
 
 export interface OfferIdCommandInput {

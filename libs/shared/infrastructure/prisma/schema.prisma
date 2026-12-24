@@ -26,6 +26,8 @@ enum InvestmentRemunerationType {
   PREFIXED
   CDI_PERCENTAGE
   SELIC_PERCENTAGE
+  CDI_PLUS
+  SELIC_PLUS
   IPCA_PLUS
 
   @@map("investment_remuneration_type")

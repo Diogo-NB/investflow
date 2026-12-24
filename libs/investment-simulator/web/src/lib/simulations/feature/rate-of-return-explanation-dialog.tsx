@@ -1,21 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
-import type { RemunerationKind } from '../../offers/models/offer-terms';
 import { InfoIcon } from '../../ui/icons';
 import { quietButton, secondaryButton } from '../../ui/styles';
 import type { SimulationResult } from '../models/simulation.types';
-
-function annualNote(kind: RemunerationKind): string | null {
-  switch (kind) {
-    case 'PREFIXED':
-      return 'Por isso, num prefixado, a rentabilidade bruta ao ano é a própria taxa da oferta.';
-    case 'CDI_PERCENTAGE':
-      return 'Num pós-fixado, ela acompanha os valores da curva de CDI multiplicados pelo percentual contratado.';
-    case 'SELIC_PERCENTAGE':
-      return 'Num pós-fixado, ela acompanha os valores da curva de SELIC multiplicados pelo percentual contratado.';
-    case 'IPCA_PLUS':
-      return null;
-  }
-}
 
 function Section({
   title,
@@ -34,12 +20,11 @@ function Section({
 
 export function RateOfReturnExplanationDialog({
   result,
-  remunerationKind,
+  annualReturnNote,
 }: {
   readonly result: SimulationResult;
-  readonly remunerationKind: RemunerationKind;
+  readonly annualReturnNote: string | null;
 }) {
-  const note = annualNote(remunerationKind);
   return (
     <Dialog.Root>
       <Dialog.Trigger
@@ -70,7 +55,7 @@ export function RateOfReturnExplanationDialog({
             Quanto o valor aplicado rende da aplicação até o vencimento.
           </Section>
           <Section title="Ao ano">
-            {`Distribui a rentabilidade do período em anos de 252 dias úteis, a mesma convenção usada nos juros. Este cálculo tem ${result.term.businessDays} dias úteis.${note ? ` ${note}` : ''}`}
+            {`Distribui a rentabilidade do período em anos de 252 dias úteis, a mesma convenção usada nos juros. Este cálculo tem ${result.term.businessDays} dias úteis.${annualReturnNote ? ` ${annualReturnNote}` : ''}`}
           </Section>
           <Section title="Ao mês">
             É a taxa mensal constante equivalente à taxa ao ano, e não o que

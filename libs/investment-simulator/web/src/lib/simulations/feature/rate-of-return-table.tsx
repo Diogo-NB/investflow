@@ -1,5 +1,4 @@
 import { formatReturnPercent } from '../../decimals/format-decimal';
-import type { RemunerationKind } from '../../offers/models/offer-terms';
 import type {
   RateOfReturn,
   SimulationResult,
@@ -14,10 +13,10 @@ const ROWS: readonly [keyof RateOfReturn, string][] = [
 
 export function RateOfReturnTable({
   result,
-  remunerationKind,
+  annualReturnNote,
 }: {
   readonly result: SimulationResult;
-  readonly remunerationKind: RemunerationKind;
+  readonly annualReturnNote: string | null;
 }) {
   const net = result.net.rateOfReturn;
   const gross = result.gross.rateOfReturn;
@@ -73,7 +72,7 @@ export function RateOfReturnTable({
       )}
       <RateOfReturnExplanationDialog
         result={result}
-        remunerationKind={remunerationKind}
+        annualReturnNote={annualReturnNote}
       />
     </section>
   );

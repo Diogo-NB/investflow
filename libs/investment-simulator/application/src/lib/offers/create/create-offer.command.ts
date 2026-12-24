@@ -3,11 +3,9 @@ import {
   RemunerationTerms,
   ETitleType,
 } from '@investflow/investment-simulator-domain';
-import { CalendarDate, Rate } from '@investflow/shared-domain';
-import {
-  CreateOfferCommandInput,
-  RemunerationTermsCommandInput,
-} from '../shared/offer-command-input.type';
+import { CalendarDate } from '@investflow/shared-domain';
+import { CreateOfferCommandInput } from '../shared/offer-command-input.type';
+import { RemunerationCodec } from '../shared/remuneration-codec';
 
 export class CreateOfferCommand {
   private constructor(
@@ -32,13 +30,7 @@ export class CreateOfferCommand {
       request.issuerName ?? null,
       CalendarDate.of(request.maturityDate),
       RedemptionTerms.create(request.redemptionTerms.kind),
-      CreateOfferCommand.toRemuneration(request.remunerationTerms),
+      RemunerationCodec.decode(request.remunerationTerms),
     );
-  }
-
-  static toRemuneration(
-    terms: RemunerationTermsCommandInput,
-  ): RemunerationTerms {
-    return RemunerationTerms.create(terms.kind, Rate.of(terms.rate));
   }
 }

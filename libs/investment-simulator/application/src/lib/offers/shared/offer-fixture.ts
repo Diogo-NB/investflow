@@ -3,17 +3,12 @@ import {
   ETitleType,
   Offer,
   RedemptionTerms,
-  RemunerationTerms,
 } from '@investflow/investment-simulator-domain';
 import { Clock } from '@investflow/shared-application';
-import {
-  CalendarDate,
-  Rate,
-  Result,
-  UtcInstant,
-} from '@investflow/shared-domain';
+import { CalendarDate, Result, UtcInstant } from '@investflow/shared-domain';
 import { OfferNotFoundError } from '../offer-not-found.error';
 import { OfferRepository } from '../offer.repository';
+import { RemunerationCodec } from './remuneration-codec';
 
 export const USER = 'user-1';
 export const OTHER_USER = 'user-2';
@@ -51,10 +46,10 @@ export function offerFixture(spy: Spy) {
         issuerName: 'Banco Local',
         maturityDate: CalendarDate.of('2028-12-29'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationTerms.create(
-          'CDI_PERCENTAGE',
-          Rate.of('1.10'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'CDI_PERCENTAGE',
+          rate: '1.10',
+        }),
       },
       NOW,
     ).markPersisted();
@@ -74,10 +69,10 @@ export function offerFixture(spy: Spy) {
         titleType: ETitleType.CDB,
         maturityDate: CalendarDate.of('2028-12-29'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationTerms.create(
-          'CDI_PERCENTAGE',
-          Rate.of('1.15'),
-        ),
+        remunerationTerms: RemunerationCodec.decode({
+          kind: 'CDI_PERCENTAGE',
+          rate: '1.15',
+        }),
       },
       NOW,
     ).markPersisted();
