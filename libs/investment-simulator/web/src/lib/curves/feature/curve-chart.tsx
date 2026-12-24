@@ -29,11 +29,15 @@ function ActiveIntervalReadout({ index }: { readonly index: EconomicIndex }) {
   const plot = usePlotArea();
   if (!point || !plot) return null;
   const { startDate, endDate, value } = point.interval;
-  const period = point.isHeld
-    ? `após ${formatIsoDate(endDate)} (taxa mantida)`
-    : startDate === endDate
+  const dates =
+    startDate === endDate
       ? formatIsoDate(startDate)
       : `${formatIsoDate(startDate)} a ${formatIsoDate(endDate)}`;
+  const period = {
+    DECLARED: dates,
+    FORECAST: `${dates} (previsão)`,
+    HELD: `após ${formatIsoDate(endDate)} (valor mantido)`,
+  }[point.basis];
   return (
     <text
       x={plot.x + plot.width}
@@ -52,19 +56,24 @@ function ActiveIntervalReadout({ index }: { readonly index: EconomicIndex }) {
 export function CurveChart({
   index,
   intervals,
+  forecastIntervals,
 }: {
   readonly index: EconomicIndex;
   readonly intervals: readonly CurveInterval[];
+  readonly forecastIntervals: readonly CurveInterval[];
 }) {
-  const data = curveChartData(intervals);
+  const data = curveChartData(intervals, forecastIntervals);
   if (!data) return null;
   const labels = new Map(data.ticks.map((tick) => [tick.day, tick.label]));
   return (
     <figure className="m-0 px-3 pt-4 pb-2 sm:px-6">
       <figcaption className="sr-only">
         Gráfico {isMonthly(index) ? 'da variação mensal' : 'da taxa anual'} em
-        cada intervalo da curva, com o último valor tracejado depois do fim
-        porque vale em diante; os valores exatos estão na tabela a seguir
+        cada intervalo da curva
+        {forecastIntervals.length > 0 &&
+          ', com a previsão do mercado pontilhada'}
+        , com o último valor tracejado depois do fim porque vale em diante; os
+        valores exatos estão na tabela a seguir
       </figcaption>
       <LineChart
         responsive
@@ -110,6 +119,16 @@ export function CurveChart({
           type="linear"
           stroke="var(--color-accent)"
           strokeWidth={2}
+          dot={false}
+          activeDot={{ r: 4, fill: 'var(--color-accent)' }}
+          isAnimationActive={false}
+        />
+        <Line
+          dataKey="forecastValue"
+          type="linear"
+          stroke="var(--color-accent)"
+          strokeWidth={2}
+          strokeDasharray="2 3"
           dot={false}
           activeDot={{ r: 4, fill: 'var(--color-accent)' }}
           isAnimationActive={false}

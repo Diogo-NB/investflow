@@ -98,7 +98,10 @@ export class InvestflowMessagingStack extends Stack {
       'curve-published-index-values',
       {
         source: ['investflow.market-data'],
-        detailType: ['PublishedIndexValuesImported'],
+        detailType: [
+          'PublishedIndexValuesImported',
+          'IndexForecastSurveyImported',
+        ],
       },
     );
 

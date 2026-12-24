@@ -19,8 +19,9 @@ export class CurveTools {
       'Lists the index curves the user can simulate with: their own and the read-only ones ' +
       'everybody sees (SYSTEM). A curve is the values of one index that a simulation ' +
       'assumes over time: a simulation of an offer that pays the CDI or the Selic needs one. ' +
-      'coverage is the dates with values, and the last value holds afterwards. Read the ' +
-      'values with get_curve.',
+      'coverage is the dates with values. After it, a curve with a forecast follows what the ' +
+      'market expects, from the Banco Central Focus survey of surveyDate, until its endDate. ' +
+      'The last value holds afterwards. Read the values with get_curve.',
     effect: 'read',
     output: z.object({ items: z.array(curve) }),
   })
@@ -34,8 +35,11 @@ export class CurveTools {
     description:
       'Reads one index curve: its values by period, and the revision edit_curve needs. Use it ' +
       'to tell the user what a simulation assumes. Values are decimal fractions: a rate per ' +
-      'year for CDI and SELIC, the change in each month for IPCA. The last value holds after ' +
-      'its end.',
+      'year for CDI and SELIC, the change in each month for IPCA. intervals are published ' +
+      'values, or the ones the user entered. forecast is not published: it is what the ' +
+      'market expects, from the Banco Central Focus survey of surveyDate, so say which dates ' +
+      'rest on it. heldValue is the value of every later date, and annualEquivalent what it ' +
+      'amounts to in a year.',
     effect: 'read',
     output: curveWithIntervals,
   })
@@ -52,7 +56,8 @@ export class CurveTools {
       'Intervals cannot overlap or leave a business day between them; those of IPCA cover ' +
       'whole months. The last value holds after the end, but dates before the first interval ' +
       'have no value, so start by the investment date. For a variation of an existing ' +
-      'curve, read it with get_curve and send its intervals with the changes. Tell the user the values assumed. Simulations ' +
+      'curve, read it with get_curve and send its intervals, then those of its forecast, with ' +
+      'the changes. Tell the user the values assumed. Simulations ' +
       'cannot use IPCA yet.',
     effect: 'create',
     output: z.object({ curveId: z.string() }),

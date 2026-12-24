@@ -6,3 +6,10 @@ export * from './lib/published-index-series/fetch-new/fetch-new-published-index-
 export * from './lib/published-index-series/fetch-new/fetch-new-published-index-values.use-case';
 export * from './lib/published-index-series/record/record-published-index-values.command';
 export * from './lib/published-index-series/record/record-published-index-values.use-case';
+export * from './lib/index-forecast-surveys/index-forecast-survey.repository';
+export * from './lib/index-forecast-surveys/index-forecast-survey-reader.port';
+export * from './lib/index-forecast-surveys/index-forecast-survey.error';
+export * from './lib/index-forecast-surveys/fetch-new/fetch-new-index-forecast-survey.command';
+export * from './lib/index-forecast-surveys/fetch-new/fetch-new-index-forecast-survey.use-case';
+export * from './lib/index-forecast-surveys/record/record-index-forecast-survey.command';
+export * from './lib/index-forecast-surveys/record/record-index-forecast-survey.use-case';

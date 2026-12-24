@@ -4,14 +4,26 @@ import {
   CalendarDateRange,
   CalendarMonth,
 } from '@investflow/shared-domain';
+import Decimal from 'decimal.js';
 import { CurveInterval } from './curve-interval.vo';
 import { InvalidCurveError } from './curve.error';
 import { EEconomicIndex } from './economic-index.enum';
 import { IndexValue } from './index-value.vo';
 
+const ONE_TWELFTH = new Decimal(1).dividedBy(12);
+// 0.0001%, the precision screens show and a survey's medians have, so a copied
+// curve holds the values its owner reads.
+const MONTHLY_FORECAST_DECIMALS = 6;
+
 export interface PublishedCurveValue {
   // Any day of the period the value measures.
   readonly referenceDate: CalendarDate;
+  readonly value: IndexValue;
+}
+
+// What the market expects of an index over a whole month or a whole year.
+export interface SurveyedIndexMedian {
+  readonly period: CalendarDateRange;
   readonly value: IndexValue;
 }
 
@@ -32,6 +44,15 @@ export abstract class IndexValueConvention {
     last: CurveInterval,
     published: PublishedCurveValue,
   ): readonly CurveInterval[];
+
+  // The curve's values that a survey's medians stand for; empty when they say
+  // nothing about them.
+  abstract forecastIntervals(
+    medians: readonly SurveyedIndexMedian[],
+  ): readonly CurveInterval[];
+
+  // What a value amounts to if it lasts a whole year.
+  abstract annualEquivalentOf(value: IndexValue): Decimal;
 }
 
 // An effective annual rate, base 252, in force on each business day.
@@ -76,6 +97,15 @@ export class AnnualRateConvention extends IndexValueConvention {
       ),
     ];
   }
+
+  // No survey asks for the CDI or the effective SELIC.
+  forecastIntervals(): readonly CurveInterval[] {
+    return [];
+  }
+
+  annualEquivalentOf({ value }: IndexValue): Decimal {
+    return value;
+  }
 }
 
 // The change over each calendar month, which can be negative.
@@ -111,6 +141,49 @@ export class MonthlyVariationConvention extends IndexValueConvention {
     return value.equals(last.value) && !this.missingBetween(last, month)
       ? [last.endingOn(month.range.end)]
       : [last, month];
+  }
+
+  // Each month surveyed on its own, then the years, whose median is spread
+  // evenly over their remaining months.
+  forecastIntervals(
+    medians: readonly SurveyedIndexMedian[],
+  ): readonly CurveInterval[] {
+    const sorted = [...medians].sort((a, b) =>
+      b.period.start.daysUntil(a.period.start),
+    );
+    const months = sorted.filter(({ period }) =>
+      CalendarMonth.containing(period.start).days.equals(period),
+    );
+    const lastMonth = months.at(-1);
+    if (!lastMonth) return [];
+
+    const yearsAfter = sorted.filter(
+      (median) =>
+        !months.includes(median) &&
+        median.period.end.isAfter(lastMonth.period.end),
+    );
+    return [
+      ...months.map(({ period, value }) => CurveInterval.create(period, value)),
+      ...yearsAfter.map(({ period, value }) => {
+        const year = CurveInterval.create(
+          period,
+          IndexValue.of(
+            value.value
+              .plus(1)
+              .pow(ONE_TWELFTH)
+              .minus(1)
+              .toDecimalPlaces(MONTHLY_FORECAST_DECIMALS),
+          ),
+        );
+        return year.contains(lastMonth.period.end)
+          ? year.startingOn(lastMonth.period.end.addDays(1))
+          : year;
+      }),
+    ];
+  }
+
+  annualEquivalentOf({ value }: IndexValue): Decimal {
+    return value.plus(1).pow(12).minus(1);
   }
 }
 

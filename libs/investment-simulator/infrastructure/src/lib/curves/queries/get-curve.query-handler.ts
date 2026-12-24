@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { CurveNotFoundError } from '@investflow/investment-simulator-application';
+import {
+  EEconomicIndex,
+  INDEX_VALUE_CONVENTIONS,
+  IndexValue,
+} from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import { CalendarDate, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
@@ -12,6 +17,12 @@ export interface GetCurveQuery {
   readonly curveId: string;
 }
 
+export interface CurveIntervalItem {
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly value: string;
+}
+
 export interface GetCurveOutput {
   readonly id: string;
   readonly index: 'CDI' | 'SELIC' | 'IPCA';
@@ -19,12 +30,24 @@ export interface GetCurveOutput {
   readonly description: string | null;
   readonly origin: CurveOrigin;
   readonly revision: number;
-  readonly intervals: readonly {
-    readonly startDate: string;
-    readonly endDate: string;
+  // Published by the Banco Central or entered by the owner.
+  readonly intervals: readonly CurveIntervalItem[];
+  // What the market expects after them, for the curves that have it.
+  readonly forecast: {
+    readonly surveyDate: string;
+    readonly intervals: readonly CurveIntervalItem[];
+  } | null;
+  // The value of every later date, and what it amounts to in a year.
+  readonly heldValue: {
     readonly value: string;
-  }[];
+    readonly annualEquivalent: string;
+  };
 }
+
+const intervalsSelect = {
+  select: { startDate: true, endDate: true, value: true },
+  orderBy: { startDate: 'asc' },
+} satisfies Prisma.Curve$intervalsArgs;
 
 const curveSelect = {
   id: true,
@@ -33,10 +56,9 @@ const curveSelect = {
   description: true,
   ownerId: true,
   revision: true,
-  intervals: {
-    select: { startDate: true, endDate: true, value: true },
-    orderBy: { startDate: 'asc' },
-  },
+  intervals: intervalsSelect,
+  forecastSurveyDate: true,
+  forecastIntervals: intervalsSelect,
 } satisfies Prisma.CurveSelect;
 
 type CurveRecord = Prisma.CurveGetPayload<{ select: typeof curveSelect }>;
@@ -67,6 +89,10 @@ export class GetCurveQueryHandler
   }
 
   private toOutput(record: CurveRecord): GetCurveOutput {
+    const { value: heldValue } = [
+      ...record.intervals,
+      ...record.forecastIntervals,
+    ].slice(-1)[0];
     return {
       id: record.id,
       index: record.index,
@@ -74,13 +100,31 @@ export class GetCurveQueryHandler
       description: record.description,
       origin: record.ownerId ? 'OWN' : 'SYSTEM',
       revision: record.revision,
-      intervals: record.intervals.map((interval) => ({
-        startDate: CalendarDate.fromUtcDate(
-          interval.startDate,
-        ).value.toIsoString(),
-        endDate: CalendarDate.fromUtcDate(interval.endDate).value.toIsoString(),
-        value: interval.value.toFixed(),
-      })),
+      intervals: record.intervals.map(toIntervalItem),
+      forecast: record.forecastSurveyDate
+        ? {
+            surveyDate: CalendarDate.fromUtcDate(
+              record.forecastSurveyDate,
+            ).value.toIsoString(),
+            intervals: record.forecastIntervals.map(toIntervalItem),
+          }
+        : null,
+      heldValue: {
+        value: heldValue.toFixed(),
+        annualEquivalent: INDEX_VALUE_CONVENTIONS[EEconomicIndex[record.index]]
+          .annualEquivalentOf(IndexValue.of(heldValue.toString()))
+          .toFixed(),
+      },
     };
   }
+}
+
+function toIntervalItem(
+  interval: CurveRecord['intervals'][number],
+): CurveIntervalItem {
+  return {
+    startDate: CalendarDate.fromUtcDate(interval.startDate).value.toIsoString(),
+    endDate: CalendarDate.fromUtcDate(interval.endDate).value.toIsoString(),
+    value: interval.value.toFixed(),
+  };
 }

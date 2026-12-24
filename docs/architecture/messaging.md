@@ -281,6 +281,22 @@ This replaces the earlier SNS topic per context.
       stays on: redrive them oldest first. Each year is its own message, and one
       delivered before the years it follows spends a receive on each, so the
       history is imported one year per run, with `--end-date`.
+  - **IPCA forecast (decided 2026-12-23).** The Focus survey reaches the curve as
+    `IndexForecastSurveyImported`, one immutable `IndexForecastSurvey` per index
+    and survey date, through the same consumer and queue: a second queue would add
+    idle polling, variables, and a dead-letter alarm for one message a month.
+    - _Source._ The Expectativas service (Olinda), medians with `baseCalculo` 0:
+      25 months and 5 years per survey. The event carries them as surveyed; how
+      they become monthly values is the curve's rule (see "Previsão do Mercado" in
+      [the curve specification](../product/index-value-curves.md)).
+    - _Monthly._ Some median changed on 51 of 53 survey days between October and
+      December 2026, so a daily import would recalculate every IPCA simulation
+      daily.
+    - _Order._ A survey that starts after a month the curve still lacks is
+      refused (`CURVE_INTERVAL_GAP`) and retried until that month arrives.
+    - _Routing comes first._ An event no rule matches is lost with no error, so
+      the AWS stack is deployed before the first import (see the
+      [runbook](../../infra/dokploy/README.md)).
   - **Dates ahead of today.** SGS 432 lists dates up to the next Copom decision
     (observed 2026-11-04: an archived capture from 10-24 ended on the 11-04
     decision, and it now ends on the 12-09 one). A date after a decision has no

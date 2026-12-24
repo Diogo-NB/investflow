@@ -88,7 +88,14 @@ export class PrismaCurveRepository
     if (stored === curve.revision) return;
 
     // Mapping first rejects an unrepresentable value before any write.
-    const intervals = CurveMapper.intervalsToPersistence(curve);
+    const intervals = CurveMapper.intervalsToPersistence(
+      curve.id,
+      curve.intervals,
+    );
+    const forecastIntervals = CurveMapper.intervalsToPersistence(
+      curve.id,
+      curve.forecast?.intervals ?? [],
+    );
     const data = CurveMapper.toPersistence(curve);
     if (stored === undefined) {
       await client.curve.create({ data });
@@ -99,8 +106,12 @@ export class PrismaCurveRepository
       });
       if (count === 0) throw new CurveRevisionConflictError(curve.id, stored);
       await client.curveInterval.deleteMany({ where: { curveId: curve.id } });
+      await client.curveForecastInterval.deleteMany({
+        where: { curveId: curve.id },
+      });
     }
     await client.curveInterval.createMany({ data: intervals });
+    await client.curveForecastInterval.createMany({ data: forecastIntervals });
     this.storedRevisions.set(curve, curve.revision);
   }
 }

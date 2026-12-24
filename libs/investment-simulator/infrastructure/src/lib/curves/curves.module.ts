@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import {
+  ApplyIndexForecastSurveyUseCase,
   ApplyPublishedIndexValuesUseCase,
   CreateCurveUseCase,
   CurveRepository,
@@ -20,6 +21,7 @@ import { ListCurvesQueryHandler } from './queries/list-curves.query-handler';
   providers: [
     { provide: CurveRepository, useClass: PrismaCurveRepository },
     ApplyPublishedIndexValuesUseCase,
+    ApplyIndexForecastSurveyUseCase,
     PublishedIndexValuesConsumer,
     CreateCurveUseCase,
     EditCurveUseCase,

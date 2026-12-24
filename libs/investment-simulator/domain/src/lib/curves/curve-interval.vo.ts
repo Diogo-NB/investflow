@@ -24,6 +24,13 @@ export class CurveInterval extends ValueObject<CurveInterval> {
     );
   }
 
+  startingOn(start: CalendarDate): CurveInterval {
+    return new CurveInterval(
+      CalendarDateRange.of(start, this.range.end),
+      this.value,
+    );
+  }
+
   contains(reference: CalendarDate): boolean {
     return this.range.contains(reference);
   }

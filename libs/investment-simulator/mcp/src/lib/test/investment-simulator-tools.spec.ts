@@ -260,6 +260,7 @@ describe('InvestmentSimulatorMcpModule', () => {
       origin: 'SYSTEM',
       revision: 1,
       coverage: { startDate: '2026-01-01', endDate: '2026-12-31' },
+      forecast: null,
     };
     await bench({ [`GET ${BASE}/curves`]: { body: [curve] } });
 

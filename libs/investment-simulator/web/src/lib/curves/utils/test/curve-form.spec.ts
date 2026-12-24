@@ -38,6 +38,8 @@ const cdi: CurveDetail = {
     { startDate: '2026-10-01', endDate: '2026-10-30', value: '0.12' },
     { startDate: '2026-11-03', endDate: '2026-11-30', value: '0.115' },
   ],
+  forecast: null,
+  heldValue: { value: '0.115', annualEquivalent: '0.115' },
 };
 
 const ipca: CurveDetail = {

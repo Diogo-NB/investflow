@@ -233,6 +233,9 @@ model Curve {
   deletedAt      DateTime?       @map("deleted_at") @db.Timestamptz(3)
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  // The date of the market survey its forecast came from.
+  forecastSurveyDate DateTime? @map("forecast_survey_date") @db.Date
+  forecastIntervals CurveForecastInterval[]
   intervals      CurveInterval[]
   simulations    Simulation[]
 
@@ -249,6 +252,18 @@ model CurveInterval {
 
   @@id([curveId, startDate])
   @@map("curve_interval")
+}
+
+// Values the market expects after the curve's last interval.
+model CurveForecastInterval {
+  curveId   String   @map("curve_id") @db.Uuid
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  value     Decimal  @db.Decimal(65, 30)
+  curve     Curve    @relation(fields: [curveId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([curveId, startDate])
+  @@map("curve_forecast_interval")
 }
 
 enum PublishedIndex {
@@ -282,6 +297,30 @@ model PublishedIndexValue {
 
   @@id([seriesId, referenceDate])
   @@map("published_index_value")
+}
+
+// One market survey of an index's future values. Never updated.
+model IndexForecastSurvey {
+  id         String                @id @db.Uuid
+  index      PublishedIndex
+  surveyDate DateTime              @map("survey_date") @db.Date
+  medians    IndexForecastMedian[]
+
+  @@unique([index, surveyDate])
+  @@map("index_forecast_survey")
+}
+
+// The periods are whole months and whole years, which overlap.
+model IndexForecastMedian {
+  surveyId  String              @map("survey_id") @db.Uuid
+  startDate DateTime            @map("start_date") @db.Date
+  endDate   DateTime            @map("end_date") @db.Date
+  // A fraction: the IPCA's change over the period.
+  value     Decimal             @db.Decimal(65, 30)
+  survey    IndexForecastSurvey @relation(fields: [surveyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([surveyId, startDate, endDate])
+  @@map("index_forecast_median")
 }
 
 model OutboxEvent {

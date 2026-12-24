@@ -10,6 +10,11 @@ export interface CurveSummary {
   readonly revision: number;
   // First and last covered dates; nothing is missing between them.
   readonly coverage: { readonly startDate: string; readonly endDate: string };
+  // What the market expects after the coverage, for the curves that have it.
+  readonly forecast: {
+    readonly surveyDate: string;
+    readonly endDate: string;
+  } | null;
 }
 
 export interface CurveInterval {
@@ -30,6 +35,16 @@ export interface CurveDetail {
   readonly revision: number;
   // Ordered by start date.
   readonly intervals: readonly CurveInterval[];
+  // What the market expects after them, for the curves that have it.
+  readonly forecast: {
+    readonly surveyDate: string;
+    readonly intervals: readonly CurveInterval[];
+  } | null;
+  // The value of every later date, and what it amounts to in a year.
+  readonly heldValue: {
+    readonly value: string;
+    readonly annualEquivalent: string;
+  };
 }
 
 export interface CurveInput {

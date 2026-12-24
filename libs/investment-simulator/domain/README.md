@@ -69,8 +69,14 @@ Every change increments the revision once and raises past-tense events
 only the curve's identity; an edit of both raises both. `valuesRevision`
 rises only with the intervals, so results stay current when a curve is
 renamed. An edit that changes nothing keeps the revisions and raises nothing.
-Published values that only move the last end raise the revision alone, with no
-event, since the last value already held after that end.
+Published values and forecasts raise the revision alone, with no event, when every
+date keeps the value the curve already assumed for it.
+
+`CurveForecast` holds what a market survey expects after the last interval, apart
+from the intervals. `Curve.valueAt()` answers from the intervals, then the
+forecast, then the last value, which holds onwards. `applyPublishedValues()`
+shortens the forecast as its dates are published; `applyForecastSurvey()` replaces
+it with a newer survey. Duplicating turns it into intervals of the copy.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
 
@@ -80,15 +86,17 @@ event, since the last value already held after that end.
 the single place that says what differs by index, keyed exhaustively by
 `EEconomicIndex` so a new index does not compile until it has one. An
 `IndexValueConvention` decides which intervals are valid, which dates between two
-intervals are missing a value, and how a published value continues the last
-interval. `Curve` delegates to it and never branches on the index.
+intervals are missing a value, how a published value continues the last
+interval, how a survey's medians become values, and what a value amounts to in a
+year. `Curve` delegates to it and never branches on the index.
 
 - `AnnualRateConvention` (CDI and SELIC): an effective annual rate, base 252,
   never negative. Only business days need a value, and a rate stays in force over
   the days with nothing published.
 - `MonthlyVariationConvention` (IPCA): the change over each calendar month, which
   can be negative. Intervals cover whole months, and a month with nothing
-  published is a gap.
+  published is a gap. A year's median is spread evenly over the months after the last
+  one surveyed on its own.
 
 Technical creation and update timestamps remain in persistence. Offers do not
 validate future or business-day maturity dates at this stage. Deletion does

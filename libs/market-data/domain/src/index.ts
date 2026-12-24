@@ -4,3 +4,8 @@ export * from './lib/published-index-series/published-index-value.vo';
 export * from './lib/published-index-series/published-index-series.error';
 export * from './lib/published-index-series/published-index-series.events';
 export * from './lib/published-index-series/published-index-series.aggregate';
+export * from './lib/index-forecast-surveys/forecast-index.type';
+export * from './lib/index-forecast-surveys/forecast-median.vo';
+export * from './lib/index-forecast-surveys/index-forecast-survey.error';
+export * from './lib/index-forecast-surveys/index-forecast-survey.events';
+export * from './lib/index-forecast-surveys/index-forecast-survey.aggregate';

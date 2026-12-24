@@ -20,6 +20,8 @@ function setup() {
         { startDate: date('2024-01-01'), endDate: date('2026-12-31') },
         { startDate: date('2027-01-01'), endDate: date('2028-12-31') },
       ],
+      forecastSurveyDate: null,
+      forecastIntervals: [],
     },
     {
       id: 'own',
@@ -32,6 +34,8 @@ function setup() {
         { startDate: date('2026-01-01'), endDate: date('2026-01-31') },
         { startDate: date('2026-03-01'), endDate: date('2026-03-31') },
       ],
+      forecastSurveyDate: date('2026-03-20'),
+      forecastIntervals: [{ endDate: date('2030-12-31') }],
     },
   ];
   const offer = (id: string, titleType: string, remunerationType: string) => ({
@@ -85,6 +89,7 @@ describe('GetSimulationOptionsQueryHandler', () => {
             origin: 'SYSTEM',
             revision: 1,
             coverage: { startDate: '2024-01-01', endDate: '2028-12-31' },
+            forecast: null,
           },
           {
             id: 'own',
@@ -94,6 +99,7 @@ describe('GetSimulationOptionsQueryHandler', () => {
             origin: 'OWN',
             revision: 3,
             coverage: { startDate: '2026-01-01', endDate: '2026-03-31' },
+            forecast: { surveyDate: '2026-03-20', endDate: '2030-12-31' },
           },
         ],
       },

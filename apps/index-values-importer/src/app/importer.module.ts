@@ -1,9 +1,12 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { PublishedIndexValuesImportModule } from '@investflow/market-data-infrastructure';
+import {
+  IndexForecastSurveyImportModule,
+  PublishedIndexValuesImportModule,
+} from '@investflow/market-data-infrastructure';
 import { ClockModule, PrismaModule } from '@investflow/shared-infrastructure';
 
-// Without OutboxModule: the job exits right after committing, so the API's
+// Without OutboxModule: each job exits right after committing, so the API's
 // poller publishes the events it records.
 @Global()
 @Module({
@@ -17,6 +20,10 @@ import { ClockModule, PrismaModule } from '@investflow/shared-infrastructure';
 class ImporterInfrastructureModule {}
 
 @Module({
-  imports: [ImporterInfrastructureModule, PublishedIndexValuesImportModule],
+  imports: [
+    ImporterInfrastructureModule,
+    PublishedIndexValuesImportModule,
+    IndexForecastSurveyImportModule,
+  ],
 })
 export class ImporterModule {}

@@ -117,6 +117,42 @@ later value was already applied. An `IPCA` one does change the curve, which
 accepts no later month before it (see "Published index values" in
 [Messaging Transport](../../docs/architecture/messaging.md)).
 
+## Import the IPCA forecast
+
+`import-index-forecast-survey.js`, in the importer's image, stores the latest
+Focus survey, and the API applies it to the `IPCA` curve after its last published
+month. For the release that adds it, in this order:
+
+1. **Deploy the AWS stack by hand, from `main`, before publishing the release:**
+   `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: only the
+   event pattern of the `curve-published-index-values` rule changes, and it
+   matches nothing until the new importer runs.
+2. Publish the release.
+3. Once the `IPCA` curve reaches the last published month (see above), run the
+   first import from a shell on the VPS:
+
+   ```sh
+   docker exec <importer container> node import-index-forecast-survey.js --index=IPCA
+   ```
+
+   It logs `IPCA: imported the survey of <date>`. Within about a minute, the
+   details of the `IPCA` curve in `/curvas` show "Previsão do mercado" with that
+   date. If they do not, look at `curve-published-index-values-dlq.fifo`: a survey
+   is refused while a month before its first one is missing from the curve.
+   Import that month, then move the message back.
+
+4. Last, add the **Compose** schedule job in Dokploy, on the service
+   `investflow-index-values-importer`: `node import-index-forecast-survey.js
+--index=IPCA`, cron `30 11 15 * *`, São Paulo time. Once a month, because every
+   survey recalculates all simulations on the curve, and on the 15th, because the
+   month's IPCA is out by then.
+
+**An import before step 1 is lost with no error or alarm:** the event is published,
+matches no rule, and running the command again answers that the survey is already
+stored. Do step 1, then run it again once the Banco Central publishes a newer
+survey, normally on the next business day. The same recovers a survey dropped by a
+rollback to a version without this feature.
+
 ## Set up the MCP server
 
 Done on 2026-12-22 for `v1.0.0`; repeat it only to rebuild the setup, in this

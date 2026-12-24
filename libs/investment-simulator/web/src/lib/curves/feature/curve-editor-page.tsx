@@ -100,7 +100,7 @@ function baseGroups(
       {
         value: curve.id,
         label: curve.name,
-        detail: `${formatIsoDate(curve.coverage.startDate)} a ${formatIsoDate(curve.coverage.endDate)}`,
+        detail: `${formatIsoDate(curve.coverage.startDate)} a ${formatIsoDate(curve.forecast?.endDate ?? curve.coverage.endDate)}`,
       },
     ]);
   }
@@ -703,7 +703,10 @@ function CurveEditorForm({
     if (!id) return;
     const source = await editor.bases.read(id);
     if (!source) return;
-    const rows = intervalRows(source.index, source.intervals);
+    const rows = intervalRows(source.index, [
+      ...source.intervals,
+      ...(source.forecast?.intervals ?? []),
+    ]);
     if (hasRowContent(form.getValues('intervals'))) {
       remember(`Intervalos substituídos pelos de ${source.name}.`);
     } else {
