@@ -21,6 +21,24 @@ export class CurveValuesChanged extends InvestmentSimulatorEvent {
   }
 }
 
+// The curve took values published after its last one, even when they are the
+// ones it assumed. Carries where it ended, which nothing says afterwards: the
+// titles that matured by then read none of them.
+export class CurvePublishedValuesApplied extends InvestmentSimulatorEvent {
+  readonly eventType = 'CurvePublishedValuesApplied';
+  readonly aggregateType = 'Curve';
+  readonly previousPublishedThrough: string;
+
+  constructor(
+    curveId: string,
+    previousPublishedThrough: CalendarDate,
+    occurredAt: UtcInstant,
+  ) {
+    super(curveId, occurredAt);
+    this.previousPublishedThrough = previousPublishedThrough.toIsoString();
+  }
+}
+
 // The curve took a newer survey, even when no date's value changed. Carries the
 // medians as surveyed, because a curve that follows this one applies them after
 // its own last published value.

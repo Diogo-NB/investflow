@@ -6,6 +6,7 @@ import {
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
 import { ForecastStep } from '../forecast-step.vo';
+import { UserIndexForecastStepsChanged } from '../user-index-forecast.events';
 import {
   CreateUserIndexForecastProps,
   UserIndexForecast,
@@ -32,6 +33,8 @@ const months = (count: number) =>
       IndexValue.of('0.004'),
     ),
   );
+
+const AT = UtcInstant.ofIso('2026-12-24T12:00:00Z');
 
 describe('UserIndexForecast.create', () => {
   it('starts at revision 1, trims the name, and sorts the steps', () => {
@@ -95,30 +98,37 @@ describe('UserIndexForecast.edit', () => {
   it('keeps results current when only the name changes', () => {
     const forecast = saved();
 
-    forecast.edit({ name: 'Queda rápida' });
+    forecast.edit({ name: 'Queda rápida' }, AT);
 
     expect(forecast.name).toBe('Queda rápida');
     expect(forecast.revision).toBe(2);
     expect(forecast.valuesRevision).toBe(1);
+    expect(forecast.getDomainEvents()).toEqual([]);
   });
 
   it('raises the values revision when a step changes', () => {
     const forecast = saved();
 
-    forecast.edit({ steps: [step('2027-07-01', '0.11')] });
+    forecast.edit({ steps: [step('2027-07-01', '0.11')] }, AT);
 
     expect(forecast.steps).toEqual([step('2027-07-01', '0.11')]);
     expect(forecast.revision).toBe(2);
     expect(forecast.valuesRevision).toBe(2);
+    expect(forecast.getDomainEvents()).toEqual([
+      expect.any(UserIndexForecastStepsChanged),
+    ]);
   });
 
   it('changes nothing when the content is the same, in any order', () => {
     const forecast = saved();
 
-    forecast.edit({
-      name: 'Queda lenta',
-      steps: [...forecast.steps].reverse(),
-    });
+    forecast.edit(
+      {
+        name: 'Queda lenta',
+        steps: [...forecast.steps].reverse(),
+      },
+      AT,
+    );
 
     expect(forecast.revision).toBe(1);
   });
@@ -126,7 +136,7 @@ describe('UserIndexForecast.edit', () => {
   it('rejects invalid steps, changing nothing', () => {
     const forecast = saved();
 
-    expect(forecast.edit({ name: 'Outra', steps: [] }).isErr()).toBe(true);
+    expect(forecast.edit({ name: 'Outra', steps: [] }, AT).isErr()).toBe(true);
     expect(forecast.name).toBe('Queda lenta');
     expect(forecast.revision).toBe(1);
   });
@@ -143,7 +153,7 @@ describe('UserIndexForecast.edit', () => {
       deletedAt: null,
     });
 
-    expect(forecast.edit({ name: 'Mais longa' }).isOk()).toBe(true);
+    expect(forecast.edit({ name: 'Mais longa' }, AT).isOk()).toBe(true);
   });
 });
 
@@ -155,12 +165,11 @@ describe('UserIndexForecast', () => {
   });
 
   it('is deleted once', () => {
-    const at = UtcInstant.ofIso('2026-12-24T12:00:00Z');
     const forecast = create().value.markPersisted();
 
-    forecast.delete(at).delete(at.addMs(1000));
+    forecast.delete(AT).delete(AT.addMs(1000));
 
-    expect(forecast.deletedAt).toEqual(at);
+    expect(forecast.deletedAt).toEqual(AT);
     expect(forecast.revision).toBe(2);
   });
 });

@@ -817,9 +817,22 @@ describe('Simulation PostgreSQL persistence', () => {
       curve: null,
       userForecast: { name: 'Queda lenta', deleted: false },
     });
+    // Each live simulation is recalculated for the market or for a forecast.
+    const maturingAfter = async (date: string) => {
+      const ids = await simulations.findIdsByUserForecastIndex(
+        EEconomicIndex.CDI,
+        CalendarDate.of(date),
+      );
+      return ids.value.filter((id) => [onCurve.id, created.id].includes(id));
+    };
+    expect((await simulations.findIdsByCurve(curve.id)).value).toEqual([
+      onCurve.id,
+    ]);
     expect(
       (await simulations.findIdsByUserForecast(userForecast.id)).value,
     ).toEqual([created.id]);
+    expect(await maturingAfter('2030-01-02')).toEqual([created.id]);
+    expect(await maturingAfter('2030-01-03')).toEqual([]);
 
     const surveyed = (await curves.findById(curve.id)).value;
     const survey = surveyed.applyForecastSurvey(
@@ -840,16 +853,19 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(await isSettled()).toBe(true);
 
     const renamed = (await userForecasts.findById(userForecast.id)).value;
-    renamed.edit({ name: 'Queda rápida' });
+    renamed.edit({ name: 'Queda rápida' }, at('2026-10-10'));
     expect((await userForecasts.save(renamed)).isOk()).toBe(true);
     expect(await isSettled()).toBe(true);
 
     const edited = (await userForecasts.findById(userForecast.id)).value;
-    edited.edit({
-      steps: [
-        ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.11')),
-      ],
-    });
+    edited.edit(
+      {
+        steps: [
+          ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.11')),
+        ],
+      },
+      at('2026-10-10'),
+    );
     expect((await userForecasts.save(edited)).isOk()).toBe(true);
     expect(await isSettled()).toBe(false);
     await calculated(created.id, longer, surveyed, '2026-10-11', edited);

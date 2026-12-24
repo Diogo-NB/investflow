@@ -17,6 +17,7 @@ import { CurveInterval } from '../curve-interval.vo';
 import { Curve } from '../curve.aggregate';
 import {
   CurveForecastSurveyApplied,
+  CurvePublishedValuesApplied,
   CurveValuesChanged,
 } from '../curve.events';
 import { EEconomicIndex } from '../economic-index.enum';
@@ -214,7 +215,9 @@ describe('AnnualRateConvention, over a value published after a survey', () => {
     publish(curve, '2026-12-24', '0.1365');
 
     expect(ratesOf(curve)).toEqual([['2026-12-25', 13.65], ...changes]);
-    expect(curve.getDomainEvents()).toEqual([]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurvePublishedValuesApplied),
+    ]);
   });
 
   it('leaves results current when Copom decides as surveyed', () => {
@@ -226,7 +229,9 @@ describe('AnnualRateConvention, over a value published after a survey', () => {
     publish(curve, '2026-08-06', '0.139');
 
     expect(curve.lastInterval.range.start.toIsoString()).toBe('2026-08-06');
-    expect(curve.getDomainEvents()).toEqual([]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurvePublishedValuesApplied),
+    ]);
   });
 
   it('holds a surprise until the next change surveyed, and recalculates once', () => {
@@ -242,13 +247,18 @@ describe('AnnualRateConvention, over a value published after a survey', () => {
       ['2026-11-06', 13.65],
       ['2027-06-17', 13.15],
     ]);
-    expect(curve.getDomainEvents()).toEqual([expect.any(CurveValuesChanged)]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurveValuesChanged),
+      expect.any(CurvePublishedValuesApplied),
+    ]);
     curve.markPersisted();
 
     publish(curve, '2026-11-06', '0.1365');
 
     expect(valueOn(curve, '2027-06-16')).toBe(13.65);
-    expect(curve.getDomainEvents()).toEqual([]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurvePublishedValuesApplied),
+    ]);
   });
 
   it('holds a change between meetings over the meetings expected to change nothing', () => {

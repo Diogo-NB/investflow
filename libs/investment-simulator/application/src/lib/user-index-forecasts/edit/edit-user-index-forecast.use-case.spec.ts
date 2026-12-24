@@ -1,4 +1,5 @@
-import { EAppErrorCode } from '@investflow/shared-domain';
+import { Clock } from '@investflow/shared-application';
+import { EAppErrorCode, UtcInstant } from '@investflow/shared-domain';
 import { EditUserIndexForecastCommandInput } from '../shared/user-index-forecast-command-input.type';
 import {
   userForecast,
@@ -7,15 +8,17 @@ import {
 import { EditUserIndexForecastCommand } from './edit-user-index-forecast.command';
 import { EditUserIndexForecastUseCase } from './edit-user-index-forecast.use-case';
 
+const NOW = UtcInstant.ofIso('2026-12-24T12:00:00Z');
+
 async function edit(
   actorId: string,
   request: EditUserIndexForecastCommandInput,
 ) {
   const forecast = userForecast('user-1');
   const { forecastRepository } = userIndexForecastFixture(vi.fn, forecast);
-  const result = await new EditUserIndexForecastUseCase(
-    forecastRepository,
-  ).execute(
+  const result = await new EditUserIndexForecastUseCase(forecastRepository, {
+    now: () => NOW,
+  } as Clock).execute(
     EditUserIndexForecastCommand.fromRequest(
       actorId,
       { userForecastId: forecast.id },

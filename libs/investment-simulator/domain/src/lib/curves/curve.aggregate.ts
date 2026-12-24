@@ -18,6 +18,7 @@ import {
   CurveDeleted,
   CurveDetailsChanged,
   CurveForecastSurveyApplied,
+  CurvePublishedValuesApplied,
   CurveValuesChanged,
 } from './curve.events';
 import { EEconomicIndex } from './economic-index.enum';
@@ -244,8 +245,9 @@ export class Curve extends AggregateRoot {
     values: readonly PublishedCurveValue[],
     occurredAt: UtcInstant,
   ): Result<this, CurveContentError> {
+    const { end: previousPublishedThrough } = this.lastInterval.range;
     const newer = values.filter(({ referenceDate }) =>
-      referenceDate.isAfter(this.lastInterval.range.end),
+      referenceDate.isAfter(previousPublishedThrough),
     );
     if (newer.length === 0) return Result.ok(this);
 
@@ -262,7 +264,15 @@ export class Curve extends AggregateRoot {
     });
     if (invalid) return Result.err(invalid);
     this.replaceValues(intervals, this.props.forecast, occurredAt);
-    return Result.ok(this);
+    return Result.ok(
+      this.apply(
+        new CurvePublishedValuesApplied(
+          this.id,
+          previousPublishedThrough,
+          occurredAt,
+        ),
+      ),
+    );
   }
 
   // A survey no newer than the forecast's is ignored, so a redelivered or late

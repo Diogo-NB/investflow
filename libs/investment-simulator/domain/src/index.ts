@@ -11,6 +11,7 @@ export * from './lib/curves/curve.events';
 export * from './lib/curves/curve.aggregate';
 export * from './lib/user-index-forecasts/forecast-step.vo';
 export * from './lib/user-index-forecasts/user-index-forecast.error';
+export * from './lib/user-index-forecasts/user-index-forecast.events';
 export * from './lib/user-index-forecasts/user-index-forecast.aggregate';
 export * from './lib/index-value-paths/index-value-path.error';
 export * from './lib/index-value-paths/index-value-path.vo';

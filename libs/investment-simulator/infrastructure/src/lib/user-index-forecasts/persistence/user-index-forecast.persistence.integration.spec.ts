@@ -120,7 +120,7 @@ describe('User index forecast PostgreSQL persistence', () => {
 
     const forecasts = repository();
     const edited = (await forecasts.findById(id)).value;
-    edited.edit({ steps: [step('2092-01-02', '0.08')] });
+    edited.edit({ steps: [step('2092-01-02', '0.08')] }, AT);
     await unitOfWork.run(() => forecasts.save(edited));
 
     const reloaded = (await repository().findById(id)).value;
@@ -136,8 +136,8 @@ describe('User index forecast PostgreSQL persistence', () => {
       (await first.findById(id)).value,
       (await second.findById(id)).value,
     ];
-    forecasts[0].edit({ name: 'Primeira' });
-    forecasts[1].edit({ name: 'Segunda' });
+    forecasts[0].edit({ name: 'Primeira' }, AT);
+    forecasts[1].edit({ name: 'Segunda' }, AT);
 
     await unitOfWork.run(() => first.save(forecasts[0]));
     const refused = await unitOfWork.run(() => second.save(forecasts[1]));

@@ -206,7 +206,7 @@ describe('Curve PostgreSQL persistence', () => {
     expect(otherIndex.error.code).toBe(EAppErrorCode.CURVE_NOT_FOUND);
   });
 
-  it('saves a moved end from unchanged published values with no event', async () => {
+  it('saves a moved end from unchanged published values, leaving results on it current', async () => {
     const repository = new PrismaCurveRepository(prisma, events);
     const curve = Curve.create(
       {
@@ -240,8 +240,9 @@ describe('Curve PostgreSQL persistence', () => {
     const outboxEvents = await prisma.client.outboxEvent.findMany({
       where: { aggregateId: curve.id },
     });
-    expect(outboxEvents.map(({ eventType }) => eventType)).toEqual([
+    expect(outboxEvents.map(({ eventType }) => eventType).sort()).toEqual([
       'CurveCreated',
+      'CurvePublishedValuesApplied',
     ]);
   });
 

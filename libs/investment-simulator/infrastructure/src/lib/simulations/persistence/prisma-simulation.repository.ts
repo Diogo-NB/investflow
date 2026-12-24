@@ -3,6 +3,7 @@ import {
   SimulationRepository,
 } from '@investflow/investment-simulator-application';
 import {
+  EEconomicIndex,
   ESimulationCalculationStatus,
   Simulation,
   SimulationCalculation,
@@ -10,7 +11,11 @@ import {
   SimulationResult,
   SimulationRevisionConflictError,
 } from '@investflow/investment-simulator-domain';
-import { DomainEventRecorder, Result } from '@investflow/shared-domain';
+import {
+  CalendarDate,
+  DomainEventRecorder,
+  Result,
+} from '@investflow/shared-domain';
 import {
   BaseRepository,
   PrismaService,
@@ -18,7 +23,10 @@ import {
   TransactionalPrismaClient,
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  EconomicIndex as PersistedEconomicIndex,
+  Prisma,
+} from '@prisma/client';
 import { BalanceEvolutionMapper } from './balance-evolution.mapper';
 import {
   simulationInclude,
@@ -71,13 +79,26 @@ export class PrismaSimulationRepository
   findIdsByCurve(
     curveId: string,
   ): Promise<Result<string[], RepositoryFindError>> {
-    return this.findIdsWhere({ curveId }, curveId);
+    return this.findIdsWhere({ curveId, userForecastId: null }, curveId);
   }
 
   findIdsByUserForecast(
     userForecastId: string,
   ): Promise<Result<string[], RepositoryFindError>> {
     return this.findIdsWhere({ userForecastId }, userForecastId);
+  }
+
+  findIdsByUserForecastIndex(
+    index: EEconomicIndex,
+    maturingAfter: CalendarDate,
+  ): Promise<Result<string[], RepositoryFindError>> {
+    return this.findIdsWhere(
+      {
+        userForecast: { index: index as PersistedEconomicIndex },
+        offer: { maturityDate: { gt: maturingAfter.toUtcDate() } },
+      },
+      index,
+    );
   }
 
   findIdsOwnedBy(

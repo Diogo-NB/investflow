@@ -12,6 +12,7 @@ import {
   InvalidUserIndexForecastError,
   UserIndexForecastRevisionConflictError,
 } from './user-index-forecast.error';
+import { UserIndexForecastStepsChanged } from './user-index-forecast.events';
 
 // Changed only by behavior methods; readonly fields never change.
 interface UserIndexForecastProps {
@@ -132,6 +133,7 @@ export class UserIndexForecast extends AggregateRoot {
 
   edit(
     edit: UserIndexForecastEdit,
+    occurredAt: UtcInstant,
   ): Result<this, InvalidUserIndexForecastError> {
     const name = edit.name?.trim() ?? this.props.name;
     const steps = edit.steps ? sortSteps(edit.steps) : this.props.steps;
@@ -149,6 +151,7 @@ export class UserIndexForecast extends AggregateRoot {
     if (!areStepsUnchanged) {
       this.props.steps = steps;
       this.valuesRevisionTracker.increment();
+      this.apply(new UserIndexForecastStepsChanged(this.id, occurredAt));
     }
     return Result.ok(this);
   }

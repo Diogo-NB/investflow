@@ -61,6 +61,10 @@ export * from './lib/simulations/recalculate-offer-simulations/recalculate-offer
 export * from './lib/simulations/recalculate-offer-simulations/recalculate-offer-simulations.use-case';
 export * from './lib/simulations/recalculate-curve-simulations/recalculate-curve-simulations.command';
 export * from './lib/simulations/recalculate-curve-simulations/recalculate-curve-simulations.use-case';
+export * from './lib/simulations/recalculate-index-user-forecast-simulations/recalculate-index-user-forecast-simulations.command';
+export * from './lib/simulations/recalculate-index-user-forecast-simulations/recalculate-index-user-forecast-simulations.use-case';
+export * from './lib/simulations/recalculate-user-forecast-simulations/recalculate-user-forecast-simulations.command';
+export * from './lib/simulations/recalculate-user-forecast-simulations/recalculate-user-forecast-simulations.use-case';
 export * from './lib/simulations/calculate/calculate-simulation.command';
 export * from './lib/simulations/calculate/calculate-simulation.use-case';
 export * from './lib/simulations/fail-calculation/fail-simulation-calculation.command';

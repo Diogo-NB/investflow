@@ -13,6 +13,7 @@ import {
   CurveDeleted,
   CurveDetailsChanged,
   CurveForecastSurveyApplied,
+  CurvePublishedValuesApplied,
   CurveValuesChanged,
 } from '../curve.events';
 import { EEconomicIndex } from '../economic-index.enum';
@@ -526,7 +527,7 @@ describe('Curve.applyPublishedValues', () => {
     expect(rangesOf(curve)[1]).toEqual(['2026-11-03', '2026-11-03', '0.13']);
   });
 
-  it('raises only the revision when unchanged values just move the end', () => {
+  it('raises only the revision and where it ended when unchanged values just move the end', () => {
     const curve = systemCurve();
 
     curve.applyPublishedValues(
@@ -536,7 +537,12 @@ describe('Curve.applyPublishedValues', () => {
 
     expect(curve.revision).toBe(2);
     expect(curve.valuesRevision).toBe(1);
-    expect(curve.getDomainEvents()).toEqual([]);
+    const [event, ...others] = curve.getDomainEvents();
+    expect(event).toMatchObject({
+      eventType: 'CurvePublishedValuesApplied',
+      previousPublishedThrough: '2026-10-30',
+    });
+    expect(others).toEqual([]);
   });
 
   it('raises values changed once when a call opens an interval', () => {
@@ -549,7 +555,10 @@ describe('Curve.applyPublishedValues', () => {
 
     expect(curve.revision).toBe(2);
     expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([expect.any(CurveValuesChanged)]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurveValuesChanged),
+      expect.any(CurvePublishedValuesApplied),
+    ]);
   });
 
   describe('of a monthly curve', () => {
@@ -582,7 +591,10 @@ describe('Curve.applyPublishedValues', () => {
         ['2026-08-01', '2026-08-31', '-0.0032'],
         ['2026-09-01', '2026-09-30', '0.0082'],
       ]);
-      expect(curve.getDomainEvents()).toEqual([expect.any(CurveValuesChanged)]);
+      expect(curve.getDomainEvents()).toEqual([
+        expect.any(CurveValuesChanged),
+        expect.any(CurvePublishedValuesApplied),
+      ]);
     });
 
     it('moves the end a whole month for an unchanged value, leaving results current', () => {
@@ -592,7 +604,9 @@ describe('Curve.applyPublishedValues', () => {
 
       expect(rangesOf(curve)).toEqual([['2026-07-01', '2026-08-31', '0.0007']]);
       expect(curve.valuesRevision).toBe(1);
-      expect(curve.getDomainEvents()).toEqual([]);
+      expect(curve.getDomainEvents()).toEqual([
+        expect.any(CurvePublishedValuesApplied),
+      ]);
     });
 
     it('takes any day of a month as that month', () => {
@@ -838,7 +852,10 @@ describe('Curve.applyForecastSurvey', () => {
       '2027-01-01',
     );
     expect(curve.valuesRevision).toBe(3);
-    expect(curve.getDomainEvents()).toEqual([expect.any(CurveValuesChanged)]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurveValuesChanged),
+      expect.any(CurvePublishedValuesApplied),
+    ]);
   });
 
   it('recalculates for a month equal to the last one but not to its forecast', () => {
@@ -849,7 +866,10 @@ describe('Curve.applyForecastSurvey', () => {
     expect(curve.intervals).toHaveLength(1);
     expect(valueOn(curve, '2026-12-15')).toBe('0.0036');
     expect(curve.valuesRevision).toBe(3);
-    expect(curve.getDomainEvents()).toEqual([expect.any(CurveValuesChanged)]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurveValuesChanged),
+      expect.any(CurvePublishedValuesApplied),
+    ]);
   });
 
   it('leaves results current when a month is published as forecast', () => {
@@ -860,7 +880,9 @@ describe('Curve.applyForecastSurvey', () => {
     expect(curve.lastInterval.range.end.toIsoString()).toBe('2026-12-31');
     expect(curve.revision).toBe(3);
     expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurvePublishedValuesApplied),
+    ]);
   });
 
   it('has no forecast left once every month of it is published', () => {

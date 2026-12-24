@@ -1,4 +1,9 @@
-import { AppError, EAppErrorCode, Result } from '@investflow/shared-domain';
+import {
+  AppError,
+  CalendarDate,
+  EAppErrorCode,
+  Result,
+} from '@investflow/shared-domain';
 import { SimulationRecalculationConsumer } from '../simulation-recalculation.consumer';
 
 vi.mock('@investflow/shared-infrastructure', () => ({
@@ -13,11 +18,15 @@ const FAILURE = new AppError('Falhou.', {
 function setup(result: Result<void, AppError> = Result.ok(undefined)) {
   const offer = { execute: vi.fn().mockResolvedValue(result) };
   const curve = { execute: vi.fn().mockResolvedValue(result) };
+  const userForecast = { execute: vi.fn().mockResolvedValue(result) };
+  const indexUserForecasts = { execute: vi.fn().mockResolvedValue(result) };
   const consumer = new SimulationRecalculationConsumer(
     offer as never,
     curve as never,
+    userForecast as never,
+    indexUserForecasts as never,
   );
-  return { offer, curve, consumer };
+  return { offer, curve, userForecast, indexUserForecasts, consumer };
 }
 
 describe('SimulationRecalculationConsumer', () => {
@@ -44,6 +53,42 @@ describe('SimulationRecalculationConsumer', () => {
       expect(offer.execute).not.toHaveBeenCalled();
     },
   );
+
+  it('recalculates the simulations on the forecast whose steps changed', async () => {
+    const { userForecast, consumer } = setup();
+
+    await consumer.onUserIndexForecastStepsChanged({
+      aggregateId: 'forecast-id',
+    });
+
+    expect(userForecast.execute).toHaveBeenCalledWith({
+      userForecastId: 'forecast-id',
+    });
+  });
+
+  it('recalculates only the simulations on forecasts when values are published', async () => {
+    const { curve, indexUserForecasts, consumer } = setup();
+
+    await consumer.onCurvePublishedValuesApplied({
+      aggregateId: 'curve-id',
+      previousPublishedThrough: '2026-12-22',
+    });
+
+    expect(indexUserForecasts.execute).toHaveBeenCalledWith({
+      curveId: 'curve-id',
+      previousPublishedThrough: CalendarDate.of('2026-12-22'),
+    });
+    expect(curve.execute).not.toHaveBeenCalled();
+  });
+
+  it('throws on published values without the date the curve had', async () => {
+    const { indexUserForecasts, consumer } = setup();
+
+    await expect(
+      consumer.onCurvePublishedValuesApplied({ aggregateId: 'curve-id' }),
+    ).rejects.toThrow();
+    expect(indexUserForecasts.execute).not.toHaveBeenCalled();
+  });
 
   it('throws a failure so the queue retries the message', async () => {
     const { consumer } = setup(Result.err(FAILURE));
