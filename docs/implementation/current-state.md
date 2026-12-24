@@ -223,18 +223,19 @@ this file in the same change that ships or changes a built behavior.
   for the IPCA (SGS 433, monthly), from 2023-01, in `PublishedIndexSeries`, one
   aggregate per index and year.
   `apps/index-values-importer`, run by one Dokploy schedule job per index, stores new values
-  and records `PublishedIndexValuesImported`; a consumer in the API applies them
+  and records `PublishedIndexValuesImported`; a consumer per curve in the API applies them
   to the system curves named `CDI`, `SELIC`, and `IPCA`. The values of the first
   two up to 2026-10-30 came from a one-off load, run once and since removed. A
   migration creates the IPCA's with January 2023, and the import brings the rest, one year per run (`--end-date`). See the
   [runbook](../../infra/dokploy/README.md) and "Published index values" in
   [Messaging Transport](../architecture/messaging.md).
   Once a month, the importer's second command stores the latest Focus survey
-  of the IPCA (`IndexForecastSurvey`) and records `IndexForecastSurveyImported`;
-  the same consumer keeps it on the `IPCA` curve as its forecast, after the
-  published months, and the curve screens and the MCP curve tools mark it.
+  of the IPCA and that of the target SELIC (`IndexForecastSurvey`) and records
+  `IndexForecastSurveyImported`; the same consumers keep the first on the `IPCA`
+  curve as its forecast, and the second on the `CDI` and `SELIC` curves, after the
+  published values. The curve screens and the MCP curve tools mark it.
   It also stores the target SELIC (SGS 432) from its first production run
-  onwards, with no earlier history; it feeds no curve. The dollar's closing
+  onwards, with no earlier history; its published values feed no curve. The dollar's closing
   PTAX sell rate (`USD_PTAX_SELL`, SGS 1, in reais) is stored the same way, from
   2024-01-02, where the system curves start.
   `GET /market-data/published-index-values/latest` returns each index's latest

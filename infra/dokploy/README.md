@@ -215,8 +215,44 @@ month. For the release that adds it, in this order:
 **An import before step 1 is lost with no error or alarm:** the event is published,
 matches no rule, and running the command again answers that the survey is already
 stored. Do step 1, then run it again once the Banco Central publishes a newer
-survey, normally on the next business day. The same recovers a survey dropped by a
+survey, normally on the next Monday. The same recovers a survey dropped by a
 rollback to a version without this feature.
+
+## Import the CDI and SELIC forecast
+
+The same command with `--index=SELIC_TARGET` stores the latest Focus survey of the
+target SELIC, and the API applies it to the `CDI` and `SELIC` curves after their
+last published value. It needs no AWS deploy: the queue already receives this event
+type. After the release that adds it, in this order:
+
+1. In `/curvas`, check that the `CDI` and `SELIC` curves reach the last business
+   day published.
+2. Run the first import from a shell on the VPS:
+
+   ```sh
+   docker exec <importer container> node import-index-forecast-survey.js --index=SELIC_TARGET
+   ```
+
+   It logs `SELIC_TARGET: imported the survey of <date>`. Within about a minute, the
+   details of both curves show "Previsão do mercado" with that date, and the
+   simulations on them are recalculated, most of them to lower values.
+
+3. Add the **Compose** schedule job in Dokploy, on the service
+   `investflow-index-values-importer`: `node import-index-forecast-survey.js
+--index=SELIC_TARGET`, cron `45 11 15 * *`, São Paulo time. It is 15 minutes after
+   the IPCA's because the two share one 256 MB container.
+
+If only one of the two curves shows the new date, the other failed: the API's log
+names its consumer, and the message is in `curve-published-index-values-dlq.fifo`.
+Fix the cause and move the message back: only the curve that failed is changed.
+
+**Rolling back to `v1.2.0`** is safe only while nobody has saved a Tesouro Direto
+title, which ships in the same release: that version cannot read one, so the user's
+list of simulations fails and theirs stop calculating. For the forecast itself, pause
+this schedule job first, because that importer does not know the index and its API
+dead-letters the event. The API still shows and calculates the forecast already
+stored, but after a Copom surprise it recalculates every simulation on the two curves
+each business day.
 
 ## Set up the MCP server
 

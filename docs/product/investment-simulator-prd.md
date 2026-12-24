@@ -110,9 +110,8 @@ Valores de usuários são informados manualmente. As curvas do sistema são as
 de CDI, SELIC efetiva e IPCA, mantidas por um processo automático que importa, em
 uma frequência definida, os valores publicados pelo Banco Central. O último intervalo de uma curva pode não ter
 fim: seu valor é mantido em diante, e a interface sempre o identifica. As
-curvas de CDI e SELIC mantêm a última taxa publicada, e a de IPCA segue a
-previsão do mercado, identificada como tal, o que permite simular ofertas que
-ainda não venceram. A falta de cobertura necessária impede o
+curvas do sistema seguem a previsão do mercado depois do último valor publicado,
+identificada como tal, o que permite simular ofertas que ainda não venceram. A falta de cobertura necessária impede o
 cálculo. As regras dos intervalos, da taxa mantida e da importação estão na
 documentação de curvas.
 

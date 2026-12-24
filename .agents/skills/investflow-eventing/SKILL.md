@@ -98,8 +98,12 @@ atomic event persistence and at-least-once delivery across bounded contexts.
   two differ. Add both URLs to `.env.example`, the consumed ones to
   `infra/dokploy/compose.yaml` and to the API user's policy in the stack, and
   bind the consumer in the host with `SqsConsumersModule.register([{
-consumer, queueUrlConfigKey }])`. A dead-letter consumer is bound the same
+consumers, queueUrlConfigKey }])`. A dead-letter consumer is bound the same
   way.
+- Give each aggregate an event changes a consumer of its own, and list them in the
+  queue's one binding: each runs in its own transaction, and a redelivery runs only
+  those that failed. Never bind a queue twice; the listeners would compete for its
+  messages. They share the visibility timeout.
 - Design for real AWS semantics. Floci enforces FIFO groups but not the
   dynamic group path, so locally every queue runs serially; do not work
   around it. When a behavior can only be confirmed on real AWS, say so and

@@ -10,8 +10,8 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
 - A lista mostra as curvas visíveis ao usuário agrupadas por índice e depois
   por origem ("Do sistema", "Minhas"), ordenadas pelo nome, cada uma com sua
   cobertura e o aviso de que o último valor vale em diante ("01/01/2024 a
-  31/12/2028, mantida em diante") ou de até quando vai a previsão ("01/01/2023 a
-  30/11/2026, com previsão até 31/12/2030"). Ela filtra por índice, sem paginação; o
+  31/12/2028, mantida em diante") ou, nas do sistema, de até quando vai a previsão
+  ("01/01/2023 a 30/11/2026, com previsão até 31/12/2030"). Ela filtra por índice, sem paginação; o
   filtro fica no endereço da página e acompanha o usuário até uma curva e de
   volta. "Nova curva" a partir de uma lista filtrada já começa com o índice.
 - Os detalhes mostram índice, convenção, cobertura, o valor que vale depois
@@ -21,7 +21,8 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
   - Uma curva com previsão do mercado mostra até quando ela vai e a data da
     pesquisa ("Até 31/12/2030, pelo Focus de 18/12/2026"). No gráfico, a previsão
     é pontilhada e sua leitura termina em "(previsão)"; na tabela, fica depois dos
-    intervalos, sob o título "Previsão do mercado, pelo Focus de 18/12/2026". Nas
+    intervalos, sob o título "Previsão do mercado, pelo Focus de 18/12/2026". No CDI
+    e na SELIC, a primeira linha dela é a taxa atual até a próxima mudança prevista. Nas
     barras do IPCA, a previsão é listrada em vez de pontilhada.
   - No CDI e na SELIC, cada degrau vai até o início do intervalo seguinte. Depois do último fim,
     o último valor aparece tracejado por um sexto do período anterior (no

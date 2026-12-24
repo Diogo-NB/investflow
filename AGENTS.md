@@ -116,7 +116,7 @@ prohibited, prefix Nx commands with `NX_DAEMON=false`. Run tasks through
 - `pnpm check`: lint, unit test, typecheck, and build every project. Needs nothing but the repository, so it runs anywhere. CI runs the same targets on the projects a pull request affects.
 - `pnpm check:integration`: `pnpm check`, then the integration tests (`*.integration.spec.ts`) against a migrated test database (`INTEGRATION_TEST_DATABASE_URL`) and Floci. Needs `pnpm db:up`; fails, never skips.
 - `pnpm import:index-values`: build and run the importer once for one index (`--index=CDI|SELIC|SELIC_TARGET|USD_PTAX_SELL|IPCA`, plus `--start-date=YYYY-MM-DD`, required while it has no stored values, and optionally `--end-date=YYYY-MM-DD`, included); needs the API running to publish its events.
-- `pnpm import:index-forecast-survey`: build and store the latest Focus survey of one index (`--index=IPCA`); needs the API running to publish its event.
+- `pnpm import:index-forecast-survey`: build and store the latest Focus survey of one index (`--index=IPCA|SELIC_TARGET`); needs the API running to publish its event.
 - `pnpm bench:outbox`: measure how long committed events wait to be published (API stopped).
 - `pnpm nx run infra-aws:diff` / `infra-aws:deploy`: preview or deploy the production EventBridge, SQS, IAM, and dead-letter alarm stack (`-- -c environment=homolog` for the experiments' copy); needs credentials for the AWS account.
 

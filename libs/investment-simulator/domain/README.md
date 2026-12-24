@@ -104,8 +104,8 @@ date keeps the value the curve already assumed for it.
 `CurveForecast` holds what a market survey expects after the last interval, apart
 from the intervals. `Curve.valueOver(period)` answers from the intervals, then the
 forecast, then the last value, which holds onwards. `applyPublishedValues()`
-shortens the forecast as its dates are published; `applyForecastSurvey()` replaces
-it with a newer survey. Duplicating turns it into intervals of the copy.
+keeps what is left of the forecast after them; `applyForecastSurvey()` replaces
+it with a newer survey. Both follow the index's convention. Duplicating turns it into intervals of the copy.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
 
@@ -116,17 +116,20 @@ the single place that says what a value of each index means, keyed exhaustively 
 `EEconomicIndex` so a new index does not compile until it has one. An
 `IndexValueConvention` decides which intervals are valid, which dates between two
 intervals are missing a value, how a published value continues the last
-interval, how a survey's medians become values, whether a value is an annual rate, and
-what it amounts to in a year. `Curve` delegates to it and never branches on the index.
+interval, how a survey's medians become values, what a published value leaves of
+a forecast, whether a value is an annual rate, and what it amounts to in a year. `Curve` delegates to it and never branches on the index.
 It knows nothing of the titles that read it.
 
 - `AnnualRateConvention` (CDI and SELIC): an effective annual rate, base 252,
   never negative. Only business days need a value, and a rate stays in force over
-  the days with nothing published.
+  the days with nothing published. Its medians are of the target SELIC: the curve
+  stays 0.10 points below them, and reaches those after the last meeting surveyed in
+  equal steps, one per Copom meeting. A published rate replaces the forecast until the next
+  change expected.
 - `MonthlyVariationConvention` (IPCA): the change over each calendar month, which
   can be negative. Intervals cover whole months, and a month with nothing
   published is a gap. A year's median is spread evenly over the months after the last
-  one surveyed on its own.
+  one surveyed on its own. A published month replaces only its own forecast.
 
 `AssumedCurveValues` says which of the values read from a curve are not declared in it:
 the dates on the market forecast, and the first one that holds the last known value.
