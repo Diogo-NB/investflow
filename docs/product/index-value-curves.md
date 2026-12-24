@@ -468,6 +468,9 @@ em 10% no fim de 2030.
   nem pela SELIC efetiva. As duas ficaram exatamente 0,10 ponto abaixo dela em
   todos os dias úteis desde 01/10/2018 (CDI) e 30/04/2015 (SELIC). A taxa prevista
   nunca é negativa.
+- **O CDI segue a SELIC.** Quando a curva de SELIC recebe uma nova previsão, a de CDI
+  recebe a mesma pesquisa logo depois, aplicada após o seu próprio último valor
+  publicado.
 - **Vigência.** A decisão de uma reunião vale a partir do primeiro dia útil depois
   dela. A data de uma reunião ainda não anunciada é estimada: a mesma reunião do ano
   anterior, 52 semanas depois.

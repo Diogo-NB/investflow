@@ -151,17 +151,6 @@ This replaces the earlier SNS topic per context.
 - **Retries.** Every queue has a dead-letter queue. A message that is not
   deleted becomes visible again after the visibility timeout (30 seconds) and is
   dead-lettered after 5 receives. Retry policy is queue configuration, not code.
-- **Several consumers of one queue.** Decided 2026-12-24. A binding lists the
-  queue's consumers, and one listener hands every message to each of them, one
-  after the other. Two listeners would share the messages out instead.
-  - Each consumer handles the message in a transaction of its own. One that fails
-    is logged by name and does not stop the next.
-  - The message is deleted only when all succeed. When it is redelivered, those that
-    succeeded skip it, because `processed_events` is keyed by consumer and event.
-  - After 5 receives the whole message is dead-lettered. The effects of the
-    others are committed, so a redrive runs only the consumer that failed.
-  - A failing message delays only its own group, and all the consumers together must
-    finish within the visibility timeout.
 - **Publishing failures.** A failed event gets an exponential backoff of its
   own (up to 5 minutes, indefinitely), and the poller retries it when due, so
   one bad event never blocks the rest. The broker adapter does not retry
@@ -247,17 +236,9 @@ This replaces the earlier SNS topic per context.
   run fetches new Banco Central values outside
   any transaction, then stores each year's series and records
   `PublishedIndexValuesImported` in one unit of work.
-  A consumer of each system curve (`CdiCurveConsumer`, `SelicCurveConsumer`,
-  `IpcaCurveConsumer`) applies the values of its index and ignores dates up to the
-  curve's end. The event carries values because contexts cannot read each other's
-  tables.
-  - **One consumer per curve, one queue (decided 2026-12-24).** One survey of the
-    target SELIC changes the CDI and the SELIC curves, and a transaction changes
-    one aggregate. The three consumers share the `curve-published-index-values`
-    queue under the contract in "Several consumers of one queue". Rejected: a queue
-    per curve, which adds idle polling, variables, and dead-letter alarms for one
-    message a month; and an event per curve, which copies the medians and makes
-    market data know the simulator's curves.
+  `PublishedIndexValuesConsumer` applies the event's values to the system curve
+  and ignores dates up to its end. It carries values because contexts cannot
+  read each other's tables.
   - **Year boundary.** Groups are per aggregate, so a catch-up across a new year
     can run two series of one index in parallel, the one place a curve is not
     protected by FIFO exclusivity. The curve's conditional save makes the loser
@@ -269,7 +250,7 @@ This replaces the earlier SNS topic per context.
     five failed deliveries followed by a success, and a check would add a field
     to the series, the event, and the consumer. The IPCA is the exception (see below).
   - **Target SELIC.** SGS 432 is stored like the other indexes and raises the
-    same event, because the fact is the same; the consumers return without
+    same event, because the fact is the same; the consumer returns without
     applying it, since its published values feed no curve. That costs one no-op message a day,
     and nobody reads its `values`. Rejected: filtering it in the EventBridge
     rule, where a wrong pattern silently drops CDI and SELIC; and its own
@@ -280,7 +261,7 @@ This replaces the earlier SNS topic per context.
     Banco Central's PTAX service, which would need a second adapter. It is a
     price in reais, so the reader does not divide it by 100, and the latest
     values endpoint names each value's unit. Like the target SELIC, it feeds no
-    curve and the consumers ignore it.
+    curve and the consumer ignores it.
   - **IPCA (decided 2026-12-23).** SGS 433, the change in each month, dated its
     first day. It feeds the `IPCA` system curve.
     - _Source._ It is the unit the curve stores, from the reader the other
@@ -302,7 +283,8 @@ This replaces the earlier SNS topic per context.
       history is imported one year per run, with `--end-date`.
   - **IPCA forecast (decided 2026-12-23).** The Focus survey reaches the curve as
     `IndexForecastSurveyImported`, one immutable `IndexForecastSurvey` per index
-    and survey date, through the same queue as the published values.
+    and survey date, through the same consumer and queue: a second queue would add
+    idle polling, variables, and a dead-letter alarm for one message a month.
     - _Source._ The Expectativas service (Olinda), medians with `baseCalculo` 0:
       25 months and 5 years per survey. The event carries them as surveyed; how
       they become monthly values is the curve's rule (see "Previsão do Mercado" in
@@ -317,7 +299,22 @@ This replaces the earlier SNS topic per context.
       [runbook](../../infra/dokploy/README.md)).
   - **Target SELIC forecast (decided 2026-12-24).** The market is asked for the
     target SELIC, never for the CDI or the effective SELIC, so its survey raises the
-    same event with the index `SELIC_TARGET`, and two consumers apply it.
+    same event with the index `SELIC_TARGET`, which updates the SELIC curve.
+    - _The CDI follows the SELIC._ A curve that takes a newer survey raises
+      `CurveForecastSurveyApplied`, and the consumer applies the SELIC curve's to the
+      CDI curve, in a transaction of its own; the others are ignored, which costs a
+      no-op message for each. The event is raised even when no value changes, or the
+      CDI would keep an old survey date. It carries the medians as surveyed, not the
+      SELIC's finished intervals, because the CDI applies them after its own last
+      published day, which can differ. For a moment the two curves have different
+      surveys, and until the message is redriven if the CDI's update fails.
+    - _Rejected:_ several consumers on one queue, each with its curve, which makes the
+      listener handle partial failures; both curves in one transaction, which changes
+      two aggregates; a queue per curve, for the idle polling, variables, and alarms of
+      one message a month.
+    - _Routing._ The queue's rule accepts two sources and three event types. It would
+      match any pair of them, but each type is raised by one context only, and the
+      consumer handles all three.
     - _Medians._ 16 Copom meetings, a window that slides and ends in the middle of a
       year in most surveys, and 5 year ends. A year end is the rate its last meeting
       decides, so it is stored as that meeting's median, and dropped when the

@@ -95,17 +95,19 @@ its source.
 Every change increments the revision once and raises past-tense events
 (`CurveCreated`, `CurveValuesChanged` for the intervals,
 `CurveDetailsChanged` for the name and description, `CurveDeleted`) carrying
-only the curve's identity; an edit of both raises both. `valuesRevision`
+only the curve's identity; an edit of both raises both. `CurveForecastSurveyApplied`
+also carries the survey. `valuesRevision`
 rises only with the intervals, so results stay current when a curve is
 renamed. An edit that changes nothing keeps the revisions and raises nothing.
-Published values and forecasts raise the revision alone, with no event, when every
+Published values and forecasts raise the revision alone, with no `CurveValuesChanged`, when every
 date keeps the value the curve already assumed for it.
 
 `CurveForecast` holds what a market survey expects after the last interval, apart
 from the intervals. `Curve.valueOver(period)` answers from the intervals, then the
 forecast, then the last value, which holds onwards. `applyPublishedValues()`
 keeps what is left of the forecast after them; `applyForecastSurvey()` replaces
-it with a newer survey. Both follow the index's convention. Duplicating turns it into intervals of the copy.
+it with a newer survey, only on a system curve, and raises
+`CurveForecastSurveyApplied` even when no value changes. Both follow the index's convention. Duplicating turns it into intervals of the copy.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
 
