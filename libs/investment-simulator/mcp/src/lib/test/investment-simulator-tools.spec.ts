@@ -128,7 +128,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     expect(tools.requests).toHaveLength(0);
   });
 
-  it('lists monthly balances without their days', async () => {
+  it('lists monthly balances', async () => {
     const month = {
       month: '2027-01',
       businessDays: 20,
@@ -139,7 +139,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     await bench({
       [WORKSPACE]: { body: simulationAnswer() },
       [`GET ${BASE}/simulations/${SIMULATION_ID}/monthly-balances`]: {
-        body: { items: [{ ...month, days: [{ date: '2027-01-04' }] }] },
+        body: { items: [month] },
       },
     });
 

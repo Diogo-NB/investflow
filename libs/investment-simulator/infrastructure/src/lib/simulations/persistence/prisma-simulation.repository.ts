@@ -19,6 +19,7 @@ import {
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { BalanceEvolutionMapper } from './balance-evolution.mapper';
 import {
   simulationInclude,
   SimulationMapper,
@@ -129,19 +130,32 @@ export class PrismaSimulationRepository
       }
     }
 
-    if (data.result && simulation.result !== stored?.result) {
-      const { simulationId, ...result } = data.result;
-      await client.simulationResultBalance.deleteMany({
-        where: { simulationId },
-      });
-      await client.simulationResult.upsert({
-        where: { simulationId },
-        create: data.result,
-        update: result,
-      });
-      await client.simulationResultBalance.createMany({ data: data.balances });
+    if (simulation.result && simulation.result !== stored?.result) {
+      await this.replaceResult(client, simulation.id, simulation.result);
     }
     this.remember(simulation);
+  }
+
+  private async replaceResult(
+    client: TransactionalPrismaClient,
+    simulationId: string,
+    result: SimulationResult,
+  ): Promise<void> {
+    const values = SimulationMapper.resultToPersistence(result);
+    await client.simulationResultMonthlyBalance.deleteMany({
+      where: { simulationId },
+    });
+    await client.simulationResult.upsert({
+      where: { simulationId },
+      create: { simulationId, ...values },
+      update: values,
+    });
+    await client.simulationResultMonthlyBalance.createMany({
+      data: BalanceEvolutionMapper.toPersistence(
+        simulationId,
+        result.projection.balanceEvolution,
+      ),
+    });
   }
 
   // A failure is recorded only over the calculation the use case read: the

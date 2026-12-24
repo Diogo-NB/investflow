@@ -16,8 +16,6 @@ import {
 const BASE = '/investment-simulator';
 
 const createdSimulation = z.object({ simulationId: z.string() });
-// Drops the daily balances: those of a long investment would fill the
-// assistant's context.
 const monthlyBalances = z.object({ items: z.array(monthlyBalance) });
 
 export interface SimulationSearch {

@@ -194,22 +194,23 @@ model SimulationResult {
   grossMonthlyReturn        Decimal                   @map("gross_monthly_return") @db.Decimal(65, 30)
   grossPeriodReturn         Decimal                   @map("gross_period_return") @db.Decimal(65, 30)
   simulation                Simulation                @relation(fields: [simulationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  balances                  SimulationResultBalance[]
+  monthlyBalances           SimulationResultMonthlyBalance[]
 
   @@index([netAnnualReturn])
   @@map("simulation_result")
 }
 
-model SimulationResultBalance {
-  simulationId             String           @map("simulation_id") @db.Uuid
-  date                     DateTime         @db.Date
-  grossBalance             Decimal          @map("gross_balance") @db.Decimal(65, 30)
-  dailyGrossEarnings       Decimal          @map("daily_gross_earnings") @db.Decimal(65, 30)
-  accumulatedGrossEarnings Decimal          @map("accumulated_gross_earnings") @db.Decimal(65, 30)
-  result                   SimulationResult @relation(fields: [simulationId], references: [simulationId], onDelete: Restrict, onUpdate: Restrict)
+// Earnings are the differences between balances, so they are not stored.
+model SimulationResultMonthlyBalance {
+  simulationId        String           @map("simulation_id") @db.Uuid
+  // Its first day.
+  month               DateTime         @db.Date
+  businessDays        Int              @map("business_days")
+  closingGrossBalance Decimal          @map("closing_gross_balance") @db.Decimal(65, 30)
+  result              SimulationResult @relation(fields: [simulationId], references: [simulationId], onDelete: Restrict, onUpdate: Restrict)
 
-  @@id([simulationId, date])
-  @@map("simulation_result_balance")
+  @@id([simulationId, month])
+  @@map("simulation_result_monthly_balance")
 }
 
 enum EconomicIndex {

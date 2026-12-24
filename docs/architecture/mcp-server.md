@@ -86,8 +86,6 @@ Dated 2026-12-21.
   required.
 - What was saved but could not be read back is answered as `UNREADABLE`, not
   as an error, so the assistant does not create it twice.
-- `list_monthly_balances` leaves out the daily balances, which would fill the
-  assistant's context.
 - `list_index_values` answers a day without a published value, such as a
   weekend, with the last one before it, which saves a second call, and warns
   when the dates start before the first stored value. An IPCA month not published

@@ -114,9 +114,9 @@ describe('SimulationCalculationService', () => {
         ),
       ).toBe(true);
       expect(outcome.result.calculatedAt).toBe(CALCULATED_AT);
-      expect(
-        outcome.result.projection.dailyBalances.at(-1)?.date.toIsoString(),
-      ).toBe('2026-01-06');
+      expect(outcome.result.projection.term.maturityDate.toIsoString()).toBe(
+        '2026-01-06',
+      );
     });
 
     it('returns a broken rule as an invalid outcome', () => {
