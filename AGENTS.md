@@ -108,8 +108,9 @@ prohibited, prefix Nx commands with `NX_DAEMON=false`. Run tasks through
 
 - `pnpm install`: install workspace dependencies and generate the Prisma client, which the backend projects need to compile.
 - `pnpm db:up` / `db:down`: start or stop PostgreSQL, Keycloak, and Floci, keeping local data (Floci reprovisions its in-memory resources on start).
-- `pnpm db:setup`: delete local PostgreSQL and Keycloak state, recreate the services, migrate, import the realm, and seed.
-- `pnpm db:migrate`: create and apply a Prisma migration after a schema change.
+- `pnpm db:setup`: delete local PostgreSQL and Keycloak state, recreate the services, migrate, run the post-migration scripts, import the realm, and seed.
+- `pnpm db:migrate`: create and apply a Prisma migration after a schema change, then run the post-migration scripts unless a migration is pending (`--create-only`).
+- `pnpm db:run-post-migration-scripts`: run the scripts the database has not run yet (`docs/architecture/deployment.md`).
 - `pnpm db:generate`: regenerate the Prisma client.
 - `pnpm start`: start the containers, then serve the API, web app, and MCP server (`start:api`, `start:web`, `start:mcp` for one; the MCP server needs the API running).
 - `pnpm test`: all unit tests, with Vitest (`vitest.backend.mts` configures the backend projects).

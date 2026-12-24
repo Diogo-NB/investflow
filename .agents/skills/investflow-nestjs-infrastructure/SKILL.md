@@ -99,6 +99,27 @@ screen reads.
   SQL by hand only when Prisma cannot produce the change, only after the user
   approves, with a comment on each manual statement saying why.
 
+- A data change that needs use cases, domain rules, or events is a
+  post-migration script; anything else is SQL in the migration (see
+  "Post-migration scripts" in `docs/architecture/deployment.md`). Add
+  `<yyyymmddhhmmss>-<what-it-does>.ts` in
+  `apps/api/src/post-migration-scripts/`, exporting a `PostMigrationScript`
+  named as its file, and list it in `post-migration-scripts.ts`:
+
+  ```ts
+  export const requestForecastCalculations: PostMigrationScript = {
+    name: '20270110090000-request-forecast-calculations',
+    async run(app) {
+      return app.get(RequestForecastCalculationsUseCase).execute();
+    },
+  };
+  ```
+
+  It returns the use case's `Result`, and the runner owns the transaction. It
+  succeeds when there is nothing to change, leaves changes to many
+  aggregates to the consumers through events, and is deleted once production
+  ran it. `PostMigrationScriptsModule` imports the contexts it uses.
+
 ## Query handlers
 
 - Query handlers live in infrastructure, query Prisma directly, and never

@@ -91,7 +91,7 @@ One SQL migration, in one transaction:
 5. Delete the users' curves, and drop `simulation.curve_id` and the columns only they needed. One
    curve per index becomes a constraint.
 
-A [post-migration script](./post-migration-scripts.md) then requests the calculation of every simulation on a user's
+A [post-migration script](../../architecture/deployment.md#post-migration-scripts) then requests the calculation of every simulation on a user's
 forecast, through the normal use case.
 
 | A user's curve that                  | Becomes                                                            |

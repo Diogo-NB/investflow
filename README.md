@@ -236,7 +236,7 @@ checkout principal: os contêineres montam arquivos da pasta de quem os subiu.
 | `pnpm test`              | Testes unitários de todos os projetos                                                                        |
 | `pnpm check`             | Lint, testes, verificação de tipos e build de todos os projetos; a CI verifica os afetados pelo pull request |
 | `pnpm check:integration` | `pnpm check` e os testes de integração contra o banco e o Floci (requer `pnpm db:up`)                        |
-| `pnpm db:migrate`        | Cria e aplica uma migração do Prisma depois de mudar o schema                                                |
+| `pnpm db:migrate`        | Cria e aplica uma migração do Prisma depois de mudar o schema e executa os scripts pós-migração              |
 | `pnpm db:seed`           | Carrega as ofertas e curvas do sistema que ainda não existem                                                 |
 | `pnpm bench:outbox`      | Mede quanto tempo os eventos esperam para ser publicados (com a API parada)                                  |
 

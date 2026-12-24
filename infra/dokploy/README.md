@@ -31,6 +31,24 @@ The same workflow with the current version redeploys without a release, for
 example after changing the Dokploy environment or domains. The compose
 service's **Deploy** button in Dokploy does the same.
 
+## If a post-migration script fails
+
+The API stays down, and the log of `investflow-migrate` says `Post-migration script <name> failed`,
+with the cause. The script changed nothing, and the SQL migrations before it are applied. Either:
+
+- Fix the script and release again. The deploy runs only the scripts that have not run.
+- Run the **Rollback** workflow, if the older version works with the new schema.
+
+Before deleting a script from the repository, check that production ran it:
+
+```sh
+docker exec <postgres container> psql -U investflow investflow \
+  -c 'SELECT * FROM post_migration_script_runs ORDER BY script_name'
+```
+
+What they are is in
+[Production Deployment](../../docs/architecture/deployment.md#post-migration-scripts).
+
 ## Release the monthly balances
 
 `v1.2.0` replaces the daily balances of every simulation result with monthly
