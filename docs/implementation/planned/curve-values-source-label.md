@@ -1,7 +1,8 @@
 # Curve Values Source Label
 
 > **Status: postponed (2026-11-04).** Left out of the Banco Central import,
-> which works without it. Revisit whenever the curve screens next change.
+> which works without it. [User Index Forecasts](./user-index-forecasts.md) settles it: "Índices" shows
+> only what the system maintains.
 > Delete this file once it ships.
 
 The curve specification says the screens show where a curve's values come from

@@ -1,6 +1,7 @@
 # Curve Yearly Values
 
-> **Status: pending, not started (agreed 2026-12-24).** Delete this file once it ships.
+> **Status: agreed 2026-12-24, not started.** Step 4 of [Version 2.0.0](./version-2.md). Delete this
+> file once it ships.
 
 Answer what a curve amounts to in each year, such as "what is the IPCA forecast
 for 2028?".
@@ -19,6 +20,9 @@ compounding is a rule of the index that should not depend on the client.
 - The rule belongs to the domain, in `IndexValueConvention`, never to the tool or
   to a query handler. Today it has only `annualEquivalentOf()`: what one value amounts to
   if it lasts a year, not what the values of a year add up to.
+
+- It covers a [user's forecast](./user-index-forecasts.md) as well as the market's, from the
+  same index values a calculation reads.
 
 ## Open decisions
 

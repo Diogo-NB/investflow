@@ -24,6 +24,9 @@ for each monthly survey and after a Copom surprise. Each change recalculates eve
 simulation on the curve. That
 includes matured ones whose values are all published, which nothing can change.
 
+[User Index Forecasts](./user-index-forecasts.md) will add a daily fan-out: each business day's CDI and SELIC values
+recalculate every simulation on a user's forecast of them that has not matured.
+
 ## Decisions needed first
 
 - How fan-out records through the outbox in bounded chunks: a dispatcher

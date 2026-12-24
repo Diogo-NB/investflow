@@ -1,6 +1,6 @@
 # Unlisted Simulations
 
-> **Status: next step for the MCP server, not started (agreed 2026-12-24).** The model
+> **Status: agreed 2026-12-24, not started.** Step 5 of [Version 2.0.0](./version-2.md). The model
 > is settled; the expiry has an open decision. Delete this file once it ships.
 
 Every simulation is stored, but the lists show only the ones the user chose to keep.
@@ -32,6 +32,9 @@ the list, not what is in the database.
 - **They expire** 30 days after they were created, through the existing deletion.
   Otherwise every change to their curve would recalculate them forever. This is a
   follow-up, and an old conversation may then name a simulation that is gone.
+- **They do not block deleting a [user's forecast](./user-index-forecasts.md).** Only listed simulations
+  do: the user could not find the ones to change. Deleting a forecast then raises an
+  event of its own, so the unlisted ones are recalculated and say that their forecast is gone.
 - **No screen lists them** at first.
 - **The simulation's own page** says when it is not listed, and offers to keep it.
 
@@ -42,7 +45,7 @@ the list, not what is in the database.
   out. The home and the simulations counted before changing an offer or a curve
   use it too, so those counts leave them out as well. The workspace, the
   comparison, and the monthly balances read by id and do not change.
-- `SimulationRepository.findIdsByOffer()` and `findIdsByCurve()` keep returning them:
+- The `SimulationRepository` lookups by offer, curve, and forecast keep returning them:
   recalculation needs them, and so does the check that a simulation's own terms have
   one user.
 - The web app's simulation page shows that a simulation is not listed, with an action to

@@ -1,7 +1,7 @@
 # Return Above Inflation
 
-> **Status: proposal, not started (2026-12-24).** The direction is agreed; the product
-> rules below are not. Delete this file once it ships.
+> **Status: in [Version 2.0.0](./version-2.md), step 6; not started (2026-12-24).** The direction is
+> agreed; the product rules below are not. Delete this file once it ships.
 
 Show how much an investment earns above the IPCA, after taxes ("rentabilidade real").
 
@@ -20,9 +20,9 @@ The PRD leaves it out of the MVP and lists it under "Evolução Futura".
 
 ## Decisions needed first
 
-1. **Which IPCA curve.** Recommended: the simulation's own when it pays the IPCA, and the
-   system curve otherwise. A comparison must use one curve for all, or the ranking would mix
-   inflation scenarios.
+1. **Which IPCA.** The market's, or a [user's forecast](./user-index-forecasts.md). Recommended: the
+   simulation's own when it pays the IPCA, and the market's otherwise. A comparison must use one for
+   all, or the ranking would mix inflation scenarios.
 2. **Which months count.** An IPCA title is corrected by earlier months, not by those of
    the investment itself.
 3. **Stored or derived when read.** If stored, every simulation depends on an IPCA
