@@ -35,11 +35,12 @@ const PRINCIPAL = Money.of('1000');
 function projection(
   days = [day('2026-01-05', '1050'), day('2026-01-06', '1100')],
   custodyFee = '0',
+  totalTaxes = '89.15',
 ) {
   return InvestmentProjection.create({
     term,
     balanceEvolution: BalanceEvolution.fromDays(PRINCIPAL, days),
-    taxes: taxes('89.15'),
+    taxes: taxes(totalTaxes),
     custodyFee: Money.of(custodyFee),
   });
 }
@@ -72,6 +73,15 @@ describe('InvestmentProjection value object', () => {
         code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
       }),
     );
+  });
+
+  it('differs from one that splits the same deductions otherwise', () => {
+    const withFee = projection(undefined, '1', '88.15');
+    const withoutFee = projection(undefined, '0', '89.15');
+
+    expect(withFee.net.equals(withoutFee.net)).toBe(true);
+    expect(withFee.equals(withoutFee)).toBe(false);
+    expect(withFee.equals(projection(undefined, '1', '88.15'))).toBe(true);
   });
 
   it('differs from one with the same outcomes and other months', () => {

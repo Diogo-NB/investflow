@@ -27,8 +27,8 @@ export class SimulationComparison extends ValueObject<SimulationComparison> {
   static readonly MAX_SIMULATIONS = 6;
 
   // At least two results with the same principal, investment date and payment
-  // date: the amounts then
-  // rank like the annual returns, so the leader also ends with the most money.
+  // date: the amounts then rank like the annual returns, so the leader also
+  // ends with the most money.
   readonly areAmountsComparable: boolean;
   readonly isSettled: boolean;
   private readonly standings: ReadonlyMap<string, ComparisonStanding>;

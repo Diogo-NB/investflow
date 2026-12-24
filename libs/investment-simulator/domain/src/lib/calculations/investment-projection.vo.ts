@@ -80,7 +80,8 @@ export class InvestmentProjection extends ValueObject<InvestmentProjection> {
     return (
       this.term.equals(other.term) &&
       this.balanceEvolution.equals(other.balanceEvolution) &&
-      this.net.equals(other.net)
+      this.net.equals(other.net) &&
+      this.custodyFee.equals(other.custodyFee)
     );
   }
 }

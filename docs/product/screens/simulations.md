@@ -68,8 +68,8 @@ regras estão no [PRD](../investment-simulator-prd.md).
   curva, pois se apoiam em premissas diferentes.
 - No desktop, uma tabela com uma coluna por simulação, na ordem da seleção,
   para que as colunas não mudem de lugar enquanto os resultados chegam, com a
-  coluna de rótulos fixa e os grupos Premissas, Líquido, Tributos (com a taxa de
-  custódia, quando alguma a paga) e Bruto. O
+  coluna de rótulos fixa e os grupos Premissas, Líquido, "Tributos e taxas" (com a
+  taxa de custódia, quando alguma a paga) e Bruto. O
   cabeçalho de cada coluna leva à simulação e mostra a posição, a oferta pelos
   termos com o emissor e o apelido abaixo, a situação e um botão de remover.
   O veredito nomeia cada simulação pelos termos e só acrescenta o emissor e o
