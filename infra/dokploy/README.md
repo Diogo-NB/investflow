@@ -215,8 +215,64 @@ month. For the release that adds it, in this order:
 **An import before step 1 is lost with no error or alarm:** the event is published,
 matches no rule, and running the command again answers that the survey is already
 stored. Do step 1, then run it again once the Banco Central publishes a newer
-survey, normally on the next business day. The same recovers a survey dropped by a
+survey, normally on the next Monday. The same recovers a survey dropped by a
 rollback to a version without this feature.
+
+## Import the CDI and SELIC forecast
+
+The same command with `--index=SELIC_TARGET` stores the latest Focus survey of the
+target SELIC. The API applies it to the `SELIC` curve after its last published value,
+and then to the `CDI` curve, through an event the `SELIC` curve raises. For the
+release that adds it, in this order:
+
+1. **Deploy the AWS stack by hand, from `main`, before the first import:**
+   `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: only the
+   event pattern of the `curve-published-index-values` rule changes. It can be done
+   before the release, since the running version raises no event of the new type.
+2. Publish the release.
+3. In `/curvas`, check that the `CDI` and `SELIC` curves reach the last business
+   day published.
+4. Run the first import from a shell on the VPS:
+
+   ```sh
+   docker exec <importer container> node import-index-forecast-survey.js --index=SELIC_TARGET
+   ```
+
+   It logs `SELIC_TARGET: imported the survey of <date>`. Within about a minute, the
+   details of **both** curves show "Previsão do mercado" with that date, and the
+   simulations on them are recalculated, most of them to lower values.
+
+5. Add the **Compose** schedule job in Dokploy, on the service
+   `investflow-index-values-importer`: `node import-index-forecast-survey.js
+--index=SELIC_TARGET`, cron `45 11 15 * *`, São Paulo time. It is 15 minutes after
+   the IPCA's because the two share one 256 MB container.
+
+If only the `SELIC` curve shows the new date:
+
+- **A message is in `curve-published-index-values-dlq.fifo`:** the update of the `CDI`
+  curve failed. Fix the cause and move the message back; the `SELIC` curve is not
+  touched again.
+- **The queue is empty:** the import ran before step 1. The event of the `SELIC` curve
+  matched no rule and was lost with no error or alarm, and running the command again
+  answers that the survey is already stored. Do step 1, then run it again once the
+  Banco Central publishes a newer survey, normally on the next Monday. Until then the
+  `CDI` curve keeps its earlier forecast, or its last rate if it has none.
+
+If neither shows it, the `SELIC` curve's update failed, and its message is in the same
+dead-letter queue. Moving it back updates both.
+
+**Rolling back to `v1.2.0`** is safe only while nobody has saved a Tesouro Direto
+title, which ships in the same release: that version cannot read one, so the user's
+list of simulations fails and theirs stop calculating. For the forecast itself:
+
+- Pause this schedule job first. That importer does not know the index, and its API
+  dead-letters a survey of it still in the queue. Move it back after going forward
+  again.
+- It drops the event of the `SELIC` curve, with an error in the API's log, if one is
+  still in the queue. The `CDI` curve then keeps its earlier forecast until the next
+  survey. It raises no such event itself, so the AWS stack can stay as deployed.
+- It still shows and calculates the forecasts already stored, but after a Copom
+  surprise it recalculates every simulation on the two curves each business day.
 
 ## Set up the MCP server
 

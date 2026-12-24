@@ -230,11 +230,13 @@ this file in the same change that ships or changes a built behavior.
   [runbook](../../infra/dokploy/README.md) and "Published index values" in
   [Messaging Transport](../architecture/messaging.md).
   Once a month, the importer's second command stores the latest Focus survey
-  of the IPCA (`IndexForecastSurvey`) and records `IndexForecastSurveyImported`;
-  the same consumer keeps it on the `IPCA` curve as its forecast, after the
-  published months, and the curve screens and the MCP curve tools mark it.
+  of the IPCA and that of the target SELIC (`IndexForecastSurvey`) and records
+  `IndexForecastSurveyImported`; the same consumer keeps the first on the `IPCA`
+  curve as its forecast, and the second on the `SELIC` curve, after the published
+  values. The `CDI` curve takes the survey the `SELIC` one took, through
+  `CurveForecastSurveyApplied`. The curve screens and the MCP curve tools mark it.
   It also stores the target SELIC (SGS 432) from its first production run
-  onwards, with no earlier history; it feeds no curve. The dollar's closing
+  onwards, with no earlier history; its published values feed no curve. The dollar's closing
   PTAX sell rate (`USD_PTAX_SELL`, SGS 1, in reais) is stored the same way, from
   2024-01-02, where the system curves start.
   `GET /market-data/published-index-values/latest` returns each index's latest

@@ -5,6 +5,7 @@ import {
   CalendarMonth,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
+import { CurveForecast } from './curve-forecast.vo';
 import { CurveInterval } from './curve-interval.vo';
 import { InvalidCurveError } from './curve.error';
 import { EEconomicIndex } from './economic-index.enum';
@@ -13,7 +14,12 @@ import { IndexValue } from './index-value.vo';
 const ONE_TWELFTH = new Decimal(1).dividedBy(12);
 // 0.0001%, the precision screens show and a survey's medians have, so a copied
 // curve holds the values its owner reads.
-const MONTHLY_FORECAST_DECIMALS = 6;
+const FORECAST_DECIMALS = 6;
+// The CDI and the effective SELIC stay 0.10 points below the target SELIC: on
+// every business day since 2018-10-01 and 2015-04-30.
+const POINTS_BELOW_TARGET_SELIC = new Decimal('0.001');
+// Copom meets 8 times a year, and a year of meetings is 52 weeks.
+const COPOM_MEETINGS_PER_DAY = 8 / 364;
 
 export interface PublishedCurveValue {
   // Any day of the period the value measures.
@@ -21,7 +27,8 @@ export interface PublishedCurveValue {
   readonly value: IndexValue;
 }
 
-// What the market expects of an index over a whole month or a whole year.
+// What the market expects over a period: the index's change over a whole month
+// or a whole year, or, for a curve of annual rates, the target SELIC in force.
 export interface SurveyedIndexMedian {
   readonly period: CalendarDateRange;
   readonly value: IndexValue;
@@ -53,6 +60,13 @@ export abstract class IndexValueConvention {
   abstract forecastIntervals(
     medians: readonly SurveyedIndexMedian[],
   ): readonly CurveInterval[];
+
+  // What is left of a forecast after the curve's last interval; null when
+  // nothing is.
+  abstract forecastAfter(
+    last: CurveInterval,
+    forecast: CurveForecast,
+  ): CurveForecast | null;
 
   // What a value amounts to if it lasts a whole year.
   abstract annualEquivalentOf(value: IndexValue): Decimal;
@@ -103,13 +117,94 @@ export class AnnualRateConvention extends IndexValueConvention {
     ];
   }
 
-  // No survey asks for the CDI or the effective SELIC.
-  forecastIntervals(): readonly CurveInterval[] {
-    return [];
+  // Each rate lasts until the next one that differs.
+  forecastIntervals(
+    medians: readonly SurveyedIndexMedian[],
+  ): readonly CurveInterval[] {
+    const sorted = [...medians].sort((a, b) =>
+      b.period.start.daysUntil(a.period.start),
+    );
+    const last = sorted.at(-1);
+    if (!last) return [];
+
+    const changes = sorted
+      .flatMap((median, i) =>
+        i === 0
+          ? [{ start: median.period.start, target: median.value.value }]
+          : this.stepsBetween(sorted[i - 1], median),
+      )
+      .map(({ start, target }) => ({ start, value: this.rateAt(target) }))
+      .filter(
+        ({ value }, i, all) => i === 0 || !value.equals(all[i - 1].value),
+      );
+    return changes.map(({ start, value }, i) =>
+      CurveInterval.create(
+        CalendarDateRange.of(
+          start,
+          changes[i + 1]?.start.addDays(-1) ?? last.period.end,
+        ),
+        value,
+      ),
+    );
+  }
+
+  // The last published rate stays in force until the next change expected, even
+  // when another was expected by now. Otherwise every day published after a
+  // Copom surprise would change the curve again.
+  forecastAfter(
+    last: CurveInterval,
+    forecast: CurveForecast,
+  ): CurveForecast | null {
+    const nextChange = forecast.intervals.findIndex(
+      ({ range, value }) =>
+        range.start.isAfter(last.range.end) && !value.equals(last.value),
+    );
+    const changes =
+      nextChange === -1 ? [] : forecast.intervals.slice(nextChange);
+    const firstDay = last.range.end.addDays(1);
+    const lastDay =
+      changes[0]?.range.start.addDays(-1) ?? forecast.lastInterval.range.end;
+    if (lastDay.isBefore(firstDay)) {
+      return changes.length > 0
+        ? CurveForecast.of(forecast.surveyDate, changes)
+        : null;
+    }
+    return CurveForecast.of(forecast.surveyDate, [
+      CurveInterval.create(CalendarDateRange.of(firstDay, lastDay), last.value),
+      ...changes,
+    ]);
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {
     return value;
+  }
+
+  // The later target, reached in one equal step for each Copom meeting from one
+  // period to the other. Surveyed meetings follow one another, so only the
+  // years after them take more than one. The steps are evenly spaced, not dated
+  // as the meetings are.
+  private stepsBetween(
+    from: SurveyedIndexMedian,
+    to: SurveyedIndexMedian,
+  ): readonly { readonly start: CalendarDate; readonly target: Decimal }[] {
+    const days = from.period.start.daysUntil(to.period.start);
+    const steps = Math.max(1, Math.round(days * COPOM_MEETINGS_PER_DAY));
+    const change = to.value.value.minus(from.value.value);
+    return Array.from({ length: steps }, (_, i) => i + 1).map((step) => ({
+      start: BusinessDayCalendar.businessDayOnOrAfter(
+        from.period.start.addDays(Math.round((days * step) / steps)),
+      ),
+      target: from.value.value.plus(change.times(step).dividedBy(steps)),
+    }));
+  }
+
+  private rateAt(targetSelic: Decimal): IndexValue {
+    return IndexValue.of(
+      Decimal.max(
+        targetSelic.minus(POINTS_BELOW_TARGET_SELIC),
+        0,
+      ).toDecimalPlaces(FORECAST_DECIMALS),
+    );
   }
 }
 
@@ -179,7 +274,7 @@ export class MonthlyVariationConvention extends IndexValueConvention {
               .plus(1)
               .pow(ONE_TWELFTH)
               .minus(1)
-              .toDecimalPlaces(MONTHLY_FORECAST_DECIMALS),
+              .toDecimalPlaces(FORECAST_DECIMALS),
           ),
         );
         return year.contains(lastMonth.period.end)
@@ -187,6 +282,14 @@ export class MonthlyVariationConvention extends IndexValueConvention {
           : year;
       }),
     ];
+  }
+
+  // Each month published replaces only itself.
+  forecastAfter(
+    last: CurveInterval,
+    forecast: CurveForecast,
+  ): CurveForecast | null {
+    return forecast.startingAfter(last.range.end);
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {

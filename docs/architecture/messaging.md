@@ -251,7 +251,7 @@ This replaces the earlier SNS topic per context.
     to the series, the event, and the consumer. The IPCA is the exception (see below).
   - **Target SELIC.** SGS 432 is stored like the other indexes and raises the
     same event, because the fact is the same; the consumer returns without
-    applying it, since it feeds no curve. That costs one no-op message a day,
+    applying it, since its published values feed no curve. That costs one no-op message a day,
     and nobody reads its `values`. Rejected: filtering it in the EventBridge
     rule, where a wrong pattern silently drops CDI and SELIC; and its own
     aggregate and event, which would duplicate the import with no difference in
@@ -297,6 +297,42 @@ This replaces the earlier SNS topic per context.
     - _Routing comes first._ An event no rule matches is lost with no error, so
       the AWS stack is deployed before the first import (see the
       [runbook](../../infra/dokploy/README.md)).
+  - **Target SELIC forecast (decided 2026-12-24).** The market is asked for the
+    target SELIC, never for the CDI or the effective SELIC, so its survey raises the
+    same event with the index `SELIC_TARGET`, which updates the SELIC curve.
+    - _The CDI follows the SELIC._ A curve that takes a newer survey raises
+      `CurveForecastSurveyApplied`, and the consumer applies the SELIC curve's to the
+      CDI curve, in a transaction of its own; the others are ignored, which costs a
+      no-op message for each. The event is raised even when no value changes, or the
+      CDI would keep an old survey date. It carries the medians as surveyed, not the
+      SELIC's finished intervals, because the CDI applies them after its own last
+      published day, which can differ. For a moment the two curves have different
+      surveys, and until the message is redriven if the CDI's update fails.
+    - _Rejected:_ several consumers on one queue, each with its curve, which makes the
+      listener handle partial failures; both curves in one transaction, which changes
+      two aggregates; a queue per curve, for the idle polling, variables, and alarms of
+      one message a month.
+    - _Routing._ The queue's rule accepts two sources and three event types. It would
+      match any pair of them, but each type is raised by one context only, and the
+      consumer handles all three.
+    - _Medians._ 16 Copom meetings, a window that slides and ends in the middle of a
+      year in most surveys, and 5 year ends. A year end is the rate its last meeting
+      decides, so it is stored as that meeting's median, and dropped when the
+      survey asks about the meeting too: the two were equal in all 1,492 cases since 2024.
+      That leaves 19 medians. What a median means, and which periods it accepts, is
+      `FORECAST_MEDIAN_CONVENTIONS`, with an entry for every index surveyed.
+    - _Meeting dates._ Focus names a meeting (`R1/2027`), not its date. Its table
+      `DatasReferencia` has the last day of answers for each, and the decision was
+      on the first Wednesday after it in all 64 meetings from 2019 to 2026. That
+      reading is ours, not documented there. A year the table does not have yet is
+      assumed 52 weeks after the one before (`CopomCalendar`): exact for 50 of the last
+      64 meetings, 7 days off for 12, and 14 for 2. A wrong date costs
+      one extra recalculation. Rejected: a list of dates kept by hand, which someone
+      would have to remember every June.
+    - _Monthly_, like the IPCA's: every survey recalculates two curves, and in 2026 the
+      expected average rate moved 0.16 points between surveys four weeks apart.
+    - _No gap._ A rate holds until the next one, so a survey is applied whatever the
+      curve's last date.
   - **Dates ahead of today.** SGS 432 lists dates up to the next Copom decision
     (observed 2026-11-04: an archived capture from 10-24 ended on the 11-04
     decision, and it now ends on the 12-09 one). A date after a decision has no

@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
   ApplyIndexForecastSurveyCommand,
+  ApplyIndexForecastSurveyCommandInput,
   ApplyIndexForecastSurveyUseCase,
   ApplyPublishedIndexValuesCommand,
   ApplyPublishedIndexValuesUseCase,
 } from '@investflow/investment-simulator-application';
+import type { CurveForecastSurveyApplied } from '@investflow/investment-simulator-domain';
 import {
   INDEX_FORECAST_SURVEY_IMPORTED,
   IndexForecastSurveyImportedContract,
@@ -23,8 +25,7 @@ const publishedIndexValuesImported = z.object({
   Pick<PublishedIndexValuesImportedContract, 'index' | 'values'>
 >;
 
-const indexForecastSurveyImported = z.object({
-  index: z.enum(['IPCA']),
+const forecastSurvey = z.object({
   surveyDate: z.iso.date(),
   medians: z.array(
     z.object({
@@ -33,8 +34,18 @@ const indexForecastSurveyImported = z.object({
       value: z.string().min(1),
     }),
   ),
+});
+
+const indexForecastSurveyImported = forecastSurvey.extend({
+  index: z.enum(['IPCA', 'SELIC_TARGET']),
 }) satisfies z.ZodType<
   Pick<IndexForecastSurveyImportedContract, 'index' | 'surveyDate' | 'medians'>
+>;
+
+const curveForecastSurveyApplied = forecastSurvey.extend({
+  index: z.enum(['CDI', 'SELIC', 'IPCA']),
+}) satisfies z.ZodType<
+  Pick<CurveForecastSurveyApplied, 'index' | 'surveyDate' | 'medians'>
 >;
 
 // Throwing leaves the message in the queue, which retries it and finally
@@ -63,10 +74,28 @@ export class PublishedIndexValuesConsumer {
   // is retried until that month does.
   @OnEvent(INDEX_FORECAST_SURVEY_IMPORTED)
   async onIndexForecastSurveyImported(payload: unknown): Promise<void> {
+    const { index, ...survey } = indexForecastSurveyImported.parse(payload);
+    await this.applySurvey({
+      ...survey,
+      index: index === 'SELIC_TARGET' ? 'SELIC' : index,
+    });
+  }
+
+  // The CDI follows the SELIC: the market is not asked for it, and a
+  // transaction changes one curve, so it takes the survey the SELIC curve took.
+  @OnEvent('CurveForecastSurveyApplied')
+  async onCurveForecastSurveyApplied(payload: unknown): Promise<void> {
+    const { index, ...survey } = curveForecastSurveyApplied.parse(payload);
+    if (index !== 'SELIC') return;
+
+    await this.applySurvey({ ...survey, index: 'CDI' });
+  }
+
+  private async applySurvey(
+    survey: ApplyIndexForecastSurveyCommandInput,
+  ): Promise<void> {
     const result = await this.applyIndexForecastSurvey.execute(
-      ApplyIndexForecastSurveyCommand.fromRequest(
-        indexForecastSurveyImported.parse(payload),
-      ),
+      ApplyIndexForecastSurveyCommand.fromRequest(survey),
     );
     if (result.isErr()) throw result.error;
   }

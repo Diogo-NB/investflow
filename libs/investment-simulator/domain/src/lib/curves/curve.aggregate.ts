@@ -19,6 +19,7 @@ import {
   CurveCreated,
   CurveDeleted,
   CurveDetailsChanged,
+  CurveForecastSurveyApplied,
   CurveValuesChanged,
 } from './curve.events';
 import { EEconomicIndex } from './economic-index.enum';
@@ -106,14 +107,18 @@ export class Curve extends AggregateRoot {
   static reconstitute(props: ReconstituteCurveProps): Curve {
     const { id, revision, valuesRevision, ...state } = props;
     const intervals = sortIntervals(state.intervals);
-    const lastEnd = intervals[intervals.length - 1].range.end;
     return new Curve(
       id,
       {
         ...state,
         intervals,
         // A version that knows no forecasts may have added intervals over it.
-        forecast: state.forecast?.startingAfter(lastEnd) ?? null,
+        forecast:
+          state.forecast &&
+          INDEX_VALUE_CONVENTIONS[state.index].forecastAfter(
+            intervals[intervals.length - 1],
+            state.forecast,
+          ),
       },
       Revision.restore(revision),
       Revision.restore(valuesRevision),
@@ -270,6 +275,13 @@ export class Curve extends AggregateRoot {
     occurredAt: UtcInstant,
   ): Result<this, CurveContentError> {
     const { index, forecast: current } = this.props;
+    if (this.props.ownerId !== null) {
+      return Result.err(
+        new InvalidCurveError(
+          'Só as curvas do sistema seguem a previsão do mercado.',
+        ),
+      );
+    }
     if (current?.surveyDate.isOnOrAfter(surveyDate)) return Result.ok(this);
 
     const convention = INDEX_VALUE_CONVENTIONS[index];
@@ -282,10 +294,11 @@ export class Curve extends AggregateRoot {
       );
     }
     const { lastInterval } = this;
-    const forecast = CurveForecast.of(surveyDate, intervals).startingAfter(
-      lastInterval.range.end,
+    const forecast = convention.forecastAfter(
+      lastInterval,
+      CurveForecast.of(surveyDate, intervals),
     );
-    // The months between are published, but have not arrived yet.
+    // The periods between are published, but have not arrived yet.
     const missing =
       forecast &&
       convention.missingBetween(lastInterval, forecast.firstInterval);
@@ -293,7 +306,17 @@ export class Curve extends AggregateRoot {
       return Result.err(new CurveIntervalGapError(missing.start, missing.end));
     }
     this.replaceValues(this.props.intervals, forecast, occurredAt);
-    return Result.ok(this);
+    return Result.ok(
+      this.apply(
+        new CurveForecastSurveyApplied(
+          this.id,
+          index,
+          surveyDate,
+          medians,
+          occurredAt,
+        ),
+      ),
+    );
   }
 
   delete(at: UtcInstant): this {
@@ -346,14 +369,18 @@ export class Curve extends AggregateRoot {
     );
   }
 
-  // Published values replace the forecast of the same dates.
+  // Published values replace the forecast of the dates they decide.
   private setValues(
     intervals: readonly CurveInterval[],
     forecast: CurveForecast | null,
   ): void {
     this.props.intervals = intervals;
     this.props.forecast =
-      forecast?.startingAfter(this.lastInterval.range.end) ?? null;
+      forecast &&
+      INDEX_VALUE_CONVENTIONS[this.props.index].forecastAfter(
+        this.lastInterval,
+        forecast,
+      );
   }
 
   // Results stay current when every date keeps the value the curve already

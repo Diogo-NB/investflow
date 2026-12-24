@@ -106,7 +106,13 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   forecasts 2026-12-23)** raise `revision` alone, with no `valuesRevision`
   increment and no event: no date's value changed, so no result can. Without a
   forecast that is a value equal to the last one, which already held after the
-  end; with one, a value equal to its forecast. About 98% of
+  end; with one, a value equal to its forecast. On the CDI and SELIC curves a
+  published rate also stays in force until the next change the survey expects
+  (decided 2026-12-24): a normal day and a Copom decision that came as surveyed
+  recalculate nothing, and a surprise recalculates once, not on every day after it.
+  Replayed on the CDI from 2024-02 to 2026-12 with a monthly survey, 727 business
+  days give 39 recalculations: 35 for surveys, 3 surprises, and 1 expected change that
+  did not come. About 98% of
   imports are of this kind, so fanning them out would recalculate every
   simulation on the curve almost every business day. `Curve.edit()` keeps
   comparing interval structure, so a user moving an end or splitting an

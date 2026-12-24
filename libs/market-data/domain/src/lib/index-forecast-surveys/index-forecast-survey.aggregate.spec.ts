@@ -1,5 +1,6 @@
 import {
   CalendarDate,
+  CalendarDateRange,
   CalendarMonth,
   EAppErrorCode,
   UtcInstant,
@@ -49,4 +50,57 @@ describe('IndexForecastSurvey', () => {
       IndexForecastSurvey.create({ ...survey, medians: [] }, AT).error.code,
     ).toBe(EAppErrorCode.INDEX_FORECAST_SURVEY_EMPTY);
   });
+
+  const periodOf = (start: string, end: string) =>
+    CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end));
+
+  it.each([
+    [EPublishedIndex.IPCA, '2028-02-01', '2028-02-29'],
+    [EPublishedIndex.IPCA, '2030-01-01', '2030-12-31'],
+    [EPublishedIndex.SELIC_TARGET, '2027-01-28', '2027-03-17'],
+    // After Corpus Christi, the day after the decision.
+    [EPublishedIndex.SELIC_TARGET, '2025-06-20', '2025-07-30'],
+    [EPublishedIndex.SELIC_TARGET, '2030-12-05', '2030-12-31'],
+  ] as const)(
+    'accepts a median of the %s from %s to %s',
+    (index, start, end) => {
+      const median = ForecastMedian.restore(
+        periodOf(start, end),
+        new Decimal('0.1'),
+      );
+
+      expect(
+        IndexForecastSurvey.create({ ...survey, index, medians: [median] }, AT)
+          .value.index,
+      ).toBe(index);
+    },
+  );
+
+  it.each([
+    [EPublishedIndex.IPCA, '2027-01-28', '2027-03-17'],
+    [EPublishedIndex.IPCA, '2027-02-01', '2027-03-31'],
+    [EPublishedIndex.IPCA, '2027-01-01', '2028-12-31'],
+    // October 2026 starts on the day after a Wednesday.
+    [EPublishedIndex.SELIC_TARGET, '2026-10-01', '2026-10-31'],
+    [EPublishedIndex.SELIC_TARGET, '2027-01-01', '2027-12-31'],
+    [EPublishedIndex.SELIC_TARGET, '2027-12-09', '2028-01-26'],
+  ] as const)(
+    'rejects a median of the %s from %s to %s',
+    (index, start, end) => {
+      const median = ForecastMedian.restore(
+        periodOf(start, end),
+        new Decimal('0.1'),
+      );
+
+      const { error } = IndexForecastSurvey.create(
+        { ...survey, index, medians: [median] },
+        AT,
+      );
+
+      expect(error.code).toBe(
+        EAppErrorCode.INDEX_FORECAST_MEDIAN_PERIOD_INVALID,
+      );
+      expect(error.metadata).toMatchObject({ startDate: start, endDate: end });
+    },
+  );
 });

@@ -1,4 +1,6 @@
 import {
+  CopomCalendar,
+  CopomMeeting,
   EPublishedIndex,
   ForecastMedian,
   IndexForecastSurvey,
@@ -123,6 +125,38 @@ describe('IndexForecastSurvey PostgreSQL persistence', () => {
       index: 'IPCA',
       surveyDate: '2099-12-18',
     });
+  });
+
+  it('keeps the surveys of each index apart', async () => {
+    const calendar = CopomCalendar.of([
+      {
+        meeting: CopomMeeting.lastOf(2099),
+        date: CalendarDate.of('2099-12-09'),
+      },
+    ]);
+    const targetSelic = IndexForecastSurvey.create(
+      {
+        index: EPublishedIndex.SELIC_TARGET,
+        surveyDate: CalendarDate.of('2099-12-18'),
+        medians: [
+          ForecastMedian.ofMeeting(
+            CopomMeeting.lastOf(2100),
+            calendar,
+            new Decimal('0.115625'),
+          ),
+        ],
+      },
+      AT,
+    ).value;
+    await save(targetSelic);
+    await save(surveyOf('2099-12-18'));
+
+    const found = (await repository.findLatest(EPublishedIndex.SELIC_TARGET))
+      .value;
+
+    expect(found.id).toBe(targetSelic.id);
+    expect(found.medians).toHaveLength(1);
+    expect(found.medians[0].equals(targetSelic.medians[0])).toBe(true);
   });
 
   it('refuses a second survey of the same date, with no event', async () => {

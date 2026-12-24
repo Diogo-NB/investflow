@@ -107,6 +107,58 @@ describe('PublishedIndexValuesConsumer', () => {
       expect(command.medians[0].value.value.toFixed()).toBe('0.0041');
     });
 
+    it('of the target SELIC is applied only to the SELIC curve', async () => {
+      const { applySurvey, consumer } = setup();
+
+      await consumer.onIndexForecastSurveyImported({
+        ...survey,
+        index: 'SELIC_TARGET',
+      });
+
+      expect(applySurvey.execute).toHaveBeenCalledTimes(1);
+      expect(applySurvey.execute.mock.calls[0][0].index).toBe(
+        EEconomicIndex.SELIC,
+      );
+    });
+
+    it('is applied to the CDI curve once the SELIC curve took it', async () => {
+      const { applySurvey, consumer } = setup();
+
+      await consumer.onCurveForecastSurveyApplied({
+        ...survey,
+        index: 'SELIC',
+      });
+
+      expect(applySurvey.execute).toHaveBeenCalledTimes(1);
+      const command = applySurvey.execute.mock.calls[0][0];
+      expect(command.index).toBe(EEconomicIndex.CDI);
+      expect(command.surveyDate).toEqual(CalendarDate.of('2026-12-18'));
+      expect(command.medians[0].value.value.toFixed()).toBe('0.0041');
+    });
+
+    it.each(['CDI', 'IPCA'])(
+      'is applied to no other curve once the %s curve took it',
+      async (index) => {
+        const { applySurvey, consumer } = setup();
+
+        await consumer.onCurveForecastSurveyApplied({ ...survey, index });
+
+        expect(applySurvey.execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it('throws when the CDI curve could not take it, so the queue retries it', async () => {
+      const failure = new AppError('Falhou.', {
+        code: EAppErrorCode.CURVE_REVISION_CONFLICT,
+        kind: 'conflict',
+      });
+      const { consumer } = setup(Result.err(failure));
+
+      await expect(
+        consumer.onCurveForecastSurveyApplied({ ...survey, index: 'SELIC' }),
+      ).rejects.toBe(failure);
+    });
+
     it('throws an unapplied one so the queue retries it', async () => {
       const failure = new AppError('Falhou.', {
         code: EAppErrorCode.CURVE_INTERVAL_GAP,

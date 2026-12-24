@@ -97,10 +97,13 @@ export class InvestflowMessagingStack extends Stack {
     const publishedIndexValues = this.consumerQueue(
       'curve-published-index-values',
       {
-        source: ['investflow.market-data'],
+        // Any pair of these matches, but each type has one source, and the
+        // consumer handles every type.
+        source: ['investflow.market-data', 'investflow.investment-simulator'],
         detailType: [
           'PublishedIndexValuesImported',
           'IndexForecastSurveyImported',
+          'CurveForecastSurveyApplied',
         ],
       },
     );
