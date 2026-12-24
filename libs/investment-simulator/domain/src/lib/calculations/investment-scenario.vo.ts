@@ -1,4 +1,5 @@
 import {
+  BusinessDayCalendar,
   CalendarDate,
   EAppErrorCode,
   Money,
@@ -49,6 +50,7 @@ interface InvestmentScenarioState
 }
 
 // Everything one calculation depends on, independent of how it is persisted.
+// It meets every rule that can be checked without the values of the curve.
 export class InvestmentScenario extends ValueObject<InvestmentScenario> {
   private constructor(private readonly props: InvestmentScenarioState) {
     super();
@@ -88,16 +90,19 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
     }
     const termError = InvestmentScenario.checkMinimumTerm(props);
     if (termError) return Result.err(termError);
+    const accrual = InvestmentScenario.accrualOf(props);
+    if (accrual.isErr()) return accrual;
+    const dateError = InvestmentScenario.checkBusinessDays(props);
+    if (dateError) return Result.err(dateError);
     const { principal, investmentDate, maturityDate, titleType } = props;
-    return InvestmentScenario.accrualOf(props).map(
-      (accrual) =>
-        new InvestmentScenario({
-          principal,
-          investmentDate,
-          maturityDate,
-          titleType,
-          accrual,
-        }),
+    return Result.ok(
+      new InvestmentScenario({
+        principal,
+        investmentDate,
+        maturityDate,
+        titleType,
+        accrual: accrual.value,
+      }),
     );
   }
 
@@ -153,6 +158,25 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
       `${titleType}${correctedBy ? ` com ${correctedBy}` : ''} exige vencimento de ao menos ${months} meses após a aplicação (a partir de ${minimumMaturityDate.toPtBrString()}).`,
       { titleType, minimumMaturityDate: minimumMaturityDate.toIsoString() },
     );
+  }
+
+  private static checkBusinessDays({
+    investmentDate,
+    maturityDate,
+  }: InvestmentScenarioProps): InvestmentCalculationError | null {
+    if (!BusinessDayCalendar.isBusinessDay(investmentDate)) {
+      return InvestmentCalculationError.notBusinessDay(
+        'investmentDate',
+        investmentDate,
+      );
+    }
+    if (!BusinessDayCalendar.isBusinessDay(maturityDate)) {
+      return InvestmentCalculationError.notBusinessDay(
+        'maturityDate',
+        maturityDate,
+      );
+    }
+    return null;
   }
 
   private static accrualOf({

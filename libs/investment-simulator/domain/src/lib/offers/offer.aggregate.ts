@@ -1,6 +1,7 @@
 import {
   CalendarDate,
   AggregateRoot,
+  DomainError,
   generateUuid,
   Result,
   Revision,
@@ -82,20 +83,27 @@ export class Offer extends AggregateRoot {
   }
 
   /** A catalog offer, listed in Ofertas. */
-  static create(props: CreateOfferProps, occurredAt: UtcInstant): Offer {
-    return Offer.createIn(props, EOfferScope.CATALOG, null, occurredAt);
+  static create(
+    props: CreateOfferProps,
+    occurredAt: UtcInstant,
+  ): Result<Offer, DomainError> {
+    return Result.ok(
+      Offer.createIn(props, EOfferScope.CATALOG, null, occurredAt),
+    );
   }
 
   /** A simulation's own terms, used by that simulation only. */
   static createSimulationScoped(
     props: CreateSimulationScopedOfferProps,
     occurredAt: UtcInstant,
-  ): Offer {
-    return Offer.createIn(
-      props,
-      EOfferScope.SIMULATION,
-      props.basedOnOfferId,
-      occurredAt,
+  ): Result<Offer, DomainError> {
+    return Result.ok(
+      Offer.createIn(
+        props,
+        EOfferScope.SIMULATION,
+        props.basedOnOfferId,
+        occurredAt,
+      ),
     );
   }
 
@@ -226,7 +234,7 @@ export class Offer extends AggregateRoot {
     return this.apply(new OfferMovedToCatalog(this.id, occurredAt));
   }
 
-  edit(edit: OfferEdit, occurredAt: UtcInstant): this {
+  edit(edit: OfferEdit, occurredAt: UtcInstant): Result<this, DomainError> {
     const content = Offer.normalize({
       name: edit.name === undefined ? this.props.name : edit.name,
       issuerName:
@@ -237,7 +245,7 @@ export class Offer extends AggregateRoot {
     });
     const termsChanged = !this.hasTerms(content);
     const detailsChanged = !this.hasDetails(content);
-    if (!termsChanged && !detailsChanged) return this;
+    if (!termsChanged && !detailsChanged) return Result.ok(this);
 
     this.props.name = content.name;
     this.props.issuerName = content.issuerName;
@@ -251,7 +259,7 @@ export class Offer extends AggregateRoot {
     }
     if (detailsChanged)
       this.apply(new OfferDetailsChanged(this.id, occurredAt));
-    return this;
+    return Result.ok(this);
   }
 
   delete(at: UtcInstant): this {

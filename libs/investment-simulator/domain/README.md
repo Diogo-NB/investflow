@@ -149,23 +149,22 @@ if (scenario.isErr()) return scenario;
 const result = calculator.calculate(scenario.value);
 ```
 
-`InvestmentScenario.create()` validates everything that does not depend on the
-calendar: the investment date precedes maturity, the title's minimum term
-(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), and a curve is present exactly
-when the remuneration requires one, matches its index, and is not deleted. The
-calculator then runs a linear pipeline:
+`InvestmentScenario.create()` validates everything but the values of the curve: the
+investment date precedes maturity, the title's minimum term
+(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), a curve is
+present exactly when the remuneration requires one, matches its index, and is not
+deleted, and both dates are business days. The calculator then runs a linear pipeline:
 
-1. The investment and maturity dates must be business days.
-2. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
+1. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
    and `Curve.checkCoverage()` reports every one it lacks at once; gaps are never
    filled. `IndexedRemuneration.dailyGrowth()` applies the rate to each, calculated once
    per distinct value. A fixed rate has a single growth and reads no index.
-3. Balances compound the growth of each business day, which shows on the next one.
+2. Balances compound the growth of each business day, which shows on the next one.
    The days exist only here: `BalanceEvolution.fromDays()` keeps their months.
-4. `TaxCalculator` assesses IOF and income tax on the gross earnings over the
+3. `TaxCalculator` assesses IOF and income tax on the gross earnings over the
    term's calendar days, and the result is an `InvestmentProjection`.
 
-Only steps 1 and 2 return expected failures. Steps 3 and 4 are plain
+Only step 1 returns expected failures. Steps 2 and 3 are plain
 arithmetic, wrapped once so that numeric overflow becomes
 `INVESTMENT_CALCULATION_FAILED`. Every title type is calculable. SELIC
 means effective SELIC annualized on a 252-business-day basis. Rates use decimal
@@ -238,7 +237,7 @@ calculation is pending. `SimulationCalculation.appliesTo()` tells whether a
 into the calculable `InvestmentScenario`. `validate()` returns the first rule
 that breaks: principal positive BRL, investment before maturity, minimum term,
 a curve exactly when the remuneration requires one, of its index and not
-deleted, supported remuneration, and business days (`InvestmentCalculator.check()`).
+deleted, and business days.
 `calculate()` also checks curve coverage and returns a `CALCULATED` outcome with
 the result or an `INVALID` one with the broken rule; a numeric failure throws
 so the calculation is retried, and passing a curve other than the referenced

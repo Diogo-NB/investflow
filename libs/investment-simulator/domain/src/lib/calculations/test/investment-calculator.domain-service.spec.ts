@@ -414,40 +414,6 @@ describe('InvestmentCalculator domain service', () => {
     expect(growthBetween('2024-09-16', '2024-10-15')).toBe('1.0044');
   });
 
-  it('rejects non-business investment or maturity dates', () => {
-    expect(
-      calculator.calculate(scenario({ start: '2026-01-03' })).error.code,
-    ).toBe(EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY);
-  });
-
-  describe('check', () => {
-    it('accepts a supported scenario on business days without reading rates', () => {
-      expect(
-        calculator
-          .check(
-            scenario({
-              remuneration: percentageOf(EEconomicIndex.CDI),
-              end: '2026-03-06',
-              curve: curve(EEconomicIndex.CDI),
-            }),
-          )
-          .isOk(),
-      ).toBe(true);
-    });
-
-    it('rejects non-business dates', () => {
-      expect(calculator.check(scenario({ start: '2026-01-03' })).error).toEqual(
-        expect.objectContaining({
-          code: EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY,
-          metadata: { field: 'investmentDate', date: '2026-01-03' },
-        }),
-      );
-      expect(
-        calculator.check(scenario({ end: '2026-01-10' })).error.metadata,
-      ).toEqual({ field: 'maturityDate', date: '2026-01-10' });
-    });
-  });
-
   it.each([ETitleType.LCI, ETitleType.LCA])(
     'accrues %s like a CDB, without income tax',
     (titleType) => {
@@ -552,17 +518,6 @@ describe('InvestmentCalculator domain service', () => {
       expect(businessDaysByMonth('2025-12-31', '2026-01-02')).toEqual([
         ['2026-01', 1],
       ]);
-    });
-
-    it.each([
-      ['2026-01-03', '2026-01-06', 'investmentDate'],
-      ['2026-01-02', '2026-01-04', 'maturityDate'],
-      ['2026-04-03', '2026-04-06', 'investmentDate'],
-      ['2026-04-02', '2026-04-03', 'maturityDate'],
-    ])('rejects non-business dates %s to %s', (start, end, field) => {
-      const error = calculator.calculate(scenario({ start, end })).error;
-      expect(error.code).toBe(EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY);
-      expect(error.metadata?.['field']).toBe(field);
     });
   });
 });

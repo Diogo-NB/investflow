@@ -32,7 +32,7 @@ export class SimulationCalculationService {
     offer: Offer,
     curve: Curve | null,
   ): Result<InvestmentScenario, InvestmentCalculationError> {
-    const scenario = InvestmentScenario.create({
+    return InvestmentScenario.create({
       principal: investment.principal,
       investmentDate: investment.investmentDate,
       maturityDate: offer.maturityDate,
@@ -40,10 +40,6 @@ export class SimulationCalculationService {
       remuneration: offer.remunerationTerms,
       curve,
     });
-    if (scenario.isErr()) return scenario;
-    const checked = this.calculator.check(scenario.value);
-    if (checked.isErr()) return checked;
-    return scenario;
   }
 
   // Whether the recorded outcome already applies to the current premises, so

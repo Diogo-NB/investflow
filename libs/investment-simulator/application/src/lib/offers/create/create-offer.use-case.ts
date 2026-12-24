@@ -33,7 +33,8 @@ export class CreateOfferUseCase
       },
       this.clock.now(),
     );
-    const saved = await this.offerRepository.save(offer);
-    return saved.map(() => ({ offerId: offer.id }));
+    if (offer.isErr()) return offer;
+    const saved = await this.offerRepository.save(offer.value);
+    return saved.map(() => ({ offerId: offer.value.id }));
   }
 }

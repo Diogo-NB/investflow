@@ -130,7 +130,7 @@ describe('Compared simulations PostgreSQL read', () => {
         remunerationTerms: RemunerationCodec.decode({ kind: 'PREFIXED', rate }),
       },
       at('2026-10-01'),
-    );
+    ).value;
     expect((await offers.save(offer)).isOk()).toBe(true);
     return offer;
   }

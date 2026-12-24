@@ -69,7 +69,7 @@ export function offer(
       remunerationTerms,
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  );
+  ).value;
 }
 
 export function investment(

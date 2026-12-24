@@ -21,33 +21,9 @@ interface GrowthPeriod {
 export class InvestmentCalculator {
   private readonly taxes = new TaxCalculator();
 
-  // The rules a calculation can break before its rates are read; curve
-  // coverage is found only by calculate().
-  check(
-    scenario: InvestmentScenario,
-  ): Result<void, InvestmentCalculationError> {
-    const { investmentDate, maturityDate } = scenario;
-    if (!BusinessDayCalendar.isBusinessDay(investmentDate)) {
-      return Result.err(
-        InvestmentCalculationError.notBusinessDay(
-          'investmentDate',
-          investmentDate,
-        ),
-      );
-    }
-    if (!BusinessDayCalendar.isBusinessDay(maturityDate)) {
-      return Result.err(
-        InvestmentCalculationError.notBusinessDay('maturityDate', maturityDate),
-      );
-    }
-    return Result.ok(undefined);
-  }
-
   calculate(
     scenario: InvestmentScenario,
   ): Result<InvestmentProjection, InvestmentCalculationError> {
-    const checked = this.check(scenario);
-    if (checked.isErr()) return checked;
     const growthPeriods = this.growthPeriods(scenario);
     if (growthPeriods.isErr()) return growthPeriods;
 

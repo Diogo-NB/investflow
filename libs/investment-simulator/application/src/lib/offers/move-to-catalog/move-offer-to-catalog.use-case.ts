@@ -33,7 +33,8 @@ export class MoveOfferToCatalogUseCase
     if (current.isErr()) return current;
 
     const now = this.clock.now();
-    offer.moveToCatalog(now).edit({ name: command.name }, now);
+    const renamed = offer.moveToCatalog(now).edit({ name: command.name }, now);
+    if (renamed.isErr()) return renamed;
     return this.offerRepository.save(offer);
   }
 }

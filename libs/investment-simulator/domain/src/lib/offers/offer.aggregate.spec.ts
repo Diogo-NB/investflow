@@ -38,7 +38,7 @@ function props(overrides: Partial<CreateOfferProps> = {}): CreateOfferProps {
 }
 
 function create(overrides: Partial<CreateOfferProps> = {}) {
-  return Offer.create(props(overrides), AT);
+  return Offer.create(props(overrides), AT).value;
 }
 
 function restore(offer: Offer): Offer {
@@ -280,7 +280,7 @@ describe('Offer', () => {
       Offer.createSimulationScoped(
         { ...props(), ownerId: 'user-1', basedOnOfferId },
         AT,
-      );
+      ).value;
 
     it('creates catalog offers without a base', () => {
       const offer = create();

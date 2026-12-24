@@ -44,8 +44,9 @@ export class CreateSimulationScopedOfferUseCase
       },
       this.clock.now(),
     );
-    const saved = await this.offerRepository.save(offer);
-    return saved.map(() => ({ offerId: offer.id }));
+    if (offer.isErr()) return offer;
+    const saved = await this.offerRepository.save(offer.value);
+    return saved.map(() => ({ offerId: offer.value.id }));
   }
 
   // The base is an offer the actor can choose, so it is in the catalog.

@@ -38,7 +38,7 @@ export function catalogOffer(ownerId: string | null = null) {
       }),
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  );
+  ).value;
 }
 
 // A simulation's own terms, based on a catalog offer.
@@ -56,7 +56,7 @@ export function simulationScopedOffer() {
       }),
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  );
+  ).value;
 }
 
 export function cdiOffer() {
@@ -74,7 +74,7 @@ export function cdiOffer() {
       }),
     },
     UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  );
+  ).value;
 }
 
 // A later start leaves the fixture simulation's investment date uncovered.
