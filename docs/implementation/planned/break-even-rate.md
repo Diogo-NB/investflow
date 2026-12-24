@@ -1,7 +1,8 @@
 # Break-even Rate
 
-> **Status: proposal, not started (2026-12-24).** It depends on calculating without
-> storing, which needs a domain refactor first. Delete this file once it ships.
+> **Status: in [Version 2.0.0](./version-2.md), step 7; not started (2026-12-24).** It depends on
+> calculating without storing, which needs a domain refactor first, and on the decisions below. Delete
+> this file once it ships.
 
 Answer "what percentage of the CDI matches IPCA + 7.4%?": the rate at which one
 investment returns the same, net of taxes, as another.
@@ -20,7 +21,7 @@ already pure, but the rules around it are tied to stored simulations:
 | Rule                                                          | Today                                                      | Needed                                                                  |
 | ------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Remuneration, maturity day, and redemption each title accepts | private in `Offer.checkTerms()`                            | one `OfferTerms` value object that `Offer` and `InvestmentScenario` use |
-| Who can use an offer or a curve                               | `SimulationPremisesService`, from the id of a stored offer | the same check for terms without an offer                               |
+| Who can use an offer or a forecast                            | `SimulationPremisesService`, from the id of a stored offer | the same check for terms without an offer                               |
 | Ranking and comparable amounts                                | `SimulationComparison`, over stored simulations            | reused as it is, or not needed                                          |
 | Shape of a result and its tax explanations                    | written from database rows                                 | one mapping for both                                                    |
 
