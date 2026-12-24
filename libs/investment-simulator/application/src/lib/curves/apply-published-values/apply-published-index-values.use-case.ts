@@ -3,16 +3,14 @@ import { EEconomicIndex } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { CurveRepository } from '../curve.repository';
-import {
-  ApplyPublishedIndexValuesCommand,
-  PublishedCurveIndex,
-} from './apply-published-index-values.command';
+import { ApplyPublishedIndexValuesCommand } from './apply-published-index-values.command';
 
 // Other system curves of the same index may exist, so the name is part of the
 // identity of the curve the Banco Central's values update.
-const PUBLISHED_CURVE_NAMES: Readonly<Record<PublishedCurveIndex, string>> = {
+const PUBLISHED_CURVE_NAMES: Readonly<Record<EEconomicIndex, string>> = {
   [EEconomicIndex.CDI]: 'CDI',
   [EEconomicIndex.SELIC]: 'SELIC',
+  [EEconomicIndex.IPCA]: 'IPCA',
 };
 
 @Injectable()

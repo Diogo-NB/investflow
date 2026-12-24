@@ -20,7 +20,7 @@ describe('ListPublishedIndexValuesQueryHandler', () => {
   }
 
   async function store(
-    index: 'CDI' | 'USD_PTAX_SELL',
+    index: 'CDI' | 'USD_PTAX_SELL' | 'IPCA',
     year: number,
     values: readonly (readonly [string, string])[],
   ): Promise<void> {
@@ -125,6 +125,30 @@ describe('ListPublishedIndexValuesQueryHandler', () => {
       items: [{ referenceDate: '2027-01-05', value: '5.63' }],
       total: 4,
     });
+  });
+
+  it('answers any day of a month with its value, and a month not published with the last one', async () => {
+    await store('IPCA', 2026, [
+      ['2026-10-01', '0.0014'],
+      ['2026-11-01', '0.0036'],
+    ]);
+    const listIpca = (startDate: string, endDate: string) =>
+      handler.execute({
+        index: 'IPCA',
+        startDate,
+        endDate,
+        page: 1,
+        pageSize: 20,
+      });
+
+    expect((await listIpca('2026-11-20', '2026-12-23')).value).toMatchObject({
+      unit: 'FRACTION_PER_MONTH',
+      items: [{ referenceDate: '2026-11-01', value: '0.0036' }],
+      total: 1,
+    });
+    expect((await listIpca('2026-12-05', '2026-12-23')).value.items).toEqual([
+      { referenceDate: '2026-11-01', value: '0.0036' },
+    ]);
   });
 
   it('rejects an end before the start', async () => {

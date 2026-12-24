@@ -37,11 +37,12 @@ export class FetchNewPublishedIndexValuesUseCase
 
     // A publisher may list dates ahead of today, whose values can still change.
     const today = this.clock.today();
-    if (start.value.isAfter(today)) return Result.ok([]);
+    const end = command.endDate?.isBefore(today) ? command.endDate : today;
+    if (start.value.isAfter(end)) return Result.ok([]);
 
     const fetched = await this.reader.fetchBetween({
       index: command.index,
-      range: CalendarDateRange.of(start.value, today),
+      range: CalendarDateRange.of(start.value, end),
     });
     if (fetched.isErr()) return fetched;
 

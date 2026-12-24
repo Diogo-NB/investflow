@@ -74,6 +74,22 @@ event, since the last value already held after that end.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
 
+## Index value conventions
+
+`INDEX_VALUE_CONVENTIONS` (`curves/index-value-convention.domain-service.ts`) is
+the single place that says what differs by index, keyed exhaustively by
+`EEconomicIndex` so a new index does not compile until it has one. An
+`IndexValueConvention` decides which intervals are valid, which dates between two
+intervals are missing a value, and how a published value continues the last
+interval. `Curve` delegates to it and never branches on the index.
+
+- `AnnualRateConvention` (CDI and SELIC): an effective annual rate, base 252,
+  never negative. Only business days need a value, and a rate stays in force over
+  the days with nothing published.
+- `MonthlyVariationConvention` (IPCA): the change over each calendar month, which
+  can be negative. Intervals cover whole months, and a month with nothing
+  published is a gap.
+
 Technical creation and update timestamps remain in persistence. Offers do not
 validate future or business-day maturity dates at this stage. Deletion does
 not restrict catalog aggregate updates; command repositories exclude deleted offers

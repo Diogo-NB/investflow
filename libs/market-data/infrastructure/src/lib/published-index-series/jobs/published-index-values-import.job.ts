@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import {
   FetchNewPublishedIndexValuesCommand,
+  FetchNewPublishedIndexValuesCommandInput,
   FetchNewPublishedIndexValuesUseCase,
   RecordPublishedIndexValuesCommand,
   RecordPublishedIndexValuesUseCase,
 } from '@investflow/market-data-application';
-import { EPublishedIndex } from '@investflow/market-data-domain';
-import { CalendarDate } from '@investflow/shared-domain';
 import { UnitOfWork } from '@investflow/shared-infrastructure';
 
 @Injectable()
@@ -20,11 +19,10 @@ export class PublishedIndexValuesImportJob {
   // The fetch stays outside any transaction, and each year's series gets its
   // own, so one unit of work around everything would be wrong.
   async importIndex(
-    index: EPublishedIndex,
-    startDate: CalendarDate | null,
+    input: FetchNewPublishedIndexValuesCommandInput,
   ): Promise<void> {
     const batches = await this.fetchNewValues.execute(
-      FetchNewPublishedIndexValuesCommand.of(index, startDate),
+      FetchNewPublishedIndexValuesCommand.of(input),
     );
     if (batches.isErr()) throw batches.error;
 

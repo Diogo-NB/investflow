@@ -51,7 +51,7 @@ describe('PublishedIndexValuesConsumer', () => {
   );
 
   it.each([
-    ['an unknown index', { ...payload, index: 'IPCA' }],
+    ['an unknown index', { ...payload, index: 'IGPM' }],
     ['no values', { index: 'CDI' }],
     [
       'a malformed date',

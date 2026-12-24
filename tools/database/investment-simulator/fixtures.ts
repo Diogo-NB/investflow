@@ -53,7 +53,8 @@ const curveRange = { startDate: '2024-01-01', endDate: '2028-12-31' };
 // Each is a system curve covering 2024–2028.
 export const curves = [
   // The curves the index values importer keeps current, ending where a first
-  // import with --start-date=2026-10-31 continues, as in production.
+  // import with --start-date=2026-10-31 continues, as in production. The one it
+  // keeps for the IPCA comes from a migration.
   {
     index: 'CDI',
     name: 'CDI',

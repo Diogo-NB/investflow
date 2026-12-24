@@ -99,7 +99,7 @@ seja uma curva de juros a termo extraída de preços de mercado.
 | Horizonte atual              | O cálculo não considera saída ou recebimento antecipado.                                                 |
 | Cadastro de intervalos       | Tabela editável com uma linha por intervalo (início, fim e valor), mantida contígua; no IPCA, meses.     |
 | Último valor mantido         | Depois do fim do último intervalo, seu valor vale em diante, sempre identificado (decisão 2026-10-28).   |
-| Curvas do BCB                | O sistema mantém CDI e SELIC efetiva com os valores do Banco Central e a última taxa mantida em diante.  |
+| Curvas do BCB                | O sistema mantém CDI, SELIC efetiva e IPCA com os valores do Banco Central e o último mantido em diante. |
 
 ## Curva e Responsabilidades
 
@@ -216,7 +216,9 @@ mostra seu último valor.
 
 Assistentes de IA podem consultar o último valor de cada índice guardado e seu
 histórico entre duas datas. Um dia sem valor publicado, como um fim de semana,
-responde com o último valor anterior, com sua data. Datas anteriores à primeira
+responde com o último valor anterior, com sua data. No IPCA, a data é o primeiro
+dia do mês medido, então um mês ainda não publicado responde com o último
+publicado e a data mostra que ele é de outro mês. Datas anteriores à primeira
 importação não têm valor.
 
 Valores negativos de inflação precisam ser representáveis. Limites numéricos
@@ -377,13 +379,15 @@ Decisão de 2026-10-28, que substitui o intervalo sem fim de 2026-10-17.
 
 ### Curvas do BCB
 
-Em produção, os valores de 02/01/2024 a 30/10/2026 foram carregados uma única
-vez; daí em diante, a importação os mantém. No ambiente de desenvolvimento, as
+Em produção, os valores de CDI e SELIC de 02/01/2024 a 30/10/2026 foram
+carregados uma única vez; daí em diante, a importação os mantém. Os do IPCA vêm
+todos da importação, desde janeiro de 2023: um ano antes, porque os contratos
+aplicam a inflação de meses anteriores à data da aplicação. No ambiente de desenvolvimento, as
 curvas do sistema são as criadas pelo seed.
 
-- O sistema mantém uma curva de CDI e uma de SELIC efetiva com os valores
-  publicados pelo Banco Central do Brasil (BCB), na convenção desses índices (taxa anual
-  efetiva, base 252).
+- O sistema mantém uma curva de CDI, uma de SELIC efetiva e uma de IPCA com os
+  valores publicados pelo Banco Central do Brasil (BCB), na convenção de cada
+  índice (ver [Convenções](#convenções)).
 - Como em toda curva, a última taxa publicada é mantida depois do fim do
   último intervalo.
 - Essas são as curvas do sistema. Um processo automático as mantém,
@@ -392,16 +396,35 @@ curvas do sistema são as criadas pelo seed.
   valor igual estende o fim do último intervalo. Um valor diferente abre um
   novo intervalo a partir da data desse valor.
   Dias consecutivos com o mesmo valor formam um único intervalo.
-- As simulações só são recalculadas pela importação quando a taxa muda; no CDI,
-  isso acontece em torno das reuniões do Copom. Estender o fim não muda nenhum
+- No IPCA, cada valor cobre o mês inteiro de sua competência, publicado por
+  volta do dia 10 do mês seguinte. Um mês que falte não é preenchido: a curva
+  espera por ele antes de receber os seguintes.
+- As simulações só são recalculadas pela importação quando o valor muda; no CDI,
+  isso acontece em torno das reuniões do Copom e, no IPCA, em quase todos os
+  meses. Estender o fim não muda nenhum
   resultado, pois o último valor já valia depois dele; as telas passam a
   mostrar a nova data sem recálculo.
 - As telas da curva informam a data do último valor publicado e que a última
   taxa é mantida em diante. Informar a origem dos valores está planejado (ver
   [Curve Values Source Label](../implementation/planned/curve-values-source-label.md)).
+- No IPCA, manter o último valor repete a variação de um único mês por todo o
+  prazo, o que é uma projeção fraca: 0,36% equivale a 4,4% ao ano, e a deflação de
+  −0,32% de agosto de 2026 equivaleria a −3,8% ao ano. Que projeção usar para
+  a inflação futura está pendente (ver
+  [Pendências de Produto](#pendências-de-produto)).
 - Quem quiser outra premissa para o futuro duplica a curva e edita os
   intervalos futuros. A cópia é independente e não recebe os novos valores
   publicados.
+
+### Fonte do IPCA
+
+Decisão de 2026-12-23. A curva usa a variação mensal do IPCA (série 433), com
+duas casas decimais. Os títulos são corrigidos pelo número-índice do
+[IBGE](https://sidra.ibge.gov.br/tabela/1737), do qual essa variação é o
+arredondamento. A diferença não justifica outra fonte: acumular as variações
+de janeiro de 2016 a novembro de 2026 difere do número-índice em 0,0004%, e desde
+agosto de 1994, em 0,002%. O IBGE não revisa o IPCA publicado, então um valor
+guardado não muda.
 
 ### Dias Sem Valor Publicado (Decisão Provisória)
 
@@ -559,6 +582,7 @@ escolhida por outra.
 | Pendência                | O que precisa ser decidido                                                                                |
 | ------------------------ | --------------------------------------------------------------------------------------------------------- |
 | Histórico e projeções    | Definir se a origem observada/projetada é informada por trecho e quais dados de origem serão necessários. |
+| Projeção do IPCA         | Definir a premissa de inflação após o último mês publicado, hoje a repetição da última variação.          |
 | Dias sem valor publicado | Rever a repetição provisória do valor anterior nos dias úteis do produto sem valor do Banco Central.      |
 
 A decisão de impedir cálculo sem cobertura não é reaberta por essas
@@ -570,7 +594,7 @@ depois do fim é regra da curva, sempre identificada.
 
 - Detalhamento técnico de classes, APIs e persistência neste documento.
 - Importação de outros índices e fontes além do CDI, da SELIC efetiva, da meta
-  SELIC e do dólar PTAX do Banco Central.
+  SELIC, do dólar PTAX e do IPCA do Banco Central.
 - Construção automática de previsões ou curvas a termo.
 - Preenchimento automático de dados ausentes.
 - Substituição automática de um índice por outro.

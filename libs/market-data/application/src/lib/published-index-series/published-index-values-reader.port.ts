@@ -12,8 +12,8 @@ export interface PublishedIndexValuesFetchInput {
 
 // The values an index's publisher has made available.
 export abstract class PublishedIndexValuesReader {
-  // The values are sorted by date, and a range with nothing published is an
-  // empty list.
+  // Only values whose reference date is in the range, sorted by date; a range
+  // with nothing published is an empty list.
   abstract fetchBetween(
     input: PublishedIndexValuesFetchInput,
   ): Promise<

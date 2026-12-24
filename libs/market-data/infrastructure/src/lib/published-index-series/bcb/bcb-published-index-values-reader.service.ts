@@ -22,12 +22,14 @@ interface SgsSeries {
 
 // CDI and SELIC are the annualized, base-252 series, in the convention of the
 // curves. SELIC_TARGET lists every calendar day, up to the next Copom decision.
-// USD_PTAX_SELL is the closing PTAX rate, in reais per US dollar.
+// USD_PTAX_SELL is the closing PTAX rate, in reais per US dollar. IPCA is the
+// change in each month, dated its first day.
 const SGS_SERIES_BY_INDEX: Readonly<Record<EPublishedIndex, SgsSeries>> = {
   [EPublishedIndex.CDI]: { code: 4389, unit: 'PERCENT' },
   [EPublishedIndex.SELIC]: { code: 1178, unit: 'PERCENT' },
   [EPublishedIndex.SELIC_TARGET]: { code: 432, unit: 'PERCENT' },
   [EPublishedIndex.USD_PTAX_SELL]: { code: 1, unit: 'BRL' },
+  [EPublishedIndex.IPCA]: { code: 433, unit: 'PERCENT' },
 };
 
 const sgsResponse = z.array(
@@ -67,14 +69,19 @@ export class BcbPublishedIndexValuesReader extends PublishedIndexValuesReader {
     if (response.status === 404) return [];
     if (!response.ok) throw new Error(`SGS answered ${response.status}`);
 
-    return sgsResponse.parse(await response.json()).map(({ data, valor }) => {
-      const [day, month, year] = data.split('/');
-      return PublishedIndexValue.of(
-        CalendarDate.of(`${year}-${month}-${day}`),
-        unit === 'PERCENT'
-          ? new Decimal(valor).dividedBy(100)
-          : new Decimal(valor),
-      );
-    });
+    // SGS answers a monthly series with every month the range touches, so a
+    // range that starts after the first of a month still brings that month.
+    return sgsResponse
+      .parse(await response.json())
+      .map(({ data, valor }) => {
+        const [day, month, year] = data.split('/');
+        return PublishedIndexValue.of(
+          CalendarDate.of(`${year}-${month}-${day}`),
+          unit === 'PERCENT'
+            ? new Decimal(valor).dividedBy(100)
+            : new Decimal(valor),
+        );
+      })
+      .filter(({ referenceDate }) => range.contains(referenceDate));
   }
 }

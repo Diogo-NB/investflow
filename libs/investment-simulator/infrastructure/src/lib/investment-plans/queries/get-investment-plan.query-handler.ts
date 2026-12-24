@@ -154,7 +154,7 @@ export class GetInvestmentPlanQueryHandler
         end: totals.period.end.toIsoString(),
       },
       maturityMonths: totals.maturityMonths.map((month) => ({
-        month: `${String(month.year).padStart(4, '0')}-${String(month.month).padStart(2, '0')}`,
+        month: month.month.toIsoString(),
         simulationCount: month.simulationCount,
         maturedSimulationCount: month.maturedSimulationCount,
         netFinalBalance: month.netFinalBalance.amount.toFixed(),

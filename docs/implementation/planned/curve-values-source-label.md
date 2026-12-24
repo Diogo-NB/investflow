@@ -13,10 +13,10 @@ needs nothing new: it is the coverage end date the screens already show.
 ## Scope
 
 - The curve query returns a `source` for the system curves the import updates
-  (`CDI` and `SELIC`), computed on the server.
+  (`CDI`, `SELIC`, and `IPCA`), computed on the server.
 - The curve details screen shows one label with it.
 
 ## Done when
 
-The details of the `CDI` and `SELIC` system curves name the Banco Central, other
+The details of the `CDI`, `SELIC`, and `IPCA` system curves name the Banco Central, other
 curves do not, and this file is deleted.

@@ -14,6 +14,12 @@ const batches = [2026, 2027].map((year) => ({
   values: [],
 }));
 
+const wholeCdi = {
+  index: EPublishedIndex.CDI,
+  startDate: null,
+  endDate: null,
+};
+
 function createFixture() {
   const steps: string[] = [];
   let isInUnitOfWork = false;
@@ -41,7 +47,7 @@ describe('PublishedIndexValuesImportJob', () => {
   it('fetches outside any unit of work, then records each batch in its own', async () => {
     const { job, steps, run } = createFixture();
 
-    await job.importIndex(EPublishedIndex.CDI, null);
+    await job.importIndex(wholeCdi);
 
     expect(steps).toEqual([
       'fetch inUnitOfWork=false',
@@ -59,9 +65,7 @@ describe('PublishedIndexValuesImportJob', () => {
     );
     fetchExecute.mockResolvedValue(Result.err(failure) as never);
 
-    await expect(job.importIndex(EPublishedIndex.CDI, null)).rejects.toBe(
-      failure,
-    );
+    await expect(job.importIndex(wholeCdi)).rejects.toBe(failure);
     expect(recordExecute).not.toHaveBeenCalled();
   });
 
@@ -73,9 +77,7 @@ describe('PublishedIndexValuesImportJob', () => {
     );
     recordExecute.mockResolvedValueOnce(Result.err(failure) as never);
 
-    await expect(job.importIndex(EPublishedIndex.CDI, null)).rejects.toBe(
-      failure,
-    );
+    await expect(job.importIndex(wholeCdi)).rejects.toBe(failure);
     expect(recordExecute).toHaveBeenCalledTimes(1);
   });
 });

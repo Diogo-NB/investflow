@@ -1,5 +1,6 @@
 import {
   CalendarDateRange,
+  CalendarMonth,
   Money,
   ValueObject,
 } from '@investflow/shared-domain';
@@ -7,9 +8,7 @@ import Decimal from 'decimal.js';
 
 // The members that mature in one calendar month.
 export interface InvestmentPlanMaturityMonth {
-  readonly year: number;
-  // 1 to 12.
-  readonly month: number;
+  readonly month: CalendarMonth;
   readonly simulationCount: number;
   // Those whose maturity date is on or before today.
   readonly maturedSimulationCount: number;
@@ -122,8 +121,7 @@ export class InvestmentPlanTotals extends ValueObject<InvestmentPlanTotals> {
       mine.maturityMonths.every((month, index) => {
         const their = theirs.maturityMonths[index];
         return (
-          month.year === their.year &&
-          month.month === their.month &&
+          month.month.equals(their.month) &&
           month.simulationCount === their.simulationCount &&
           month.maturedSimulationCount === their.maturedSimulationCount &&
           month.netFinalBalance.equals(their.netFinalBalance)

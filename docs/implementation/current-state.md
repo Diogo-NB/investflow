@@ -202,12 +202,14 @@ this file in the same change that ships or changes a built behavior.
   overview query is in [Home Overview Query](./planned/home-overview-query.md).
 
 - **Market data.** The `libs/market-data` context stores what the Banco Central
-  publishes for the CDI and the effective SELIC in `PublishedIndexSeries`, one
-  aggregate per index and year, from 2026-10-31 onwards.
+  publishes for the CDI and the effective SELIC, from 2026-10-31 onwards, and
+  for the IPCA (SGS 433, monthly), from 2023-01, in `PublishedIndexSeries`, one
+  aggregate per index and year.
   `apps/index-values-importer`, run by one Dokploy schedule job per index, stores new values
   and records `PublishedIndexValuesImported`; a consumer in the API applies them
-  to the system curves named `CDI` and `SELIC`, whose values up to 2026-10-30 came
-  from a one-off load, run once and since removed. See the
+  to the system curves named `CDI`, `SELIC`, and `IPCA`. The values of the first
+  two up to 2026-10-30 came from a one-off load, run once and since removed. A
+  migration creates the IPCA's with January 2023, and the import brings the rest, one year per run (`--end-date`). See the
   [runbook](../../infra/dokploy/README.md) and "Published index values" in
   [Messaging Transport](../architecture/messaging.md).
   It also stores the target SELIC (SGS 432) from its first production run

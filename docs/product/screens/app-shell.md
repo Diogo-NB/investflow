@@ -25,11 +25,12 @@ autenticação estão em "Screen mechanics" em
   e acompanhe seus investimentos.". Um erro inesperado mostra uma mensagem
   segura, com a opção de recarregar, dentro da estrutura.
 - Ao lado da saudação (abaixo dela em telas estreitas), "Banco Central:
-  taxas ao ano, variação sobre o valor anterior" mostra o último valor publicado de CDI, SELIC, Meta
-  SELIC e Dólar PTAX (cotação de venda, em reais com quatro casas decimais),
-  cada um com sua data, pois as publicações não coincidem. Sob o
+  taxas ao ano, IPCA no mês, variação sobre o valor anterior" mostra o último valor publicado de CDI, SELIC, Meta
+  SELIC, IPCA (a variação de um mês, que pode ser negativa) e Dólar PTAX
+  (cotação de venda, em reais com quatro casas decimais), cada um com sua data,
+  ou com o mês no IPCA ("nov/26"), pois as publicações não coincidem. Sob o
   valor, uma seta e o tamanho da variação em relação ao valor publicado
-  antes dele: o dólar em porcentagem ("0,12%") e as taxas em pontos percentuais
+  antes dele: o dólar em porcentagem ("0,12%") e os demais em pontos percentuais
   ("0,25 p.p."), pois a porcentagem de uma taxa se confunde com a própria taxa. Valor
   igual mostra "Sem variação"; sem valor anterior, "—". Alta em verde e queda
   em vermelho, a convenção de mercado; a seta mantém o sentido sem a cor. Um índice ainda sem
