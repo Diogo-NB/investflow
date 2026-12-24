@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/Diogo-NB/investflow/compare/v1.0.0...v1.1.0) (2026-12-24)
+
+
+### Features
+
+* import the dollar and show index changes and history ([#36](https://github.com/Diogo-NB/investflow/issues/36)) ([eaebdd1](https://github.com/Diogo-NB/investflow/commit/eaebdd1c14f2f1c5fb66f3e14bcdf0e8c1e035ac))
+* import the IPCA and keep its system curve up to date ([#40](https://github.com/Diogo-NB/investflow/issues/40)) ([1316da5](https://github.com/Diogo-NB/investflow/commit/1316da55be8572c0b154dafaeb1ed60c019b1562))
+
+
+### Bug Fixes
+
+* **investment-simulator:** tax LCI and LCA earnings from 2027 ([#37](https://github.com/Diogo-NB/investflow/issues/37)) ([de84cd6](https://github.com/Diogo-NB/investflow/commit/de84cd66b67398d368f3fa6011b4d71430215dc6))
+
 ## [1.0.0](https://github.com/Diogo-NB/investflow/compare/v0.7.0...v1.0.0) (2026-12-22)
 
 
