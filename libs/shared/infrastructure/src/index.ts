@@ -20,6 +20,10 @@ export type { TransactionalPrismaClient } from './lib/persistence/prisma/prisma-
 export { SkipTransaction } from './lib/persistence/prisma/skip-transaction.decorator';
 export { TransactionInterceptor } from './lib/persistence/prisma/transaction.interceptor';
 export { UnitOfWork } from './lib/persistence/unit-of-work';
+export {
+  PostMigrationScriptRunner,
+  type PostMigrationScript,
+} from './lib/persistence/post-migration-scripts/post-migration-script-runner';
 export { TransactionalDomainEventRecorder } from './lib/messaging/outbox/transactional-domain-event-recorder';
 export {
   formatUtcInstantDatePtBr,

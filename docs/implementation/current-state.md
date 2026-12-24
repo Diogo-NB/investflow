@@ -13,6 +13,10 @@ this file in the same change that ships or changes a built behavior.
   CDK. How and why is in
   [Production Deployment](../architecture/deployment.md); follow-ups are in
   [Production Hardening](./planned/production-hardening.md).
+- **Post-migration scripts:** the deploy runs data changes that need the app's code, once
+  each, after the SQL migrations. The list is empty: the first script comes with
+  [User Index Forecasts](./planned/user-index-forecasts.md). How they work is in
+  [Production Deployment](../architecture/deployment.md#post-migration-scripts).
 - **Configuration:** each backend capability declares its environment
   variables in a zod schema, checked when the host starts; providers get
   typed config objects. How it works is in

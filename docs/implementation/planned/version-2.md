@@ -1,6 +1,6 @@
 # Version 2.0.0
 
-> **Status: agreed 2026-12-24, not started.** What the version contains, its order, and
+> **Status: agreed 2026-12-24; the first item is built, not released.** What the version contains, its order, and
 > what holds across its features. Each feature's file owns its design. Delete this file once
 > the version is released.
 
@@ -9,7 +9,7 @@ expect it to be. That removes the curves users have today, so it is a breaking c
 
 ## Contents, in order
 
-1. [Post-migration Scripts](./post-migration-scripts.md): the deploy runs data changes that need the app's code.
+1. [Post-migration scripts](../../architecture/deployment.md#post-migration-scripts), built: the deploy runs data changes that need the app's code.
 2. [User Index Forecasts](./user-index-forecasts.md), first pull request: forecasts work beside today's curves.
 3. User Index Forecasts, second pull request (`feat!`): converts the users' curves and removes them.
 4. [Curve Yearly Values](./curve-yearly-values.md).

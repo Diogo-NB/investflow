@@ -6,7 +6,7 @@ This replaces the earlier SNS topic per context.
 
 - **Recording.** Events are recorded in the unit of work, the transaction
   every writing entry point runs in (`UnitOfWork.run()`: HTTP requests,
-  consumers, the seed). Aggregates raise them with `apply()` and their
+  consumers, post-migration scripts, the seed). Aggregates raise them with `apply()` and their
   repository records them on save; domain and application services record
   through the `DomainEventRecorder` port, which bulk work such as fan-out
   uses without loading aggregates. On a unit of work's first event the
@@ -345,8 +345,8 @@ This replaces the earlier SNS topic per context.
     `--start-date` fails the run before writing anything; `--end-date` splits it
     into runs.
 - **Hosts.** A host publishes by importing `OutboxModule`, which runs its
-  relay, poller, and retention. A host without it, such as the seed, records
-  events that a publishing host's poller sends after the grace period. A Lambda
+  relay, poller, and retention. A host without it, such as the seed or the
+  post-migration scripts, records events that a publishing host's poller sends after the grace period. A Lambda
   host would freeze the relay's work after returning, so it would await the
   relay or rely on the poller. Long synchronous work delays the relay like
   any other callback of its process. Consumers run in the API today and can

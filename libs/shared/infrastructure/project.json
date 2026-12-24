@@ -35,7 +35,7 @@
     },
     "prisma-migrate-test-database": {
       "cache": false,
-      "command": "test -n \"$INTEGRATION_TEST_DATABASE_URL\" || { echo 'INTEGRATION_TEST_DATABASE_URL is not set (see .env.example)' >&2; exit 1; } && DATABASE_URL=\"$INTEGRATION_TEST_DATABASE_URL\" pnpm prisma migrate deploy --config=libs/shared/infrastructure/prisma/prisma.config.ts"
+      "command": "test -n \"$INTEGRATION_TEST_DATABASE_URL\" || { echo 'INTEGRATION_TEST_DATABASE_URL is not set (see .env.example)' >&2; exit 1; } && export DATABASE_URL=\"$INTEGRATION_TEST_DATABASE_URL\" && pnpm prisma migrate deploy --config=libs/shared/infrastructure/prisma/prisma.config.ts && pnpm db:run-post-migration-scripts"
     },
     "integration": {
       "executor": "nx:run-commands",

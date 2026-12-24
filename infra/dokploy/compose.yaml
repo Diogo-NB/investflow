@@ -17,16 +17,21 @@ services:
     image: ghcr.io/diogo-nb/investflow-api:production
     pull_policy: always
     restart: 'no'
+    # A rollback runs this file with an older image, which has no scripts. The
+    # migration that creates their table tells the images apart: checking for
+    # the runner's file instead would also skip a new image that lost it.
     command:
-      [
-        'node_modules/.bin/prisma',
-        'migrate',
-        'deploy',
-        '--config=prisma/prisma.config.ts',
-      ]
+      - sh
+      - -c
+      - |
+        node_modules/.bin/prisma migrate deploy --config=prisma/prisma.config.ts || exit 1
+        if [ -d prisma/migrations/20261224173345_create_post_migration_script_runs ]; then
+          exec node run-post-migration-scripts.js
+        fi
+        echo 'This version has no post-migration scripts'
     environment:
       DATABASE_URL: ${DATABASE_URL:?}
-      NODE_OPTIONS: --max-old-space-size=128
+      NODE_OPTIONS: --max-old-space-size=128 --enable-source-maps
     networks: [dokploy-network]
     logging: *logging
     deploy:

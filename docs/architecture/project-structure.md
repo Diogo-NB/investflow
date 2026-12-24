@@ -35,6 +35,11 @@ apps/api
     ├── PublishedIndexValuesHttpModule (market-data's endpoint)
     └── future bounded-context modules
 
+apps/api, run-post-migration-scripts (once per deploy, before the API starts)
+└── PostMigrationScriptsModule
+    ├── PrismaModule, ClockModule (no OutboxModule)
+    └── InvestmentSimulatorInfrastructureModule
+
 apps/web
 └── Keycloak authentication, shell, and welcome page
     └── lazy context routes from libs/investment-simulator/web (simulations; offers and curves next)

@@ -34,7 +34,8 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   them on the same version and enforces their order; separate services would
   allow deploying one side alone, at the cost of that order and of a second
   deploy per release.
-- **Migrations** run as the one-shot `investflow-migrate` service with the
+- **Migrations**, then the [post-migration scripts](#post-migration-scripts),
+  run as the one-shot `investflow-migrate` service with the
   API image; `investflow-api` waits for it to complete successfully, so a
   failed migration stops the deploy instead of looping the API. Compose
   replaces every container before it starts the migration, so no older API
@@ -58,13 +59,13 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   so a bad value stops the container instead of failing a later request.
 - **Memory.** Every container has a limit, and Node caps its heap below it:
 
-  | Service                            | Limit  | Heap   | Measured                              |
-  | ---------------------------------- | ------ | ------ | ------------------------------------- |
-  | `investflow-migrate`               | 256 MB | 128 MB | 117 MiB peak applying every migration |
-  | `investflow-api`                   | 384 MB | 256 MB | 153 MiB after a calculation           |
-  | `investflow-mcp`                   | 256 MB | 128 MB | 112 MiB peak over 200 tool calls      |
-  | `investflow-web`                   | 32 MB  | —      | 10 MiB                                |
-  | `investflow-index-values-importer` | 256 MB | 128 MB | 173 MiB peak in a run                 |
+  | Service                            | Limit  | Heap   | Measured                                           |
+  | ---------------------------------- | ------ | ------ | -------------------------------------------------- |
+  | `investflow-migrate`               | 256 MB | 128 MB | 129 MiB peak: every migration, then a small script |
+  | `investflow-api`                   | 384 MB | 256 MB | 153 MiB after a calculation                        |
+  | `investflow-mcp`                   | 256 MB | 128 MB | 112 MiB peak over 200 tool calls                   |
+  | `investflow-web`                   | 32 MB  | —      | 10 MiB                                             |
+  | `investflow-index-values-importer` | 256 MB | 128 MB | 173 MiB peak in a run                              |
 
   The API and web limits are the platform's memory budget. The API's
   `stop_grace_period` is 30 s because SQS long polls last up to 20 s and
@@ -94,6 +95,53 @@ PR ─▶ CI ─▶ main ─▶ release PR ─▶ release vX.Y.Z ─▶ GHCR :vX
   [Messaging Transport](./messaging.md)). A failed run is only in the job's
   logs and waits for the next run. Procedures are in the
   [runbook](../../infra/dokploy/README.md).
+
+## Post-migration scripts
+
+Decided and built 2026-12-24. Data changes that need the app's code run in the deploy, once each,
+and are versioned like the SQL migrations. A SQL migration cannot use the domain or record events,
+and the alternative was a command someone had to remember. Rails' `data_migrate` does the same.
+
+| Change                                                  | Where                             |
+| ------------------------------------------------------- | --------------------------------- |
+| Moving rows between tables or columns, or dropping them | SQL migration, in one transaction |
+| Work that needs use cases, domain rules, or events      | Post-migration script             |
+
+- **When.** `investflow-migrate` runs them after all the SQL migrations, so a script never sees a
+  column the same release drops, and before the API starts. The first failure stops the deploy, as a
+  failed migration does; the SQL migrations and the scripts before it stay applied.
+  Locally, `pnpm db:migrate --create-only` does not run them: a script that finds nothing to do yet
+  would be recorded, and skipped once the migration is applied.
+- **Once or not at all.** `PostMigrationScriptRunner` inserts the script's row in
+  `post_migration_script_runs`, runs it, and completes the row, all in one unit of work with the
+  script's changes and events. An overlapping run waits for that insert, then skips the script.
+- **The record** follows Prisma's `_prisma_migrations`: `id` (the script's file name),
+  `started_at`, `finished_at`, and `output`, what the script reported it did. The times come from the clock,
+  because PostgreSQL's `now()` is the start of the transaction.
+- **The id starts with a date**, the day the script was written, because the row stays after the script
+  is deleted: a later script reusing the name would be skipped without an error. It does not set the
+  order; the list in `post-migration-scripts.ts` does.
+- **A failed run leaves no row**, unlike Prisma, which keeps the failed one and refuses to go on until
+  someone resolves it by hand. A SQL migration can fail halfway, but a script's changes are always
+  undone, so the next deploy can simply run it again. The error is in the service's log.
+- **Where.** They are files in `apps/api/src/post-migration-scripts/`, built as a second entry of the
+  API, `run-post-migration-scripts.js`, so they ship in the image the service already uses. An app of
+  their own would need its own image for what is usually an empty list.
+- **Events.** The process does not publish; the API's poller does once it starts.
+- **Short.** A script has the 10 seconds of a unit of work and a 128 MB heap: recording 10,000 events
+  fits, and 20,000 ran out of memory. Heavy work is requested by events and done by the consumers.
+- **Empty database.** They also run there, so every environment follows one path.
+- **Deleted once production ran them.** A SQL migration never changes, but a script uses the current
+  code and would break as it evolves. Its record stays. A database older than the release that had a
+  script must go through that release first.
+- **Older images.** Dokploy reads the compose file from `main` even in a rollback, and versions up to
+  `v1.2.0` have no scripts. The service skips them when the image lacks the migration that creates
+  their table. Checking for the runner's file instead would also skip a new image that lost it. A
+  spec ties the name in the compose file to the migration, since a wrong one would skip every script
+  without failing.
+
+How to write one is in the `investflow-nestjs-infrastructure` skill; what to do when one fails is in
+the [runbook](../../infra/dokploy/README.md#if-a-post-migration-script-fails).
 
 ## Images
 
