@@ -1,6 +1,7 @@
+import { useId } from 'react';
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   Tooltip,
   XAxis,
@@ -9,12 +10,16 @@ import {
 } from 'recharts';
 import { formatMonth, formatShortMonth } from '../../dates/calendar-date';
 import { formatMoney } from '../../decimals/format-decimal';
+import { ChartHatchPattern } from '../../ui/chart-hatch-pattern';
+import { ChartLegend, ChartLegendKey } from '../../ui/chart-legend';
 import type { MonthlyBalance } from '../models/simulation.types';
 
 interface Point {
   readonly month: string;
-  // Plotting only; the tooltip shows the exact decimal strings.
-  readonly balance: number;
+  // Plotting only; the tooltip shows the exact decimal strings. Together
+  // they are the gross balance.
+  readonly invested: number;
+  readonly earnings: number;
   readonly source: MonthlyBalance;
 }
 
@@ -51,23 +56,35 @@ export function MonthlyBalanceChart({
 }: {
   readonly months: readonly MonthlyBalance[];
 }) {
-  const points: Point[] = months.map((month) => ({
-    month: month.month,
-    balance: Number(month.closingGrossBalance),
-    source: month,
-  }));
+  const hatchId = useId();
+  const points: Point[] = months.map((month) => {
+    const earnings = Number(month.accumulatedGrossEarnings);
+    return {
+      month: month.month,
+      invested: Number(month.closingGrossBalance) - earnings,
+      earnings,
+      source: month,
+    };
+  });
+  const hatch = `url(#${hatchId})`;
   return (
     <figure className="m-0 border-t border-border px-3 pt-4 pb-2 sm:px-6">
       <figcaption className="sr-only">
-        Gráfico do saldo bruto no fim de cada mês; os valores exatos estão na
-        tabela a seguir
+        Gráfico de barras do saldo bruto no fim de cada mês, dividido entre o
+        valor aplicado, listrado, e o rendimento acumulado, liso; os valores
+        exatos estão na tabela a seguir
       </figcaption>
-      <AreaChart
+      <BarChart
         responsive
         data={points}
         className="h-64 w-full"
         margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+        // Gaps between hundreds of bars would be wider than the bars.
+        barCategoryGap={months.length > 60 ? 0 : '20%'}
       >
+        <defs>
+          <ChartHatchPattern id={hatchId} />
+        </defs>
         <CartesianGrid vertical={false} stroke="var(--color-border)" />
         <XAxis
           dataKey="month"
@@ -77,9 +94,8 @@ export function MonthlyBalanceChart({
           axisLine={{ stroke: 'var(--color-border)' }}
           minTickGap={16}
         />
-        {/* A zero baseline would flatten the slow growth of the balance. */}
+        {/* A bar's length is its value, so the axis starts at zero. */}
         <YAxis
-          domain={['auto', 'auto']}
           tickFormatter={(value: number) => compactMoney.format(value)}
           tick={TICK}
           tickLine={false}
@@ -88,20 +104,35 @@ export function MonthlyBalanceChart({
         />
         <Tooltip
           content={BalanceTooltip}
-          cursor={{ stroke: 'var(--color-muted)' }}
+          cursor={{ fill: 'var(--color-border)' }}
         />
         {/* Recharts animates in JS, outside the reduced-motion CSS rule. */}
-        <Area
-          dataKey="balance"
-          type="monotone"
-          stroke="var(--color-accent)"
-          strokeWidth={2}
-          fill="var(--color-accent-soft)"
-          fillOpacity={1}
-          activeDot={{ r: 4, fill: 'var(--color-accent)' }}
+        {/* Recharts animates in JS, outside the reduced-motion CSS rule. */}
+        <Bar
+          dataKey="invested"
+          stackId="balance"
+          maxBarSize={24}
+          fill={hatch}
+          activeBar={{ fill: 'var(--color-muted)' }}
           isAnimationActive={false}
         />
-      </AreaChart>
+        <Bar
+          dataKey="earnings"
+          stackId="balance"
+          maxBarSize={24}
+          fill="var(--color-accent)"
+          activeBar={{ fill: 'var(--color-fg)' }}
+          isAnimationActive={false}
+        />
+      </BarChart>
+      <ChartLegend>
+        <ChartLegendKey label="Valor aplicado">
+          <rect x="4" width="8" height="12" fill={hatch} />
+        </ChartLegendKey>
+        <ChartLegendKey label="Rendimento acumulado">
+          <rect x="4" width="8" height="12" fill="var(--color-accent)" />
+        </ChartLegendKey>
+      </ChartLegend>
     </figure>
   );
 }

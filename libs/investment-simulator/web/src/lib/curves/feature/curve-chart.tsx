@@ -2,17 +2,16 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ReferenceLine,
   Tooltip,
-  usePlotArea,
   useActiveTooltipDataPoints,
   XAxis,
   YAxis,
 } from 'recharts';
 import { formatIsoDate } from '../../dates/calendar-date';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
-import { formatCurveValue, isMonthly } from '../models/curve-terms';
+import { formatCurveValue } from '../models/curve-terms';
 import type { CurveInterval } from '../models/curve.types';
+import { ChartReadout } from '../ui/chart-readout';
 import {
   curveChartData,
   type CurveChartPoint,
@@ -22,12 +21,9 @@ const TICK = { fill: 'var(--color-muted)', fontSize: 12 };
 
 const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
-// The hovered interval, drawn in the strip reserved above the plot: a
-// floating tooltip near the axis would cover its labels.
 function ActiveIntervalReadout({ index }: { readonly index: EconomicIndex }) {
   const point = useActiveTooltipDataPoints<CurveChartPoint>()?.[0];
-  const plot = usePlotArea();
-  if (!point || !plot) return null;
+  if (!point) return null;
   const { startDate, endDate, value } = point.interval;
   const dates =
     startDate === endDate
@@ -39,17 +35,7 @@ function ActiveIntervalReadout({ index }: { readonly index: EconomicIndex }) {
     HELD: `após ${formatIsoDate(endDate)} (valor mantido)`,
   }[point.basis];
   return (
-    <text
-      x={plot.x + plot.width}
-      y={plot.y - 12}
-      textAnchor="end"
-      fontSize={13}
-      fill="var(--color-fg)"
-      className="tabular-nums"
-    >
-      <tspan fontWeight={600}>{formatCurveValue(index, value)}</tspan>
-      <tspan fill="var(--color-muted)"> · {period}</tspan>
-    </text>
+    <ChartReadout value={formatCurveValue(index, value)} period={period} />
   );
 }
 
@@ -68,8 +54,7 @@ export function CurveChart({
   return (
     <figure className="m-0 px-3 pt-4 pb-2 sm:px-6">
       <figcaption className="sr-only">
-        Gráfico {isMonthly(index) ? 'da variação mensal' : 'da taxa anual'} em
-        cada intervalo da curva
+        Gráfico da taxa anual em cada intervalo da curva
         {forecastIntervals.length > 0 &&
           ', com a previsão do mercado pontilhada'}
         , com o último valor tracejado depois do fim porque vale em diante; os
@@ -103,9 +88,6 @@ export function CurveChart({
           axisLine={false}
           width="auto"
         />
-        {data.crossesZero && (
-          <ReferenceLine y={0} stroke="var(--color-muted)" />
-        )}
         <Tooltip
           content={() => null}
           cursor={{ stroke: 'var(--color-muted)' }}

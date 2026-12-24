@@ -42,6 +42,11 @@ import {
 const CurveChart = lazy(() =>
   import('./curve-chart').then((module) => ({ default: module.CurveChart })),
 );
+const MonthlyCurveChart = lazy(() =>
+  import('./monthly-curve-chart').then((module) => ({
+    default: module.MonthlyCurveChart,
+  })),
+);
 
 const ConfirmDialog = lazy(() =>
   import('../../ui/confirm-dialog').then((module) => ({
@@ -135,6 +140,7 @@ function IntervalRow({
 
 function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
   const monthly = isMonthly(curve.index);
+  const Chart = monthly ? MonthlyCurveChart : CurveChart;
   return (
     <section aria-labelledby="curve-intervals-title" className="grid gap-3">
       <h2
@@ -152,7 +158,7 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
             </p>
           }
         >
-          <CurveChart
+          <Chart
             index={curve.index}
             intervals={curve.intervals}
             forecastIntervals={curve.forecast?.intervals ?? []}

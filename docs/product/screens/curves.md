@@ -16,18 +16,24 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
   volta. "Nova curva" a partir de uma lista filtrada já começa com o índice.
 - Os detalhes mostram índice, convenção, cobertura, o valor que vale depois
   dela (no IPCA, também em um ano: "0,36% no mês em diante, ou 4,41% ao ano"),
-  origem e descrição, um gráfico em degraus dos valores ao longo do tempo e a
-  tabela de intervalos.
+  origem e descrição, um gráfico dos valores ao longo do tempo (em degraus no
+  CDI e na SELIC, em barras por mês no IPCA) e a tabela de intervalos.
   - Uma curva com previsão do mercado mostra até quando ela vai e a data da
     pesquisa ("Até 31/12/2030, pelo Focus de 18/12/2026"). No gráfico, a previsão
     é pontilhada e sua leitura termina em "(previsão)"; na tabela, fica depois dos
-    intervalos, sob o título "Previsão do mercado, pelo Focus de 18/12/2026".
-  - Cada degrau vai até o início do intervalo seguinte. Depois do último fim,
+    intervalos, sob o título "Previsão do mercado, pelo Focus de 18/12/2026". Nas
+    barras do IPCA, a previsão é listrada em vez de pontilhada.
+  - No CDI e na SELIC, cada degrau vai até o início do intervalo seguinte. Depois do último fim,
     o último valor aparece tracejado por um sexto do período anterior (no
     mínimo 31 dias), com a leitura "após dd/mm/aaaa (valor mantido)".
-  - Uma linha do zero aparece quando há valor negativo. O valor e as datas do
-    intervalo sob o cursor, ou sob o foco do teclado, aparecem numa faixa acima
-    do gráfico, nunca sobre o eixo.
+  - No IPCA, há uma barra por mês, a partir de zero; meses de deflação descem
+    abaixo da linha do zero. Um intervalo de vários meses dá o seu valor a cada
+    um deles. Depois do último mês não há barras, porque não há valores: uma
+    linha tracejada marca o valor mantido por um sexto dos meses anteriores (no
+    mínimo dois). Uma legenda nomeia a curva, a previsão e o valor mantido.
+  - O valor sob o cursor, ou sob o foco do teclado, aparece numa faixa acima do
+    gráfico, nunca sobre o eixo, com as datas do intervalo (CDI e SELIC) ou o
+    mês (IPCA).
   - "Simulações com esta curva" funciona como nas ofertas, com "Ver todas (N)"
     levando à lista de simulações filtrada pela curva.
   - Curvas próprias oferecem "Editar", "Duplicar" e "Excluir". Uma curva do
