@@ -54,6 +54,7 @@ export interface InvestmentPlanTotalsOutput {
   readonly principal: string;
   readonly iof: string;
   readonly incomeTax: string;
+  readonly custodyFee: string;
   readonly netFinalBalance: string;
   readonly netEarnings: string;
   // From the first investment date to the last maturity.
@@ -147,6 +148,7 @@ export class GetInvestmentPlanQueryHandler
       principal: totals.principal.amount.toFixed(),
       iof: totals.iof.amount.toFixed(),
       incomeTax: totals.incomeTax.amount.toFixed(),
+      custodyFee: totals.custodyFee.amount.toFixed(),
       netFinalBalance: totals.netFinalBalance.amount.toFixed(),
       netEarnings: totals.netEarnings.amount.toFixed(),
       period: {

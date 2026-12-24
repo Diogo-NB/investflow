@@ -611,6 +611,7 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
       principal,
       iof: sum(({ iof }) => iof),
       incomeTax: sum(({ incomeTax }) => incomeTax),
+      custodyFee: sum(({ custodyFee }) => custodyFee),
       netFinalBalance: sum(({ netBalance }) => netBalance),
       netEarnings: new Decimal(sum(({ netBalance }) => netBalance))
         .minus(principal)

@@ -211,10 +211,10 @@ describe('Compared simulations PostgreSQL read', () => {
     expect(compared?.lastResult?.netAnnualReturn).toEqual(
       new Decimal(row.netAnnualReturn.toFixed()),
     );
-    expect(compared?.lastResult?.investmentDate.toIsoString()).toBe(
-      '2026-01-02',
-    );
-    expect(compared?.lastResult?.maturityDate.toIsoString()).toBe('2027-01-04');
+    const term = compared?.lastResult?.term;
+    expect(term?.investmentDate.toIsoString()).toBe('2026-01-02');
+    expect(term?.maturityDate.toIsoString()).toBe('2027-01-04');
+    expect(term?.businessDays).toBe(row.businessDays);
     expect(found.get(waiting.id)).toMatchObject({
       calculationStatus: ESimulationCalculationStatus.PENDING,
       lastResult: null,

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { ETitleType } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import type { PaginatedResult } from '@investflow/shared-types';
 import { Result } from '@investflow/shared-domain';
@@ -20,7 +21,7 @@ export interface ListOffersQuery {
   readonly pageSize: number;
   // Matches the name or the issuer.
   readonly q?: string;
-  readonly titleType?: 'CDB' | 'LCI' | 'LCA';
+  readonly titleType?: `${ETitleType}`;
   readonly origin?: OfferOrigin;
 }
 

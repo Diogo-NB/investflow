@@ -38,6 +38,15 @@ export abstract class BusinessDayCalendar {
     return !date.isWeekend && !BusinessDayCalendar.isBrazilianHoliday(date);
   }
 
+  // The date itself when it is a business day, otherwise the next one.
+  static businessDayOnOrAfter(date: CalendarDate): CalendarDate {
+    let candidate = date;
+    while (!BusinessDayCalendar.isBusinessDay(candidate)) {
+      candidate = candidate.addDays(1);
+    }
+    return candidate;
+  }
+
   // Both endpoints included.
   static businessDaysIn(range: CalendarDateRange): CalendarDate[] {
     return range.datesBetween.filter((date) =>

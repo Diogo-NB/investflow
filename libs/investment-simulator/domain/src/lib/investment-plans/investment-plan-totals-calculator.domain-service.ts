@@ -42,6 +42,7 @@ export class InvestmentPlanTotalsCalculator {
       principal: sum(({ principal }) => principal),
       iof: sum(({ iof }) => iof),
       incomeTax: sum(({ incomeTax }) => incomeTax),
+      custodyFee: sum(({ custodyFee }) => custodyFee),
       period: this.periodOf(included),
       maturityMonths: this.maturityMonthsOf(included, today),
       dailyPrincipal: included

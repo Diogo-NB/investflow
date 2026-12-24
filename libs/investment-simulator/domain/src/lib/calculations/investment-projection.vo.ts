@@ -13,25 +13,27 @@ export interface InvestmentProjectionProps {
   readonly term: InvestmentTerm;
   readonly balanceEvolution: BalanceEvolution;
   readonly taxes: TaxAssessment;
+  // Paid at maturity like the taxes, without reducing them.
+  readonly custodyFee: Money;
 }
 
 // An investment projected to maturity, held to the end. Everything else is
-// derived from the evolution of its balance and the taxes, so the gross and net
-// outcomes cannot disagree with them.
+// derived from the evolution of its balance and what is deducted from it, so the
+// gross and net outcomes cannot disagree with them.
 export class InvestmentProjection extends ValueObject<InvestmentProjection> {
   // Before taxes: the final balance of the evolution.
   readonly gross: MaturityOutcome;
-  // After IOF and income tax.
+  // After IOF, income tax and the custody fee.
   readonly net: MaturityOutcome;
 
   private constructor(private readonly props: InvestmentProjectionProps) {
     super();
-    const { term, balanceEvolution, taxes } = props;
+    const { term, balanceEvolution, taxes, custodyFee } = props;
     const { principal, finalGrossBalance } = balanceEvolution;
     this.gross = MaturityOutcome.of(principal, finalGrossBalance, term);
     this.net = MaturityOutcome.of(
       principal,
-      finalGrossBalance.subtract(taxes.total),
+      finalGrossBalance.subtract(taxes.total).subtract(custodyFee),
       term,
     );
   }
@@ -68,6 +70,10 @@ export class InvestmentProjection extends ValueObject<InvestmentProjection> {
 
   get taxes(): TaxAssessment {
     return this.props.taxes;
+  }
+
+  get custodyFee(): Money {
+    return this.props.custodyFee;
   }
 
   equals(other: InvestmentProjection): boolean {

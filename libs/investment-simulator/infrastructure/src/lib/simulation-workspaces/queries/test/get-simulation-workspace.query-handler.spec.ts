@@ -39,6 +39,7 @@ function result(overrides: Partial<Record<string, unknown>> = {}) {
     iof: new Prisma.Decimal('0'),
     incomeTax: new Prisma.Decimal('0.1125'),
     totalTaxes: new Prisma.Decimal('0.1125'),
+    custodyFee: new Prisma.Decimal('0'),
     netBalance: new Prisma.Decimal('1000.887500000000000001'),
     holdingPeriodCalendarDays: 59,
     taxableEarnings: new Prisma.Decimal('0.500000000000000001'),
@@ -209,6 +210,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       term: {
         investmentDate: '2026-01-02',
         maturityDate: '2026-03-02',
+        paymentDate: '2026-03-02',
         businessDays: 40,
         calendarDays: 59,
       },
@@ -245,7 +247,28 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
         },
         total: '0.1125',
       },
+      custodyFee: '0',
     });
+  });
+
+  it('says when a Tesouro that matures on a holiday is paid, and its fee', async () => {
+    const { value } = await setup(
+      workspace({
+        result: result({
+          investmentDate: date('2025-12-03'),
+          maturityDate: date('2026-01-01'),
+          // Until the payment.
+          holdingPeriodCalendarDays: 30,
+          custodyFee: new Prisma.Decimal('1.5934'),
+        }),
+      }),
+    )();
+
+    expect(value.result?.term).toMatchObject({
+      maturityDate: '2026-01-01',
+      paymentDate: '2026-01-02',
+    });
+    expect(value.result?.custodyFee).toBe('1.5934');
   });
 
   it('says when the IPCA corrects the balance and which values are forecast', async () => {

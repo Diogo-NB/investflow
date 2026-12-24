@@ -7,7 +7,12 @@ import {
   Revision,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { OfferRevisionConflictError } from './offer.error';
+import {
+  OfferMaturityDayNotAllowedError,
+  OfferRedemptionNotAllowedError,
+  OfferRemunerationNotAllowedError,
+  OfferRevisionConflictError,
+} from './offer.error';
 import {
   OfferCreated,
   OfferDeleted,
@@ -19,6 +24,7 @@ import { EOfferScope } from './offer-scope.enum';
 import type { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
 import type { RemunerationTerms } from './terms/remuneration/remuneration-terms.vo';
 import { ETitleType } from './title-type.enum';
+import { TITLE_TYPE_RULES } from './title-type-rules';
 
 export interface OfferContent {
   // The user's own label; the terms already identify the offer.
@@ -87,9 +93,10 @@ export class Offer extends AggregateRoot {
     props: CreateOfferProps,
     occurredAt: UtcInstant,
   ): Result<Offer, DomainError> {
-    return Result.ok(
-      Offer.createIn(props, EOfferScope.CATALOG, null, occurredAt),
-    );
+    const termsError = Offer.checkTerms(props.titleType, props);
+    return termsError
+      ? Result.err(termsError)
+      : Result.ok(Offer.createIn(props, EOfferScope.CATALOG, null, occurredAt));
   }
 
   /** A simulation's own terms, used by that simulation only. */
@@ -97,14 +104,17 @@ export class Offer extends AggregateRoot {
     props: CreateSimulationScopedOfferProps,
     occurredAt: UtcInstant,
   ): Result<Offer, DomainError> {
-    return Result.ok(
-      Offer.createIn(
-        props,
-        EOfferScope.SIMULATION,
-        props.basedOnOfferId,
-        occurredAt,
-      ),
-    );
+    const termsError = Offer.checkTerms(props.titleType, props);
+    return termsError
+      ? Result.err(termsError)
+      : Result.ok(
+          Offer.createIn(
+            props,
+            EOfferScope.SIMULATION,
+            props.basedOnOfferId,
+            occurredAt,
+          ),
+        );
   }
 
   private static createIn(
@@ -113,7 +123,7 @@ export class Offer extends AggregateRoot {
     basedOnOfferId: string | null,
     occurredAt: UtcInstant,
   ): Offer {
-    const content = Offer.normalize({
+    const content = Offer.normalize(props.titleType, {
       name: props.name ?? null,
       issuerName: props.issuerName ?? null,
       maturityDate: props.maturityDate,
@@ -235,7 +245,7 @@ export class Offer extends AggregateRoot {
   }
 
   edit(edit: OfferEdit, occurredAt: UtcInstant): Result<this, DomainError> {
-    const content = Offer.normalize({
+    const content = Offer.normalize(this.props.titleType, {
       name: edit.name === undefined ? this.props.name : edit.name,
       issuerName:
         edit.issuerName === undefined ? this.props.issuerName : edit.issuerName,
@@ -243,6 +253,8 @@ export class Offer extends AggregateRoot {
       redemptionTerms: edit.redemptionTerms ?? this.props.redemptionTerms,
       remunerationTerms: edit.remunerationTerms ?? this.props.remunerationTerms,
     });
+    const termsError = Offer.checkTerms(this.props.titleType, content);
+    if (termsError) return Result.err(termsError);
     const termsChanged = !this.hasTerms(content);
     const detailsChanged = !this.hasDetails(content);
     if (!termsChanged && !detailsChanged) return Result.ok(this);
@@ -290,11 +302,41 @@ export class Offer extends AggregateRoot {
     );
   }
 
-  private static normalize(content: OfferContent): OfferContent {
+  // Judges the terms together, so an edit can change the remuneration and the
+  // maturity that goes with it.
+  private static checkTerms(
+    titleType: ETitleType,
+    {
+      remunerationTerms,
+      maturityDate,
+      redemptionTerms,
+    }: Pick<
+      OfferContent,
+      'remunerationTerms' | 'maturityDate' | 'redemptionTerms'
+    >,
+  ): DomainError | null {
+    const { remunerations, redemptionKinds } = TITLE_TYPE_RULES[titleType];
+    const rule = remunerations.ruleFor(remunerationTerms);
+    if (!rule) return new OfferRemunerationNotAllowedError(titleType);
+    const { maturityDay } = rule;
+    if (maturityDay !== null && maturityDate.day !== maturityDay) {
+      return new OfferMaturityDayNotAllowedError(titleType, maturityDay);
+    }
+    return redemptionKinds.includes(redemptionTerms.kind)
+      ? null
+      : new OfferRedemptionNotAllowedError(titleType);
+  }
+
+  private static normalize(
+    titleType: ETitleType,
+    content: OfferContent,
+  ): OfferContent {
     return {
       ...content,
       name: content.name?.trim() || null,
-      issuerName: content.issuerName?.trim() || null,
+      issuerName:
+        TITLE_TYPE_RULES[titleType].fixedIssuerName ??
+        (content.issuerName?.trim() || null),
     };
   }
 }

@@ -161,6 +161,7 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
   }
 
   private static checkBusinessDays({
+    titleType,
     investmentDate,
     maturityDate,
   }: InvestmentScenarioProps): InvestmentCalculationError | null {
@@ -170,7 +171,10 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
         investmentDate,
       );
     }
-    if (!BusinessDayCalendar.isBusinessDay(maturityDate)) {
+    if (
+      !TITLE_TYPE_RULES[titleType].canMatureOnNonBusinessDay &&
+      !BusinessDayCalendar.isBusinessDay(maturityDate)
+    ) {
       return InvestmentCalculationError.notBusinessDay(
         'maturityDate',
         maturityDate,

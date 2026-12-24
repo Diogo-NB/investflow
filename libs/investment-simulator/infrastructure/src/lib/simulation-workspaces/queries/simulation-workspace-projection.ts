@@ -34,7 +34,8 @@ export interface RateOfReturnOutput {
   readonly monthly: string;
 }
 
-// What the investor has at maturity on one basis, gross or net of taxes.
+// What the investor has at maturity on one basis, gross or net of taxes and the
+// custody fee.
 export interface MaturityOutcomeOutput {
   readonly finalBalance: string;
   readonly earnings: string;
@@ -58,6 +59,8 @@ export interface SimulationResultOutput {
   readonly term: {
     readonly investmentDate: string;
     readonly maturityDate: string;
+    // Maturity, or the next business day when it is not one.
+    readonly paymentDate: string;
     readonly businessDays: number;
     readonly calendarDays: number;
   };
@@ -71,6 +74,8 @@ export interface SimulationResultOutput {
     readonly incomeTax: TaxOutput;
     readonly total: string;
   };
+  // Zero for the titles that pay none.
+  readonly custodyFee: string;
 }
 
 export interface SimulationCalculationOutput {
@@ -162,6 +167,7 @@ const resultSelect = {
   iof: true,
   incomeTax: true,
   totalTaxes: true,
+  custodyFee: true,
   netBalance: true,
   holdingPeriodCalendarDays: true,
   taxableEarnings: true,
@@ -341,16 +347,19 @@ function toWorkspaceCurve(
 }
 
 function toResultOutput(record: ResultRecord): SimulationResultOutput {
+  const investmentDate = CalendarDate.fromUtcDate(record.investmentDate).value;
   return {
     calculatedAt: record.calculatedAt.toISOString(),
     principal: record.principal.toFixed(),
     term: {
-      investmentDate: CalendarDate.fromUtcDate(
-        record.investmentDate,
-      ).value.toIsoString(),
+      investmentDate: investmentDate.toIsoString(),
       maturityDate: CalendarDate.fromUtcDate(
         record.maturityDate,
       ).value.toIsoString(),
+      // The holding period the taxes counted ends on it.
+      paymentDate: investmentDate
+        .addDays(record.holdingPeriodCalendarDays)
+        .toIsoString(),
       businessDays: record.businessDays,
       calendarDays: record.holdingPeriodCalendarDays,
     },
@@ -395,5 +404,6 @@ function toResultOutput(record: ResultRecord): SimulationResultOutput {
       },
       total: record.totalTaxes.toFixed(),
     },
+    custodyFee: record.custodyFee.toFixed(),
   };
 }

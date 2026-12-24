@@ -67,6 +67,19 @@ describe('BusinessDayCalendar', () => {
     );
   });
 
+  it.each([
+    ['2026-01-02', '2026-01-02'],
+    ['2026-01-01', '2026-01-02'],
+    // A Saturday, then Carnival.
+    ['2025-03-01', '2025-03-05'],
+  ])('finds the business day on or after %s', (date, expected) => {
+    expect(
+      BusinessDayCalendar.businessDayOnOrAfter(
+        CalendarDate.of(date),
+      ).toIsoString(),
+    ).toBe(expected);
+  });
+
   it('identifies ordinary weekdays and weekends', () => {
     expect(
       BusinessDayCalendar.isBusinessDay(CalendarDate.of('2026-02-18')),

@@ -13,7 +13,9 @@ function calculate(
   days: number,
   earnings = '100',
   titleType = ETitleType.CDB,
-  investedOn = '2026-01-02',
+  // By default the date that matures on a Thursday, since a weekend or holiday
+  // would add days until the payment.
+  investedOn = CalendarDate.of('2028-06-01').addDays(-days).toIsoString(),
 ) {
   const investmentDate = CalendarDate.of(investedOn);
   const term = InvestmentTerm.of({
@@ -108,11 +110,11 @@ describe('TaxCalculator domain service', () => {
   it.each([ETitleType.LCI, ETitleType.LCA])(
     'exempts %s invested up to 2026-12-31, even when it matures later',
     (titleType) => {
-      const result = calculate(10, '100', titleType, '2026-12-31');
-      expect(result.incomeTax.base.amount.toString()).toBe('34');
+      const result = calculate(11, '100', titleType, '2026-12-31');
+      expect(result.incomeTax.base.amount.toString()).toBe('37');
       expect(result.incomeTax.rate).toBeNull();
       expect(result.incomeTax.amount.isZero).toBe(true);
-      expect(result.total.amount.toString()).toBe('66');
+      expect(result.total.amount.toString()).toBe('63');
       expect(calculate(800, '100', titleType, '2026-12-31').total.isZero).toBe(
         true,
       );

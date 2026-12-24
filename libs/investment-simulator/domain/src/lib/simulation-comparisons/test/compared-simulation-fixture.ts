@@ -1,5 +1,6 @@
 import { CalendarDate, Money } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
+import { InvestmentTerm } from '../../calculations/investment-term.vo';
 import { ETitleType } from '../../offers/title-type.enum';
 import { ESimulationCalculationStatus } from '../../simulations/simulation-calculation.vo';
 import { SimulationResult } from '../../simulations/simulation-result.vo';
@@ -20,14 +21,24 @@ export function inputFingerprint(simulationRevision = REVISION) {
   });
 }
 
+export const term = (
+  investmentDate: string,
+  maturityDate: string,
+  businessDays = 500,
+) =>
+  InvestmentTerm.of({
+    investmentDate: CalendarDate.of(investmentDate),
+    maturityDate: CalendarDate.of(maturityDate),
+    businessDays,
+  });
+
 export function comparedResult(
   overrides: Partial<ComparedResult> = {},
 ): ComparedResult {
   return {
     inputFingerprint: inputFingerprint(),
     principal: Money.of('10000'),
-    investmentDate: CalendarDate.of('2026-01-02'),
-    maturityDate: CalendarDate.of('2028-01-03'),
+    term: term('2026-01-02', '2028-01-03'),
     netFinalBalance: Money.of('12000'),
     netAnnualReturn: new Decimal('0.1'),
     ...overrides,

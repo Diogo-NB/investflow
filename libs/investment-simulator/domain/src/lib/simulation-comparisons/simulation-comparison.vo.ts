@@ -26,7 +26,8 @@ export class SimulationComparison extends ValueObject<SimulationComparison> {
   static readonly MIN_SIMULATIONS = 2;
   static readonly MAX_SIMULATIONS = 6;
 
-  // At least two results with the same principal and term: the amounts then
+  // At least two results with the same principal, investment date and payment
+  // date: the amounts then
   // rank like the annual returns, so the leader also ends with the most money.
   readonly areAmountsComparable: boolean;
   readonly isSettled: boolean;
@@ -104,10 +105,12 @@ export class SimulationComparison extends ValueObject<SimulationComparison> {
   }
 }
 
+// Money that arrives on the same day compares in reais, even when one title
+// matured on the holiday before it.
 function sameInvestment(a: ComparedResult, b: ComparedResult): boolean {
   return (
     a.principal.equals(b.principal) &&
-    a.investmentDate.equals(b.investmentDate) &&
-    a.maturityDate.equals(b.maturityDate)
+    a.term.investmentDate.equals(b.term.investmentDate) &&
+    a.term.paymentDate.equals(b.term.paymentDate)
   );
 }

@@ -44,6 +44,7 @@ describe('InvestmentPlanTotalsCalculator', () => {
         principal: '1000.01',
         iof: '1.5',
         incomeTax: '20.25',
+        custodyFee: '3.5',
         netFinalBalance: '1080.1',
       }),
       member({
@@ -57,6 +58,7 @@ describe('InvestmentPlanTotalsCalculator', () => {
     expect(totals.principal.amount.toFixed()).toBe('1500.03');
     expect(totals.iof.amount.toFixed()).toBe('1.75');
     expect(totals.incomeTax.amount.toFixed()).toBe('30.75');
+    expect(totals.custodyFee.amount.toFixed()).toBe('3.5');
     expect(totals.netFinalBalance.amount.toFixed()).toBe('1620.4');
     expect(totals.netEarnings.amount.toFixed()).toBe('120.37');
   });

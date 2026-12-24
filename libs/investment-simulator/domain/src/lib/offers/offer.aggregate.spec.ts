@@ -16,6 +16,7 @@ import {
 import { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
 import {
   fixedRate,
+  indexPlus,
   percentageOf,
 } from './terms/remuneration/test/remuneration-fixture';
 import { ETitleType } from './title-type.enum';
@@ -58,6 +59,98 @@ function restore(offer: Offer): Offer {
     deletedAt: offer.deletedAt,
   });
 }
+
+const treasuryBond = (overrides: Partial<CreateOfferProps> = {}) =>
+  Offer.create(
+    props({
+      titleType: ETitleType.TREASURY_BOND,
+      name: null,
+      issuerName: null,
+      maturityDate: CalendarDate.of('2032-08-15'),
+      remunerationTerms: indexPlus(EEconomicIndex.IPCA, '0.0743'),
+      ...overrides,
+    }),
+    AT,
+  );
+
+describe('Offer of Tesouro Direto', () => {
+  it('is always issued by the Tesouro Nacional', () => {
+    const offer = restore(treasuryBond({ issuerName: 'Banco Local' }).value);
+    expect(offer.issuerName).toBe('Tesouro Nacional');
+
+    offer.edit({ issuerName: null }, LATER);
+
+    expect(offer.issuerName).toBe('Tesouro Nacional');
+    expect(offer.getDomainEvents()).toEqual([]);
+  });
+
+  it.each([
+    ['Tesouro Prefixado', fixedRate(), '2029-01-01'],
+    ['Tesouro Selic', indexPlus(EEconomicIndex.SELIC, '0'), '2031-03-01'],
+    ['Tesouro IPCA+', indexPlus(EEconomicIndex.IPCA), '2032-08-15'],
+  ])('accepts a %s on the day it matures', (_, remunerationTerms, date) => {
+    const maturityDate = CalendarDate.of(date);
+
+    expect(treasuryBond({ remunerationTerms, maturityDate }).isOk()).toBe(true);
+    expect(
+      treasuryBond({ remunerationTerms, maturityDate: maturityDate.addDays(1) })
+        .error.code,
+    ).toBe(EAppErrorCode.OFFER_MATURITY_DAY_NOT_ALLOWED);
+  });
+
+  it.each([
+    percentageOf(EEconomicIndex.CDI),
+    percentageOf(EEconomicIndex.SELIC),
+    indexPlus(EEconomicIndex.CDI),
+  ])('refuses a remuneration no bond pays', (remunerationTerms) => {
+    expect(treasuryBond({ remunerationTerms }).error.code).toBe(
+      EAppErrorCode.OFFER_REMUNERATION_NOT_ALLOWED,
+    );
+  });
+
+  it('refuses liquidity only at maturity', () => {
+    expect(
+      treasuryBond({ redemptionTerms: RedemptionTerms.create('AT_MATURITY') })
+        .error.code,
+    ).toBe(EAppErrorCode.OFFER_REDEMPTION_NOT_ALLOWED);
+  });
+
+  it("refuses the same terms as a simulation's own", () => {
+    expect(
+      Offer.createSimulationScoped(
+        {
+          ...props({ titleType: ETitleType.TREASURY_BOND }),
+          ownerId: 'user-1',
+          basedOnOfferId: null,
+        },
+        AT,
+      ).error.code,
+    ).toBe(EAppErrorCode.OFFER_REMUNERATION_NOT_ALLOWED);
+  });
+
+  it('changes the bond and its maturity together, never one alone', () => {
+    const offer = restore(treasuryBond().value);
+    const remunerationTerms = indexPlus(EEconomicIndex.SELIC, '0.0007');
+
+    expect(offer.edit({ remunerationTerms }, LATER).error.code).toBe(
+      EAppErrorCode.OFFER_MATURITY_DAY_NOT_ALLOWED,
+    );
+    expect(offer.revision).toBe(1);
+    expect(offer.remunerationTerms.basis).toEqual(
+      indexPlus(EEconomicIndex.IPCA).basis,
+    );
+
+    expect(
+      offer
+        .edit(
+          { remunerationTerms, maturityDate: CalendarDate.of('2031-03-01') },
+          LATER,
+        )
+        .isOk(),
+    ).toBe(true);
+    expect(offer.termsRevision).toBe(2);
+  });
+});
 
 describe('Offer', () => {
   it('creates distinct identities at revision 1, normalizes text and raises a creation event', () => {

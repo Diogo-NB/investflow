@@ -17,6 +17,7 @@ const props = (
   principal: Money.of('3000'),
   iof: Money.of('0'),
   incomeTax: Money.of('45.5'),
+  custodyFee: Money.of('0'),
   period: CalendarDateRange.of(
     CalendarDate.of('2026-01-02'),
     CalendarDate.of('2027-01-04'),

@@ -1,4 +1,4 @@
-import { CalendarDate, EAppErrorCode, Money } from '@investflow/shared-domain';
+import { EAppErrorCode, Money } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
 import { ESimulationCalculationStatus } from '../../simulations/simulation-calculation.vo';
 import { SimulationComparison } from '../simulation-comparison.vo';
@@ -7,6 +7,7 @@ import {
   comparedSimulation as simulation,
   inputFingerprint,
   REVISION,
+  term,
 } from './compared-simulation-fixture';
 
 const standing = (comparison: SimulationComparison, id: string) => {
@@ -120,8 +121,8 @@ describe('SimulationComparison value object', () => {
 
   it.each([
     ['principal', { principal: Money.of('5000') }],
-    ['investment date', { investmentDate: CalendarDate.of('2026-01-05') }],
-    ['maturity', { maturityDate: CalendarDate.of('2027-01-04') }],
+    ['investment date', { term: term('2026-01-05', '2028-01-03') }],
+    ['maturity', { term: term('2026-01-02', '2027-01-04', 250) }],
   ])('compares only rates when the %s differs', (_, overrides) => {
     const comparison = SimulationComparison.of([
       simulation('a'),
@@ -130,6 +131,16 @@ describe('SimulationComparison value object', () => {
 
     expect(comparison.areAmountsComparable).toBe(false);
     expect(standing(comparison, 'a')?.netBalanceGap).toBeNull();
+  });
+
+  it('gives the gap in money for titles paid on the same day', () => {
+    const comparison = SimulationComparison.of([
+      // Matures on a Saturday and is paid on the Monday.
+      simulation('a', result({ term: term('2026-01-02', '2028-01-01') })),
+      simulation('b', result({ term: term('2026-01-02', '2028-01-03') })),
+    ]);
+
+    expect(comparison.areAmountsComparable).toBe(true);
   });
 
   it('ranks stale results and is settled only when every simulation is', () => {

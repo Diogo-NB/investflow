@@ -1,6 +1,6 @@
 import { ValueObject } from '@investflow/shared-domain';
 
-type RedemptionKind = 'AT_MATURITY' | 'DAILY';
+export type RedemptionKind = 'AT_MATURITY' | 'DAILY';
 
 export class RedemptionTerms extends ValueObject<RedemptionTerms> {
   private constructor(readonly kind: RedemptionKind) {

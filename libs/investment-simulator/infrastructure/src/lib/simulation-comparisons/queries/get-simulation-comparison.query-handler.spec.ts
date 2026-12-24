@@ -30,6 +30,7 @@ function result(overrides: Partial<Record<string, unknown>> = {}) {
     iof: new Prisma.Decimal('0'),
     incomeTax: new Prisma.Decimal('381.6'),
     totalTaxes: new Prisma.Decimal('381.6'),
+    custodyFee: new Prisma.Decimal('0'),
     netBalance: new Prisma.Decimal('12162.4'),
     holdingPeriodCalendarDays: 731,
     taxableEarnings: new Prisma.Decimal('2544'),

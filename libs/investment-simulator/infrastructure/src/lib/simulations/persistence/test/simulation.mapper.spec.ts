@@ -52,7 +52,8 @@ const record: SimulationRecord = {
     iof: decimal('0'),
     incomeTax: decimal('2.2'),
     totalTaxes: decimal('2.2'),
-    netBalance: decimal('1007.8'),
+    custodyFee: decimal('0.3'),
+    netBalance: decimal('1007.5'),
     holdingPeriodCalendarDays: 3,
     taxableEarnings: decimal('9.876543210987654321098765432109'),
     incomeTaxBase: decimal('9.876543210987654321098765432109'),
@@ -107,7 +108,8 @@ describe('SimulationMapper', () => {
       incomeTaxRate: '0.225',
       businessDays: 1,
       holdingPeriodCalendarDays: 3,
-      netBalance: '1007.8',
+      custodyFee: '0.3',
+      netBalance: '1007.5',
     });
     const { gross, net } = simulation.result!.projection;
     expect(result).toMatchObject({

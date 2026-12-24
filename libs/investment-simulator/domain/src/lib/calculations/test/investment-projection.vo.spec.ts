@@ -34,11 +34,13 @@ const PRINCIPAL = Money.of('1000');
 
 function projection(
   days = [day('2026-01-05', '1050'), day('2026-01-06', '1100')],
+  custodyFee = '0',
 ) {
   return InvestmentProjection.create({
     term,
     balanceEvolution: BalanceEvolution.fromDays(PRINCIPAL, days),
     taxes: taxes('89.15'),
+    custodyFee: Money.of(custodyFee),
   });
 }
 
@@ -56,6 +58,12 @@ describe('InvestmentProjection value object', () => {
     expect(net.finalBalance.amount.toFixed()).toBe('1010.85');
     expect(net.earnings.amount.toFixed()).toBe('10.85');
     expect(net.rateOfReturn.forPeriod.toFixed()).toBe('0.01085');
+  });
+
+  it('deducts the custody fee from the net outcome only', () => {
+    const { gross, net } = projection(undefined, '0.85');
+    expect(gross.finalBalance.amount.toFixed()).toBe('1100');
+    expect(net.finalBalance.amount.toFixed()).toBe('1010');
   });
 
   it('rejects balances that do not cover the term', () => {
@@ -80,6 +88,7 @@ describe('InvestmentProjection value object', () => {
           day('2026-02-02', '1100'),
         ]),
         taxes: taxes('89.15'),
+        custodyFee: Money.zero(),
       });
 
     expect(withJanuaryAt('1050').equals(withJanuaryAt('1050'))).toBe(true);

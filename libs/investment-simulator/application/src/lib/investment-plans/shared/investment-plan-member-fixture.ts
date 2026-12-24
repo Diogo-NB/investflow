@@ -38,6 +38,7 @@ export function planMember({
           principal: Money.of(principal),
           iof: Money.zero(),
           incomeTax: Money.of('20'),
+          custodyFee: Money.zero(),
           netFinalBalance: Money.of(principal).add(Money.of('80')),
           investmentDate: CalendarDate.of('2026-01-02'),
           maturityDate: CalendarDate.of(maturityDate),

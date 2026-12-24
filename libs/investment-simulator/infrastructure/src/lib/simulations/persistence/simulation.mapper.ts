@@ -167,6 +167,7 @@ export class SimulationMapper {
           },
           total: money(record.totalTaxes),
         },
+        custodyFee: money(record.custodyFee),
       }),
       calculatedAt: UtcInstant.fromDate(record.calculatedAt).value,
     });
@@ -176,7 +177,7 @@ export class SimulationMapper {
     result: SimulationResult,
   ): SimulationResultPersistenceData {
     const { projection } = result;
-    const { term, taxes, gross, net } = projection;
+    const { term, taxes, custodyFee, gross, net } = projection;
     return {
       inputFingerprint: result.inputFingerprint.toString(),
       calculatedAt: result.calculatedAt.date,
@@ -195,6 +196,7 @@ export class SimulationMapper {
       incomeTaxRate: taxes.incomeTax.rate?.value.toFixed() ?? null,
       incomeTax: taxes.incomeTax.amount.amount.toFixed(),
       totalTaxes: taxes.total.amount.toFixed(),
+      custodyFee: custodyFee.amount.toFixed(),
       grossPeriodReturn: gross.rateOfReturn.forPeriod.toFixed(),
       grossAnnualReturn: gross.rateOfReturn.annual.toFixed(),
       grossMonthlyReturn: gross.rateOfReturn.monthly.toFixed(),
