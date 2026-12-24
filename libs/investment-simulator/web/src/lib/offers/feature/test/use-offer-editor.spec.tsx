@@ -5,6 +5,7 @@ import {
   harness,
   withLocation,
 } from '../../../testing/simulator-harness';
+import { optionsRoute } from '../../../testing/simulator-fixtures';
 import type { OfferSummary } from '../../models/offer.types';
 import { offerValues, type OfferFormValues } from '../../utils/offer-form';
 import { useOfferEditor } from '../use-offer-editor';
@@ -25,6 +26,7 @@ const offer: OfferSummary = {
 };
 
 const routes = {
+  ...optionsRoute,
   [`GET ${API}/offers/${OFFER_ID}`]: offer,
   [`GET ${API}/simulations?page=1&pageSize=20&offerId=${OFFER_ID}`]: {
     items: [],

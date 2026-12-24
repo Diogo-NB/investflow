@@ -1,6 +1,7 @@
 import { pickSearch, toSearch } from '../../pagination/page-search';
 import {
   REMUNERATION_KINDS,
+  TITLE_TYPES,
   type RemunerationKind,
   type TitleType,
 } from '../../offers/models/offer-terms';
@@ -33,7 +34,7 @@ const FILTER_VALUES: Record<SimulationListFilter, (value: string) => boolean> =
     q: (value) => value !== '' && value.trim() === value && value.length <= 100,
     offerId: (value) => UUID.test(value),
     curveId: (value) => UUID.test(value),
-    titleType: (value) => ['CDB', 'LCI', 'LCA'].includes(value),
+    titleType: (value) => (TITLE_TYPES as readonly string[]).includes(value),
     remunerationKind: (value) =>
       (REMUNERATION_KINDS as readonly string[]).includes(value),
     calculationStatus: (value) =>

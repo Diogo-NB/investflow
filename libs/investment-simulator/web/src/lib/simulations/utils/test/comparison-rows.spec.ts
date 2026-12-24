@@ -1,6 +1,7 @@
 import { formatMoney } from '../../../decimals/format-decimal';
 import {
   simulationResult,
+  treasuryOffer,
   workspace,
 } from '../../../testing/simulator-fixtures';
 import type {
@@ -10,7 +11,7 @@ import type {
 } from '../../models/simulation.types';
 import {
   comparisonLabels,
-  COMPARISON_ROW_GROUPS,
+  comparisonRowGroups,
   onlyDifferences,
   rankedOrder,
   rankingMark,
@@ -50,16 +51,16 @@ const comparison = (
 });
 
 const row = (label: string) => {
-  const found = COMPARISON_ROW_GROUPS.flatMap(({ rows }) => rows).find(
-    (candidate) => candidate.label === label,
-  );
+  const found = comparisonRowGroups([])
+    .flatMap(({ rows }) => rows)
+    .find((candidate) => candidate.label === label);
   if (!found) throw new Error(`No row ${label}`);
   return found;
 };
 
 describe('onlyDifferences', () => {
   it('keeps only rows whose values differ and drops empty groups', () => {
-    const groups = onlyDifferences(COMPARISON_ROW_GROUPS, [
+    const groups = onlyDifferences(comparisonRowGroups([]), [
       compared('a'),
       compared('b', {}, '5000'),
     ]);
@@ -74,7 +75,7 @@ describe('onlyDifferences', () => {
     const withoutResult = { ...compared('b', null), result: null };
 
     expect(
-      onlyDifferences(COMPARISON_ROW_GROUPS, [compared('a'), withoutResult])
+      onlyDifferences(comparisonRowGroups([]), [compared('a'), withoutResult])
         .length,
     ).toBe(3);
   });
@@ -204,5 +205,44 @@ describe('comparisonLabels', () => {
       name: `CDB 105% do CDI · Banco Local · Reserva · ${investment}`,
       investment,
     });
+  });
+});
+
+describe('custody fee and payment', () => {
+  const bond = {
+    ...workspace,
+    offer: { ...workspace.offer, ...treasuryOffer, maturityDate: '2026-08-15' },
+    result: simulationResult({
+      custodyFee: '54.59',
+      term: {
+        investmentDate: '2024-03-20',
+        maturityDate: '2026-08-15',
+        paymentDate: '2026-08-17',
+        businessDays: 602,
+        calendarDays: 880,
+      },
+    }),
+    standing: null,
+  };
+  const cdb = { ...workspace, standing: null };
+  const values = (simulations: (typeof bond | typeof cdb)[], label: string) =>
+    comparisonRowGroups(simulations)
+      .flatMap(({ rows }) => rows)
+      .filter((row) => row.label === label)
+      .flatMap((row) => simulations.map(row.value));
+
+  it('lists the custody fee only when a simulation pays one', () => {
+    expect(values([cdb], 'Taxa de custódia')).toEqual([]);
+    expect(values([cdb, bond], 'Taxa de custódia')).toEqual([
+      'Sem cobrança',
+      expect.stringContaining('54,59'),
+    ]);
+  });
+
+  it('says when a title is paid after its maturity', () => {
+    expect(values([cdb, bond], 'Vencimento')).toEqual([
+      '02/03/2026',
+      '15/08/2026, pago em 17/08/2026',
+    ]);
   });
 });

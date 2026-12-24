@@ -43,6 +43,7 @@ export interface InvestmentPlanTotals {
   readonly principal: string;
   readonly iof: string;
   readonly incomeTax: string;
+  readonly custodyFee: string;
   readonly netFinalBalance: string;
   readonly netEarnings: string;
   readonly period: { readonly start: string; readonly end: string };

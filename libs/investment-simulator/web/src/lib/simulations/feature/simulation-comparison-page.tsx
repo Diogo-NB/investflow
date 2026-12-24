@@ -29,7 +29,7 @@ import type {
 import { CalculationStatusTag, TAG_BASE } from '../ui/calculation-status-tag';
 import {
   comparisonLabels,
-  COMPARISON_ROW_GROUPS,
+  comparisonRowGroups,
   NET_ANNUAL_RETURN_ROW,
   type ComparisonLabel,
   onlyDifferences,
@@ -434,10 +434,11 @@ export function SimulationComparisonPage() {
   const page = useSimulationComparison();
   const { state, selectionSearch } = page;
   const [differencesOnly, setDifferencesOnly] = useState(false);
-  const groups =
-    state.status === 'ready' && differencesOnly
-      ? onlyDifferences(COMPARISON_ROW_GROUPS, state.comparison.simulations)
-      : COMPARISON_ROW_GROUPS;
+  const compared = state.status === 'ready' ? state.comparison.simulations : [];
+  const allGroups = comparisonRowGroups(compared);
+  const groups = differencesOnly
+    ? onlyDifferences(allGroups, compared)
+    : allGroups;
 
   if (page.listRedirect !== null) {
     return (

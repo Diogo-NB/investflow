@@ -1,5 +1,6 @@
 import type { OfferSummary } from '../models/offer.types';
 import { todayInSaoPaulo } from '../../dates/calendar-date';
+import { options, treasuryOffer } from '../../testing/simulator-fixtures';
 import {
   changesOfferTerms,
   offerEdit,
@@ -49,10 +50,26 @@ describe('offerEdit', () => {
 });
 
 describe('offerFormSchema', () => {
+  it('requires the day of the month a bond matures on', () => {
+    const values = offerValues(treasuryOffer);
+    const schema = offerFormSchema(options.titleTypes);
+
+    expect(schema.safeParse(values).success).toBe(true);
+    const wrongDay = schema.safeParse({
+      ...values,
+      maturityDate: '2032-08-16',
+    });
+    expect(wrongDay.error?.issues.map(({ path }) => path[0])).toEqual([
+      'maturityDate',
+    ]);
+  });
+
   it('accepts an offer without a name, sent as null', () => {
     const values = { ...offerValues(offer), name: '  ' };
 
-    expect(offerFormSchema.safeParse(values).success).toBe(true);
+    expect(offerFormSchema(options.titleTypes).safeParse(values).success).toBe(
+      true,
+    );
     expect(toOfferInput(values).name).toBeNull();
   });
 
@@ -68,7 +85,7 @@ describe('offerFormSchema', () => {
     ['PREFIXED', '0', ['A taxa deve ser maior que zero.']],
     ['PREFIXED', '', ['Informe a taxa.']],
   ] as const)('checks a rate of %s %s', (remunerationKind, rate, messages) => {
-    const result = offerFormSchema.safeParse({
+    const result = offerFormSchema(options.titleTypes).safeParse({
       ...offerValues(offer),
       remunerationKind,
       rate,
@@ -93,7 +110,7 @@ describe('offerFormSchema', () => {
 
   it('rejects a maturity outside the years the page accepts', () => {
     const year = Number(todayInSaoPaulo().slice(0, 4));
-    const result = offerFormSchema.safeParse({
+    const result = offerFormSchema(options.titleTypes).safeParse({
       ...offerValues(offer),
       maturityDate: `${year + 101}-01-02`,
     });

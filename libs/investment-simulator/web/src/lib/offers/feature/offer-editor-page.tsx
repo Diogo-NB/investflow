@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useParams } from 'react-router';
-import { BusinessDateField } from '../../business-calendar/business-date-field';
 import { useRateReferenceHint } from '../../published-index-values/feature/use-rate-reference-hint';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { DecimalInput } from '../../ui/decimal-input';
@@ -16,7 +15,7 @@ import {
 } from '../../ui/icons';
 import { PageLabel } from '../../ui/page-label';
 import { PageTitle } from '../../ui/page-title';
-import { SelectField, type SelectOption } from '../../ui/select-field';
+import { SelectField } from '../../ui/select-field';
 import {
   bareInput,
   fieldBox,
@@ -29,7 +28,8 @@ import {
   offerTermsLabel,
   REMUNERATIONS,
   REDEMPTION_LABELS,
-  REMUNERATION_KINDS,
+  remunerationKindLabel,
+  TITLE_TYPE_LABELS,
   type RemunerationKind,
   type TitleType,
 } from '../models/offer-terms';
@@ -39,23 +39,18 @@ import {
   offerFormSchema,
   type OfferFormValues,
 } from '../utils/offer-form';
+import {
+  maturityDayHint,
+  termsForTitleType,
+  titleRemuneration,
+  titleTypeOption,
+} from '../utils/title-type-terms';
+import { MaturityDateField } from '../ui/maturity-date-field';
 import type { OfferSimulationsState } from './use-offer-details';
+import type { TitleTypeOption } from '../../simulations/models/simulation.types';
 import { useOfferEditor, type OfferSaveProblem } from './use-offer-editor';
 
 type Editor = ReturnType<typeof useOfferEditor>;
-
-const TITLE_TYPE_OPTIONS: SelectOption[] = (['CDB', 'LCI', 'LCA'] as const).map(
-  (type) => ({ value: type, label: type }),
-);
-
-const KIND_OPTIONS: SelectOption[] = REMUNERATION_KINDS.map((kind) => ({
-  value: kind,
-  label: REMUNERATIONS[kind].label,
-}));
-
-const REDEMPTION_OPTIONS: SelectOption[] = (
-  ['AT_MATURITY', 'DAILY'] as const
-).map((kind) => ({ value: kind, label: REDEMPTION_LABELS[kind] }));
 
 function ImpactNotice({ state }: { readonly state: OfferSimulationsState }) {
   if (state.status !== 'ready' || state.total === 0) return null;
@@ -74,10 +69,12 @@ function ImpactNotice({ state }: { readonly state: OfferSimulationsState }) {
 function OfferEditorForm({
   editor,
   offer,
+  titleTypes,
   initialValues,
 }: {
   readonly editor: Editor;
   readonly offer: OfferSummary | null;
+  readonly titleTypes: readonly TitleTypeOption[];
   readonly initialValues: OfferFormValues;
 }) {
   // Edits are measured against the version the form started from, never a
@@ -85,11 +82,14 @@ function OfferEditorForm({
   const [baseline] = useState(offer);
   const { save, listSearch } = editor;
   const form = useForm<OfferFormValues>({
-    resolver: zodResolver(offerFormSchema),
+    resolver: zodResolver(offerFormSchema(titleTypes)),
     defaultValues: initialValues,
     mode: 'onTouched',
   });
   const kind = useWatch({ control: form.control, name: 'remunerationKind' });
+  const titleType = useWatch({ control: form.control, name: 'titleType' });
+  const title = titleTypeOption(titleTypes, titleType);
+  const maturityDay = titleRemuneration(title, kind)?.maturityDay ?? null;
   const rateReferenceHint = useRateReferenceHint(kind);
   // Only changes a calculation reads recalculate the simulations.
   const recalculates = useWatch({
@@ -101,6 +101,14 @@ function OfferEditorForm({
   const blocker = useUnsavedChangesGuard(isDirty && !save.pending);
   const pending = save.pending;
   const problem = save.problem;
+
+  function changeTitleType(next: TitleType) {
+    const terms = termsForTitleType(form.getValues(), next, titleTypes);
+    for (const [field, value] of Object.entries(terms)) {
+      form.setValue(field as keyof typeof terms, value, { shouldDirty: true });
+    }
+    form.clearErrors();
+  }
 
   function focusProblem(problem: OfferSaveProblem) {
     if (!problem.field) return;
@@ -129,7 +137,7 @@ function OfferEditorForm({
             <div className="grid gap-1.5">
               <span className="text-sm font-medium">Título</span>
               <span>
-                {baseline.titleType}{' '}
+                {TITLE_TYPE_LABELS[baseline.titleType]}{' '}
                 <span className="text-sm text-muted">
                   · não muda depois de criado
                 </span>
@@ -148,9 +156,12 @@ function OfferEditorForm({
                       value={field.value}
                       placeholder="Escolha"
                       disabled={pending}
-                      options={TITLE_TYPE_OPTIONS}
+                      options={titleTypes.map((option) => ({
+                        value: option.titleType,
+                        label: TITLE_TYPE_LABELS[option.titleType],
+                      }))}
                       onValueChange={(value) =>
-                        field.onChange(value as TitleType)
+                        changeTitleType(value as TitleType)
                       }
                       onBlur={field.onBlur}
                     />
@@ -159,23 +170,25 @@ function OfferEditorForm({
               )}
             />
           )}
-          <FormField
-            label="Emissor (opcional)"
-            error={errors.issuerName?.message}
-          >
-            {(control) => (
-              <div className={fieldBox}>
-                <input
-                  {...control}
-                  {...form.register('issuerName')}
-                  type="text"
-                  maxLength={100}
-                  placeholder="Sem emissor"
-                  className={bareInput}
-                />
-              </div>
-            )}
-          </FormField>
+          {!title?.fixedIssuerName && (
+            <FormField
+              label="Emissor (opcional)"
+              error={errors.issuerName?.message}
+            >
+              {(control) => (
+                <div className={fieldBox}>
+                  <input
+                    {...control}
+                    {...form.register('issuerName')}
+                    type="text"
+                    maxLength={100}
+                    placeholder="Sem emissor"
+                    className={bareInput}
+                  />
+                </div>
+              )}
+            </FormField>
+          )}
           <FormField label="Apelido (opcional)" error={errors.name?.message}>
             {(control) => (
               <div className={fieldBox}>
@@ -206,7 +219,10 @@ function OfferEditorForm({
                       value={field.value}
                       placeholder="Escolha"
                       disabled={pending}
-                      options={KIND_OPTIONS}
+                      options={(title?.remunerations ?? []).map((option) => ({
+                        value: option.kind,
+                        label: remunerationKindLabel(titleType, option.kind),
+                      }))}
                       onValueChange={(next) => {
                         // The rate's unit depends on the kind.
                         field.onChange(next as RemunerationKind);
@@ -245,12 +261,17 @@ function OfferEditorForm({
               render={({ field, fieldState }) => (
                 <FormField
                   label="Vencimento"
-                  hint="Simulações exigem vencimento em dia útil."
+                  hint={
+                    maturityDay === null
+                      ? 'Simulações exigem vencimento em dia útil.'
+                      : maturityDayHint(maturityDay)
+                  }
                   error={fieldState.error?.message}
                 >
                   {(control) => (
-                    <BusinessDateField
+                    <MaturityDateField
                       {...control}
+                      maturityDay={maturityDay}
                       ref={field.ref}
                       value={field.value}
                       onChange={field.onChange}
@@ -273,7 +294,10 @@ function OfferEditorForm({
                       value={field.value}
                       placeholder="Escolha"
                       disabled={pending}
-                      options={REDEMPTION_OPTIONS}
+                      options={(title?.redemptionKinds ?? []).map((option) => ({
+                        value: option,
+                        label: REDEMPTION_LABELS[option],
+                      }))}
                       onValueChange={field.onChange}
                       onBlur={field.onBlur}
                     />
@@ -437,6 +461,7 @@ export function OfferEditorPage() {
             key={`${setup.offer?.id ?? 'new'}:${setup.loadGeneration}`}
             editor={editor}
             offer={setup.offer}
+            titleTypes={setup.titleTypes}
             initialValues={setup.initialValues}
           />
         </>

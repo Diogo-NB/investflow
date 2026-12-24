@@ -1,5 +1,6 @@
 import type {
   EconomicIndex,
+  RedemptionKind,
   RemunerationKind,
   RemunerationTerms,
   TitleType,
@@ -111,6 +112,11 @@ export type TitleTypeIncomeTax =
       readonly taxedFromInvestmentDate: string;
     };
 
+export interface CustodyFeeRule {
+  readonly annualRate: string;
+  readonly exemptBalance: string;
+}
+
 export interface TitleTypeOption {
   readonly titleType: TitleType;
   readonly incomeTax: TitleTypeIncomeTax;
@@ -118,6 +124,19 @@ export interface TitleTypeOption {
   readonly minimumTermMonths: number | null;
   // For the remunerations a price index updates.
   readonly minimumTermMonthsWithPriceIndex: number | null;
+  // Those the title is sold with.
+  readonly remunerations: readonly {
+    readonly kind: RemunerationKind;
+    // The day of the month it always matures on; null for any day.
+    readonly maturityDay: number | null;
+    // A yearly share of the balance above the exempt one; null for none.
+    readonly custodyFee: CustodyFeeRule | null;
+  }[];
+  readonly redemptionKinds: readonly RedemptionKind[];
+  // When true, a maturity that is not a business day is paid on the next one.
+  readonly canMatureOnNonBusinessDay: boolean;
+  // The title's only issuer; null when several issue it.
+  readonly fixedIssuerName: string | null;
 }
 
 export interface SimulationOptions {
@@ -136,7 +155,8 @@ export interface RateOfReturn {
   readonly monthly: string;
 }
 
-// What the investor has at maturity on one basis, gross or net of taxes.
+// What the investor has at maturity on one basis, gross or net of taxes and the
+// custody fee.
 export interface MaturityOutcome {
   readonly finalBalance: string;
   readonly earnings: string;
@@ -162,6 +182,8 @@ export interface CalculationTaxes {
 export interface InvestmentTerm {
   readonly investmentDate: string;
   readonly maturityDate: string;
+  // Maturity, or the next business day when it is not one.
+  readonly paymentDate: string;
   // Interest and returns count business days; taxes count calendar days.
   readonly businessDays: number;
   readonly calendarDays: number;
@@ -176,6 +198,8 @@ export interface SimulationResult {
   readonly net: MaturityOutcome;
   // Why gross and net differ.
   readonly taxes: CalculationTaxes;
+  // Zero for the titles that pay none.
+  readonly custodyFee: string;
 }
 
 export interface Investment {
@@ -262,7 +286,7 @@ export interface ComparedSimulation extends SimulationWorkspace {
 export interface SimulationComparison {
   // Every simulation is settled, so the ranking is final.
   readonly isSettled: boolean;
-  // Same principal, investment date, and maturity across ranked results.
+  // Same principal, investment date, and payment date across ranked results.
   readonly areAmountsComparable: boolean;
   // In the requested order.
   readonly simulations: readonly ComparedSimulation[];

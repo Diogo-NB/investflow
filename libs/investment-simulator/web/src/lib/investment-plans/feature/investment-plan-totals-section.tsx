@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatIsoDate, formatShortMonth } from '../../dates/calendar-date';
-import { shiftDecimal } from '../../decimals/decimal-string';
+import { isPositiveDecimal, shiftDecimal } from '../../decimals/decimal-string';
 import { formatMoney, formatSharePercent } from '../../decimals/format-decimal';
 import { TAG_BASE } from '../../simulations/ui/calculation-status-tag';
 import { quietButton, surface } from '../../ui/styles';
@@ -37,16 +37,20 @@ function maturedLabel({
 }
 
 function SummaryValues({ totals }: { readonly totals: InvestmentPlanTotals }) {
-  const amounts: readonly [string, string][] = [
+  const paysCustodyFee = isPositiveDecimal(totals.custodyFee);
+  const amounts: readonly (readonly [string, string])[] = [
     ['Aplicado', totals.principal],
     ['IOF', totals.iof],
     ['IR', totals.incomeTax],
+    ...(paysCustodyFee
+      ? ([['Taxa de custódia', totals.custodyFee]] as const)
+      : []),
     ['Montante líquido', totals.netFinalBalance],
     ['Rendimento líquido', totals.netEarnings],
   ];
   return (
     <dl
-      className={`${surface} m-0 grid grid-cols-2 gap-x-6 gap-y-4 p-4 sm:grid-cols-3 sm:p-6 lg:grid-cols-6`}
+      className={`${surface} m-0 grid grid-cols-2 gap-x-6 gap-y-4 p-4 sm:grid-cols-3 sm:p-6 ${paysCustodyFee ? 'lg:grid-cols-4' : 'lg:grid-cols-6'}`}
     >
       {amounts.map(([label, amount]) => (
         <div key={label} className="grid content-start gap-1">

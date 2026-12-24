@@ -6,6 +6,7 @@ import type {
   RemunerationOption,
   SimulationOptions,
   SimulationWorkspace,
+  TitleTypeOption,
 } from '../simulations/models/simulation.types';
 
 export const cdiCurve: CurveOption = {
@@ -89,15 +90,33 @@ export const taxRules: TaxRules = {
   },
 };
 
+const BANK_TITLE = {
+  remunerations: remunerations.map(({ kind }) => ({
+    kind,
+    maturityDay: null,
+    custodyFee: null,
+  })),
+  redemptionKinds: ['AT_MATURITY', 'DAILY'],
+  canMatureOnNonBusinessDay: false,
+  fixedIssuerName: null,
+} as const satisfies Partial<TitleTypeOption>;
+
+const custodyFee = (exemptBalance: string) => ({
+  annualRate: '0.002',
+  exemptBalance,
+});
+
 export const options: SimulationOptions = {
   titleTypes: [
     {
+      ...BANK_TITLE,
       titleType: 'CDB',
       incomeTax: { kind: 'REGRESSIVE' },
       minimumTermMonths: null,
       minimumTermMonthsWithPriceIndex: 12,
     },
     {
+      ...BANK_TITLE,
       titleType: 'LCI',
       incomeTax: {
         kind: 'FLAT_FROM_INVESTMENT_DATE',
@@ -108,6 +127,7 @@ export const options: SimulationOptions = {
       minimumTermMonthsWithPriceIndex: 36,
     },
     {
+      ...BANK_TITLE,
       titleType: 'LCA',
       incomeTax: {
         kind: 'FLAT_FROM_INVESTMENT_DATE',
@@ -116,6 +136,20 @@ export const options: SimulationOptions = {
       },
       minimumTermMonths: 6,
       minimumTermMonthsWithPriceIndex: 12,
+    },
+    {
+      titleType: 'TREASURY_BOND',
+      incomeTax: { kind: 'REGRESSIVE' },
+      minimumTermMonths: null,
+      minimumTermMonthsWithPriceIndex: null,
+      remunerations: [
+        { kind: 'PREFIXED', maturityDay: 1, custodyFee: custodyFee('0') },
+        { kind: 'SELIC_PLUS', maturityDay: 1, custodyFee: custodyFee('10000') },
+        { kind: 'IPCA_PLUS', maturityDay: 15, custodyFee: custodyFee('0') },
+      ],
+      redemptionKinds: ['DAILY'],
+      canMatureOnNonBusinessDay: true,
+      fixedIssuerName: 'Tesouro Nacional',
     },
   ],
   remunerations,
@@ -132,6 +166,7 @@ export function simulationResult(
     term: {
       investmentDate: '2026-01-02',
       maturityDate: '2026-03-02',
+      paymentDate: '2026-03-02',
       businessDays: 40,
       calendarDays: 59,
     },
@@ -168,9 +203,22 @@ export function simulationResult(
       },
       total: '48.911389097256118',
     },
+    custodyFee: '0',
     ...overrides,
   };
 }
+
+export const treasuryOffer: OfferSummary = {
+  id: 'treasury-offer',
+  titleType: 'TREASURY_BOND',
+  name: null,
+  origin: 'OWN',
+  revision: 1,
+  issuerName: 'Tesouro Nacional',
+  maturityDate: '2032-08-15',
+  redemptionTerms: { kind: 'DAILY' },
+  remunerationTerms: { kind: 'IPCA_PLUS', rate: '0.0743' },
+};
 
 export const workspace: SimulationWorkspace = {
   simulation: {

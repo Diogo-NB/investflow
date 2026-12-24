@@ -2,7 +2,6 @@ import { act, renderHook } from '@testing-library/react';
 import {
   cdiOffer,
   options,
-  remunerations,
   selicCurve,
   selicOffer,
 } from '../../../testing/simulator-fixtures';
@@ -29,14 +28,29 @@ function render(
   return renderHook(() =>
     useSimulationForm({
       initialValues,
-      offers: options.offers,
-      remunerations,
+      options,
       ...overrides,
     }),
   );
 }
 
 describe('useSimulationForm', () => {
+  it('moves the terms and the curve to the title chosen', () => {
+    const { result } = render();
+
+    act(() => result.current.changeTitleType('TREASURY_BOND'));
+
+    expect(result.current.values).toMatchObject({
+      titleType: 'TREASURY_BOND',
+      issuerName: 'Tesouro Nacional',
+      remunerationKind: 'PREFIXED',
+      rate: '',
+      redemptionKind: 'DAILY',
+      curveId: '',
+      principal: '10.000',
+    });
+  });
+
   it('restarts the rate and curve when the remuneration kind changes', () => {
     const { result } = render();
     // React Hook Form tracks dirtiness once it is read, as the editor does.
@@ -119,7 +133,9 @@ describe('useSimulationForm', () => {
   });
 
   it('reports no chosen offer when the saved one is no longer listed', () => {
-    const { result } = render({ offers: [selicOffer] });
+    const { result } = render({
+      options: { ...options, offers: [selicOffer] },
+    });
 
     expect(result.current.offer).toBeUndefined();
   });

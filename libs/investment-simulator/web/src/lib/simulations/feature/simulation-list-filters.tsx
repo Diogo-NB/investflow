@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import {
   REMUNERATION_KINDS,
   REMUNERATIONS,
+  TITLE_TYPE_LABELS,
+  TITLE_TYPES,
 } from '../../offers/models/offer-terms';
 import {
   offerSelectGroups,
@@ -77,9 +79,9 @@ export function SimulationSortField({
 
 const TITLE_TYPE_OPTIONS: SelectOption[] = [
   { value: ALL, label: 'Todos' },
-  ...(['CDB', 'LCI', 'LCA'] as const).map((type) => ({
+  ...TITLE_TYPES.map((type) => ({
     value: type,
-    label: type,
+    label: TITLE_TYPE_LABELS[type],
   })),
 ];
 

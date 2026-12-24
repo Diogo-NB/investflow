@@ -32,6 +32,7 @@ export const totals: InvestmentPlanTotals = {
   principal: '3000.01',
   iof: '0',
   incomeTax: '45.5',
+  custodyFee: '0',
   netFinalBalance: '3250.75',
   netEarnings: '250.74',
   period: { start: '2026-01-02', end: '2027-01-04' },

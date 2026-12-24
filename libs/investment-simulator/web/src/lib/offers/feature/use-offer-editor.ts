@@ -3,7 +3,10 @@ import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../http/api-error';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
-import { simulationKeys } from '../../simulations/api/simulation-api';
+import {
+  simulationKeys,
+  simulationOptionsQuery,
+} from '../../simulations/api/simulation-api';
 import {
   createOffer,
   editOffer,
@@ -33,6 +36,9 @@ export interface OfferSaveProblem {
 // The API explains the failure; the form only needs to know where to point.
 const FIELD_BY_CODE: Readonly<Record<string, OfferField>> = {
   INVALID_RATE: 'rate',
+  OFFER_REMUNERATION_NOT_ALLOWED: 'remunerationKind',
+  OFFER_MATURITY_DAY_NOT_ALLOWED: 'maturityDate',
+  OFFER_REDEMPTION_NOT_ALLOWED: 'redemptionKind',
 };
 
 function describeProblem(error: unknown): OfferSaveProblem {
@@ -69,6 +75,8 @@ export function useOfferEditor(offerId: string | undefined) {
     ...offerDetailQuery(fetchFn, offerId ?? ''),
     enabled: offerId !== undefined,
   });
+  // What each title is sold with.
+  const options = useQuery(simulationOptionsQuery(fetchFn));
   const simulations = useOfferSimulations(offerId);
   // Bumped after a reload so the editor restarts from the version read.
   const [loadGeneration, setLoadGeneration] = useState(0);
@@ -114,9 +122,15 @@ export function useOfferEditor(offerId: string | undefined) {
   });
 
   const setup = (() => {
+    const titleTypes = options.data?.titleTypes;
+    if (!titleTypes && options.isError) {
+      return { status: 'error', retrying: options.isFetching } as const;
+    }
     if (offerId === undefined) {
+      if (!titleTypes) return { status: 'loading' } as const;
       return {
         status: 'ready',
+        titleTypes,
         offer: null,
         initialValues: blankOfferValues(),
         loadGeneration,
@@ -124,14 +138,17 @@ export function useOfferEditor(offerId: string | undefined) {
     }
     if (detail.data) {
       // System offers are read only; they can only be duplicated.
-      return detail.data.origin === 'SYSTEM'
-        ? ({ status: 'read-only', offer: detail.data } as const)
-        : ({
-            status: 'ready',
-            offer: detail.data,
-            initialValues: offerValues(detail.data),
-            loadGeneration,
-          } as const);
+      if (detail.data.origin === 'SYSTEM') {
+        return { status: 'read-only', offer: detail.data } as const;
+      }
+      if (!titleTypes) return { status: 'loading' } as const;
+      return {
+        status: 'ready',
+        titleTypes,
+        offer: detail.data,
+        initialValues: offerValues(detail.data),
+        loadGeneration,
+      } as const;
     }
     if (detail.isError) {
       return detail.error instanceof ApiError && detail.error.status === 404
@@ -144,7 +161,10 @@ export function useOfferEditor(offerId: string | undefined) {
   return {
     setup,
     listSearch,
-    retrySetup: () => void detail.refetch(),
+    retrySetup: () => {
+      if (options.isError) void options.refetch();
+      if (detail.isError) void detail.refetch();
+    },
     simulations: simulations.state,
     save: {
       create: (values: OfferFormValues, onProblem: OnProblem) => {

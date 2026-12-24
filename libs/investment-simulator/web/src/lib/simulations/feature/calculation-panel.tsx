@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatInstant, formatIsoDate } from '../../dates/calendar-date';
+import { isPositiveDecimal } from '../../decimals/decimal-string';
 import {
   formatMoney,
   formatPercentOf,
@@ -63,12 +64,13 @@ interface CalculationPanelProps {
   readonly titleTypes: readonly TitleTypeOption[];
 }
 
-// Principal to net value: the gross outcome, then the taxes between them.
+// Principal to net value: the gross outcome, then what is taken from it.
 function summaryRows({
   principal,
   gross,
   taxes,
-}: SimulationResult): readonly [string, string][] {
+  custodyFee,
+}: SimulationResult): readonly (readonly [string, string])[] {
   const iof =
     taxes.iof.rate === null
       ? 'IOF · isento pelo prazo'
@@ -84,6 +86,9 @@ function summaryRows({
     [iof, taxes.iof.amount],
     [incomeTax, taxes.incomeTax.amount],
     ['Total de tributos', taxes.total],
+    ...(isPositiveDecimal(custodyFee)
+      ? ([['Taxa de custódia', custodyFee]] as const)
+      : []),
   ];
 }
 
@@ -300,6 +305,7 @@ function CalculationResult({
                 {formatReturnPercent(result.net.rateOfReturn.annual)} ao ano
               </strong>
               , já descontados os tributos
+              {isPositiveDecimal(result.custodyFee) && ' e a taxa de custódia'}
             </span>
           </p>
         </div>
@@ -334,9 +340,12 @@ function CalculationResult({
         />
         <p className="m-0 text-sm text-muted">
           Aplicação em {formatIsoDate(result.term.investmentDate)}, vencimento
-          em {formatIsoDate(result.term.maturityDate)} ·{' '}
-          {result.term.businessDays} dias úteis. IOF e imposto de renda incidem
-          no vencimento. Calculado em {formatInstant(result.calculatedAt)}.
+          em {formatIsoDate(result.term.maturityDate)}
+          {result.term.paymentDate !== result.term.maturityDate &&
+            `, pago em ${formatIsoDate(result.term.paymentDate)}, o próximo dia útil`}{' '}
+          · {result.term.businessDays} dias úteis. IOF e imposto de renda
+          incidem no vencimento. Calculado em{' '}
+          {formatInstant(result.calculatedAt)}.
         </p>
         {resultBasis.notes.map((note) => (
           <p
@@ -438,7 +447,7 @@ export function CalculationPanel({
         <CalculationResult
           simulationId={workspace.simulation.id}
           result={result}
-          resultBasis={describeResultBasis(workspace)}
+          resultBasis={describeResultBasis(workspace, titleTypes)}
           calculation={workspace.calculation}
           isSettled={workspace.isSettled}
           unsavedEdits={unsavedEdits}

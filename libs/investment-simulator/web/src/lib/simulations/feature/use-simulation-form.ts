@@ -1,8 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
-import type { RemunerationKind } from '../../offers/models/offer-terms';
+import type {
+  RemunerationKind,
+  TitleType,
+} from '../../offers/models/offer-terms';
 import type { OfferSummary } from '../../offers/models/offer.types';
-import type { RemunerationOption } from '../models/simulation.types';
+import {
+  termsForTitleType,
+  titleTypeOption,
+} from '../../offers/utils/title-type-terms';
+import type { SimulationOptions } from '../models/simulation.types';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import {
   changesOfferTerms,
@@ -18,21 +25,23 @@ const EDIT = { shouldDirty: true, shouldValidate: false } as const;
 
 interface SimulationFormOptions {
   readonly initialValues: SimulationFormValues;
-  // The catalog offers the user can choose.
-  readonly offers: readonly OfferSummary[];
-  readonly remunerations: readonly RemunerationOption[];
+  // Its offers are those of the catalog the user can choose.
+  readonly options: Pick<
+    SimulationOptions,
+    'offers' | 'remunerations' | 'titleTypes'
+  >;
   // The offer holding the saved simulation's own terms; null otherwise.
   readonly ownTermsOffer?: OfferSummary | null;
 }
 
 export function useSimulationForm({
   initialValues,
-  offers,
-  remunerations,
+  options,
   ownTermsOffer = null,
 }: SimulationFormOptions) {
+  const { offers, remunerations, titleTypes } = options;
   const form = useForm<SimulationFormValues>({
-    resolver: zodResolver(simulationFormSchema(remunerations)),
+    resolver: zodResolver(simulationFormSchema(options)),
     defaultValues: initialValues,
     mode: 'onTouched',
   });
@@ -69,6 +78,17 @@ export function useSimulationForm({
     });
   }
 
+  /** Terms the new title is not sold with give way to its own. */
+  function changeTitleType(next: TitleType) {
+    const terms = termsForTitleType(values, next, titleTypes);
+    setValues({
+      ...terms,
+      ...(terms.remunerationKind === values.remunerationKind
+        ? {}
+        : { curveId: defaultCurveId(terms.remunerationKind, remunerations) }),
+    });
+  }
+
   /** Follows the offer: its terms replace the typed ones; the investment stays. */
   function chooseOffer(chosen: OfferSummary) {
     setValues({
@@ -100,12 +120,14 @@ export function useSimulationForm({
     isOwnTerms,
     // Saving would store terms that differ from the offer they came from.
     termsChanged: changesOfferTerms(offer, values),
+    title: titleTypeOption(titleTypes, values.titleType),
     index: remuneration?.index ?? null,
     curveOptions,
     curve,
     // Curve dates that may not cover the period; the API has the final word.
     startsBeforeCurve: startsBeforeCurve(values.investmentDate, curve),
     changeKind,
+    changeTitleType,
     chooseOffer,
     showProblem,
   };

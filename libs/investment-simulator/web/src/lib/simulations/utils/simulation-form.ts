@@ -63,9 +63,10 @@ export function remunerationOption(
   return remunerations.find((option) => option.kind === kind);
 }
 
-export function simulationFormSchema(
-  remunerations: readonly RemunerationOption[],
-) {
+export function simulationFormSchema({
+  remunerations,
+  titleTypes,
+}: Pick<SimulationOptions, 'remunerations' | 'titleTypes'>) {
   return z
     .object({
       offerId: z.string(),
@@ -84,7 +85,7 @@ export function simulationFormSchema(
       curveId: z.string(),
     })
     .superRefine((values, context) => {
-      refineOfferTerms(values, context);
+      refineOfferTerms(values, titleTypes, context);
       if (
         remunerationOption(remunerations, values.remunerationKind)?.index &&
         !values.curveId

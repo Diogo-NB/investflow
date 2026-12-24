@@ -195,8 +195,7 @@ export function NewSimulationEditor({
 }: NewSimulationEditorProps) {
   const form = useSimulationForm({
     initialValues,
-    offers: options.offers,
-    remunerations: options.remunerations,
+    options,
   });
   const submit = form.form.handleSubmit((values) =>
     create.run(
@@ -245,8 +244,7 @@ export function SavedSimulationEditor({
   const { edit, recalculate, remove } = controls;
   const form = useSimulationForm({
     initialValues,
-    offers: options.offers,
-    remunerations: options.remunerations,
+    options,
     ownTermsOffer:
       workspace.offer.scope === 'SIMULATION' ? workspace.offer : null,
   });

@@ -1,4 +1,9 @@
-import { workspace } from '../../../testing/simulator-fixtures';
+import {
+  options,
+  treasuryOffer,
+  workspace,
+} from '../../../testing/simulator-fixtures';
+import type { OfferSummary } from '../../../offers/models/offer.types';
 import type { SimulationWorkspace } from '../../models/simulation.types';
 import {
   curveAssumption,
@@ -52,9 +57,7 @@ it('describes when a price index corrects the balance', () => {
       dayOfMonth: 15,
       indexLagMonths: 1,
     }),
-  ).toBe(
-    'Corrigido todo dia 15 pelo IPCA do mês anterior, a regra padrão da B3. Confira a do seu título.',
-  );
+  ).toBe('Corrigido todo dia 15 pelo IPCA do mês anterior');
   expect(
     describePriceIndexUpdate({
       index: 'IPCA',
@@ -109,18 +112,48 @@ const outdated = (
 
 describe('describeResultBasis', () => {
   it('describes a current result by its terms', () => {
-    const ipca = describeResultBasis({ ...workspace, ...IPCA });
+    const ipca = describeResultBasis(
+      { ...workspace, ...IPCA },
+      options.titleTypes,
+    );
     expect(ipca.notes).toEqual([
       expect.stringContaining('Corrigido todo dia 15 pelo IPCA'),
       expect.stringContaining('previsão do mercado'),
     ]);
     expect(ipca.annualReturnNote).toContain('Com o IPCA');
 
-    const cdi = describeResultBasis({ ...workspace, ...CDI });
+    const cdi = describeResultBasis(
+      { ...workspace, ...CDI },
+      options.titleTypes,
+    );
     expect(cdi.notes).toEqual([
       expect.stringContaining('o último valor é mantido'),
     ]);
     expect(cdi.annualReturnNote).toContain('curva de CDI');
+  });
+
+  it('explains the custody fee of a bond, and no other contract', () => {
+    const notesOf = (offer: OfferSummary) =>
+      describeResultBasis(
+        {
+          ...workspace,
+          ...IPCA,
+          curve: null,
+          offer: { ...workspace.offer, ...offer },
+        },
+        options.titleTypes,
+      ).notes;
+
+    expect(notesOf(treasuryOffer)).toEqual([
+      expect.stringContaining('0,2% ao ano de custódia sobre o saldo'),
+      'Corrigido todo dia 15 pelo IPCA do mês anterior.',
+    ]);
+    expect(
+      notesOf({
+        ...treasuryOffer,
+        remunerationTerms: { kind: 'SELIC_PLUS', rate: '0' },
+      })[0],
+    ).toContain('só sobre o que passa de');
   });
 
   it.each([
@@ -131,7 +164,7 @@ describe('describeResultBasis', () => {
     ['a recalculation still to run', outdated('PENDING', IPCA)],
     ['a premise that has just changed', outdated('CALCULATED', IPCA)],
   ])('says nothing of a result from before %s', (_, simulation) => {
-    expect(describeResultBasis(simulation)).toEqual({
+    expect(describeResultBasis(simulation, options.titleTypes)).toEqual({
       notes: [],
       annualReturnNote: null,
     });

@@ -33,8 +33,16 @@ it('labels an offer by its title type and remuneration', () => {
     offerTermsLabel({
       titleType: 'LCI',
       remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '0.95' },
+      maturityDate: '2028-12-29',
     }),
   ).toBe('LCI 95% do CDI');
+  expect(
+    offerTermsLabel({
+      titleType: 'TREASURY_BOND',
+      remunerationTerms: { kind: 'IPCA_PLUS', rate: '0.0743' },
+      maturityDate: '2032-08-15',
+    }),
+  ).toBe('Tesouro IPCA+ 2032 · IPCA + 7,43% a.a.');
 });
 
 it('joins the issuer and the optional name', () => {

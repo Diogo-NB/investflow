@@ -1,6 +1,6 @@
 import { formatPercentOf } from '../../decimals/format-decimal';
 
-export type TitleType = 'CDB' | 'LCI' | 'LCA';
+export type TitleType = 'CDB' | 'LCI' | 'LCA' | 'TREASURY_BOND';
 export type RedemptionKind = 'AT_MATURITY' | 'DAILY';
 export type RemunerationKind =
   | 'PREFIXED'
@@ -10,6 +10,17 @@ export type RemunerationKind =
   | 'SELIC_PLUS'
   | 'IPCA_PLUS';
 export type EconomicIndex = 'CDI' | 'SELIC' | 'IPCA';
+
+export const TITLE_TYPE_LABELS: Record<TitleType, string> = {
+  CDB: 'CDB',
+  LCI: 'LCI',
+  LCA: 'LCA',
+  TREASURY_BOND: 'Tesouro Direto',
+};
+
+export const TITLE_TYPES = Object.keys(
+  TITLE_TYPE_LABELS,
+) as readonly TitleType[];
 
 export interface RemunerationTerms {
   readonly kind: RemunerationKind;
@@ -93,6 +104,25 @@ export const REMUNERATION_KINDS = Object.keys(
   REMUNERATIONS,
 ) as readonly RemunerationKind[];
 
+// The name each bond of the Tesouro Direto is sold with; undefined for the
+// remunerations none pays.
+const TREASURY_BONDS: Partial<Record<RemunerationKind, string>> = {
+  PREFIXED: 'Tesouro Prefixado',
+  SELIC_PLUS: 'Tesouro Selic',
+  IPCA_PLUS: 'Tesouro IPCA+',
+};
+
+/** How a remuneration is named among those a title is sold with. */
+export function remunerationKindLabel(
+  titleType: TitleType,
+  kind: RemunerationKind,
+): string {
+  return (
+    (titleType === 'TREASURY_BOND' ? TREASURY_BONDS[kind] : undefined) ??
+    REMUNERATIONS[kind].label
+  );
+}
+
 export const REDEMPTION_LABELS: Record<RedemptionKind, string> = {
   DAILY: 'Diária',
   AT_MATURITY: 'No vencimento',
@@ -102,12 +132,23 @@ export function remunerationLabel({ kind, rate }: RemunerationTerms): string {
   return REMUNERATIONS[kind].describe(formatPercentOf(rate));
 }
 
-// The terms identify an offer, so they lead wherever one is shown.
-export function offerTermsLabel(offer: {
+interface TitleTerms {
   readonly titleType: TitleType;
   readonly remunerationTerms: RemunerationTerms;
-}): string {
-  return `${offer.titleType} ${remunerationLabel(offer.remunerationTerms)}`;
+  readonly maturityDate: string;
+}
+
+/** A bond of the Tesouro Direto carries its maturity year in its name. */
+export function titleLabel(offer: TitleTerms): string {
+  return offer.titleType === 'TREASURY_BOND'
+    ? `${remunerationKindLabel(offer.titleType, offer.remunerationTerms.kind)} ${offer.maturityDate.slice(0, 4)}`
+    : TITLE_TYPE_LABELS[offer.titleType];
+}
+
+// The terms identify an offer, so they lead wherever one is shown.
+export function offerTermsLabel(offer: TitleTerms): string {
+  const separator = offer.titleType === 'TREASURY_BOND' ? ' · ' : ' ';
+  return `${titleLabel(offer)}${separator}${remunerationLabel(offer.remunerationTerms)}`;
 }
 
 export function issuerAndNameLabel(offer: {

@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { formatIsoDate } from '../../dates/calendar-date';
-import { formatPercentOf } from '../../decimals/format-decimal';
+import { isPositiveDecimal } from '../../decimals/decimal-string';
+import { formatMoney, formatPercentOf } from '../../decimals/format-decimal';
+import { MaturityDateField } from '../../offers/ui/maturity-date-field';
+import {
+  maturityDayHint,
+  titleRemuneration,
+} from '../../offers/utils/title-type-terms';
 import {
   REMUNERATIONS,
   REDEMPTION_LABELS,
   issuerAndNameLabel,
   offerTermsLabel,
+  remunerationKindLabel,
+  TITLE_TYPE_LABELS,
   type RemunerationKind,
   type TitleType,
 } from '../../offers/models/offer-terms';
@@ -40,6 +48,7 @@ import {
 } from '../../ui/styles';
 import type { OfferSummary } from '../../offers/models/offer.types';
 import type {
+  CustodyFeeRule,
   SimulationOffer,
   SimulationOptions,
   SimulationWorkspace,
@@ -50,10 +59,6 @@ import type { useSimulationTermsActions } from './use-simulation-terms-actions';
 import { useRateReferenceHint } from '../../published-index-values/feature/use-rate-reference-hint';
 
 type SimulationForm = ReturnType<typeof useSimulationForm>;
-
-const REDEMPTION_OPTIONS: SelectOption[] = (
-  ['AT_MATURITY', 'DAILY'] as const
-).map((kind) => ({ value: kind, label: REDEMPTION_LABELS[kind] }));
 
 const legendClass =
   'float-left mb-4 w-full p-0 text-sm font-semibold tracking-wide text-muted uppercase';
@@ -72,16 +77,26 @@ function minimumTermFact({
     : null;
 }
 
+function custodyFeeFact({ annualRate, exemptBalance }: CustodyFeeRule): string {
+  const above = isPositiveDecimal(exemptBalance)
+    ? ` sobre o que passar de ${formatMoney(exemptBalance)}`
+    : '';
+  return `taxa de custódia de ${formatPercentOf(annualRate)}% ao ano${above}`;
+}
+
 function titleTypeHint(
   option: TitleTypeOption | undefined,
+  kind: RemunerationKind,
 ): string | undefined {
   if (!option) return undefined;
   const { incomeTax } = option;
+  const custodyFee = titleRemuneration(option, kind)?.custodyFee;
   const facts = [
     incomeTax.kind === 'REGRESSIVE'
       ? 'IR regressivo de 22,5% a 15%'
       : `IR de ${formatPercentOf(incomeTax.rate)}% em aplicações a partir de ${formatIsoDate(incomeTax.taxedFromInvestmentDate)}; isento antes`,
     minimumTermFact(option),
+    custodyFee && custodyFeeFact(custodyFee),
   ];
   return facts.filter(Boolean).join(' · ');
 }
@@ -152,7 +167,7 @@ function TitleTypeField({
   readonly options: SimulationOptions;
   readonly pending: boolean;
 }) {
-  const { form, isOwnTerms } = simulation;
+  const { form, values, isOwnTerms, title } = simulation;
   return (
     <Controller
       control={form.control}
@@ -160,11 +175,7 @@ function TitleTypeField({
       render={({ field, fieldState }) => (
         <FormField
           label="Título"
-          hint={titleTypeHint(
-            options.titleTypes.find(
-              (option) => option.titleType === field.value,
-            ),
-          )}
+          hint={titleTypeHint(title, values.remunerationKind)}
           error={fieldState.error?.message}
         >
           {(control) =>
@@ -176,7 +187,7 @@ function TitleTypeField({
                 aria-describedby={control['aria-describedby']}
                 className="m-0 font-medium"
               >
-                {field.value}
+                {TITLE_TYPE_LABELS[field.value]}
               </p>
             ) : (
               <SelectField
@@ -187,9 +198,11 @@ function TitleTypeField({
                 disabled={pending}
                 options={options.titleTypes.map(({ titleType }) => ({
                   value: titleType,
-                  label: titleType,
+                  label: TITLE_TYPE_LABELS[titleType],
                 }))}
-                onValueChange={(value) => field.onChange(value as TitleType)}
+                onValueChange={(value) =>
+                  simulation.changeTitleType(value as TitleType)
+                }
                 onBlur={field.onBlur}
               />
             )
@@ -343,7 +356,8 @@ function OfferSection({
   const consequence = termsConsequence(simulation);
   // No offer is behind terms typed from scratch, so the issuer is typed too.
   const issuerEditable =
-    !simulation.offer || (simulation.isOwnTerms && !saved?.offer.basedOn);
+    !simulation.title?.fixedIssuerName &&
+    (!simulation.offer || (simulation.isOwnTerms && !saved?.offer.basedOn));
   // Own terms as saved; a chosen offer replaces them until the next save.
   const showsOwnTerms =
     saved !== null &&
@@ -371,7 +385,6 @@ function OfferSection({
       />
       <OfferTermFields
         simulation={simulation}
-        options={options}
         pending={pending}
         issuerEditable={issuerEditable}
       />
@@ -397,23 +410,24 @@ function OfferSection({
 // the terms to give one.
 function OfferTermFields({
   simulation,
-  options,
   pending,
   issuerEditable,
 }: {
   readonly simulation: SimulationForm;
-  readonly options: SimulationOptions;
   readonly pending: boolean;
   readonly issuerEditable: boolean;
 }) {
-  const { form, values } = simulation;
+  const { form, values, title } = simulation;
   const { errors } = form.formState;
   const kind = values.remunerationKind;
   const rateReferenceHint = useRateReferenceHint(kind);
-  const kindOptions: SelectOption[] = options.remunerations.map((option) => ({
-    value: option.kind,
-    label: REMUNERATIONS[option.kind].label,
-  }));
+  const maturityDay = titleRemuneration(title, kind)?.maturityDay ?? null;
+  const kindOptions: SelectOption[] = (title?.remunerations ?? []).map(
+    (option) => ({
+      value: option.kind,
+      label: remunerationKindLabel(values.titleType, option.kind),
+    }),
+  );
 
   return (
     <>
@@ -484,10 +498,17 @@ function OfferTermFields({
           control={form.control}
           name="maturityDate"
           render={({ field, fieldState }) => (
-            <FormField label="Vencimento" error={fieldState.error?.message}>
+            <FormField
+              label="Vencimento"
+              hint={
+                maturityDay === null ? undefined : maturityDayHint(maturityDay)
+              }
+              error={fieldState.error?.message}
+            >
               {(control) => (
-                <BusinessDateField
+                <MaturityDateField
                   {...control}
+                  maturityDay={maturityDay}
                   ref={field.ref}
                   value={field.value}
                   onChange={field.onChange}
@@ -510,7 +531,10 @@ function OfferTermFields({
                   value={field.value}
                   placeholder="Escolha"
                   disabled={pending}
-                  options={REDEMPTION_OPTIONS}
+                  options={(title?.redemptionKinds ?? []).map((option) => ({
+                    value: option,
+                    label: REDEMPTION_LABELS[option],
+                  }))}
                   onValueChange={field.onChange}
                   onBlur={field.onBlur}
                 />
@@ -583,7 +607,11 @@ function InvestmentFieldset({
           <FormField
             label="Data da aplicação"
             error={fieldState.error?.message}
-            hint="Precisa ser dia útil."
+            hint={
+              values.titleType === 'TREASURY_BOND'
+                ? 'Use a data da liquidação da compra. Precisa ser dia útil.'
+                : 'Precisa ser dia útil.'
+            }
           >
             {(control) => (
               <BusinessDateField
