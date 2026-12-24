@@ -95,8 +95,8 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   remuneration), `OfferDetailsChanged` (name, issuer, liquidity), and
   `OfferDeleted`; a curve raises `CurveValuesChanged` (intervals),
   `CurveDetailsChanged` (name, description), and `CurveDeleted`. Only terms,
-  values, and deletion affect a calculation. Liquidity joins the terms when
-  early redemption is calculated.
+  values, and deletion affect a calculation. The `OfferTerms` value object
+  says what counts as a term.
 - Offers and curves keep two counters (decided 2026-10-26):
   `revision`, raised by every change, guards concurrent edits (`409`);
   `termsRevision` on offers and `valuesRevision` on curves, raised only by

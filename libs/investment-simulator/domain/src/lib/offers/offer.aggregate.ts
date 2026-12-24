@@ -8,9 +8,7 @@ import {
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
-  OfferMaturityDayNotAllowedError,
   OfferRedemptionNotAllowedError,
-  OfferRemunerationNotAllowedError,
   OfferRevisionConflictError,
 } from './offer.error';
 import {
@@ -21,6 +19,7 @@ import {
   OfferTermsChanged,
 } from './offer.events';
 import { EOfferScope } from './offer-scope.enum';
+import { OfferTerms } from './offer-terms.vo';
 import type { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
 import type { RemunerationTerms } from './terms/remuneration/remuneration-terms.vo';
 import { ETitleType } from './title-type.enum';
@@ -37,14 +36,12 @@ export interface OfferContent {
 
 // Changed only by behavior methods; readonly fields never change.
 interface OfferProps {
-  // Fixes the methodology and taxation.
-  readonly titleType: ETitleType;
   readonly ownerId: string | null;
   name: string | null;
   issuerName: string | null;
-  maturityDate: CalendarDate;
+  // Their title type never changes: it fixes the methodology and taxation.
+  terms: OfferTerms;
   redemptionTerms: RedemptionTerms;
-  remunerationTerms: RemunerationTerms;
   // Where the offer can be used.
   scope: EOfferScope;
   // The offer a simulation's own terms came from; set only in the SIMULATION
@@ -54,13 +51,13 @@ interface OfferProps {
 }
 
 export type CreateOfferProps = Pick<
-  OfferProps,
-  | 'titleType'
-  | 'ownerId'
-  | 'maturityDate'
-  | 'redemptionTerms'
-  | 'remunerationTerms'
-> & { readonly name?: string | null; readonly issuerName?: string | null };
+  OfferContent,
+  'maturityDate' | 'redemptionTerms' | 'remunerationTerms'
+> &
+  Partial<Pick<OfferContent, 'name' | 'issuerName'>> & {
+    readonly titleType: ETitleType;
+    readonly ownerId: string | null;
+  };
 
 export type CreateSimulationScopedOfferProps = CreateOfferProps & {
   // Simulation-scoped offers always belong to a user.
@@ -93,10 +90,14 @@ export class Offer extends AggregateRoot {
     props: CreateOfferProps,
     occurredAt: UtcInstant,
   ): Result<Offer, DomainError> {
-    const termsError = Offer.checkTerms(props.titleType, props);
-    return termsError
-      ? Result.err(termsError)
-      : Result.ok(Offer.createIn(props, EOfferScope.CATALOG, null, occurredAt));
+    return Offer.checkTerms(props).map((terms) =>
+      Offer.createIn(
+        { ...props, terms },
+        EOfferScope.CATALOG,
+        null,
+        occurredAt,
+      ),
+    );
   }
 
   /** A simulation's own terms, used by that simulation only. */
@@ -104,38 +105,36 @@ export class Offer extends AggregateRoot {
     props: CreateSimulationScopedOfferProps,
     occurredAt: UtcInstant,
   ): Result<Offer, DomainError> {
-    const termsError = Offer.checkTerms(props.titleType, props);
-    return termsError
-      ? Result.err(termsError)
-      : Result.ok(
-          Offer.createIn(
-            props,
-            EOfferScope.SIMULATION,
-            props.basedOnOfferId,
-            occurredAt,
-          ),
-        );
+    return Offer.checkTerms(props).map((terms) =>
+      Offer.createIn(
+        { ...props, terms },
+        EOfferScope.SIMULATION,
+        props.basedOnOfferId,
+        occurredAt,
+      ),
+    );
   }
 
   private static createIn(
-    props: CreateOfferProps,
+    props: Pick<
+      CreateOfferProps,
+      'ownerId' | 'name' | 'issuerName' | 'redemptionTerms'
+    > & { readonly terms: OfferTerms },
     scope: EOfferScope,
     basedOnOfferId: string | null,
     occurredAt: UtcInstant,
   ): Offer {
-    const content = Offer.normalize(props.titleType, {
-      name: props.name ?? null,
-      issuerName: props.issuerName ?? null,
-      maturityDate: props.maturityDate,
-      redemptionTerms: props.redemptionTerms,
-      remunerationTerms: props.remunerationTerms,
-    });
+    const { ownerId, terms, redemptionTerms } = props;
     const offer = new Offer(
       generateUuid(),
       {
-        ...content,
-        titleType: props.titleType,
-        ownerId: props.ownerId,
+        ownerId,
+        ...Offer.normalize(terms.titleType, {
+          name: props.name ?? null,
+          issuerName: props.issuerName ?? null,
+        }),
+        terms,
+        redemptionTerms,
         scope,
         basedOnOfferId,
         deletedAt: null,
@@ -160,8 +159,12 @@ export class Offer extends AggregateRoot {
     return this.termsRevisionTracker.value;
   }
 
+  get terms(): OfferTerms {
+    return this.props.terms;
+  }
+
   get titleType(): ETitleType {
-    return this.props.titleType;
+    return this.props.terms.titleType;
   }
 
   get ownerId(): string | null {
@@ -177,7 +180,7 @@ export class Offer extends AggregateRoot {
   }
 
   get maturityDate(): CalendarDate {
-    return this.props.maturityDate;
+    return this.props.terms.maturityDate;
   }
 
   get redemptionTerms(): RedemptionTerms {
@@ -185,7 +188,7 @@ export class Offer extends AggregateRoot {
   }
 
   get remunerationTerms(): RemunerationTerms {
-    return this.props.remunerationTerms;
+    return this.props.terms.remuneration;
   }
 
   get scope(): EOfferScope {
@@ -221,13 +224,11 @@ export class Offer extends AggregateRoot {
     const scope = ownerId === null ? EOfferScope.CATALOG : this.props.scope;
     return Offer.createIn(
       {
-        titleType: this.props.titleType,
         ownerId,
         name: this.props.name && `${this.props.name} (cópia)`,
         issuerName: this.props.issuerName,
-        maturityDate: this.props.maturityDate,
+        terms: this.props.terms,
         redemptionTerms: this.props.redemptionTerms,
-        remunerationTerms: this.props.remunerationTerms,
       },
       scope,
       scope === EOfferScope.SIMULATION ? this.props.basedOnOfferId : null,
@@ -245,25 +246,27 @@ export class Offer extends AggregateRoot {
   }
 
   edit(edit: OfferEdit, occurredAt: UtcInstant): Result<this, DomainError> {
-    const content = Offer.normalize(this.props.titleType, {
-      name: edit.name === undefined ? this.props.name : edit.name,
-      issuerName:
-        edit.issuerName === undefined ? this.props.issuerName : edit.issuerName,
-      maturityDate: edit.maturityDate ?? this.props.maturityDate,
-      redemptionTerms: edit.redemptionTerms ?? this.props.redemptionTerms,
-      remunerationTerms: edit.remunerationTerms ?? this.props.remunerationTerms,
-    });
-    const termsError = Offer.checkTerms(this.props.titleType, content);
-    if (termsError) return Result.err(termsError);
-    const termsChanged = !this.hasTerms(content);
+    const content: OfferContent = {
+      ...Offer.normalize(this.titleType, {
+        name: edit.name === undefined ? this.name : edit.name,
+        issuerName:
+          edit.issuerName === undefined ? this.issuerName : edit.issuerName,
+      }),
+      maturityDate: edit.maturityDate ?? this.maturityDate,
+      redemptionTerms: edit.redemptionTerms ?? this.redemptionTerms,
+      remunerationTerms: edit.remunerationTerms ?? this.remunerationTerms,
+    };
+    const checked = Offer.checkTerms({ titleType: this.titleType, ...content });
+    if (checked.isErr()) return checked;
+    const terms = checked.value;
+    const termsChanged = !terms.equals(this.props.terms);
     const detailsChanged = !this.hasDetails(content);
     if (!termsChanged && !detailsChanged) return Result.ok(this);
 
     this.props.name = content.name;
     this.props.issuerName = content.issuerName;
-    this.props.maturityDate = content.maturityDate;
+    this.props.terms = terms;
     this.props.redemptionTerms = content.redemptionTerms;
-    this.props.remunerationTerms = content.remunerationTerms;
     this.revisionTracker.increment();
     if (termsChanged) {
       this.termsRevisionTracker.increment();
@@ -286,14 +289,6 @@ export class Offer extends AggregateRoot {
     return super.markPersisted();
   }
 
-  // Liquidity is a detail until early redemption is calculated.
-  private hasTerms(content: OfferContent): boolean {
-    return (
-      content.maturityDate.equals(this.props.maturityDate) &&
-      content.remunerationTerms.equals(this.props.remunerationTerms)
-    );
-  }
-
   private hasDetails(content: OfferContent): boolean {
     return (
       content.name === this.props.name &&
@@ -304,39 +299,37 @@ export class Offer extends AggregateRoot {
 
   // Judges the terms together, so an edit can change the remuneration and the
   // maturity that goes with it.
-  private static checkTerms(
-    titleType: ETitleType,
-    {
-      remunerationTerms,
+  private static checkTerms({
+    titleType,
+    maturityDate,
+    remunerationTerms,
+    redemptionTerms,
+  }: Pick<
+    CreateOfferProps,
+    'titleType' | 'maturityDate' | 'remunerationTerms' | 'redemptionTerms'
+  >): Result<OfferTerms, DomainError> {
+    const terms = OfferTerms.create({
+      titleType,
       maturityDate,
-      redemptionTerms,
-    }: Pick<
-      OfferContent,
-      'remunerationTerms' | 'maturityDate' | 'redemptionTerms'
-    >,
-  ): DomainError | null {
-    const { remunerations, redemptionKinds } = TITLE_TYPE_RULES[titleType];
-    const rule = remunerations.ruleFor(remunerationTerms);
-    if (!rule) return new OfferRemunerationNotAllowedError(titleType);
-    const { maturityDay } = rule;
-    if (maturityDay !== null && maturityDate.day !== maturityDay) {
-      return new OfferMaturityDayNotAllowedError(titleType, maturityDay);
-    }
-    return redemptionKinds.includes(redemptionTerms.kind)
-      ? null
-      : new OfferRedemptionNotAllowedError(titleType);
+      remuneration: remunerationTerms,
+    });
+    if (terms.isErr()) return terms;
+    return TITLE_TYPE_RULES[titleType].redemptionKinds.includes(
+      redemptionTerms.kind,
+    )
+      ? terms
+      : Result.err(new OfferRedemptionNotAllowedError(titleType));
   }
 
   private static normalize(
     titleType: ETitleType,
-    content: OfferContent,
-  ): OfferContent {
+    { name, issuerName }: Pick<OfferContent, 'name' | 'issuerName'>,
+  ): Pick<OfferContent, 'name' | 'issuerName'> {
     return {
-      ...content,
-      name: content.name?.trim() || null,
+      name: name?.trim() || null,
       issuerName:
         TITLE_TYPE_RULES[titleType].fixedIssuerName ??
-        (content.issuerName?.trim() || null),
+        (issuerName?.trim() || null),
     };
   }
 }

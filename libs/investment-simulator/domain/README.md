@@ -29,6 +29,11 @@ and a stale client revision is `OFFER_REVISION_CONFLICT`. Besides the
 revision, `termsRevision` rises only with the terms, so results stay current
 when an offer is renamed.
 
+`OfferTerms` holds the title type, maturity, and remuneration, and its comment says what
+belongs in it. `create()` refuses terms the title is not sold on. `reconstitute()`
+does not check, so a stricter rule never makes a stored offer unreadable; editing that
+offer, even its name, is refused until its terms are valid.
+
 ## Remuneration and indexation
 
 `RemunerationTerms` (`offers/terms/remuneration`) is what a title pays, one of two:
@@ -79,8 +84,8 @@ Accrual does not vary by title, so there is no per-title calculator.
 `TitleRemunerations` says which remunerations a title is sold with, and for each the day
 of the month it matures and its `CustodyFeePolicy`. Banks sell any
 (`unrestricted()`). `TREASURY_BOND` accepts three, one per bond of the Tesouro Direto.
-`Offer` checks them, the redemption, and the issuer on creation and on edit, so a bond
-and its maturity change together.
+`OfferTerms` checks the remuneration and the maturity day together, so a bond and its maturity
+change in one edit. `Offer` checks the redemption and sets the fixed issuer.
 
 ## Curves
 

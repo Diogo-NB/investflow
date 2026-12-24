@@ -3,23 +3,24 @@ import {
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../curves/economic-index.enum';
-import { CreateOfferProps, Offer } from './offer.aggregate';
-import { EOfferScope } from './offer-scope.enum';
+import { EEconomicIndex } from '../../curves/economic-index.enum';
+import { CreateOfferProps, Offer } from '../offer.aggregate';
+import { EOfferScope } from '../offer-scope.enum';
+import { OfferTerms } from '../offer-terms.vo';
 import {
   OfferCreated,
   OfferDeleted,
   OfferDetailsChanged,
   OfferMovedToCatalog,
   OfferTermsChanged,
-} from './offer.events';
-import { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
+} from '../offer.events';
+import { RedemptionTerms } from '../terms/redemption/redemption-terms.vo';
 import {
   fixedRate,
   indexPlus,
   percentageOf,
-} from './terms/remuneration/test/remuneration-fixture';
-import { ETitleType } from './title-type.enum';
+} from '../terms/remuneration/test/remuneration-fixture';
+import { ETitleType } from '../title-type.enum';
 
 const AT = UtcInstant.ofIso('2026-10-04T12:00:00Z');
 const LATER = UtcInstant.ofIso('2026-10-05T12:00:00Z');
@@ -45,13 +46,11 @@ function create(overrides: Partial<CreateOfferProps> = {}) {
 function restore(offer: Offer): Offer {
   return Offer.reconstitute({
     id: offer.id,
-    titleType: offer.titleType,
     ownerId: offer.ownerId,
     name: offer.name,
     issuerName: offer.issuerName,
-    maturityDate: offer.maturityDate,
+    terms: offer.terms,
     redemptionTerms: offer.redemptionTerms,
-    remunerationTerms: offer.remunerationTerms,
     revision: offer.revision,
     termsRevision: offer.termsRevision,
     scope: offer.scope,
@@ -126,6 +125,43 @@ describe('Offer of Tesouro Direto', () => {
         AT,
       ).error.code,
     ).toBe(EAppErrorCode.OFFER_REMUNERATION_NOT_ALLOWED);
+  });
+
+  it('keeps an offer stored on terms no longer sold, until it is edited', () => {
+    const stored = Offer.reconstitute({
+      id: 'offer-1',
+      ownerId: 'user-1',
+      name: 'Antiga',
+      issuerName: 'Tesouro Nacional',
+      terms: OfferTerms.reconstitute({
+        titleType: ETitleType.TREASURY_BOND,
+        maturityDate: MATURITY,
+        remuneration: percentageOf(EEconomicIndex.CDI, '1.10'),
+      }),
+      redemptionTerms: RedemptionTerms.create('DAILY'),
+      revision: 1,
+      termsRevision: 1,
+      scope: EOfferScope.CATALOG,
+      basedOnOfferId: null,
+      deletedAt: null,
+    });
+
+    expect(stored.duplicateFor('user-2', LATER).terms).toBe(stored.terms);
+    expect(stored.edit({ name: 'Renomeada' }, LATER).error.code).toBe(
+      EAppErrorCode.OFFER_REMUNERATION_NOT_ALLOWED,
+    );
+    expect(stored.name).toBe('Antiga');
+    expect(
+      stored
+        .edit(
+          {
+            maturityDate: CalendarDate.of('2032-08-15'),
+            remunerationTerms: indexPlus(EEconomicIndex.IPCA),
+          },
+          LATER,
+        )
+        .isOk(),
+    ).toBe(true);
   });
 
   it('changes the bond and its maturity together, never one alone', () => {

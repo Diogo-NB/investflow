@@ -2,6 +2,7 @@ import { RemunerationCodec } from '@investflow/investment-simulator-application'
 import {
   EOfferScope,
   Offer,
+  OfferTerms,
   RedemptionTerms,
   ETitleType,
 } from '@investflow/investment-simulator-domain';
@@ -12,16 +13,18 @@ export class OfferMapper {
   static toDomain(record: OfferRecord): Offer {
     return Offer.reconstitute({
       id: record.id,
-      titleType: record.titleType as ETitleType,
       ownerId: record.ownerId,
       name: record.name,
       issuerName: record.issuerName,
-      maturityDate: CalendarDate.fromUtcDate(record.maturityDate).value,
-      redemptionTerms: RedemptionTerms.create(record.redemptionType),
-      remunerationTerms: RemunerationCodec.decode({
-        kind: record.remunerationType,
-        rate: record.rateValue.toString(),
+      terms: OfferTerms.reconstitute({
+        titleType: record.titleType as ETitleType,
+        maturityDate: CalendarDate.fromUtcDate(record.maturityDate).value,
+        remuneration: RemunerationCodec.decode({
+          kind: record.remunerationType,
+          rate: record.rateValue.toString(),
+        }),
       }),
+      redemptionTerms: RedemptionTerms.create(record.redemptionType),
       revision: record.revision,
       termsRevision: record.termsRevision,
       scope: record.scope as EOfferScope,

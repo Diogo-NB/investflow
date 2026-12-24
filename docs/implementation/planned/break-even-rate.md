@@ -18,17 +18,17 @@ stored, so [unlisted simulations](./unlisted-simulations.md) do not serve it.
 Calculating without storing must reuse every rule and check, never copy one. The calculator is
 already pure, but the rules around it are tied to stored simulations:
 
-| Rule                                                          | Today                                                      | Needed                                                                  |
-| ------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Remuneration, maturity day, and redemption each title accepts | private in `Offer.checkTerms()`                            | one `OfferTerms` value object that `Offer` and `InvestmentScenario` use |
-| Who can use an offer or a forecast                            | `SimulationPremisesService`, from the id of a stored offer | the same check for terms without an offer                               |
-| Ranking and comparable amounts                                | `SimulationComparison`, over stored simulations            | reused as it is, or not needed                                          |
-| Shape of a result and its tax explanations                    | written from database rows                                 | one mapping for both                                                    |
+| Rule                                             | Today                                                      | Needed                                     |
+| ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------ |
+| Remuneration and maturity day each title accepts | `OfferTerms`, used by `Offer`                              | `InvestmentScenario` uses `OfferTerms` too |
+| Who can use an offer or a forecast               | `SimulationPremisesService`, from the id of a stored offer | the same check for terms without an offer  |
+| Ranking and comparable amounts                   | `SimulationComparison`, over stored simulations            | reused as it is, or not needed             |
+| Shape of a result and its tax explanations       | written from database rows                                 | one mapping for both                       |
 
 `InvestmentScenario` does not check the first row. Built without an `Offer`, a Tesouro
 bond that pays 110% of the CDI would be calculated instead of refused. Nothing does that
-today, since every scenario comes from an offer. `OfferTerms` would close this gap and is worth
-doing on its own.
+today, since every scenario comes from an offer. Receiving an `OfferTerms` will close this gap. The redemption stays
+out: no calculation reads it, so `Offer` alone checks it.
 
 ## Decisions needed first
 
