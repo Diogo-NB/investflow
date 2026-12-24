@@ -14,7 +14,10 @@ import {
 import { ETitleType } from '../../offers/title-type.enum';
 import { CurveInterval } from '../curve-interval.vo';
 import { Curve } from '../curve.aggregate';
-import { CurveValuesChanged } from '../curve.events';
+import {
+  CurveForecastSurveyApplied,
+  CurveValuesChanged,
+} from '../curve.events';
 import { EEconomicIndex } from '../economic-index.enum';
 import { IndexValue } from '../index-value.vo';
 import {
@@ -312,7 +315,10 @@ describe('AnnualRateConvention, over a value published after a survey', () => {
     );
 
     expect(curve.forecast?.surveyDate.toIsoString()).toBe('2026-12-24');
-    expect(curve.getDomainEvents()).toEqual([]);
+    expect(curve.valuesRevision).toBe(2);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurveForecastSurveyApplied),
+    ]);
   });
 });
 

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
   ApplyIndexForecastSurveyCommand,
+  ApplyIndexForecastSurveyCommandInput,
   ApplyIndexForecastSurveyUseCase,
   ApplyPublishedIndexValuesCommand,
   ApplyPublishedIndexValuesUseCase,
 } from '@investflow/investment-simulator-application';
-import type { EEconomicIndex } from '@investflow/investment-simulator-domain';
+import type { CurveForecastSurveyApplied } from '@investflow/investment-simulator-domain';
 import {
   INDEX_FORECAST_SURVEY_IMPORTED,
   IndexForecastSurveyImportedContract,
@@ -24,8 +25,7 @@ const publishedIndexValuesImported = z.object({
   Pick<PublishedIndexValuesImportedContract, 'index' | 'values'>
 >;
 
-const indexForecastSurveyImported = z.object({
-  index: z.enum(['IPCA', 'SELIC_TARGET']),
+const forecastSurvey = z.object({
   surveyDate: z.iso.date(),
   medians: z.array(
     z.object({
@@ -34,24 +34,25 @@ const indexForecastSurveyImported = z.object({
       value: z.string().min(1),
     }),
   ),
+});
+
+const indexForecastSurveyImported = forecastSurvey.extend({
+  index: z.enum(['IPCA', 'SELIC_TARGET']),
 }) satisfies z.ZodType<
   Pick<IndexForecastSurveyImportedContract, 'index' | 'surveyDate' | 'medians'>
 >;
 
-// Keeps one system curve up to date. Each curve has a consumer of its own on
-// the same queue, so a message changes one curve per transaction, and one that
-// fails is retried only for its curve.
-//
+const curveForecastSurveyApplied = forecastSurvey.extend({
+  index: z.enum(['CDI', 'SELIC', 'IPCA']),
+}) satisfies z.ZodType<
+  Pick<CurveForecastSurveyApplied, 'index' | 'surveyDate' | 'medians'>
+>;
+
 // Throwing leaves the message in the queue, which retries it and finally
 // dead-letters it. A missing curve also throws: its absence is a deployment
 // fault, and the dead-letter queue is where it shows.
 @Injectable()
-export abstract class SystemCurveConsumer {
-  protected abstract readonly curveIndex: `${EEconomicIndex}`;
-  // The index whose survey is the curve's forecast. The market is asked for the
-  // target SELIC, never for the CDI or the effective SELIC.
-  protected abstract readonly surveyedIndex: IndexForecastSurveyImportedContract['index'];
-
+export class PublishedIndexValuesConsumer {
   constructor(
     private readonly applyPublishedIndexValues: ApplyPublishedIndexValuesUseCase,
     private readonly applyIndexForecastSurvey: ApplyIndexForecastSurveyUseCase,
@@ -60,13 +61,11 @@ export abstract class SystemCurveConsumer {
   @OnEvent(PUBLISHED_INDEX_VALUES_IMPORTED)
   async onPublishedIndexValuesImported(payload: unknown): Promise<void> {
     const { index, values } = publishedIndexValuesImported.parse(payload);
-    if (index !== this.curveIndex) return;
+    // These feed no curve.
+    if (index === 'SELIC_TARGET' || index === 'USD_PTAX_SELL') return;
 
     const result = await this.applyPublishedIndexValues.execute(
-      ApplyPublishedIndexValuesCommand.fromRequest({
-        index: this.curveIndex,
-        values,
-      }),
+      ApplyPublishedIndexValuesCommand.fromRequest({ index, values }),
     );
     if (result.isErr()) throw result.error;
   }
@@ -76,32 +75,28 @@ export abstract class SystemCurveConsumer {
   @OnEvent(INDEX_FORECAST_SURVEY_IMPORTED)
   async onIndexForecastSurveyImported(payload: unknown): Promise<void> {
     const { index, ...survey } = indexForecastSurveyImported.parse(payload);
-    if (index !== this.surveyedIndex) return;
+    await this.applySurvey({
+      ...survey,
+      index: index === 'SELIC_TARGET' ? 'SELIC' : index,
+    });
+  }
 
+  // The CDI follows the SELIC: the market is not asked for it, and a
+  // transaction changes one curve, so it takes the survey the SELIC curve took.
+  @OnEvent('CurveForecastSurveyApplied')
+  async onCurveForecastSurveyApplied(payload: unknown): Promise<void> {
+    const { index, ...survey } = curveForecastSurveyApplied.parse(payload);
+    if (index !== 'SELIC') return;
+
+    await this.applySurvey({ ...survey, index: 'CDI' });
+  }
+
+  private async applySurvey(
+    survey: ApplyIndexForecastSurveyCommandInput,
+  ): Promise<void> {
     const result = await this.applyIndexForecastSurvey.execute(
-      ApplyIndexForecastSurveyCommand.fromRequest({
-        index: this.curveIndex,
-        ...survey,
-      }),
+      ApplyIndexForecastSurveyCommand.fromRequest(survey),
     );
     if (result.isErr()) throw result.error;
   }
-}
-
-@Injectable()
-export class CdiCurveConsumer extends SystemCurveConsumer {
-  protected readonly curveIndex = 'CDI';
-  protected readonly surveyedIndex = 'SELIC_TARGET';
-}
-
-@Injectable()
-export class SelicCurveConsumer extends SystemCurveConsumer {
-  protected readonly curveIndex = 'SELIC';
-  protected readonly surveyedIndex = 'SELIC_TARGET';
-}
-
-@Injectable()
-export class IpcaCurveConsumer extends SystemCurveConsumer {
-  protected readonly curveIndex = 'IPCA';
-  protected readonly surveyedIndex = 'IPCA';
 }

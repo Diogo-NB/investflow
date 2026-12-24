@@ -56,7 +56,14 @@ export class EventDispatcher {
     if (cached) return cached;
 
     const handlers = new Map<string, EventHandler>();
-    for (const method of methodsOf(consumer)) {
+    const prototype = Object.getPrototypeOf(consumer) as Record<
+      string,
+      unknown
+    >;
+    for (const methodName of Object.getOwnPropertyNames(prototype)) {
+      const method = prototype[methodName];
+      if (typeof method !== 'function') continue;
+
       const eventType = Reflect.getMetadata(ON_EVENT_KEY, method) as unknown;
       if (typeof eventType !== 'string') continue;
 
@@ -65,29 +72,10 @@ export class EventDispatcher {
           `Duplicate @OnEvent('${eventType}') on ${consumer.constructor.name}`,
         );
       }
-      handlers.set(eventType, method.bind(consumer));
+      handlers.set(eventType, (method as EventHandler).bind(consumer));
     }
 
     this.handlersByConsumer.set(consumer, handlers);
     return handlers;
   }
-}
-
-// Its class's methods and the ones it inherits, without those it overrides.
-function methodsOf(consumer: object): Iterable<EventHandler> {
-  const methods = new Map<string, EventHandler>();
-  for (
-    let prototype: object = Object.getPrototypeOf(consumer);
-    prototype !== Object.prototype;
-    prototype = Object.getPrototypeOf(prototype)
-  ) {
-    for (const [name, { value }] of Object.entries(
-      Object.getOwnPropertyDescriptors(prototype),
-    )) {
-      if (typeof value === 'function' && !methods.has(name)) {
-        methods.set(name, value);
-      }
-    }
-  }
-  return methods.values();
 }

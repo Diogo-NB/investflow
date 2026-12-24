@@ -9,11 +9,7 @@ import {
   EditCurveUseCase,
 } from '@investflow/investment-simulator-application';
 import { CurveController } from './http/curve.controller';
-import {
-  CdiCurveConsumer,
-  IpcaCurveConsumer,
-  SelicCurveConsumer,
-} from './messaging/system-curve.consumer';
+import { PublishedIndexValuesConsumer } from './messaging/published-index-values.consumer';
 import { PrismaCurveRepository } from './persistence/prisma-curve.repository';
 import { GetCurveQueryHandler } from './queries/get-curve.query-handler';
 import { ListCurvesQueryHandler } from './queries/list-curves.query-handler';
@@ -26,9 +22,7 @@ import { ListCurvesQueryHandler } from './queries/list-curves.query-handler';
     { provide: CurveRepository, useClass: PrismaCurveRepository },
     ApplyPublishedIndexValuesUseCase,
     ApplyIndexForecastSurveyUseCase,
-    CdiCurveConsumer,
-    SelicCurveConsumer,
-    IpcaCurveConsumer,
+    PublishedIndexValuesConsumer,
     CreateCurveUseCase,
     EditCurveUseCase,
     DuplicateCurveUseCase,

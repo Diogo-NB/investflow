@@ -12,6 +12,7 @@ import {
   CurveCreated,
   CurveDeleted,
   CurveDetailsChanged,
+  CurveForecastSurveyApplied,
   CurveValuesChanged,
 } from '../curve.events';
 import { EEconomicIndex } from '../economic-index.enum';
@@ -811,7 +812,49 @@ describe('Curve.applyForecastSurvey', () => {
 
     expect(curve.forecast?.surveyDate.toIsoString()).toBe('2026-12-18');
     expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([expect.any(CurveValuesChanged)]);
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurveValuesChanged),
+      expect.any(CurveForecastSurveyApplied),
+    ]);
+  });
+
+  it('raises the survey it applied, with the medians as surveyed', () => {
+    const curve = ipcaCurve();
+
+    curve.applyForecastSurvey(
+      day('2026-12-18'),
+      [
+        median('2026-12-01', '2026-12-31', '0.0041'),
+        median('2027-01-01', '2027-12-31', '0.053765'),
+      ],
+      LATER,
+    );
+
+    expect(curve.getDomainEvents()[1]).toMatchObject({
+      eventType: 'CurveForecastSurveyApplied',
+      aggregateId: curve.id,
+      index: 'IPCA',
+      surveyDate: '2026-12-18',
+      medians: [
+        { startDate: '2026-12-01', endDate: '2026-12-31', value: '0.0041' },
+        { startDate: '2027-01-01', endDate: '2027-12-31', value: '0.053765' },
+      ],
+    });
+  });
+
+  it("refuses a survey on a user's curve, changing nothing", () => {
+    const curve = create().value.markPersisted();
+
+    const result = curve.applyForecastSurvey(
+      day('2026-12-18'),
+      [median('2026-12-10', '2027-01-27', '0.1375')],
+      LATER,
+    );
+
+    expect(result.error.code).toBe(EAppErrorCode.INVALID_CURVE);
+    expect(curve.revision).toBe(1);
+    expect(curve.forecast).toBeNull();
+    expect(curve.getDomainEvents()).toEqual([]);
   });
 
   it.each(['2026-12-18', '2026-12-17'])(
@@ -828,6 +871,7 @@ describe('Curve.applyForecastSurvey', () => {
       expect(result.isOk()).toBe(true);
       expect(curve.revision).toBe(2);
       expect(valueOn(curve, '2026-12-01')).toBe('0.0041');
+      expect(curve.getDomainEvents()).toEqual([]);
     },
   );
 
@@ -839,7 +883,10 @@ describe('Curve.applyForecastSurvey', () => {
     expect(curve.forecast?.surveyDate.toIsoString()).toBe('2026-12-21');
     expect(curve.revision).toBe(3);
     expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([]);
+    // A curve that follows this one still has to take the newer survey.
+    expect(curve.getDomainEvents()).toEqual([
+      expect.any(CurveForecastSurveyApplied),
+    ]);
   });
 
   it('keeps the published value of a month the survey still covers', () => {

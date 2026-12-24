@@ -19,17 +19,17 @@ export class SqsEventListener {
   constructor(
     private readonly sqsClient: SQSClient,
     private readonly queueUrl: string,
-    private readonly consumers: readonly object[],
+    private readonly consumer: object,
     private readonly dispatcher: EventDispatcher,
   ) {
+    this.logger = new Logger(
+      `${SqsEventListener.name}:${consumer.constructor.name}`,
+    );
     this.queueName = queueUrl.slice(queueUrl.lastIndexOf('/') + 1);
-    this.logger = new Logger(`${SqsEventListener.name}:${this.queueName}`);
   }
 
   start(): void {
-    this.logger.log(
-      `Listening for ${this.consumers.map(({ constructor }) => constructor.name).join(', ')}`,
-    );
+    this.logger.log(`Listening on ${this.queueName}`);
     this.abortController = new AbortController();
     this.loop = this.receiveUntilStopped(this.abortController.signal);
   }
@@ -65,10 +65,9 @@ export class SqsEventListener {
     }
   }
 
-  // A message is deleted only after every consumer handled it or recognized it
-  // as a duplicate. Anything else becomes visible again after the visibility
-  // timeout, for the consumers that failed, and is dead-lettered once the
-  // queue's receive limit is reached.
+  // A message is deleted only after it was handled or recognized as a
+  // duplicate. Anything else becomes visible again after the visibility
+  // timeout and is dead-lettered once the queue's receive limit is reached.
   async process(message: Message): Promise<void> {
     if (!message.ReceiptHandle) return;
 
@@ -82,12 +81,20 @@ export class SqsEventListener {
     }
 
     const described = `${event.eventType} eventId=${event.eventId} aggregateId=${String(event.payload['aggregateId'])} receive=${receiveCount}`;
-    let failures = 0;
-    for (const consumer of this.consumers) {
-      const isHandled = await this.dispatch(consumer, event, described);
-      if (!isHandled) failures += 1;
+    const startedAt = performance.now();
+    try {
+      await this.dispatcher.dispatch(this.consumer, event);
+    } catch (error) {
+      // A thrown handler asks for a retry; the dead-letter queue is final.
+      this.logger.warn(
+        `Failed handling ${described}, the queue will retry it`,
+        error,
+      );
+      return;
     }
-    if (failures > 0) return;
+    this.logger.debug(
+      `Handled ${described} in ${Math.round(performance.now() - startedAt)}ms`,
+    );
 
     // Caught here so a failed delete skips neither the rest of the batch nor
     // reports as a receive failure.
@@ -104,31 +111,6 @@ export class SqsEventListener {
         error,
       );
     }
-  }
-
-  // Answers whether the consumer succeeded instead of throwing, so that one
-  // failure does not keep the message from the others.
-  private async dispatch(
-    consumer: object,
-    event: ReceivedEvent,
-    described: string,
-  ): Promise<boolean> {
-    const consumerName = consumer.constructor.name;
-    const startedAt = performance.now();
-    try {
-      await this.dispatcher.dispatch(consumer, event);
-    } catch (error) {
-      // A thrown handler asks for a retry; the dead-letter queue is final.
-      this.logger.warn(
-        `${consumerName} failed handling ${described}, the queue will retry it`,
-        error,
-      );
-      return false;
-    }
-    this.logger.debug(
-      `${consumerName} handled ${described} in ${Math.round(performance.now() - startedAt)}ms`,
-    );
-    return true;
   }
 
   private parse(body: string | undefined): ReceivedEvent | undefined {

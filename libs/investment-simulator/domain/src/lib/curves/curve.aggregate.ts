@@ -19,6 +19,7 @@ import {
   CurveCreated,
   CurveDeleted,
   CurveDetailsChanged,
+  CurveForecastSurveyApplied,
   CurveValuesChanged,
 } from './curve.events';
 import { EEconomicIndex } from './economic-index.enum';
@@ -274,6 +275,13 @@ export class Curve extends AggregateRoot {
     occurredAt: UtcInstant,
   ): Result<this, CurveContentError> {
     const { index, forecast: current } = this.props;
+    if (this.props.ownerId !== null) {
+      return Result.err(
+        new InvalidCurveError(
+          'Só as curvas do sistema seguem a previsão do mercado.',
+        ),
+      );
+    }
     if (current?.surveyDate.isOnOrAfter(surveyDate)) return Result.ok(this);
 
     const convention = INDEX_VALUE_CONVENTIONS[index];
@@ -298,7 +306,17 @@ export class Curve extends AggregateRoot {
       return Result.err(new CurveIntervalGapError(missing.start, missing.end));
     }
     this.replaceValues(this.props.intervals, forecast, occurredAt);
-    return Result.ok(this);
+    return Result.ok(
+      this.apply(
+        new CurveForecastSurveyApplied(
+          this.id,
+          index,
+          surveyDate,
+          medians,
+          occurredAt,
+        ),
+      ),
+    );
   }
 
   delete(at: UtcInstant): this {
