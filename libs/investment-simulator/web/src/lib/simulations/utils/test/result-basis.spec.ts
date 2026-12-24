@@ -1,9 +1,4 @@
-import {
-  options,
-  treasuryOffer,
-  workspace,
-} from '../../../testing/simulator-fixtures';
-import type { OfferSummary } from '../../../offers/models/offer.types';
+import { treasuryOffer, workspace } from '../../../testing/simulator-fixtures';
 import type { SimulationWorkspace } from '../../models/simulation.types';
 import {
   curveAssumption,
@@ -112,20 +107,14 @@ const outdated = (
 
 describe('describeResultBasis', () => {
   it('describes a current result by its terms', () => {
-    const ipca = describeResultBasis(
-      { ...workspace, ...IPCA },
-      options.titleTypes,
-    );
+    const ipca = describeResultBasis({ ...workspace, ...IPCA });
     expect(ipca.notes).toEqual([
       expect.stringContaining('Corrigido todo dia 15 pelo IPCA'),
       expect.stringContaining('previsão do mercado'),
     ]);
     expect(ipca.annualReturnNote).toContain('Com o IPCA');
 
-    const cdi = describeResultBasis(
-      { ...workspace, ...CDI },
-      options.titleTypes,
-    );
+    const cdi = describeResultBasis({ ...workspace, ...CDI });
     expect(cdi.notes).toEqual([
       expect.stringContaining('o último valor é mantido'),
     ]);
@@ -133,27 +122,20 @@ describe('describeResultBasis', () => {
   });
 
   it('explains the custody fee of a bond, and no other contract', () => {
-    const notesOf = (offer: OfferSummary) =>
-      describeResultBasis(
-        {
-          ...workspace,
-          ...IPCA,
-          curve: null,
-          offer: { ...workspace.offer, ...offer },
-        },
-        options.titleTypes,
-      ).notes;
+    const notesOf = (exemptBalance: string) =>
+      describeResultBasis({
+        ...workspace,
+        ...IPCA,
+        curve: null,
+        offer: { ...workspace.offer, ...treasuryOffer },
+        custodyFeeRule: { annualRate: '0.002', exemptBalance },
+      }).notes;
 
-    expect(notesOf(treasuryOffer)).toEqual([
+    expect(notesOf('0')).toEqual([
       expect.stringContaining('0,2% ao ano de custódia sobre o saldo'),
       'Corrigido todo dia 15 pelo IPCA do mês anterior.',
     ]);
-    expect(
-      notesOf({
-        ...treasuryOffer,
-        remunerationTerms: { kind: 'SELIC_PLUS', rate: '0' },
-      })[0],
-    ).toContain('só sobre o que passa de');
+    expect(notesOf('10000')[0]).toContain('só sobre o que passa de');
   });
 
   it.each([
@@ -161,10 +143,16 @@ describe('describeResultBasis', () => {
     ['CDI changed to IPCA', outdated('INVALID', { ...IPCA, curve: CDI.curve })],
     ['IPCA changed to CDI', outdated('INVALID', { ...CDI, curve: IPCA.curve })],
     ['a recalculation that failed', outdated('FAILED', IPCA)],
+    [
+      'a change that added a custody fee',
+      outdated('PENDING', {
+        custodyFeeRule: { annualRate: '0.002', exemptBalance: '0' },
+      }),
+    ],
     ['a recalculation still to run', outdated('PENDING', IPCA)],
     ['a premise that has just changed', outdated('CALCULATED', IPCA)],
   ])('says nothing of a result from before %s', (_, simulation) => {
-    expect(describeResultBasis(simulation, options.titleTypes)).toEqual({
+    expect(describeResultBasis(simulation)).toEqual({
       notes: [],
       annualReturnNote: null,
     });

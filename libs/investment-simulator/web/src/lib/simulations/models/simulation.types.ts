@@ -254,6 +254,8 @@ export interface SimulationWorkspace {
   } | null;
   // When a price index corrects the balance; null for other remunerations.
   readonly priceIndexUpdate: PriceIndexUpdate | null;
+  // The custody fee of the current terms; null for a title without one.
+  readonly custodyFeeRule: CustodyFeeRule | null;
   readonly calculation: SimulationCalculation;
   // Calculated from the current premises with nothing queued, so the result
   // shown is final. The premises are the simulation, its offer or curve, and

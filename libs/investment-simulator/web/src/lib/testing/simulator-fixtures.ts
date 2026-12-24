@@ -252,6 +252,7 @@ export const workspace: SimulationWorkspace = {
     assumedValues: { forecast: null, heldFrom: null },
   },
   priceIndexUpdate: null,
+  custodyFeeRule: null,
   calculation: {
     status: 'CALCULATED',
     changedAt: '2026-10-10T12:00:00.000Z',

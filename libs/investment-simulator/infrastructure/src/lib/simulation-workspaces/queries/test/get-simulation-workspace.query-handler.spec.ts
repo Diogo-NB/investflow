@@ -197,6 +197,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       assumedValues: { forecast: null, heldFrom: '2026-02-03' },
     });
     expect(output.value.priceIndexUpdate).toBeNull();
+    expect(output.value.custodyFeeRule).toBeNull();
     expect(output.value.calculation).toEqual({
       status: 'CALCULATED',
       changedAt: '2026-10-10T12:00:00.000Z',
@@ -254,6 +255,10 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
   it('says when a Tesouro that matures on a holiday is paid, and its fee', async () => {
     const { value } = await setup(
       workspace({
+        offer: {
+          titleType: 'TREASURY_BOND',
+          remunerationType: 'SELIC_PLUS',
+        },
         result: result({
           investmentDate: date('2025-12-03'),
           maturityDate: date('2026-01-01'),
@@ -269,6 +274,10 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       paymentDate: '2026-01-02',
     });
     expect(value.result?.custodyFee).toBe('1.5934');
+    expect(value.custodyFeeRule).toEqual({
+      annualRate: '0.002',
+      exemptBalance: '10000',
+    });
   });
 
   it('says when the IPCA corrects the balance and which values are forecast', async () => {

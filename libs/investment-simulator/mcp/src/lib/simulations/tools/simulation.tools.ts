@@ -47,7 +47,8 @@ export class SimulationTools {
       'minimumTermMonths is null when there is none, and minimumTermMonthsWithPriceIndex ' +
       'applies to IPCA_PLUS instead. The remunerations of each title type say on which day of ' +
       'the month it matures (null for any) and its yearly custody fee, charged on the ' +
-      'balance above exemptBalance. Use it to explain a tax, a fee, or a rule to the user. It is ' +
+      'balance above exemptBalance. Each simulation gets that exemption in full, though it is ' +
+      'one for everything the user holds in that title. Use it to explain a tax, a fee, or a rule to the user. It is ' +
       'not needed before create_simulation, which applies the rules itself.',
     effect: 'read',
     output: simulationRules,
@@ -75,8 +76,8 @@ export class SimulationTools {
     title: 'Ver simulação',
     description:
       'Reads one simulation: its investment, offer, curve, revision, and result at ' +
-      'maturity, gross and net of IOF, income tax, and the custody fee of the Tesouro ' +
-      'Direto. offer.scope is CATALOG when it follows ' +
+      'maturity, gross and net of IOF, income tax, and the custody fee ' +
+      'of the titles that have one. offer.scope is CATALOG when it follows ' +
       'an offer, and SIMULATION when its terms are its own, with offer.basedOn the offer they ' +
       'came from. When warning is not null, the result is not current: tell the user why. Tell ' +
       'the user what its notes say.',

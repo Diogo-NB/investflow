@@ -33,6 +33,10 @@ export function simulationAnswer({
     },
     curve: null,
     priceIndexUpdate: null,
+    custodyFeeRule: null as {
+      annualRate: string;
+      exemptBalance: string;
+    } | null,
     calculation: {
       status,
       changedAt: '2026-12-21T12:00:00.000Z',

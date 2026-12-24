@@ -139,6 +139,13 @@ export interface SimulationWorkspaceProjection {
     readonly dayOfMonth: number;
     readonly indexLagMonths: number;
   } | null;
+  // What the title charges for its custody, on the balance above the exempt
+  // one. The exemption is applied as if the owner had no other such title. Null
+  // when it charges nothing.
+  readonly custodyFeeRule: {
+    readonly annualRate: string;
+    readonly exemptBalance: string;
+  } | null;
   readonly calculation: SimulationCalculationOutput;
   // Calculated from the current premises with nothing queued, so the result
   // shown is final. The premises are the simulation, its offer's terms, its
@@ -256,7 +263,7 @@ type ResultRecord = NonNullable<SimulationWorkspaceRecord['result']>;
 export function toSimulationWorkspace(
   record: SimulationWorkspaceRecord,
   validity: SimulationResultValidity,
-  { indexation, assumedValues }: SimulationAssumptions,
+  { indexation, assumedValues, custodyFee }: SimulationAssumptions,
   today: CalendarDate,
 ): SimulationWorkspaceProjection {
   const { offer, curve, calculation } = record;
@@ -298,6 +305,10 @@ export function toSimulationWorkspace(
             indexLagMonths: indexation.lagMonths,
           }
         : null,
+    custodyFeeRule: custodyFee && {
+      annualRate: custodyFee.annualRate.value.toFixed(),
+      exemptBalance: custodyFee.exemptBalance.amount.toFixed(),
+    },
     calculation: {
       status: calculation.status,
       changedAt: calculation.changedAt.toISOString(),

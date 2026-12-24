@@ -81,8 +81,10 @@ Dated 2026-12-21.
   `INVALID` still answers its earlier reason. Changes to a premise do not
   mark its simulations, so the API does not say the reason is outdated.
 - **Notes say what a result rests on** (2026-12-23): the contract assumed for the
-  IPCA, the values that are a forecast or held and, for Tesouro Direto, the custody fee
-  and a payment after the maturity. They are apart from `warning`,
+  IPCA, the values that are a forecast or held, a payment after the maturity, and
+  the custody fee of any title that has one, with the exemption each simulation gets in
+  full. A plan's totals do not say which titles they add, so there the plan tools'
+  descriptions say it. They are apart from `warning`,
   which means the result is not current. A result with a `warning` has no notes: the
   API describes the current terms, and that result may come from others.
   `compare_simulations` warns when some current results follow a forecast.

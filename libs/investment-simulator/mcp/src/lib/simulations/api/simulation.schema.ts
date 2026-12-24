@@ -67,6 +67,11 @@ const tax = z.object({
   formula: z.string(),
 });
 
+const custodyFeeRule = z.object({
+  annualRate: fraction,
+  exemptBalance: amount,
+});
+
 export const simulation = z.object({
   simulation: z.object({
     id: z.string(),
@@ -112,6 +117,7 @@ export const simulation = z.object({
       indexLagMonths: z.int(),
     })
     .nullable(),
+  custodyFeeRule: custodyFeeRule.nullable(),
   calculation: z.object({
     status: calculationStatus,
     changedAt: z.string(),
@@ -179,9 +185,7 @@ export const simulationRules = z.object({
         z.object({
           kind: remunerationKind,
           maturityDay: z.int().nullable(),
-          custodyFee: z
-            .object({ annualRate: fraction, exemptBalance: amount })
-            .nullable(),
+          custodyFee: custodyFeeRule.nullable(),
         }),
       ),
       redemptionKinds: z.array(redemptionKind),

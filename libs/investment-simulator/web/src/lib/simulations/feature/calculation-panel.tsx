@@ -447,7 +447,7 @@ export function CalculationPanel({
         <CalculationResult
           simulationId={workspace.simulation.id}
           result={result}
-          resultBasis={describeResultBasis(workspace, titleTypes)}
+          resultBasis={describeResultBasis(workspace)}
           calculation={workspace.calculation}
           isSettled={workspace.isSettled}
           unsavedEdits={unsavedEdits}

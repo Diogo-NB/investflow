@@ -5,6 +5,7 @@ import {
 } from '@investflow/investment-simulator-application';
 import {
   EEconomicIndex,
+  ETitleType,
   SimulationAssumptions,
   SimulationAssumptionsProps,
 } from '@investflow/investment-simulator-domain';
@@ -22,7 +23,12 @@ const lastDate = {
 const assumptionsSelect = {
   id: true,
   offer: {
-    select: { maturityDate: true, remunerationType: true, rateValue: true },
+    select: {
+      titleType: true,
+      maturityDate: true,
+      remunerationType: true,
+      rateValue: true,
+    },
   },
   curve: {
     select: {
@@ -70,6 +76,7 @@ export class PrismaSimulationAssumptionsReader
     curve,
   }: SimulationAssumptionsRecord): SimulationAssumptions {
     return SimulationAssumptions.of({
+      titleType: offer.titleType as ETitleType,
       remuneration: RemunerationCodec.decode({
         kind: offer.remunerationType,
         rate: offer.rateValue.toString(),

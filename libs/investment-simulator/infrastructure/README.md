@@ -127,7 +127,7 @@ Simulations belong to their owner only; another user's id answers 404
   any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
   calendar days left, split into years, months and days. It is null without an
   offer.
-- `curve.assumedValues` and `priceIndexUpdate` come from `SimulationAssumptionsReader`, which
+- `curve.assumedValues`, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
   answers the domain's `SimulationAssumptions`.
 - `result` is the last successful calculation, or null; `isSettled` is false
   when the simulation, offer, curve or methodology changed since. Its shape:
@@ -183,7 +183,8 @@ What the result rests on is outside it, from the current premises:
       "heldFrom": "2031-01-01"
     }
   },
-  "priceIndexUpdate": { "index": "IPCA", "dayOfMonth": 15, "indexLagMonths": 1 }
+  "priceIndexUpdate": { "index": "IPCA", "dayOfMonth": 15, "indexLagMonths": 1 },
+  "custodyFeeRule": null
 }
 ```
 
@@ -191,6 +192,9 @@ What the result rests on is outside it, from the current premises:
   `forecast` those of the market survey, and `heldFrom` the first date that holds the
   last known one. Both are null when every value is declared.
 - `priceIndexUpdate` is null unless a price index corrects the balance.
+- `custodyFeeRule` has the `annualRate` and the `exemptBalance` of the title's custody
+  fee, null for a title without one. The exemption is for all an investor holds in the
+  title, but each simulation gets it in full.
 
 ### Simulation options
 

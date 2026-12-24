@@ -126,7 +126,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     });
   });
 
-  it('says when a bond is paid and what its fee assumes', async () => {
+  it('says when a bond is paid and how it is corrected', async () => {
     const answered = simulationAnswer();
     const simulation = {
       ...answered,
@@ -136,7 +136,7 @@ describe('InvestmentSimulatorMcpModule', () => {
         issuerName: 'Tesouro Nacional',
         maturityDate: '2025-03-01',
         redemptionTerms: { kind: 'DAILY' },
-        remunerationTerms: { kind: 'SELIC_PLUS', rate: '0.001' },
+        remunerationTerms: { kind: 'IPCA_PLUS', rate: '0.06' },
       },
       priceIndexUpdate: { index: 'IPCA', dayOfMonth: 15, indexLagMonths: 1 },
       result: resultAnswer({
@@ -156,12 +156,42 @@ describe('InvestmentSimulatorMcpModule', () => {
         result: { custodyFee: '1.49', term: { paymentDate: '2025-03-05' } },
         notes: [
           expect.stringContaining('paid on 2025-03-05'),
-          expect.stringContaining('all the user holds'),
           expect.stringMatching(/1 month\(s\) before\.$/),
         ],
       },
     });
   });
+
+  it.each([
+    ['0', '43.08', /of the balance\.$/],
+    // Exempt here, though not together with another one.
+    ['10000', '0', /above R\$ 10000\..*as if it were the only one/],
+  ])(
+    'says what the custody fee of any title assumes, with R$ %s exempt',
+    async (exemptBalance, custodyFee, note) => {
+      await bench({
+        [WORKSPACE]: {
+          body: {
+            ...simulationAnswer(),
+            custodyFeeRule: { annualRate: '0.002', exemptBalance },
+            result: resultAnswer({
+              maturityDate: '2025-03-05',
+              paymentDate: '2025-03-05',
+              custodyFee,
+            }),
+          },
+        },
+      });
+
+      const { answer } = await tools.call('get_simulation', {
+        simulationId: SIMULATION_ID,
+      });
+
+      expect(answer).toMatchObject({
+        outcome: { notes: [expect.stringMatching(note)] },
+      });
+    },
+  );
 
   describe('a result from before a change of index', () => {
     const cdiCurve = {
@@ -195,7 +225,11 @@ describe('InvestmentSimulatorMcpModule', () => {
       [
         'a failed calculation',
         'FAILED',
-        { curve: ipcaCurve, priceIndexUpdate },
+        {
+          curve: ipcaCurve,
+          priceIndexUpdate,
+          custodyFeeRule: { annualRate: '0.002', exemptBalance: '0' },
+        },
       ],
     ])('is only said to be outdated: %s', async (_, status, terms) => {
       await bench({

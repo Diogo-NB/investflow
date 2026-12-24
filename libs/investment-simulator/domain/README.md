@@ -130,7 +130,7 @@ It knows nothing of the titles that read it.
 
 `AssumedCurveValues` says which of the values read from a curve are not declared in it:
 the dates on the market forecast, and the first one that holds the last known value.
-`SimulationAssumptions` joins it to the title's `Indexation`, as what calculating a simulation's
+`SimulationAssumptions` joins it to the title's `Indexation` and `CustodyFeePolicy`, as what calculating a simulation's
 current terms takes for granted.
 
 Technical creation and update timestamps remain in persistence. Offers do not

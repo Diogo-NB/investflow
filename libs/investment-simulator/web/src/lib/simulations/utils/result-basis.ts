@@ -2,15 +2,10 @@ import { formatIsoDate } from '../../dates/calendar-date';
 import type { RemunerationKind } from '../../offers/models/offer-terms';
 import { isPositiveDecimal } from '../../decimals/decimal-string';
 import { formatMoney, formatPercentOf } from '../../decimals/format-decimal';
-import {
-  titleRemuneration,
-  titleTypeOption,
-} from '../../offers/utils/title-type-terms';
 import type {
   CustodyFeeRule,
   PriceIndexUpdate,
   SimulationWorkspace,
-  TitleTypeOption,
 } from '../models/simulation.types';
 
 type WorkspaceCurve = NonNullable<SimulationWorkspace['curve']>;
@@ -33,30 +28,23 @@ const ANNUAL_RETURN_NOTES: Record<RemunerationKind, string> = {
 
 // A workspace describes its current terms, and a result that is not current may
 // come from others, such as another index, so nothing here applies to it.
-export function describeResultBasis(
-  {
-    isSettled,
-    offer,
-    curve,
-    priceIndexUpdate,
-  }: Pick<
-    SimulationWorkspace,
-    'isSettled' | 'offer' | 'curve' | 'priceIndexUpdate'
-  >,
-  titleTypes: readonly TitleTypeOption[],
-): {
+export function describeResultBasis({
+  isSettled,
+  offer,
+  curve,
+  priceIndexUpdate,
+  custodyFeeRule,
+}: Pick<
+  SimulationWorkspace,
+  'isSettled' | 'offer' | 'curve' | 'priceIndexUpdate' | 'custodyFeeRule'
+>): {
   readonly notes: readonly string[];
   readonly annualReturnNote: string | null;
 } {
   if (!isSettled) return { notes: [], annualReturnNote: null };
-  const title = titleTypeOption(titleTypes, offer.titleType);
-  const custodyFee = titleRemuneration(
-    title,
-    offer.remunerationTerms.kind,
-  )?.custodyFee;
   return {
     notes: [
-      custodyFee ? describeCustodyFee(custodyFee) : null,
+      custodyFeeRule && describeCustodyFee(custodyFeeRule),
       priceIndexUpdate &&
         // Each bank writes its own contract; every bond follows this one.
         (offer.titleType === 'TREASURY_BOND'

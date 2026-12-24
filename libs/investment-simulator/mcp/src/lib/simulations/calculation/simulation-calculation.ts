@@ -49,26 +49,36 @@ export function resultBasisNotes({
   result,
   curve,
   priceIndexUpdate,
+  custodyFeeRule,
 }: Pick<
   Simulation,
-  'isSettled' | 'offer' | 'result' | 'curve' | 'priceIndexUpdate'
+  | 'isSettled'
+  | 'offer'
+  | 'result'
+  | 'curve'
+  | 'priceIndexUpdate'
+  | 'custodyFeeRule'
 >): string[] {
   if (!isSettled) return [];
   const notes: string[] = [];
-  const isTreasuryBond = offer.titleType === 'TREASURY_BOND';
   if (result && result.term.paymentDate !== result.term.maturityDate) {
     notes.push(
       `The maturity, ${result.term.maturityDate}, is not a business day: the title is paid on ` +
         `${result.term.paymentDate}, with no earnings after the maturity.`,
     );
   }
-  if (isTreasuryBond) {
+  if (custodyFeeRule) {
+    const { annualRate, exemptBalance } = custodyFeeRule;
+    const fee =
+      'The net result also deducts the custody fee of the title (custodyFee), a yearly ' +
+      `fraction of ${annualRate} of the balance`;
     notes.push(
-      'The net result also deducts the custody fee of B3 (custodyFee).' +
-        (offer.remunerationTerms.kind === 'SELIC_PLUS'
-          ? ' B3 exempts part of what an investor holds in Tesouro Selic, and this simulation ' +
-            'is taken as all the user holds. get_simulation_rules has the exempt balance.'
-          : ''),
+      Number(exemptBalance) > 0
+        ? `${fee} above R$ ${exemptBalance}. This is a simplification: that exemption is for ` +
+            'everything the user holds in this kind of title together, and each simulation gets it ' +
+            'in full, as if it were the only one. If the user holds more, or simulates several, ' +
+            'the real fee can be higher.'
+        : `${fee}.`,
     );
   }
   if (priceIndexUpdate) {
@@ -77,7 +87,7 @@ export function resultBasisNotes({
       `The balance is corrected every month on day ${dayOfMonth} by the ${index} of ` +
         `${indexLagMonths} month(s) before` +
         // Each bank writes its own contract; every bond follows this one.
-        (isTreasuryBond
+        (offer.titleType === 'TREASURY_BOND'
           ? '.'
           : ", the default contract of B3. The user's title may use another one, and should " +
             'be checked.'),
