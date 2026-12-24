@@ -3,7 +3,6 @@ import type {
   RemunerationKind,
   RemunerationTerms,
   TitleType,
-  UnsupportedReason,
 } from '../../offers/models/offer-terms';
 import type {
   ContentOrigin,
@@ -68,18 +67,18 @@ export interface CurveOption {
   readonly description: string | null;
   readonly origin: ContentOrigin;
   readonly coverage: { readonly startDate: string; readonly endDate: string };
+  // What the market expects after the coverage.
+  readonly forecast: {
+    readonly surveyDate: string;
+    readonly endDate: string;
+  } | null;
 }
 
 export interface RemunerationOption {
   readonly kind: RemunerationKind;
   readonly index: EconomicIndex | null;
-  readonly unsupportedReason: UnsupportedReason | null;
   // Visible curves of this kind's index.
   readonly curves: readonly CurveOption[];
-}
-
-export interface OfferOption extends OfferSummary {
-  readonly unsupportedReason: UnsupportedReason | null;
 }
 
 export interface IofDailyRate {
@@ -115,13 +114,16 @@ export type TitleTypeIncomeTax =
 export interface TitleTypeOption {
   readonly titleType: TitleType;
   readonly incomeTax: TitleTypeIncomeTax;
+  // Null without a minimum.
   readonly minimumTermMonths: number | null;
+  // For the remunerations a price index updates.
+  readonly minimumTermMonthsWithPriceIndex: number | null;
 }
 
 export interface SimulationOptions {
   readonly titleTypes: readonly TitleTypeOption[];
   readonly remunerations: readonly RemunerationOption[];
-  readonly offers: readonly OfferOption[];
+  readonly offers: readonly OfferSummary[];
   readonly taxRules: TaxRules;
 }
 
@@ -182,7 +184,7 @@ export interface Investment {
   readonly curveId: string | null;
 }
 
-export type WorkspaceOffer = Omit<OfferOption, 'unsupportedReason'> & {
+export type WorkspaceOffer = OfferSummary & {
   readonly deleted: boolean;
 };
 
@@ -190,6 +192,14 @@ export type SimulationOffer = WorkspaceOffer & {
   readonly scope: OfferScope;
   readonly basedOn: WorkspaceOffer | null;
 };
+
+export interface PriceIndexUpdate {
+  readonly index: EconomicIndex;
+  // The last day of a month that is shorter.
+  readonly dayOfMonth: number;
+  // How many months before the update is the index it uses.
+  readonly indexLagMonths: 1 | 2;
+}
 
 export interface SimulationWorkspace {
   readonly simulation: {
@@ -205,9 +215,21 @@ export interface SimulationWorkspace {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;
-    // The curve's last declared date; its last value holds after it.
+    // The curve's last declared date.
     readonly lastIntervalEnd: string;
+    // What the calculation reads after it, until the current maturity.
+    readonly assumedValues: {
+      readonly forecast: {
+        readonly surveyDate: string;
+        readonly startDate: string;
+        readonly endDate: string;
+      } | null;
+      // The first date that holds the last value known.
+      readonly heldFrom: string | null;
+    };
   } | null;
+  // When a price index corrects the balance; null for other remunerations.
+  readonly priceIndexUpdate: PriceIndexUpdate | null;
   readonly calculation: SimulationCalculation;
   // Calculated from the current premises with nothing queued, so the result
   // shown is final. The premises are the simulation, its offer or curve, and

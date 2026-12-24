@@ -7,13 +7,13 @@ import {
   formatPercentOf,
   formatReturnPercent,
 } from '../../decimals/format-decimal';
-import type { RemunerationKind } from '../../offers/models/offer-terms';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
 import {
   AlertTriangleIcon,
   CalendarIcon,
   CheckCircleIcon,
   CurveIcon,
+  InfoIcon,
   RefreshIcon,
   SpinningRefreshIcon,
   XCircleIcon,
@@ -34,6 +34,7 @@ import {
   describeReason,
 } from '../utils/calculation-status';
 import { describeRemainingTerm } from '../utils/remaining-term';
+import { describeResultBasis } from '../utils/result-basis';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import { MonthlyBalanceTable } from './monthly-balance-table';
 import { RateOfReturnTable } from './rate-of-return-table';
@@ -250,18 +251,16 @@ function capitalize(text: string): string {
 function CalculationResult({
   simulationId,
   result,
-  remunerationKind,
+  resultBasis,
   calculation,
   isSettled,
-  curve,
   unsavedEdits,
   taxRules,
   titleTypeRule,
 }: {
   readonly simulationId: string;
   readonly result: SimulationResult;
-  readonly curve: SimulationWorkspace['curve'];
-  readonly remunerationKind: RemunerationKind;
+  readonly resultBasis: ReturnType<typeof describeResultBasis>;
   readonly calculation: SimulationCalculation;
   readonly isSettled: boolean;
   readonly unsavedEdits: boolean;
@@ -307,7 +306,7 @@ function CalculationResult({
         <div className={figures}>
           <RateOfReturnTable
             result={result}
-            remunerationKind={remunerationKind}
+            annualReturnNote={resultBasis.annualReturnNote}
           />
         </div>
         <dl
@@ -336,12 +335,18 @@ function CalculationResult({
         <p className="m-0 text-sm text-muted">
           Aplicação em {formatIsoDate(result.term.investmentDate)}, vencimento
           em {formatIsoDate(result.term.maturityDate)} ·{' '}
-          {result.term.businessDays} dias úteis.{' '}
-          {curve &&
-            `A curva tem valores até ${formatIsoDate(curve.lastIntervalEnd)}; depois, a taxa é mantida. `}
-          IOF e imposto de renda incidem no vencimento. Calculado em{' '}
-          {formatInstant(result.calculatedAt)}.
+          {result.term.businessDays} dias úteis. IOF e imposto de renda incidem
+          no vencimento. Calculado em {formatInstant(result.calculatedAt)}.
         </p>
+        {resultBasis.notes.map((note) => (
+          <p
+            key={note}
+            className="m-0 flex items-start gap-2 text-sm text-muted"
+          >
+            <InfoIcon className="mt-px size-4 shrink-0" />
+            {note}
+          </p>
+        ))}
       </div>
       {balances.data ? (
         <MonthlyBalanceTable
@@ -433,10 +438,9 @@ export function CalculationPanel({
         <CalculationResult
           simulationId={workspace.simulation.id}
           result={result}
-          remunerationKind={workspace.offer.remunerationTerms.kind}
+          resultBasis={describeResultBasis(workspace)}
           calculation={workspace.calculation}
           isSettled={workspace.isSettled}
-          curve={workspace.curve}
           unsavedEdits={unsavedEdits}
           taxRules={taxRules}
           titleTypeRule={

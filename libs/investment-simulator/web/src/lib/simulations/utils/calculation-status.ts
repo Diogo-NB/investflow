@@ -71,6 +71,12 @@ export function describeReason(
         ? `A curva não é do ${index}, o índice da oferta. Escolha uma curva do ${index} e salve.`
         : 'A oferta é prefixada e não usa curva. Salve novamente para removê-la.';
     }
+    case 'INVESTMENT_TERM_TOO_SHORT': {
+      const minimum = reason.metadata['minimumMaturityDate'];
+      return typeof minimum === 'string'
+        ? `O prazo é menor que o mínimo do título. O vencimento deve ser a partir de ${formatIsoDate(minimum)}.`
+        : 'O prazo é menor que o mínimo do título. Revise e salve novamente.';
+    }
     case 'INVESTMENT_CURVE_COVERAGE_MISSING': {
       const ranges = reason.metadata['missingRanges'];
       const missing = Array.isArray(ranges)

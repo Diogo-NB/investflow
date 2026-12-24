@@ -38,6 +38,7 @@ import {
   type ComparisonRow,
   type ComparisonRowGroup,
 } from '../utils/comparison-rows';
+import { curveAssumption } from '../utils/result-basis';
 import { useSimulationComparison } from './use-simulation-comparison';
 
 const LIST = '/simulacoes';
@@ -65,6 +66,12 @@ function Verdict({
   const others = ranked.filter(({ standing }) => !standing?.isLeader);
   const unranked = comparison.simulations.filter(({ standing }) => !standing);
   const leader = leaders[0];
+  const onForecast = ranked.filter(
+    (simulation) => curveAssumption(simulation) === 'FORECAST',
+  );
+  const onHeldValue = ranked.filter(
+    (simulation) => curveAssumption(simulation) === 'HELD_VALUE',
+  );
   const labels = comparisonLabels(comparison.simulations);
   const name = ({ simulation }: ComparedSimulation) =>
     labels.get(simulation.id)?.name;
@@ -124,6 +131,16 @@ function Verdict({
       {unranked.length > 0 && (
         <p className="m-0 text-sm text-muted">
           Sem resultado para comparar: {names(unranked, labels)}.
+        </p>
+      )}
+      {onForecast.length > 0 && (
+        <p className="m-0 flex items-start gap-2 text-sm text-muted">
+          <InfoIcon className="mt-px size-4 shrink-0" />
+          {names(onForecast, labels)} {onForecast.length === 1 ? 'usa' : 'usam'}{' '}
+          a previsão do mercado, que pode não se confirmar
+          {onHeldValue.length > 0 &&
+            `; ${names(onHeldValue, labels)} ${onHeldValue.length === 1 ? 'mantém' : 'mantêm'} o último valor da curva`}
+          .
         </p>
       )}
       {!comparison.isSettled && leader && (

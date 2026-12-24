@@ -11,10 +11,11 @@ import {
   shiftDecimal,
   toBrazilianInput,
 } from '../../decimals/decimal-string';
-import type {
-  RedemptionKind,
-  RemunerationKind,
-  TitleType,
+import {
+  REMUNERATION_KINDS,
+  type RedemptionKind,
+  type RemunerationKind,
+  type TitleType,
 } from '../models/offer-terms';
 import type {
   OfferEdit,
@@ -60,13 +61,9 @@ export function validatedDecimal(text: string): string {
 export const offerTermFields = {
   titleType: z.enum(['CDB', 'LCI', 'LCA']),
   issuerName: z.string().max(100, 'Use até 100 caracteres.'),
-  remunerationKind: z.enum([
-    'PREFIXED',
-    'CDI_PERCENTAGE',
-    'SELIC_PERCENTAGE',
-    'IPCA_PLUS',
-  ]),
-  // Percentage in the kind's unit: "110" (% do CDI) or "12,5" (% a.a.).
+  remunerationKind: z.enum(REMUNERATION_KINDS),
+  // Percentage in the kind's unit: "110" (% do CDI), "12,5" (% a.a.) or "1,5"
+  // (CDI + 1,5% a.a.).
   rate: decimalText(
     'Informe a taxa.',
     'A taxa deve ser maior que zero.',

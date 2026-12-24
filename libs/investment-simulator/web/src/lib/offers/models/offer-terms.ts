@@ -6,33 +6,78 @@ export type RemunerationKind =
   | 'PREFIXED'
   | 'CDI_PERCENTAGE'
   | 'SELIC_PERCENTAGE'
+  | 'CDI_PLUS'
+  | 'SELIC_PLUS'
   | 'IPCA_PLUS';
 export type EconomicIndex = 'CDI' | 'SELIC' | 'IPCA';
-export type UnsupportedReason = 'INVESTMENT_REMUNERATION_UNSUPPORTED';
 
 export interface RemunerationTerms {
   readonly kind: RemunerationKind;
-  // Decimal fraction: 0.12 is 12% a.a., 1.1 is 110% of the index.
+  // Decimal fraction: 0.12 is 12% a.a., 1.1 is 110% of the index, and 0.015 is
+  // the index + 1.5% a.a.
   readonly rate: string;
 }
 
-export const RATE_UNITS: Record<RemunerationKind, string> = {
-  PREFIXED: '% ao ano',
-  CDI_PERCENTAGE: '% do CDI',
-  SELIC_PERCENTAGE: '% da SELIC',
-  IPCA_PLUS: '% ao ano + IPCA',
+// What screens say about each kind, in the order they list them.
+export const REMUNERATIONS: Record<
+  RemunerationKind,
+  {
+    readonly label: string;
+    // Null when it follows none.
+    readonly index: EconomicIndex | null;
+    // Beside the field where the rate is typed, and its placeholder.
+    readonly rateUnit: string;
+    readonly rateExample: string;
+    readonly describe: (ratePercent: string) => string;
+  }
+> = {
+  PREFIXED: {
+    label: 'Prefixado',
+    index: null,
+    rateUnit: '% ao ano',
+    rateExample: '12,5',
+    describe: (rate) => `${rate}% a.a.`,
+  },
+  CDI_PERCENTAGE: {
+    label: '% do CDI',
+    index: 'CDI',
+    rateUnit: '% do CDI',
+    rateExample: '110',
+    describe: (rate) => `${rate}% do CDI`,
+  },
+  SELIC_PERCENTAGE: {
+    label: '% da SELIC',
+    index: 'SELIC',
+    rateUnit: '% da SELIC',
+    rateExample: '100',
+    describe: (rate) => `${rate}% da SELIC`,
+  },
+  CDI_PLUS: {
+    label: 'CDI + taxa',
+    index: 'CDI',
+    rateUnit: '% ao ano + CDI',
+    rateExample: '1,5',
+    describe: (rate) => `CDI + ${rate}% a.a.`,
+  },
+  SELIC_PLUS: {
+    label: 'SELIC + taxa',
+    index: 'SELIC',
+    rateUnit: '% ao ano + SELIC',
+    rateExample: '1,5',
+    describe: (rate) => `SELIC + ${rate}% a.a.`,
+  },
+  IPCA_PLUS: {
+    label: 'IPCA + taxa',
+    index: 'IPCA',
+    rateUnit: '% ao ano + IPCA',
+    rateExample: '6',
+    describe: (rate) => `IPCA + ${rate}% a.a.`,
+  },
 };
 
-export const REMUNERATION_LABELS: Record<RemunerationKind, string> = {
-  PREFIXED: 'Prefixado',
-  CDI_PERCENTAGE: '% do CDI',
-  SELIC_PERCENTAGE: '% da SELIC',
-  IPCA_PLUS: 'IPCA+',
-};
-
-export const UNSUPPORTED_LABELS: Record<UnsupportedReason, string> = {
-  INVESTMENT_REMUNERATION_UNSUPPORTED: 'IPCA+ ainda não pode ser calculado',
-};
+export const REMUNERATION_KINDS = Object.keys(
+  REMUNERATIONS,
+) as readonly RemunerationKind[];
 
 export const REDEMPTION_LABELS: Record<RedemptionKind, string> = {
   DAILY: 'Diária',
@@ -40,17 +85,7 @@ export const REDEMPTION_LABELS: Record<RedemptionKind, string> = {
 };
 
 export function remunerationLabel({ kind, rate }: RemunerationTerms): string {
-  const percent = formatPercentOf(rate);
-  switch (kind) {
-    case 'PREFIXED':
-      return `${percent}% a.a.`;
-    case 'CDI_PERCENTAGE':
-      return `${percent}% do CDI`;
-    case 'SELIC_PERCENTAGE':
-      return `${percent}% da SELIC`;
-    case 'IPCA_PLUS':
-      return `IPCA + ${percent}% a.a.`;
-  }
+  return REMUNERATIONS[kind].describe(formatPercentOf(rate));
 }
 
 // The terms identify an offer, so they lead wherever one is shown.

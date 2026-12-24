@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  REMUNERATION_LABELS,
-  type RemunerationKind,
+  REMUNERATION_KINDS,
+  REMUNERATIONS,
 } from '../../offers/models/offer-terms';
 import {
   offerSelectGroups,
@@ -30,10 +30,10 @@ import {
   secondaryButton,
 } from '../../ui/styles';
 import { simulationOptionsQuery } from '../api/simulation-api';
+import type { OfferSummary } from '../../offers/models/offer.types';
 import type {
   CalculationStatus,
   CurveOption,
-  OfferOption,
   SimulationOptions,
 } from '../models/simulation.types';
 import type {
@@ -85,14 +85,10 @@ const TITLE_TYPE_OPTIONS: SelectOption[] = [
 
 const KIND_OPTIONS: SelectOption[] = [
   { value: ALL, label: 'Todas' },
-  ...(
-    [
-      'PREFIXED',
-      'CDI_PERCENTAGE',
-      'SELIC_PERCENTAGE',
-      'IPCA_PLUS',
-    ] as const satisfies readonly RemunerationKind[]
-  ).map((kind) => ({ value: kind, label: REMUNERATION_LABELS[kind] })),
+  ...REMUNERATION_KINDS.map((kind) => ({
+    value: kind,
+    label: REMUNERATIONS[kind].label,
+  })),
 ];
 
 const STATUS_LABELS: Record<CalculationStatus, string> = {
@@ -112,14 +108,6 @@ const STATUS_OPTIONS: SelectOption[] = [
       status === 'CALCULATED' ? 'Inclui resultados desatualizados' : undefined,
   })),
 ];
-
-// An offer that cannot be calculated yet may still have simulations, so the
-// filter keeps it selectable.
-function offerGroups(offers: readonly OfferOption[]): SelectGroup[] {
-  return offerSelectGroups(
-    offers.map((offer) => ({ ...offer, unsupportedReason: null })),
-  );
-}
 
 // A filter from a link may name an offer or curve no longer listed.
 function withUnlisted(
@@ -284,7 +272,7 @@ export function SimulationListFilterBar({
           groups={
             options.data
               ? withUnlisted(
-                  offerGroups(options.data.offers),
+                  offerSelectGroups(options.data.offers),
                   filters.offerId,
                   'Oferta excluída',
                 )

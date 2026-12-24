@@ -10,8 +10,8 @@ import { offerTermsLabel } from '../../offers/models/offer-terms';
 import { offerEdit } from '../../offers/utils/offer-form';
 import { useApiFetch, useToasts } from '../../routes/investment-simulator-deps';
 import { editSimulation, simulationKeys } from '../api/simulation-api';
+import type { OfferSummary } from '../../offers/models/offer.types';
 import type {
-  OfferOption,
   SimulationOptions,
   SimulationWorkspace,
 } from '../models/simulation.types';
@@ -50,7 +50,7 @@ export function useSimulationTermsActions({
   const { offer, simulation } = workspace;
   const isOwnTerms = offer.scope === 'SIMULATION';
   // The base only while it can still be chosen: listed and not deleted.
-  const base: OfferOption | undefined =
+  const base: OfferSummary | undefined =
     isOwnTerms && offer.basedOn && !offer.basedOn.deleted
       ? options.offers.find((option) => option.id === offer.basedOn?.id)
       : undefined;
@@ -64,7 +64,7 @@ export function useSimulationTermsActions({
   };
 
   // Points the simulation at the base, keeping a curve its index accepts.
-  const followBase = (target: OfferOption) => {
+  const followBase = (target: OfferSummary) => {
     const saved = simulationValues(workspace, options.remunerations);
     const { curveId } = offerTermValues(target, saved, options.remunerations);
     return editSimulation(fetchFn, simulation.id, {
@@ -76,14 +76,14 @@ export function useSimulationTermsActions({
 
   const returnToOffer = useMutation({
     retry: 0,
-    mutationFn: (target: OfferOption) => followBase(target),
+    mutationFn: (target: OfferSummary) => followBase(target),
     onSuccess: refresh,
   });
 
   // The base takes the own terms, then the simulation follows it again.
   const applyToOffer = useMutation({
     retry: 0,
-    mutationFn: async (target: OfferOption) => {
+    mutationFn: async (target: OfferSummary) => {
       const terms = offerFormValues(
         simulationValues(workspace, options.remunerations),
       );
@@ -138,12 +138,12 @@ export function useSimulationTermsActions({
     canApply: base?.origin === 'OWN' && base.titleType === offer.titleType,
     pending,
     returnToOffer: {
-      run: once((target: OfferOption) => returnToOffer.mutateAsync(target)),
+      run: once((target: OfferSummary) => returnToOffer.mutateAsync(target)),
       failed: returnToOffer.error ? failureMessage(returnToOffer.error) : null,
       reset: returnToOffer.reset,
     },
     applyToOffer: {
-      run: once((target: OfferOption) => applyToOffer.mutateAsync(target)),
+      run: once((target: OfferSummary) => applyToOffer.mutateAsync(target)),
       failed: applyToOffer.error ? failureMessage(applyToOffer.error) : null,
       reset: applyToOffer.reset,
     },

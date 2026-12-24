@@ -1,10 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import type { RemunerationKind } from '../../offers/models/offer-terms';
-import type {
-  OfferOption,
-  RemunerationOption,
-} from '../models/simulation.types';
+import type { OfferSummary } from '../../offers/models/offer.types';
+import type { RemunerationOption } from '../models/simulation.types';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import {
   changesOfferTerms,
@@ -18,15 +16,13 @@ import {
 
 const EDIT = { shouldDirty: true, shouldValidate: false } as const;
 
-type ChosenOffer = Omit<OfferOption, 'unsupportedReason'>;
-
 interface SimulationFormOptions {
   readonly initialValues: SimulationFormValues;
   // The catalog offers the user can choose.
-  readonly offers: readonly OfferOption[];
+  readonly offers: readonly OfferSummary[];
   readonly remunerations: readonly RemunerationOption[];
   // The offer holding the saved simulation's own terms; null otherwise.
-  readonly ownTermsOffer?: ChosenOffer | null;
+  readonly ownTermsOffer?: OfferSummary | null;
 }
 
 export function useSimulationForm({
@@ -53,7 +49,7 @@ export function useSimulationForm({
   const curve = curveOptions.find((option) => option.id === values.curveId);
   const isOwnTerms =
     ownTermsOffer !== null && values.offerId === ownTermsOffer.id;
-  const offer: ChosenOffer | undefined = isOwnTerms
+  const offer: OfferSummary | undefined = isOwnTerms
     ? (ownTermsOffer ?? undefined)
     : offers.find((option) => option.id === values.offerId);
 
@@ -74,7 +70,7 @@ export function useSimulationForm({
   }
 
   /** Follows the offer: its terms replace the typed ones; the investment stays. */
-  function chooseOffer(chosen: ChosenOffer) {
+  function chooseOffer(chosen: OfferSummary) {
     setValues({
       offerId: chosen.id,
       ...offerTermValues(
