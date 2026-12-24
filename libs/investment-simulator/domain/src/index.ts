@@ -16,6 +16,7 @@ export * from './lib/calculations/investment-calculation.error';
 export * from './lib/calculations/investment-term.vo';
 export * from './lib/calculations/rate-of-return.vo';
 export * from './lib/calculations/maturity-outcome.vo';
+export * from './lib/calculations/balance-evolution.vo';
 export * from './lib/calculations/investment-projection.vo';
 export * from './lib/calculations/investment-calculator.domain-service';
 export * from './lib/calculations/investment-scenario.vo';

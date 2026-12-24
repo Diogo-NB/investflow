@@ -5,6 +5,7 @@ import {
   Rate,
 } from '@investflow/shared-domain';
 import type { TaxAssessment } from '../../taxes/tax-assessment.type';
+import { BalanceEvolution } from '../balance-evolution.vo';
 import { InvestmentProjection } from '../investment-projection.vo';
 import { InvestmentTerm } from '../investment-term.vo';
 
@@ -14,11 +15,9 @@ const term = InvestmentTerm.of({
   businessDays: 2,
 });
 
-const balance = (date: string, gross: string, previous: string) => ({
+const day = (date: string, gross: string) => ({
   date: CalendarDate.of(date),
   grossBalance: Money.of(gross),
-  dailyGrossEarnings: Money.of(gross).subtract(Money.of(previous)),
-  accumulatedGrossEarnings: Money.of(gross).subtract(Money.of('1000')),
 });
 
 const taxes = (total: string): TaxAssessment => ({
@@ -31,22 +30,20 @@ const taxes = (total: string): TaxAssessment => ({
   total: Money.of(total),
 });
 
+const PRINCIPAL = Money.of('1000');
+
 function projection(
-  dailyBalances = [
-    balance('2026-01-05', '1050', '1000'),
-    balance('2026-01-06', '1100', '1050'),
-  ],
+  days = [day('2026-01-05', '1050'), day('2026-01-06', '1100')],
 ) {
   return InvestmentProjection.create({
-    principal: Money.of('1000'),
     term,
-    dailyBalances,
+    balanceEvolution: BalanceEvolution.fromDays(PRINCIPAL, days),
     taxes: taxes('89.15'),
   });
 }
 
 describe('InvestmentProjection value object', () => {
-  it('derives the gross outcome from the last daily balance', () => {
+  it('derives the gross outcome from the last balance', () => {
     const { gross } = projection();
     expect(gross.finalBalance.amount.toFixed()).toBe('1100');
     expect(gross.earnings.amount.toFixed()).toBe('100');
@@ -61,20 +58,31 @@ describe('InvestmentProjection value object', () => {
     expect(net.rateOfReturn.forPeriod.toFixed()).toBe('0.01085');
   });
 
-  it.each([
-    ['a balance missing', [balance('2026-01-06', '1100', '1000')]],
-    [
-      'a last balance before maturity',
-      [
-        balance('2026-01-02', '1050', '1000'),
-        balance('2026-01-05', '1100', '1050'),
-      ],
-    ],
-  ])('rejects %s as an invariant breach', (_, dailyBalances) => {
-    expect(() => projection(dailyBalances)).toThrow(
+  it('rejects balances that do not cover the term', () => {
+    expect(() => projection([day('2026-01-06', '1100')])).toThrow(
       expect.objectContaining({
         code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
       }),
     );
+  });
+
+  it('differs from one with the same outcomes and other months', () => {
+    const longer = InvestmentTerm.of({
+      investmentDate: CalendarDate.of('2026-01-29'),
+      maturityDate: CalendarDate.of('2026-02-02'),
+      businessDays: 2,
+    });
+    const withJanuaryAt = (gross: string) =>
+      InvestmentProjection.create({
+        term: longer,
+        balanceEvolution: BalanceEvolution.fromDays(PRINCIPAL, [
+          day('2026-01-30', gross),
+          day('2026-02-02', '1100'),
+        ]),
+        taxes: taxes('89.15'),
+      });
+
+    expect(withJanuaryAt('1050').equals(withJanuaryAt('1050'))).toBe(true);
+    expect(withJanuaryAt('1050').equals(withJanuaryAt('1060'))).toBe(false);
   });
 });

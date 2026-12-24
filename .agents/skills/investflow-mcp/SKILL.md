@@ -83,8 +83,8 @@ read them before designing a new group of tools.
 - **Never rely on an output schema's `describe()`.** Clients may not show it to
   the model. Put what it must know in the description or in the answer, as a
   `warning` or `nextStep`.
-- **Answer little.** Leave out rows a question rarely needs, such as daily
-  balances. Calculated values use `roundedAmount` and `roundedFraction`; use
+- **Answer little.** Leave out rows a question rarely needs.
+  Calculated values use `roundedAmount` and `roundedFraction`; use
   `amount` and `fraction` for values the model may send back. Pair every id
   with a name, and page every list that grows.
 - **Errors say what to do next.** A code the model must react to is explained in

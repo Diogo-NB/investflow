@@ -75,13 +75,16 @@ function curve(
 }
 
 describe('InvestmentCalculator domain service', () => {
-  it('returns gross daily balances and a separate maturity tax summary', () => {
+  it('returns the gross balance evolution and a separate maturity tax summary', () => {
     const input = scenario();
     const result = calculator.calculate(input).value;
-    expect(result.dailyBalances.map((row) => row.date.toIsoString())).toEqual([
-      '2026-01-05',
-      '2026-01-06',
-    ]);
+    const { months } = result.balanceEvolution;
+    expect(
+      months.map(({ month, businessDays }) => [
+        month.toIsoString(),
+        businessDays,
+      ]),
+    ).toEqual([['2026-01', 2]]);
     const expected = 1000 * Math.pow(1.12, 2 / 252);
     expect(result.gross.finalBalance.amount.toNumber()).toBeCloseTo(
       expected,
@@ -89,20 +92,8 @@ describe('InvestmentCalculator domain service', () => {
     );
     expect(result.principal.equals(input.principal)).toBe(true);
     expect(
-      result.gross.finalBalance.equals(result.dailyBalances[1].grossBalance),
+      result.gross.finalBalance.equals(months[0].closingGrossBalance),
     ).toBe(true);
-    let previous = input.principal;
-    for (const row of result.dailyBalances) {
-      expect(
-        row.dailyGrossEarnings.equals(row.grossBalance.subtract(previous)),
-      ).toBe(true);
-      expect(
-        row.accumulatedGrossEarnings.equals(
-          row.grossBalance.subtract(input.principal),
-        ),
-      ).toBe(true);
-      previous = row.grossBalance;
-    }
     // Four calendar days, despite only two accrual periods.
     expect(
       result.taxes.iof.amount.amount.equals(
@@ -135,7 +126,7 @@ describe('InvestmentCalculator domain service', () => {
     const result = calculator.calculate(
       scenario({ end: maturity.toIsoString() }),
     ).value;
-    expect(result.dailyBalances).toHaveLength(252);
+    expect(result.term.businessDays).toBe(252);
     expect(
       result.gross.finalBalance.amount
         .minus(1120)
@@ -183,8 +174,7 @@ describe('InvestmentCalculator domain service', () => {
         curve: cdi,
       }),
     ).value;
-    expect(result.dailyBalances).toHaveLength(1);
-    expect(result.dailyBalances[0].date.toIsoString()).toBe('2026-04-06');
+    expect(result.term.businessDays).toBe(1);
     expect(result.gross.finalBalance.amount.toNumber()).toBeCloseTo(
       1000 * Math.pow(1.12, 1 / 252),
       10,
@@ -216,24 +206,31 @@ describe('InvestmentCalculator domain service', () => {
     );
 
     it('uses start-date rates, excludes maturity, and needs no weekend values', () => {
-      const input = scenario({
-        kind,
-        rate: '1.05',
-        curve: curve(index, [
-          ['2026-01-02', '2026-01-02', '0.12'],
-          ['2026-01-05', '2026-01-05', '0.20'],
-        ]),
-      });
-      const result = calculator.calculate(input).value;
+      const inputUntil = (end: string) =>
+        scenario({
+          kind,
+          rate: '1.05',
+          end,
+          curve: curve(index, [
+            ['2026-01-02', '2026-01-02', '0.12'],
+            ['2026-01-05', '2026-01-05', '0.20'],
+          ]),
+        });
+      const finalBalanceOn = (end: string) =>
+        calculator
+          .calculate(inputUntil(end))
+          .value.gross.finalBalance.amount.toNumber();
       const fridayFactor = 1 + (Math.pow(1.12, 1 / 252) - 1) * 1.05;
       const mondayFactor = 1 + (Math.pow(1.2, 1 / 252) - 1) * 1.05;
-      expect(
-        result.dailyBalances[0].grossBalance.amount.toNumber(),
-      ).toBeCloseTo(1000 * fridayFactor, 10);
-      expect(
-        result.dailyBalances[1].grossBalance.amount.toNumber(),
-      ).toBeCloseTo(1000 * fridayFactor * mondayFactor, 10);
-      expect(calculator.calculate(input).value).toEqual(result);
+      expect(finalBalanceOn('2026-01-05')).toBeCloseTo(1000 * fridayFactor, 10);
+      expect(finalBalanceOn('2026-01-06')).toBeCloseTo(
+        1000 * fridayFactor * mondayFactor,
+        10,
+      );
+      const input = inputUntil('2026-01-06');
+      expect(calculator.calculate(input).value).toEqual(
+        calculator.calculate(input).value,
+      );
     });
 
     it('allows an explicit zero index rate', () => {
@@ -247,7 +244,9 @@ describe('InvestmentCalculator domain service', () => {
       expect(result.gross.finalBalance.amount.toString()).toBe('1000');
       expect(result.taxes.total.isZero).toBe(true);
       expect(
-        result.dailyBalances.every((row) => row.dailyGrossEarnings.isZero),
+        result.balanceEvolution.months.every(
+          (month) => month.monthGrossEarnings.isZero,
+        ),
       ).toBe(true);
     });
 
@@ -422,20 +421,24 @@ describe('InvestmentCalculator domain service', () => {
   });
 
   describe('accrual periods', () => {
-    const balanceDates = (start: string, end: string) =>
+    const businessDaysByMonth = (start: string, end: string) =>
       calculator
         .calculate(scenario({ start, end }))
-        .value.dailyBalances.map(({ date }) => date.toIsoString());
+        .value.balanceEvolution.months.map(({ month, businessDays }) => [
+          month.toIsoString(),
+          businessDays,
+        ]);
 
     it('chains business days across Carnival holidays', () => {
-      expect(balanceDates('2026-02-13', '2026-02-19')).toEqual([
-        '2026-02-18',
-        '2026-02-19',
+      expect(businessDaysByMonth('2026-02-13', '2026-02-19')).toEqual([
+        ['2026-02', 2],
       ]);
     });
 
     it('crosses the year boundary without accruing on New Year', () => {
-      expect(balanceDates('2025-12-31', '2026-01-02')).toEqual(['2026-01-02']);
+      expect(businessDaysByMonth('2025-12-31', '2026-01-02')).toEqual([
+        ['2026-01', 1],
+      ]);
     });
 
     it.each([

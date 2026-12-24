@@ -198,6 +198,10 @@ pickers; the last answer is cached.
 
 ## Persistence notes
 
+`simulation_result_monthly_balance` keeps the business days and closing balance
+of each month of a result. The domain derives the earnings from them, so they
+are not stored.
+
 `simulation_result` stores the result's amounts, taxes, and business days. It
 also stores its rates of return as a read model for sorting and future
 aggregation. The mapper writes them from the domain and never reads them back,

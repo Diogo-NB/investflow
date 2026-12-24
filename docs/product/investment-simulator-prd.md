@@ -207,7 +207,7 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF e IR aparecem s
   corridos, base, alíquota e valor do IOF ou isenção, base, alíquota e valor do
   IR), a rentabilidade (ver
   [Rentabilidade e Prazo Restante](#rentabilidade-e-prazo-restante)) e a
-  trajetória diária bruta. Um novo cálculo bem sucedido substitui o
+  trajetória bruta, com o saldo no fim de cada mês. Um novo cálculo bem sucedido substitui o
   anterior.
 - O estado do cálculo de uma simulação é sempre um destes:
 

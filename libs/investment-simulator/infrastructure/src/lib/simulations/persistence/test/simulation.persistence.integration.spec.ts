@@ -107,7 +107,7 @@ describe('Simulation PostgreSQL persistence', () => {
       await prisma.client.simulationCalculation.deleteMany({
         where: { simulation },
       });
-      await prisma.client.simulationResultBalance.deleteMany({
+      await prisma.client.simulationResultMonthlyBalance.deleteMany({
         where: { result: { simulation } },
       });
       await prisma.client.simulationResult.deleteMany({
@@ -350,10 +350,10 @@ describe('Simulation PostgreSQL persistence', () => {
     );
   });
 
-  it('stores a full year of daily balances and restores the result exactly', async () => {
+  it('restores a full year of months exactly', async () => {
     const { simulation } = await savedSimulation();
-    const result = simulation.result?.projection;
-    expect(result?.dailyBalances.length).toBeGreaterThan(240);
+    const result = simulation.result!.projection;
+    expect(result.term.businessDays).toBeGreaterThan(240);
 
     const loaded = (await load(simulation.id)).result;
 
@@ -361,23 +361,10 @@ describe('Simulation PostgreSQL persistence', () => {
       loaded?.inputFingerprint.equals(simulation.result!.inputFingerprint),
     ).toBe(true);
     expect(loaded?.calculatedAt.equals(at('2026-10-09'))).toBe(true);
-    expect(loaded?.projection.equals(result!)).toBe(true);
+    expect(loaded?.projection.equals(result)).toBe(true);
     expect(loaded?.projection.net.finalBalance.amount.toFixed()).toBe(
-      result?.net.finalBalance.amount.toFixed(),
+      result.net.finalBalance.amount.toFixed(),
     );
-    expect(loaded?.projection.dailyBalances).toHaveLength(
-      result?.dailyBalances.length ?? 0,
-    );
-    loaded?.projection.dailyBalances.forEach((balance, index) => {
-      const original = result?.dailyBalances[index];
-      expect(balance.date.toIsoString()).toBe(original?.date.toIsoString());
-      expect(balance.grossBalance.amount.toFixed()).toBe(
-        original?.grossBalance.amount.toFixed(),
-      );
-      expect(balance.accumulatedGrossEarnings.amount.toFixed()).toBe(
-        original?.accumulatedGrossEarnings.amount.toFixed(),
-      );
-    });
   });
 
   it('stores an LCI income tax exemption as a null rate', async () => {
@@ -431,14 +418,11 @@ describe('Simulation PostgreSQL persistence', () => {
         fingerprintOf(2, shorter, curve),
       ),
     ).toBe(true);
+    const { balanceEvolution } = reloaded.result!.projection;
     expect(
-      await prisma.client.simulationResultBalance.count({
-        where: { simulationId: simulation.id },
-      }),
-    ).toBe(recalculated.result?.projection.dailyBalances.length);
-    expect(
-      reloaded.result?.projection.dailyBalances.at(-1)?.date.toIsoString(),
-    ).toBe('2026-03-02');
+      balanceEvolution.equals(recalculated.result!.projection.balanceEvolution),
+    ).toBe(true);
+    expect(balanceEvolution.months).toHaveLength(3);
   });
 
   it('rejects saving a simulation changed elsewhere since it was read', async () => {
@@ -646,9 +630,9 @@ describe('Simulation PostgreSQL persistence', () => {
       ),
       '2027-01',
     ]);
-    expect(months.flatMap(({ days }) => days)).toHaveLength(
-      result?.dailyBalances.length ?? 0,
-    );
+    expect(
+      months.reduce((total, { businessDays }) => total + businessDays, 0),
+    ).toBe(result?.term.businessDays);
     const total = months.reduce(
       (sum, month) => sum.plus(month.monthGrossEarnings),
       new Prisma.Decimal(0),

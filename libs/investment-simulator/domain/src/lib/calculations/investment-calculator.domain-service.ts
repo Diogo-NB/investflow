@@ -9,14 +9,12 @@ import {
 import Decimal from 'decimal.js';
 import type { RemunerationKind } from '../offers/terms/remuneration/remuneration-terms.vo';
 import { TaxCalculator } from '../taxes/tax-calculator.domain-service';
+import { BalanceEvolution, DailyGrossBalance } from './balance-evolution.vo';
 import {
   InvestmentCalculationError,
   UnsupportedCalculationCode,
 } from './investment-calculation.error';
-import {
-  DailyInvestmentBalance,
-  InvestmentProjection,
-} from './investment-projection.vo';
+import { InvestmentProjection } from './investment-projection.vo';
 import { InvestmentScenario } from './investment-scenario.vo';
 import { BUSINESS_DAYS_PER_YEAR, InvestmentTerm } from './investment-term.vo';
 
@@ -169,13 +167,15 @@ export class InvestmentCalculator {
       maturityDate: scenario.maturityDate,
       businessDays: rates.length,
     });
-    const dailyBalances = this.accrue(principal, rates);
-    const grossEarnings =
-      dailyBalances[dailyBalances.length - 1].grossBalance.subtract(principal);
-    return InvestmentProjection.create({
+    const balanceEvolution = BalanceEvolution.fromDays(
       principal,
+      this.accrue(principal, rates),
+    );
+    const grossEarnings =
+      balanceEvolution.finalGrossBalance.subtract(principal);
+    return InvestmentProjection.create({
       term,
-      dailyBalances,
+      balanceEvolution,
       taxes: this.taxes.assess(titleType, grossEarnings, term),
     });
   }
@@ -183,10 +183,10 @@ export class InvestmentCalculator {
   private accrue(
     principal: Money,
     rates: readonly AccrualRate[],
-  ): DailyInvestmentBalance[] {
+  ): DailyGrossBalance[] {
     // Curves repeat rates across many days; the fractional power is costly.
     const factors = new Map<string, Decimal>();
-    let previousBalance = principal;
+    let grossBalance = principal;
     return rates.map(({ balanceDate, annualRate, percentage }) => {
       const key = `${annualRate}|${percentage}`;
       let factor = factors.get(key);
@@ -194,15 +194,8 @@ export class InvestmentCalculator {
         factor = this.dailyAccrualFactor(annualRate, percentage);
         factors.set(key, factor);
       }
-      const grossBalance = previousBalance.times(factor);
-      const balance = {
-        date: balanceDate,
-        grossBalance,
-        dailyGrossEarnings: grossBalance.subtract(previousBalance),
-        accumulatedGrossEarnings: grossBalance.subtract(principal),
-      };
-      previousBalance = grossBalance;
-      return balance;
+      grossBalance = grossBalance.times(factor);
+      return { date: balanceDate, grossBalance };
     });
   }
 

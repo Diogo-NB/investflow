@@ -139,7 +139,8 @@ calculator then runs a linear pipeline:
    never filled. IPCA-plus returns an explicit unsupported error, and
    `InvestmentCalculator.unsupportedReason()` tells screens which terms cannot
    be priced yet.
-3. Daily balances compound the daily accrual factor, cached per rate.
+3. Daily balances compound the daily accrual factor, cached per rate. They
+   exist only here: `BalanceEvolution.fromDays()` keeps their months.
 4. `TaxCalculator` assesses IOF and income tax on the gross earnings over the
    term's calendar days, and the result is an `InvestmentProjection`.
 
@@ -154,20 +155,21 @@ formulas, conventions, taxes, or the business calendar affects.
 
 The rate on an interval's starting business day produces the balance at its
 ending business day. A Friday-to-Monday interval accrues one factor using
-Friday's rate. Maturity needs no index value of its own. Daily rows contain gross
-balance, daily gross earnings, and accumulated gross earnings.
+Friday's rate. Maturity needs no index value of its own.
 
 `InvestmentProjection` is the investment held to maturity. It stores only what
 the calculation produced and derives the rest, so its figures cannot disagree:
 
-- `principal` and the `InvestmentTerm`: investment
-  and maturity dates, business days (interest and returns, one per daily row)
-  and calendar days (taxes).
-- `dailyBalances`, all gross, since taxes are due only at maturity.
+- the `InvestmentTerm`: investment and maturity dates, business days (interest
+  and returns) and calendar days (taxes).
+- `balanceEvolution`, a `BalanceEvolution`: the principal and each month's
+  business days and closing balance, gross, since taxes are due only at
+  maturity. It derives what each month earned, alone and accumulated, is built
+  from days or from stored months, and must cover the term.
 - `taxes`, the `TaxAssessment` of IOF and income tax with their bases, rates,
   and total.
 - `gross` and `net`, two `MaturityOutcome`s on the same principal: the final
-  balance (the last daily balance, or that less every tax), the earnings
+  balance (the evolution's last one, or that less every tax), the earnings
   (rendimento), and the `RateOfReturn` (rentabilidade) for the period,
   annualized over 252 business days (so a prefixed offer's gross annual
   return equals its rate), and as the equivalent constant monthly rate.

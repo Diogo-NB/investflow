@@ -553,12 +553,13 @@ considerada na comparação com resultados externos.
 ## Resultados Esperados
 
 A trajetória de saldo bruto é calculada sem descontar tributos durante a
-capitalização. Para cada dia útil de apresentação, o resultado contém:
+capitalização. O cálculo passa por todos os dias úteis; o resultado guarda e mostra
+cada mês (decisão de 2026-12-23), com:
 
-- data do saldo;
-- rendimento bruto daquele período diário;
+- dias úteis;
+- rendimento bruto do mês;
 - rendimento bruto acumulado desde a aplicação;
-- montante bruto acumulado.
+- montante bruto no último dia útil.
 
 Mostrar o valor do índice e o fator aplicado em cada linha é uma recomendação
 para explicar o cálculo, não um requisito de apresentação já aprovado.
@@ -566,14 +567,14 @@ para explicar o cálculo, não um requisito de apresentação já aprovado.
 O resumo no vencimento contém valor inicial, montante bruto, rendimento bruto,
 IOF, IR, total de impostos e montante líquido. As regras tributárias e a ordem
 IOF antes de IR são as do PRD. Não há desconto ou coluna de imposto em cada
-linha diária neste escopo.
+mês neste escopo.
 
-O rendimento diário é a diferença entre saldos brutos consecutivos. O
+O rendimento de um mês é a diferença entre saldos brutos consecutivos. O
 rendimento bruto acumulado é o montante bruto menos o principal. O resumo
 líquido não altera retroativamente a trajetória de capitalização.
 
-O vencimento deve ocorrer em dia útil. A última linha diária apresenta o saldo
-bruto no vencimento, enquanto o resumo desconta os tributos. A taxa do vencimento
+O vencimento deve ocorrer em dia útil. O saldo do último
+mês é o bruto no vencimento; o resumo desconta os tributos. A taxa do vencimento
 não é necessária, pois o último intervalo usa a taxa do dia útil anterior.
 
 ## Fluxo de Negócio do Cálculo

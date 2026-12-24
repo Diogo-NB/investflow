@@ -218,8 +218,7 @@ civis do PRD. Uma simulação não salva não mostra prazo.
 - "Evolução do saldo" abre com um gráfico de área do saldo bruto no fim de cada
   mês (eixo em reais abreviado; o destaque mostra o saldo exato e o rendimento
   acumulado) e lista uma linha por mês (dias úteis, rendimento do mês,
-  rendimento acumulado e saldo bruto no fim do mês). O botão de cada mês mostra
-  ou esconde seus dias úteis logo abaixo.
+  rendimento acumulado e saldo bruto no fim do mês).
 - Tributos: as linhas de IOF e IR nomeiam a alíquota aplicada ("IOF · isento
   pelo prazo", "Imposto de renda · 22,5%", "Imposto de renda · 5%" ou
   "Imposto de renda · isento"; em LCI e LCA, a explicação trata da isenção ou

@@ -1,88 +1,69 @@
 import {
-  CalendarDate,
   DomainError,
   EAppErrorCode,
   Money,
   ValueObject,
 } from '@investflow/shared-domain';
 import type { TaxAssessment } from '../taxes/tax-assessment.type';
+import { BalanceEvolution } from './balance-evolution.vo';
 import { InvestmentTerm } from './investment-term.vo';
 import { MaturityOutcome } from './maturity-outcome.vo';
 
-export interface DailyInvestmentBalance {
-  readonly date: CalendarDate;
-  readonly grossBalance: Money;
-  readonly dailyGrossEarnings: Money;
-  readonly accumulatedGrossEarnings: Money;
-}
-
 export interface InvestmentProjectionProps {
-  readonly principal: Money;
   readonly term: InvestmentTerm;
-  // One gross balance per business day of the term; taxes are due only at
-  // maturity, so no daily balance is net.
-  readonly dailyBalances: readonly DailyInvestmentBalance[];
+  readonly balanceEvolution: BalanceEvolution;
   readonly taxes: TaxAssessment;
 }
 
 // An investment projected to maturity, held to the end. Everything else is
-// derived from the principal, the daily gross balances and the taxes, so the
-// gross and net outcomes cannot disagree with them.
+// derived from the evolution of its balance and the taxes, so the gross and net
+// outcomes cannot disagree with them.
 export class InvestmentProjection extends ValueObject<InvestmentProjection> {
-  // Before taxes: the last daily balance.
+  // Before taxes: the final balance of the evolution.
   readonly gross: MaturityOutcome;
   // After IOF and income tax.
   readonly net: MaturityOutcome;
 
   private constructor(private readonly props: InvestmentProjectionProps) {
     super();
-    const { principal, term, dailyBalances, taxes } = props;
-    this.gross = MaturityOutcome.of(
-      principal,
-      dailyBalances[dailyBalances.length - 1].grossBalance,
-      term,
-    );
+    const { term, balanceEvolution, taxes } = props;
+    const { principal, finalGrossBalance } = balanceEvolution;
+    this.gross = MaturityOutcome.of(principal, finalGrossBalance, term);
     this.net = MaturityOutcome.of(
       principal,
-      this.gross.finalBalance.subtract(taxes.total),
+      finalGrossBalance.subtract(taxes.total),
       term,
     );
   }
 
   static create(props: InvestmentProjectionProps): InvestmentProjection {
-    const { term, dailyBalances } = props;
-    if (
-      dailyBalances.length !== term.businessDays ||
-      !dailyBalances[dailyBalances.length - 1].date.equals(term.maturityDate)
-    ) {
+    const { term, balanceEvolution } = props;
+    if (!balanceEvolution.covers(term)) {
       throw new DomainError(
-        'Os saldos diários não correspondem ao prazo do investimento.',
+        'Os saldos não correspondem ao prazo do investimento.',
         {
           code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
           kind: 'unexpected',
           metadata: {
             businessDays: term.businessDays,
-            dailyBalances: dailyBalances.length,
+            balanceBusinessDays: balanceEvolution.businessDays,
           },
         },
       );
     }
-    return new InvestmentProjection({
-      ...props,
-      dailyBalances: [...dailyBalances],
-    });
+    return new InvestmentProjection({ ...props });
   }
 
   get principal(): Money {
-    return this.props.principal;
+    return this.props.balanceEvolution.principal;
   }
 
   get term(): InvestmentTerm {
     return this.props.term;
   }
 
-  get dailyBalances(): readonly DailyInvestmentBalance[] {
-    return this.props.dailyBalances;
+  get balanceEvolution(): BalanceEvolution {
+    return this.props.balanceEvolution;
   }
 
   get taxes(): TaxAssessment {
@@ -92,7 +73,7 @@ export class InvestmentProjection extends ValueObject<InvestmentProjection> {
   equals(other: InvestmentProjection): boolean {
     return (
       this.term.equals(other.term) &&
-      this.gross.equals(other.gross) &&
+      this.balanceEvolution.equals(other.balanceEvolution) &&
       this.net.equals(other.net)
     );
   }

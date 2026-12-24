@@ -18,10 +18,16 @@ import {
   UtcInstant,
 } from '@investflow/shared-domain';
 import { Prisma } from '@prisma/client';
+import {
+  BalanceEvolutionMapper,
+  balanceEvolutionSelect,
+} from './balance-evolution.mapper';
 
 export const simulationInclude = {
   calculation: true,
-  result: { include: { balances: { orderBy: { date: 'asc' } } } },
+  result: {
+    include: { monthlyBalances: balanceEvolutionSelect.monthlyBalances },
+  },
 } satisfies Prisma.SimulationInclude;
 
 export type SimulationRecord = Prisma.SimulationGetPayload<{
@@ -34,12 +40,12 @@ type SimulationCalculationRecord = NonNullable<SimulationRecord['calculation']>;
 export interface SimulationPersistenceData {
   readonly simulation: Prisma.SimulationUncheckedCreateInput;
   readonly calculation: Prisma.SimulationCalculationUncheckedCreateInput;
-  readonly result: Omit<
-    Prisma.SimulationResultUncheckedCreateInput,
-    'balances'
-  > | null;
-  readonly balances: Prisma.SimulationResultBalanceCreateManyInput[];
 }
+
+export type SimulationResultPersistenceData = Omit<
+  Prisma.SimulationResultUncheckedCreateInput,
+  'simulationId' | 'monthlyBalances'
+>;
 
 function money(value: Prisma.Decimal): Money {
   return Money.of(value.toFixed());
@@ -68,7 +74,7 @@ export class SimulationMapper {
   }
 
   static toPersistence(simulation: Simulation): SimulationPersistenceData {
-    const { investment, result } = simulation;
+    const { investment } = simulation;
     return {
       simulation: {
         id: simulation.id,
@@ -84,17 +90,6 @@ export class SimulationMapper {
         simulation.id,
         simulation.calculation,
       ),
-      result: result
-        ? SimulationMapper.resultToPersistence(simulation.id, result)
-        : null,
-      balances: (result?.projection.dailyBalances ?? []).map((balance) => ({
-        simulationId: simulation.id,
-        date: balance.date.toUtcDate(),
-        grossBalance: balance.grossBalance.amount.toFixed(),
-        dailyGrossEarnings: balance.dailyGrossEarnings.amount.toFixed(),
-        accumulatedGrossEarnings:
-          balance.accumulatedGrossEarnings.amount.toFixed(),
-      })),
     };
   }
 
@@ -151,18 +146,12 @@ export class SimulationMapper {
     return SimulationResult.create({
       inputFingerprint: InputFingerprint.restore(record.inputFingerprint),
       projection: InvestmentProjection.create({
-        principal: money(record.principal),
         term: InvestmentTerm.of({
           investmentDate: CalendarDate.fromUtcDate(record.investmentDate).value,
           maturityDate: CalendarDate.fromUtcDate(record.maturityDate).value,
           businessDays: record.businessDays,
         }),
-        dailyBalances: record.balances.map((balance) => ({
-          date: CalendarDate.fromUtcDate(balance.date).value,
-          grossBalance: money(balance.grossBalance),
-          dailyGrossEarnings: money(balance.dailyGrossEarnings),
-          accumulatedGrossEarnings: money(balance.accumulatedGrossEarnings),
-        })),
+        balanceEvolution: BalanceEvolutionMapper.toDomain(record),
         taxes: {
           iof: {
             base: money(record.taxableEarnings),
@@ -183,14 +172,12 @@ export class SimulationMapper {
     });
   }
 
-  private static resultToPersistence(
-    simulationId: string,
+  static resultToPersistence(
     result: SimulationResult,
-  ): NonNullable<SimulationPersistenceData['result']> {
+  ): SimulationResultPersistenceData {
     const { projection } = result;
     const { term, taxes, gross, net } = projection;
     return {
-      simulationId,
       inputFingerprint: result.inputFingerprint.toString(),
       calculatedAt: result.calculatedAt.date,
       investmentDate: term.investmentDate.toUtcDate(),

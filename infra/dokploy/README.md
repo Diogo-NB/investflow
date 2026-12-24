@@ -31,6 +31,48 @@ The same workflow with the current version redeploys without a release, for
 example after changing the Dokploy environment or domains. The compose
 service's **Deploy** button in Dokploy does the same.
 
+## Release the monthly balances
+
+The release after `v1.1.0` replaces the daily balances of every simulation
+result with monthly ones and deletes the days. `v1.1.0` and older cannot read
+the new table, so **do not roll back to them**: the Rollback workflow does not
+refuse, but calculations, and editing, deleting, or showing the balances of a
+calculated simulation, would fail.
+
+1. Just before publishing the release, back up the database from a shell on the
+   VPS, and check that the file is not empty:
+
+   ```sh
+   docker exec <postgres container> pg_dump -U investflow -Fc investflow > investflow-v1.1.0.dump
+   ```
+
+2. Publish the release. The API, the web app, and the MCP server are down while
+   it deploys, as in every release. Calculations requested just before wait in
+   the queue, without using up their retries, and finish by themselves within
+   about a minute of the API starting.
+3. Reload any page of the web app left open during the release: opening a month
+   in the old one fails.
+
+If `investflow-migrate` fails, the database is as it was, but the API stays down
+until this is done:
+
+1. Mark the migration as not applied, with the `DATABASE_URL` from Dokploy.
+   Until then every version refuses to start:
+
+   ```sh
+   docker run --rm --network dokploy-network -e DATABASE_URL='<url>' \
+     ghcr.io/diogo-nb/investflow-api:v1.1.0 node_modules/.bin/prisma migrate resolve \
+     --rolled-back 20261224021754_store_simulation_balances_by_month \
+     --config=prisma/prisma.config.ts
+   ```
+
+2. Run the **Rollback** workflow with `v1.1.0`. Only here is that safe, since the
+   days are still there. The migration's log says how many results did not match.
+
+To return to `v1.1.0` after the release succeeded, stop the API, restore the
+backup into an emptied database, and then run the Rollback workflow. Everything
+saved since the backup is lost.
+
 ## Import the index values
 
 `investflow-index-values-importer` stores what the Banco Central published and

@@ -66,20 +66,18 @@ const record: SimulationRecord = {
     grossAnnualReturn: decimal('9'),
     grossMonthlyReturn: decimal('9'),
     grossPeriodReturn: decimal('9'),
-    balances: [
+    monthlyBalances: [
       {
-        simulationId: id,
-        date: new Date('2026-01-05T00:00:00.000Z'),
-        grossBalance: decimal('1010'),
-        dailyGrossEarnings: decimal('9.876543210987654321098765432109'),
-        accumulatedGrossEarnings: decimal('9.876543210987654321098765432109'),
+        month: new Date('2026-01-01T00:00:00.000Z'),
+        businessDays: 1,
+        closingGrossBalance: decimal('1010'),
       },
     ],
   },
 };
 
 describe('SimulationMapper', () => {
-  it('round-trips the simulation, its result and balances precisely', () => {
+  it('round-trips the simulation and its result precisely', () => {
     const simulation = SimulationMapper.toDomain(record);
 
     expect(simulation.revision).toBe(3);
@@ -98,8 +96,8 @@ describe('SimulationMapper', () => {
       deletedAt: record.deletedAt,
     });
     expect(data.calculation).toEqual(calculation);
-    expect(data.result).toMatchObject({
-      simulationId: id,
+    const result = SimulationMapper.resultToPersistence(simulation.result!);
+    expect(result).toMatchObject({
       inputFingerprint: RESULT_FINGERPRINT,
       investmentDate: new Date('2026-01-02T00:00:00.000Z'),
       maturityDate: new Date('2026-01-05T00:00:00.000Z'),
@@ -112,22 +110,12 @@ describe('SimulationMapper', () => {
       netBalance: '1007.8',
     });
     const { gross, net } = simulation.result!.projection;
-    expect(data.result).toMatchObject({
+    expect(result).toMatchObject({
       grossPeriodReturn: gross.rateOfReturn.forPeriod.toFixed(),
       grossAnnualReturn: gross.rateOfReturn.annual.toFixed(),
       netAnnualReturn: net.rateOfReturn.annual.toFixed(),
       netMonthlyReturn: net.rateOfReturn.monthly.toFixed(),
     });
-
-    expect(data.balances).toEqual([
-      {
-        simulationId: id,
-        date: new Date('2026-01-05T00:00:00.000Z'),
-        grossBalance: '1010',
-        dailyGrossEarnings: '9.876543210987654321098765432109',
-        accumulatedGrossEarnings: '9.876543210987654321098765432109',
-      },
-    ]);
   });
 
   it('maps the calculation state with its cause and reason', () => {
@@ -190,9 +178,5 @@ describe('SimulationMapper', () => {
     const simulation = SimulationMapper.toDomain({ ...record, result: null });
 
     expect(simulation.result).toBeNull();
-    expect(SimulationMapper.toPersistence(simulation)).toMatchObject({
-      result: null,
-      balances: [],
-    });
   });
 });

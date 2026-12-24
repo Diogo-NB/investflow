@@ -92,7 +92,7 @@ describe('Compared simulations PostgreSQL read', () => {
       await prisma.client.simulationCalculation.deleteMany({
         where: { simulation },
       });
-      await prisma.client.simulationResultBalance.deleteMany({
+      await prisma.client.simulationResultMonthlyBalance.deleteMany({
         where: { result: { simulation } },
       });
       await prisma.client.simulationResult.deleteMany({
