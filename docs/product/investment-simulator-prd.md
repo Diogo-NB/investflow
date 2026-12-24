@@ -13,7 +13,7 @@ e as próximas entregas, em [planned/](../implementation/planned/).
 ## Visão
 
 Simulador educacional para planejar e comparar investimentos brasileiros de
-renda fixa. O MVP cobre CDB, LCI e LCA e permite manter ofertas, curvas de
+renda fixa. O MVP cobre CDB, LCI, LCA e Tesouro Direto e permite manter ofertas, curvas de
 índices, planos de investimento e simulações. Os resultados acompanham as premissas: quando
 uma oferta ou uma curva muda, as simulações que a usam são recalculadas.
 
@@ -75,7 +75,7 @@ gera evento nem recálculo.
 
 ### Ofertas
 
-Uma oferta tem título (CDB, LCI ou LCA), emissor opcional, remuneração e taxa,
+Uma oferta tem título (CDB, LCI, LCA ou Tesouro Direto), emissor opcional, remuneração e taxa,
 data de vencimento, liquidez e um apelido opcional. O título não muda depois
 da criação, pois determina a metodologia e a tributação. Os termos identificam
 a oferta: a interface a apresenta pelo título e pela remuneração ("CDB 110% do
@@ -176,7 +176,8 @@ que recalcula as simulações que a usam) ou salvá-los como uma oferta em
 Ofertas, que a simulação passa a seguir. Ofertas do sistema não podem ser
 editadas, mas podem servir de base para termos próprios.
 
-Tipos de remuneração de CDB, LCI e LCA:
+Tipos de remuneração de CDB, LCI e LCA (os do Tesouro Direto estão em
+[Tesouro Direto](#tesouro-direto)):
 
 | Tipo          | Exemplo                                  |
 | ------------- | ---------------------------------------- |
@@ -184,9 +185,13 @@ Tipos de remuneração de CDB, LCI e LCA:
 | % do índice   | 110% do CDI, 100% da SELIC               |
 | Índice + taxa | CDI + 1,5%, SELIC + 0,1%, IPCA + 6% a.a. |
 
+Uma taxa prefixada e um percentual do índice são maiores que zero. A taxa somada a
+um índice pode ser zero ou negativa, desde que maior que -100%, em qualquer título:
+o Tesouro Selic e o Tesouro IPCA+ já foram vendidos abaixo do índice.
+
 SELIC é sempre a efetiva. O resgate antecipado fica fora da primeira versão (ver
 [Evolução Futura](#evolução-futura)). O cálculo produz a trajetória bruta de todos os
-dias úteis até o vencimento, sem recebimentos antecipados. IOF e IR aparecem somente no resumo do vencimento.
+dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de custódia aparecem somente no resumo do vencimento.
 
 ### Cálculos de Simulação
 
@@ -209,7 +214,7 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF e IR aparecem s
   oferta e da curva e versão da metodologia), o instante do
   cálculo, o resumo no vencimento, a apuração dos tributos (prazo em dias
   corridos, base, alíquota e valor do IOF ou isenção, base, alíquota e valor do
-  IR), a rentabilidade (ver
+  IR), a taxa de custódia, a rentabilidade (ver
   [Rentabilidade e Prazo Restante](#rentabilidade-e-prazo-restante)) e a
   trajetória bruta, com o saldo no fim de cada mês. Um novo cálculo bem sucedido substitui o
   anterior.
@@ -262,15 +267,16 @@ Por simulação:
 - rendimento bruto;
 - IR;
 - IOF, quando aplicável;
+- taxa de custódia, no Tesouro Direto;
 - montante líquido;
 - rentabilidade líquida e bruta: ao ano, ao mês e no período;
 - prazo restante;
-- data de vencimento;
+- data de vencimento e, quando ela não é dia útil, a do pagamento;
 - estado do cálculo.
 
 Por plano de investimento:
 
-- valor aplicado, IOF, IR, montante líquido e rendimento líquido somados;
+- valor aplicado, IOF, IR, taxa de custódia, montante líquido e rendimento líquido somados;
 - período, da primeira aplicação ao último vencimento;
 - cronograma de vencimentos;
 - valor aplicado por liquidez;
@@ -301,7 +307,8 @@ PDF/CSV ficam fora do escopo.
 - O IOF incide somente sobre o rendimento positivo.
 - O IR incide somente sobre o rendimento positivo já reduzido pelo IOF, quando
   houver.
-- O montante líquido corresponde ao montante bruto menos IR e IOF.
+- O montante líquido corresponde ao montante bruto menos IR, IOF e taxa de
+  custódia.
 
 ### LCI e LCA
 
@@ -319,6 +326,59 @@ PDF/CSV ficam fora do escopo.
   continua isento, não é modelado.
 - O IOF segue a mesma tabela do CDB, mas o prazo mínimo o torna sempre zero.
 
+### Tesouro Direto
+
+Decisão de 2026-12-24. São cobertos os três títulos sem juros semestrais. A
+remuneração diz qual é o título, e nenhuma outra é aceita:
+
+| Título            | Remuneração  | Vence no dia | Taxa de custódia                           |
+| ----------------- | ------------ | -----------: | ------------------------------------------ |
+| Tesouro Prefixado | Prefixado    |            1 | 0,2% ao ano                                |
+| Tesouro Selic     | SELIC + taxa |            1 | 0,2% ao ano sobre o que passa de R$ 10 mil |
+| Tesouro IPCA+     | IPCA + taxa  |           15 | 0,2% ao ano                                |
+
+- O emissor é sempre o Tesouro Nacional e a liquidez é sempre diária.
+- Rendem com as mesmas fórmulas do CDB. No Tesouro IPCA+, a correção todo dia 15
+  pelo IPCA do mês anterior é a regra do próprio título, não uma suposição.
+- IOF e IR são os do CDB. Não há prazo mínimo.
+- A data da aplicação é a da liquidação da compra e precisa ser dia útil. O
+  vencimento pode não ser: o título então é pago no próximo dia útil, sem render
+  depois do vencimento.
+- O dia do vencimento é o de todos os títulos à venda e com taxas publicadas. Outro
+  dia é rejeitado.
+- A taxa de custódia é da B3, incide sobre o saldo de cada dia e é descontada uma só
+  vez, no vencimento. Não é um tributo: aparece separada deles.
+- No Tesouro Selic, a B3 isenta os primeiros R$ 10 mil da soma dos títulos do
+  investidor. Cada simulação conta como a única, também dentro de um plano.
+
+```text
+taxa_de_custodia = soma(max(saldo_do_dia - saldo_isento, 0)) * 0,002 / 252
+```
+
+Exemplo: R$ 10.000 a 9,68% ao ano, de 16/01/2024 a 01/01/2026, pagos em 02/01/2026,
+rendem R$ 1.990,07. O IR de 17,5% é R$ 348,26, a taxa de custódia é R$ 43,08 e o
+montante líquido é R$ 11.598,72.
+
+Referências: [taxa de custódia — B3, Ofício Circular 014/2024-VPC](https://b3.com.br/data/files/CC/A7/6E/11/CC543910B371F339AC094EA8/OC%20014-2024-VPC%20Pol%C3%ADtica%20de%20tarifa%C3%A7%C3%A3o%20do%20Tesouro%20Direto_cobranca_semestral.pdf);
+[fórmulas — Decreto nº 12.814/2026](https://www2.camara.leg.br/legin/fed/decret/2026/decreto-12814-9-janeiro-2026-798653-publicacaooriginal-177754-pe.html);
+[vencimentos e taxas — Tesouro Transparente](https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto).
+
+#### Suposições não confirmadas
+
+Nenhuma fonte oficial encontrada confirma estas regras. Uma correção muda a versão
+da metodologia do Tesouro Direto.
+
+| Suposição                                                          | O que a fonte diz                                      | Efeito se estiver errada                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| A taxa de custódia de cada dia é 1/252 da anual.                   | A B3 diz "pro rata" por dia, sem o divisor.            | Menos de 1% da taxa                                              |
+| A taxa de custódia incide sobre o saldo de fechamento de cada dia. | Não diz qual saldo do dia.                             | R$ 0,02 no exemplo                                               |
+| Um título que vence em dia não útil é pago no próximo dia útil.    | O decreto diz só "na data de vencimento".              | 1 a 4 dias no recebimento                                        |
+| O prazo de IOF e IR termina no pagamento, não no vencimento.       | Nada encontrado sobre feriados.                        | Uma faixa do imposto, só quando o limite cai entre as duas datas |
+| A taxa de custódia não reduz a base do IR.                         | A IN RFB nº 1.585/2015, art. 46, § 1º, deduz só o IOF. | R$ 7,54 no exemplo                                               |
+
+A B3 cobra sobre o valor do título; a simulação usa o saldo contratado, não o preço
+de mercado.
+
 ### Prazo Mínimo
 
 | Título | Sem IPCA | Com IPCA |
@@ -326,6 +386,8 @@ PDF/CSV ficam fora do escopo.
 | CDB    |   nenhum | 12 meses |
 | LCI    |  6 meses | 36 meses |
 | LCA    |  6 meses | 12 meses |
+
+O Tesouro Direto não tem prazo mínimo.
 
 - Os prazos de LCI e LCA são das Resoluções CMN nº
   [4.410](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/48547/Res_4410_v7_P.pdf)
@@ -354,7 +416,8 @@ PDF/CSV ficam fora do escopo.
   derivados anualmente da data da Páscoa pelo computus gregoriano documentado
   no domínio compartilhado.
 - A contagem exclui a data inicial e inclui a data final.
-- O cálculo exige aplicação e vencimento em dias úteis, sem ajuste automático.
+- O cálculo exige aplicação e vencimento em dias úteis, sem ajuste automático. A
+  exceção é o vencimento do [Tesouro Direto](#tesouro-direto).
   Uma simulação com data de aplicação ou vencimento fora de dia útil é
   rejeitada ao ser salva. Uma oferta pode ser salva com vencimento
   em qualquer data; as simulações que a usam passam a "Requer ação".
@@ -426,7 +489,8 @@ A curva, as datas e a SELIC efetiva seguem as mesmas regras do percentual.
 ### IPCA Mais Taxa
 
 Decisão de 2026-12-23. A correção segue o contrato padrão da B3, definido só pela
-data de vencimento; o resultado avisa que o título do usuário pode ter outro.
+data de vencimento; em CDB, LCI e LCA, o resultado avisa que o título do usuário pode
+ter outro.
 
 ```text
 fator_diario = (1 + IPCA_do_mes) ^ (1 / dias_uteis_do_periodo) * (1 + taxa_anual) ^ (1 / 252)
@@ -450,7 +514,7 @@ seções 2, 5.4 e 6.
 
 ### Imposto de Renda
 
-Para CDB, aplicar automaticamente a alíquota regressiva conforme o prazo
+Para CDB e Tesouro Direto, aplicar automaticamente a alíquota regressiva conforme o prazo
 efetivo em dias corridos (para LCI e LCA, ver [LCI e LCA](#lci-e-lca)):
 
 | Prazo efetivo     | Alíquota |
@@ -504,6 +568,7 @@ Referência: [art. 32 e Anexo do Decreto nº 6.306/2007](https://www.planalto.go
 1. Calcular o rendimento bruto até a data efetiva de resgate ou vencimento.
 2. Calcular e descontar o IOF, quando aplicável.
 3. Calcular o IR sobre o rendimento restante depois do IOF.
+4. No Tesouro Direto, descontar a taxa de custódia, que não altera os tributos.
 
 Exemplo: para R$ 100 de rendimento bruto no 10º dia corrido, o IOF é R$ 66.
 O IR de 22,5% incide sobre os R$ 34 restantes e corresponde a R$ 7,65. O
@@ -513,8 +578,8 @@ rendimento líquido é R$ 26,35.
 
 Decisão de 2026-10-16.
 
-A rentabilidade é calculada em duas versões: líquida, depois do IOF e do IR,
-e bruta, antes dos tributos. A líquida é a principal, pois é a única que
+A rentabilidade é calculada em duas versões: líquida, depois do IOF, do IR e da
+taxa de custódia, e bruta, antes deles. A líquida é a principal, pois é a única que
 compara de forma justa um CDB com uma LCI ou LCA; a bruta corresponde
 à taxa anunciada pela oferta. Cada versão tem três medidas, derivadas do
 resultado do cálculo:
@@ -527,7 +592,7 @@ rentabilidade_ao_mes     = (1 + rentabilidade_ao_ano) ^ (1 / 12) - 1
 
 - `montante` é o montante líquido ou o bruto, conforme a versão.
 - `dias_uteis` é a contagem de dias úteis do cálculo, entre a aplicação
-  (excluída) e o vencimento (incluído).
+  (excluída) e o vencimento, ou o pagamento quando ele é depois (incluído).
 - A anualização usa 252 dias úteis, a mesma convenção da capitalização: um
   prefixado de 12% ao ano tem rentabilidade bruta de exatamente 12% ao ano.
 - A rentabilidade ao mês é a taxa mensal equivalente, constante, e não o
@@ -606,7 +671,7 @@ quando:
   Uma simulação sem resultado fica fora dos totais, e o plano informa quantas
   ficaram. Enquanto o estado do plano não está atualizado, os totais aparecem
   como provisórios.
-- Somam o valor aplicado, o IOF, o IR, o montante líquido e o rendimento
+- Somam o valor aplicado, o IOF, o IR, a taxa de custódia, o montante líquido e o rendimento
   líquido de cada simulação no seu próprio vencimento, sem reinvestimento
   entre um vencimento e outro. Como os valores são de datas diferentes, o
   plano mostra o seu período: da primeira aplicação ao último vencimento.
@@ -645,7 +710,7 @@ quando:
 - exportação PDF/CSV;
 - aportes recorrentes e reinvestimento automático;
 - rentabilidade real ajustada pela inflação;
-- outros títulos além de CDB, LCI e LCA.
+- outros títulos além de CDB, LCI, LCA e Tesouro Direto sem juros semestrais.
 
 ## Evolução Futura
 
@@ -656,7 +721,7 @@ quando:
 - Calcular o resgate antecipado das ofertas com liquidez diária, com
   rendimento, IR e IOF na data efetiva do resgate, e definir o que acontece
   com o investimento após o vencimento.
-- Suportar Tesouro Direto, debêntures, CRI e CRA.
+- Suportar debêntures, CRI, CRA e os demais títulos do Tesouro Direto.
 - Comparar rendimento líquido entre diferentes tipos de título.
 - Exibir rentabilidade real descontada pelo IPCA.
 - Simular aportes regulares, reinvestimentos e taxas variáveis.

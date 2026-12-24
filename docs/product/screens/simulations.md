@@ -60,7 +60,7 @@ regras estão no [PRD](../investment-simulator-prd.md).
 - Um veredito no topo responde qual rende mais: a líder pela rentabilidade
   líquida anual (empates nomeados juntos), a diferença de cada outra em p.p. e,
   somente quando os valores são comparáveis (mesmo valor aplicado, data da
-  aplicação e vencimento), em R$. Ele diz quando só uma tem resultado, nomeia
+  aplicação e data do pagamento), em R$. Ele diz quando só uma tem resultado, nomeia
   as que não têm e chama a comparação de provisória enquanto alguma não está
   atualizada. Resultados desatualizados continuam no ranking, marcados como
   "Resultado anterior". Quando alguma atualizada usa a previsão do mercado,
@@ -68,7 +68,8 @@ regras estão no [PRD](../investment-simulator-prd.md).
   curva, pois se apoiam em premissas diferentes.
 - No desktop, uma tabela com uma coluna por simulação, na ordem da seleção,
   para que as colunas não mudem de lugar enquanto os resultados chegam, com a
-  coluna de rótulos fixa e os grupos Premissas, Líquido, Tributos e Bruto. O
+  coluna de rótulos fixa e os grupos Premissas, Líquido, Tributos (com a taxa de
+  custódia, quando alguma a paga) e Bruto. O
   cabeçalho de cada coluna leva à simulação e mostra a posição, a oferta pelos
   termos com o emissor e o apelido abaixo, a situação e um botão de remover.
   O veredito nomeia cada simulação pelos termos e só acrescenta o emissor e o
@@ -96,7 +97,8 @@ valor aplicado, o período e a origem da oferta.
   origem: "CDB · Do sistema", "CDB · Minhas") preenche os termos com os dela;
   o tipo de título vem com seu tratamento de IR ("IR regressivo de 22,5% a
   15%" ou "IR de 5% em aplicações a partir de 01/01/2027; isento antes") e
-  prazo mínimo. "Escolha uma
+  prazo mínimo. No Tesouro Direto, mostra também a taxa de custódia, e os termos
+  seguem as regras do editor de [ofertas](./offers.md). "Escolha uma
   oferta ou preencha os termos" também aceita termos digitados sem oferta.
   - Emissor e apelido vêm da oferta e aparecem abaixo da escolha ("Banco X ·
     Reserva"), sem edição: não são termos, então mudá-los nunca dá termos
@@ -133,7 +135,8 @@ valor aplicado, o período e a origem da oferta.
 - O tipo de título mostra sua tributação e os prazos mínimos ("vencimento mínimo de
   6 meses, ou 36 meses com IPCA").
 - Mudar o tipo de remuneração limpa a taxa e a curva. A liquidez começa em
-  "No vencimento".
+  "No vencimento", ou em "Diária" no Tesouro Direto, a única que ele tem. Nele, a data
+  da aplicação avisa que é a da liquidação da compra.
 - "Investimento": valor aplicado, data da aplicação e a curva, nos tipos
   indexados. As curvas são filtradas pelo índice da oferta e agrupadas por
   origem ("Do sistema", "Minhas"); uma curva única é escolhida sozinha e
@@ -194,15 +197,20 @@ civis do PRD. Uma simulação não salva não mostra prazo.
 ### Resultados
 
 - O valor líquido no vencimento vem com a rentabilidade líquida anual ao lado
-  ("10,28% ao ano, já descontados os tributos"), respondendo às duas primeiras
+  ("10,28% ao ano, já descontados os tributos", ou "os tributos e a taxa de
+  custódia" quando ela é cobrada), respondendo às duas primeiras
   perguntas do usuário: quanto recebe e quão bom isso é. Depois vêm o bloco
   "Rentabilidade" e valor aplicado, saldo bruto, rendimento bruto, IOF, IR,
-  total de tributos e valor líquido, com as datas, os dias úteis e o instante do
+  total de tributos, taxa de custódia (quando é cobrada) e valor líquido, com as datas
+  (e a do pagamento, quando o vencimento não é dia útil), os dias úteis e o instante do
   cálculo no horário de São Paulo. "Evolução do saldo" fica recolhida.
 - Notas dizem em que o resultado se apoia, só quando se aplicam e só num resultado
   atualizado; um desatualizado pode vir de outros termos e mostra apenas seu aviso:
+  - no Tesouro Direto, a regra da taxa de custódia e, no Tesouro Selic, que a
+    simulação conta como a única no limite isento;
   - com o IPCA, a regra de correção: "Corrigido todo dia 15 pelo IPCA do mês
-    anterior, a regra padrão da B3. Confira a do seu título.";
+    anterior, a regra padrão da B3. Confira a do seu título." (no Tesouro IPCA+, que tem
+    uma regra só, sem a segunda parte);
   - depois do último valor da curva: "A curva tem valores até 30/11/2026; depois, o
     resultado usa a previsão do mercado de 18/12/2026, que pode não se confirmar.",
     ou "depois, o último valor é mantido".
@@ -212,7 +220,7 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   "Líquida e bruta", com a nota da isenção de IR em vez de repetir números.
 - "Como a rentabilidade é calculada" (com um ícone de informação) abre uma
   explicação breve em palavras simples:
-  - líquida é depois de IOF e IR;
+  - líquida é depois de IOF, IR e taxa de custódia, quando há;
   - "ao ano" distribui o rendimento do período em 252 dias úteis por ano,
     nomeando os dias úteis usados; por isso, numa oferta prefixada, a
     rentabilidade bruta anual coincide com a taxa, no CDI ou na SELIC o

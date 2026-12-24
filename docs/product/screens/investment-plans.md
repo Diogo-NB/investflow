@@ -25,8 +25,8 @@ de Investimento" no [PRD](../investment-simulator-prd.md).
     diz "Valores no vencimento de cada simulação, sem reinvestimento." e,
     quando algumas não têm resultado, "N simulações sem resultado ficam fora
     dos totais.".
-  - Depois vêm os valores (Aplicado, IOF, IR, Montante líquido, Rendimento
-    líquido e o Período da primeira aplicação ao último vencimento), a tabela
+  - Depois vêm os valores (Aplicado, IOF, IR, Taxa de custódia quando
+    alguma simulação a paga, Montante líquido, Rendimento líquido e o Período da primeira aplicação ao último vencimento), a tabela
     "Vencimentos" e o quadro "Liquidez", lado a lado a partir de 1024px e
     empilhados abaixo disso.
   - "Vencimentos" tem uma linha por mês com vencimento ("janeiro de 2027"),

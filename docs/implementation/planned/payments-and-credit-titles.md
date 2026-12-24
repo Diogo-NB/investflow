@@ -1,8 +1,8 @@
 # Payments Before Maturity and Credit Titles
 
-> **Status: postponed (2026-12-23), not started.** Left out of the index plus
-> spread and Tesouro Direto work to ship those first. Revisit after Tesouro
-> Direto ships. Delete this file once it ships.
+> **Status: pending, not started.** Left out of the index plus spread and Tesouro
+> Direto work (2026-12-23) to ship those first; the bonds without semiannual interest
+> have shipped since. Delete this file once it ships.
 
 Simulations pay everything at maturity. This adds investments that pay interest
 or principal earlier, and the titles that need it.
