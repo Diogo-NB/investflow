@@ -10,6 +10,7 @@ import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import {
   fixedRate,
   indexPlus,
@@ -45,7 +46,9 @@ function scenario(
     maturityDate: CalendarDate.of(options.end ?? '2026-01-06'),
     titleType: options.titleType ?? ETitleType.CDB,
     remuneration: options.remuneration ?? fixedRate(),
-    curve: options.curve ?? null,
+    indexValues: options.curve
+      ? IndexValuePathBuilder.followingMarket(options.curve)
+      : null,
   }).value;
 }
 

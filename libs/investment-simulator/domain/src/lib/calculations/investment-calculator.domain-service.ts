@@ -54,9 +54,9 @@ export class InvestmentCalculator {
         },
       ]);
     }
-    const { remuneration, indexation, curve } = accrual;
+    const { remuneration, indexation, indexValues } = accrual;
     const periods = indexation.periodsFrom(investmentDate);
-    const covered = curve.checkCoverage(
+    const covered = indexValues.checkCoverage(
       periods.map(({ valuePeriod }) => valuePeriod),
     );
     if (covered.isErr()) {
@@ -70,7 +70,7 @@ export class InvestmentCalculator {
     const growths = new Map<string, Decimal>();
     return Result.ok(
       periods.map((period) => {
-        const value = curve.valueOver(period.valuePeriod).value;
+        const value = indexValues.valueOver(period.valuePeriod).value;
         const key = `${value.value}|${period.dailyShare}`;
         const dailyGrowth =
           growths.get(key) ??

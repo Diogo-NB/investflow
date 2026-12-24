@@ -6,8 +6,8 @@ import {
   Result,
   ValueObject,
 } from '@investflow/shared-domain';
-import { Curve } from '../curves/curve.aggregate';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { IndexValuePath } from '../index-value-paths/index-value-path.vo';
 import type { Indexation } from '../offers/terms/indexation/indexation.vo';
 import {
   FixedRateRemuneration,
@@ -24,10 +24,10 @@ export interface InvestmentScenarioProps {
   readonly maturityDate: CalendarDate;
   readonly titleType: ETitleType;
   readonly remuneration: RemunerationTerms;
-  readonly curve: Curve | null;
+  readonly indexValues: IndexValuePath | null;
 }
 
-// What the investment earns, with the curve that says how its index evolves.
+// What the investment earns, with the values its index takes.
 export type InvestmentAccrual =
   | {
       readonly kind: 'FIXED_RATE';
@@ -37,8 +37,8 @@ export type InvestmentAccrual =
       readonly kind: 'INDEXED';
       readonly remuneration: IndexedRemuneration;
       readonly indexation: Indexation;
-      // Of the index of the remuneration, and not deleted.
-      readonly curve: Curve;
+      // Of the index of the remuneration.
+      readonly indexValues: IndexValuePath;
     };
 
 interface InvestmentScenarioState
@@ -50,7 +50,7 @@ interface InvestmentScenarioState
 }
 
 // Everything one calculation depends on, independent of how it is persisted.
-// It meets every rule that can be checked without the values of the curve.
+// It meets every rule that can be checked without whether its index has a value for every period.
 export class InvestmentScenario extends ValueObject<InvestmentScenario> {
   private constructor(private readonly props: InvestmentScenarioState) {
     super();
@@ -133,12 +133,12 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
       this.maturityDate.equals(other.maturityDate) &&
       this.titleType === other.titleType &&
       this.accrual.remuneration.equals(other.accrual.remuneration) &&
-      this.curveId === other.curveId
+      ValueObject.areEqual(this.indexValues, other.indexValues)
     );
   }
 
-  private get curveId(): string | null {
-    return this.accrual.kind === 'INDEXED' ? this.accrual.curve.id : null;
+  private get indexValues(): IndexValuePath | null {
+    return this.accrual.kind === 'INDEXED' ? this.accrual.indexValues : null;
   }
 
   private static checkMinimumTerm({
@@ -186,18 +186,18 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
   private static accrualOf({
     remuneration,
     maturityDate,
-    curve,
+    indexValues,
   }: InvestmentScenarioProps): Result<
     InvestmentAccrual,
     InvestmentCalculationError
   > {
     if (remuneration instanceof FixedRateRemuneration) {
-      return curve
-        ? Result.err(InvestmentScenario.incompatibleCurve(curve, null))
+      return indexValues
+        ? Result.err(InvestmentScenario.incompatibleIndex(indexValues, null))
         : Result.ok({ kind: 'FIXED_RATE', remuneration });
     }
     const { index } = remuneration;
-    if (!curve) {
+    if (!indexValues) {
       return Result.err(
         new InvestmentCalculationError(
           EAppErrorCode.INVESTMENT_CURVE_REQUIRED,
@@ -206,34 +206,27 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
         ),
       );
     }
-    if (curve.index !== index) {
-      return Result.err(InvestmentScenario.incompatibleCurve(curve, index));
-    }
-    if (curve.deletedAt) {
+    if (indexValues.index !== index) {
       return Result.err(
-        new InvestmentCalculationError(
-          EAppErrorCode.INVESTMENT_CURVE_UNAVAILABLE,
-          'Sem curva, escolha outra.',
-          { curveId: curve.id },
-        ),
+        InvestmentScenario.incompatibleIndex(indexValues, index),
       );
     }
     return Result.ok({
       kind: 'INDEXED',
       remuneration,
       indexation: remuneration.indexationUntil(maturityDate),
-      curve,
+      indexValues,
     });
   }
 
-  private static incompatibleCurve(
-    curve: Curve,
+  private static incompatibleIndex(
+    indexValues: IndexValuePath,
     expectedIndex: EEconomicIndex | null,
   ): InvestmentCalculationError {
     return new InvestmentCalculationError(
       EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
-      'A curva escolhida não é do índice desta remuneração.',
-      { curveId: curve.id, expectedIndex, actualIndex: curve.index },
+      'Os valores escolhidos não são do índice desta remuneração.',
+      { expectedIndex, actualIndex: indexValues.index },
     );
   }
 }

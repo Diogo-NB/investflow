@@ -9,6 +9,7 @@ import { InvestmentCalculationError } from '../calculations/investment-calculati
 import type { InvestmentCalculator } from '../calculations/investment-calculator.domain-service';
 import { InvestmentScenario } from '../calculations/investment-scenario.vo';
 import type { Curve } from '../curves/curve.aggregate';
+import { IndexValuePathBuilder } from '../index-value-paths/index-value-path-builder.domain-service';
 import type { Offer } from '../offers/offer.aggregate';
 import type { InvestmentInputs } from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
@@ -38,7 +39,7 @@ export class SimulationCalculationService {
       maturityDate: offer.maturityDate,
       titleType: offer.titleType,
       remuneration: offer.remunerationTerms,
-      curve,
+      indexValues: curve && IndexValuePathBuilder.followingMarket(curve),
     });
   }
 

@@ -57,7 +57,6 @@ export function describeReason(
     case 'OFFER_NOT_FOUND':
       return 'Sem oferta, escolha outra.';
     case 'CURVE_NOT_FOUND':
-    case 'INVESTMENT_CURVE_UNAVAILABLE':
       return 'Sem curva, escolha outra.';
     case 'INVESTMENT_CURVE_REQUIRED': {
       const index = reason.metadata['index'];

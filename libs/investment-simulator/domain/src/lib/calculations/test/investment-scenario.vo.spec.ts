@@ -9,6 +9,7 @@ import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import {
   fixedRate,
   indexPlus,
@@ -54,7 +55,7 @@ function create(
     maturityDate: CalendarDate.of(dates.end ?? '2026-01-06'),
     titleType,
     remuneration,
-    curve,
+    indexValues: curve && IndexValuePathBuilder.followingMarket(curve),
   });
 }
 
@@ -78,7 +79,7 @@ describe('InvestmentScenario', () => {
     );
   });
 
-  it('reports a missing curve before a date that is not a business day', () => {
+  it('reports missing index values before a date that is not a business day', () => {
     expect(
       create(percentageOf(EEconomicIndex.CDI), null, { start: '2026-01-03' })
         .error.code,
@@ -131,7 +132,7 @@ describe('InvestmentScenario', () => {
     );
   });
 
-  it('pairs each remuneration with the curve of its own index only', () => {
+  it('pairs each remuneration with the values of its own index only', () => {
     const remunerations = [
       percentageOf(EEconomicIndex.CDI),
       percentageOf(EEconomicIndex.SELIC),
@@ -178,18 +179,9 @@ describe('InvestmentScenario', () => {
     },
   );
 
-  it('rejects a curve for a fixed rate', () => {
+  it('rejects index values for a fixed rate', () => {
     expect(create(fixedRate(), curve(EEconomicIndex.CDI)).error.code).toBe(
       EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
-    );
-  });
-
-  it('rejects a deleted curve', () => {
-    const deleted = curve(EEconomicIndex.CDI).delete(
-      UtcInstant.ofIso('2026-10-06T12:00:00Z'),
-    );
-    expect(create(percentageOf(EEconomicIndex.CDI), deleted).error.code).toBe(
-      EAppErrorCode.INVESTMENT_CURVE_UNAVAILABLE,
     );
   });
 });

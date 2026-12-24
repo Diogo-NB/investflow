@@ -6,6 +6,7 @@ import {
 } from '@investflow/shared-domain';
 import { InvestmentCalculator } from '../../calculations/investment-calculator.domain-service';
 import { InvestmentScenario } from '../../calculations/investment-scenario.vo';
+import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import {
   indexPlus,
@@ -81,7 +82,7 @@ const ratesOf = (curve: Curve) =>
   ]);
 
 const valueOn = (curve: Curve, date: string) =>
-  curve
+  IndexValuePathBuilder.followingMarket(curve)
     .valueOver(CalendarDateRange.of(day(date), day(date)))
     .value.value.times(100)
     .toNumber();
@@ -335,7 +336,7 @@ describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
       maturityDate: day(end),
       titleType,
       remuneration,
-      curve,
+      indexValues: IndexValuePathBuilder.followingMarket(curve),
     }).value;
     const { gross, net } = new InvestmentCalculator().calculate(scenario).value;
     return [gross, net].map(({ finalBalance }) =>

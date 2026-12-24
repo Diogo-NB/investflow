@@ -1,7 +1,6 @@
 import {
   AppErrorMetadata,
   CalendarDate,
-  CalendarDateRange,
   ConflictError,
   DomainError,
   EAppErrorCode,
@@ -50,31 +49,5 @@ export class CurveReadOnlyError extends DomainError {
         metadata: { id },
       },
     );
-  }
-}
-
-function coverageMessage(missing: readonly CalendarDateRange[]): string {
-  const [first, ...others] = missing;
-  const gap = first.start.equals(first.end)
-    ? `A curva não tem valor em ${first.start.toPtBrString()}`
-    : `A curva não tem valores entre ${first.start.toPtBrString()} e ${first.end.toPtBrString()}`;
-  const more = others.length
-    ? ` e em mais ${others.length} ${others.length === 1 ? 'período' : 'períodos'}`
-    : '';
-  return `${gap}${more}.`;
-}
-
-export class CurveCoverageError extends DomainError {
-  constructor(curveId: string, missing: readonly CalendarDateRange[]) {
-    super(coverageMessage(missing), {
-      code: EAppErrorCode.CURVE_COVERAGE_MISSING,
-      metadata: {
-        curveId,
-        missingRanges: missing.map(({ start, end }) => ({
-          start: start.toIsoString(),
-          end: end.toIsoString(),
-        })),
-      },
-    });
   }
 }

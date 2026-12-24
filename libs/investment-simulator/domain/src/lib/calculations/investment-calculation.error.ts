@@ -4,7 +4,7 @@ import {
   DomainError,
   EAppErrorCode,
 } from '@investflow/shared-domain';
-import type { CurveCoverageError } from '../curves/curve.error';
+import type { IndexValueCoverageError } from '../index-value-paths/index-value-path.error';
 
 export type InvestmentCalculationErrorCode =
   | EAppErrorCode.INVESTMENT_PERIOD_INVALID
@@ -12,7 +12,6 @@ export type InvestmentCalculationErrorCode =
   | EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID
   | EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY
   | EAppErrorCode.INVESTMENT_CURVE_REQUIRED
-  | EAppErrorCode.INVESTMENT_CURVE_UNAVAILABLE
   | EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE
   | EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING
   | EAppErrorCode.INVESTMENT_CALCULATION_FAILED;
@@ -49,7 +48,7 @@ export class InvestmentCalculationError extends DomainError {
   static curveCoverageMissing({
     message,
     metadata,
-  }: CurveCoverageError): InvestmentCalculationError {
+  }: IndexValueCoverageError): InvestmentCalculationError {
     return new InvestmentCalculationError(
       EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
       message,

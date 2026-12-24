@@ -1,6 +1,5 @@
 import {
   CalendarDate,
-  CalendarDateRange,
   AggregateRoot,
   generateUuid,
   Result,
@@ -10,7 +9,6 @@ import {
 import { CurveForecast } from './curve-forecast.vo';
 import { CurveInterval } from './curve-interval.vo';
 import {
-  CurveCoverageError,
   CurveIntervalGapError,
   CurveRevisionConflictError,
   InvalidCurveError,
@@ -28,7 +26,7 @@ import {
   PublishedCurveValue,
   SurveyedIndexMedian,
 } from './index-value-convention.domain-service';
-import { IndexValue } from './index-value.vo';
+import type { IndexValue } from './index-value.vo';
 
 export interface CurveContent {
   readonly name: string;
@@ -326,36 +324,6 @@ export class Curve extends AggregateRoot {
     return this.apply(new CurveDeleted(this.id, at));
   }
 
-  // What the index was worth over one of its periods: a day of a rate, or a
-  // month of a variation.
-  valueOver(period: CalendarDateRange): Result<IndexValue, CurveCoverageError> {
-    const interval = this.findInterval(period.start);
-    return interval
-      ? Result.ok(interval.value)
-      : Result.err(new CurveCoverageError(this.id, [period]));
-  }
-
-  // Fails with every period that has no value. Those that follow one another
-  // in the list form a single gap, whatever days lie between them.
-  checkCoverage(
-    periods: readonly CalendarDateRange[],
-  ): Result<void, CurveCoverageError> {
-    const gaps: CalendarDateRange[] = [];
-    let openGap: CalendarDateRange | null = null;
-    for (const period of periods) {
-      if (this.findInterval(period.start)) {
-        openGap = null;
-        continue;
-      }
-      if (openGap) gaps.pop();
-      openGap = CalendarDateRange.of((openGap ?? period).start, period.end);
-      gaps.push(openGap);
-    }
-    return gaps.length
-      ? Result.err(new CurveCoverageError(this.id, gaps))
-      : Result.ok(undefined);
-  }
-
   override markPersisted(): this {
     this.valuesRevisionTracker.markPersisted();
     return super.markPersisted();
@@ -413,29 +381,6 @@ export class Curve extends AggregateRoot {
     return [...intervals, ...(forecast?.intervals ?? [])].filter(
       ({ value }, i, all) => i === 0 || !value.equals(all[i - 1].value),
     );
-  }
-
-  // After the last interval comes the forecast, whose last value, or the last
-  // interval's when there is none, holds onwards.
-  private findInterval(reference: CalendarDate): CurveInterval | undefined {
-    const { forecast } = this.props;
-    const intervals =
-      forecast && reference.isAfter(this.lastInterval.range.end)
-        ? forecast.intervals
-        : this.props.intervals;
-    const last = intervals[intervals.length - 1];
-    if (reference.isAfter(last.range.end)) return last;
-
-    let low = 0;
-    let high = intervals.length - 1;
-    while (low <= high) {
-      const middle = Math.floor((low + high) / 2);
-      const interval = intervals[middle];
-      if (reference.isBefore(interval.range.start)) high = middle - 1;
-      else if (reference.isAfter(interval.range.end)) low = middle + 1;
-      else return interval;
-    }
-    return undefined;
   }
 
   private static normalize(content: CurveContent): CurveContent {
