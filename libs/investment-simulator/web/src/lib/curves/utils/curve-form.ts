@@ -10,15 +10,14 @@ import {
   parseBrazilianMonth,
   previousDay,
 } from '../../dates/calendar-date';
-import {
-  fitsDecimalStorage,
-  isAboveMinusOne,
-  parseBrazilianDecimal,
-  shiftDecimal,
-  toBrazilianInput,
-} from '../../decimals/decimal-string';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
-import { isMonthly } from '../models/curve-terms';
+import {
+  indexPercentInput,
+  indexPercentProblem,
+  isMonthly,
+  monthInput,
+  parseIndexPercent,
+} from '../models/curve-terms';
 import type {
   CurveDetail,
   CurveEdit,
@@ -65,11 +64,6 @@ interface DatedRange {
   readonly endDate: string;
 }
 
-function monthInput(isoDate: string): string {
-  const [year, month] = isoDate.split('-');
-  return `${month}/${year}`;
-}
-
 function rowRange(index: EconomicIndex | '', row: IntervalRow) {
   if (index !== '' && isMonthly(index)) {
     const start = parseBrazilianMonth(row.start);
@@ -97,21 +91,6 @@ function datedRanges(index: EconomicIndex | '', rows: readonly IntervalRow[]) {
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
 
-/**
- * A typed percentage as a decimal fraction ("-0,25" → "-0.0025"), or null
- * when it is not a number. Only monthly variations may be negative.
- */
-function parsePercent(index: EconomicIndex, text: string): string | null {
-  const parsed = parseBrazilianDecimal(text);
-  if (parsed === null) return null;
-  if (parsed.startsWith('-') && !isMonthly(index)) return null;
-  return shiftDecimal(parsed, -2);
-}
-
-function percentInput(fraction: string): string {
-  return toBrazilianInput(shiftDecimal(fraction, 2));
-}
-
 function validateRow(
   index: EconomicIndex,
   row: IntervalRow,
@@ -135,24 +114,8 @@ function validateRow(
     report('end', 'O fim deve ser igual ou posterior ao início.');
   }
 
-  if (row.value.trim() === '') {
-    report('value', monthly ? 'Informe a variação.' : 'Informe a taxa.');
-    return;
-  }
-  const fraction = parsePercent(index, row.value);
-  if (fraction === null) {
-    report(
-      'value',
-      /^\s*[-−]/.test(row.value) && !monthly
-        ? 'As taxas não podem ser negativas.'
-        : 'Use apenas números, como 12,5.',
-    );
-  } else if (!isAboveMinusOne(fraction)) {
-    // Below -100% the balance would turn negative.
-    report('value', 'A variação deve ser maior que -100%.');
-  } else if (!fitsDecimalStorage(fraction)) {
-    report('value', 'Valor com casas decimais demais.');
-  }
+  const valueProblem = indexPercentProblem(index, row.value);
+  if (valueProblem) report('value', valueProblem);
 }
 
 /**
@@ -491,7 +454,7 @@ export function intervalRows(
   return intervals.map((interval) => ({
     start: monthly ? monthInput(interval.startDate) : interval.startDate,
     end: monthly ? monthInput(interval.endDate) : interval.endDate,
-    value: percentInput(interval.value),
+    value: indexPercentInput(interval.value),
   }));
 }
 
@@ -510,7 +473,7 @@ export function toCurveInput(values: CurveFormValues): CurveInput {
   if (index === '') throw new Error('Form values must be validated first');
   const intervals = values.intervals.map((row): CurveInterval => {
     const { startDate, endDate } = rowRange(index, row);
-    const value = parsePercent(index, row.value);
+    const value = parseIndexPercent(index, row.value);
     if (!startDate || !endDate || value === null) {
       throw new Error('Form values must be validated first');
     }

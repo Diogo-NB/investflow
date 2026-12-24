@@ -13,6 +13,7 @@ import { useBusinessCalendar } from '../../business-calendar/use-business-calend
 import { formatIsoDate } from '../../dates/calendar-date';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import { ORIGIN_LABELS } from '../../offers/utils/offer-groups';
+import type { LinkedSimulationsState } from '../../simulations/feature/use-linked-simulations';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { DecimalInput } from '../../ui/decimal-input';
 import type { ControlProps } from '../../ui/form-field';
@@ -71,7 +72,6 @@ import {
   type CurveFormValues,
   type RowPatch,
 } from '../utils/curve-form';
-import type { CurveSimulationsState } from './use-curve-details';
 import { useCurveEditor } from './use-curve-editor';
 
 type Editor = ReturnType<typeof useCurveEditor>;
@@ -107,7 +107,7 @@ function baseGroups(
   return [...groups].map(([label, options]) => ({ label, options }));
 }
 
-function ImpactNotice({ state }: { readonly state: CurveSimulationsState }) {
+function ImpactNotice({ state }: { readonly state: LinkedSimulationsState }) {
   if (state.status !== 'ready' || state.total === 0) return null;
   const count =
     state.total === 1

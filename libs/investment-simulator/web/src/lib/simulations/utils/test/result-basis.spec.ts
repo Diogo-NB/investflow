@@ -1,10 +1,11 @@
 import { treasuryOffer, workspace } from '../../../testing/simulator-fixtures';
 import type { SimulationWorkspace } from '../../models/simulation.types';
 import {
-  curveAssumption,
   describeAssumedValues,
   describePriceIndexUpdate,
   describeResultBasis,
+  describeUserForecast,
+  indexValuesAssumption,
 } from '../result-basis';
 
 describe('describeAssumedValues', () => {
@@ -13,6 +14,7 @@ describe('describeAssumedValues', () => {
   it('says nothing when every value read is declared', () => {
     expect(
       describeAssumedValues({
+        followsMarket: false,
         lastIntervalEnd,
         assumedValues: { forecast: null, heldFrom: null },
       }),
@@ -22,6 +24,7 @@ describe('describeAssumedValues', () => {
   it('tells a held value from a market forecast', () => {
     expect(
       describeAssumedValues({
+        followsMarket: false,
         lastIntervalEnd,
         assumedValues: { forecast: null, heldFrom: '2026-12-01' },
       }),
@@ -36,6 +39,7 @@ describe('describeAssumedValues', () => {
     };
     expect(
       describeAssumedValues({
+        followsMarket: false,
         lastIntervalEnd,
         assumedValues: { forecast, heldFrom: '2031-01-01' },
       }),
@@ -43,6 +47,15 @@ describe('describeAssumedValues', () => {
       'A curva tem valores até 30/11/2026; depois, o resultado usa a previsão do mercado de 18/12/2026, que pode não se confirmar. A partir de 01/01/2031, o último valor é mantido.',
     );
   });
+});
+
+it("tells the published values from the user's forecast", () => {
+  const forecast = { id: 'f', name: 'Queda lenta', deleted: false };
+  expect(describeUserForecast({ ...forecast, usedFrom: '2026-12-24' })).toBe(
+    'Valores publicados até 23/12/2026; depois, o resultado usa a sua previsão “Queda lenta”.',
+  );
+  // It matured on published values alone.
+  expect(describeUserForecast({ ...forecast, usedFrom: null })).toBeNull();
 });
 
 it('describes when a price index corrects the balance', () => {
@@ -118,7 +131,7 @@ describe('describeResultBasis', () => {
     expect(cdi.notes).toEqual([
       expect.stringContaining('o último valor é mantido'),
     ]);
-    expect(cdi.annualReturnNote).toContain('curva de CDI');
+    expect(cdi.annualReturnNote).toContain('valores do CDI');
   });
 
   it('explains the custody fee of a bond, and no other contract', () => {
@@ -156,13 +169,29 @@ describe('describeResultBasis', () => {
       notes: [],
       annualReturnNote: null,
     });
-    expect(curveAssumption(simulation)).toBeNull();
+    expect(indexValuesAssumption(simulation)).toBeNull();
   });
 });
 
-it('tells what a current result assumes after its curve', () => {
-  expect(curveAssumption({ ...workspace, ...IPCA })).toBe('FORECAST');
-  expect(curveAssumption({ ...workspace, ...CDI })).toBe('HELD_VALUE');
-  expect(curveAssumption(workspace)).toBeNull();
-  expect(curveAssumption({ ...workspace, curve: null })).toBeNull();
+it('tells what a current result assumes after the published values', () => {
+  expect(indexValuesAssumption({ ...workspace, ...IPCA })).toBe(
+    'MARKET_FORECAST',
+  );
+  expect(indexValuesAssumption({ ...workspace, ...CDI })).toBe('HELD_VALUE');
+  const userForecast = {
+    id: 'cdi-forecast',
+    name: 'Queda lenta',
+    deleted: false,
+    usedFrom: '2026-12-24',
+  };
+  const onForecast = { ...workspace, curve: null, userForecast };
+  expect(indexValuesAssumption(onForecast)).toBe('USER_FORECAST');
+  expect(
+    indexValuesAssumption({
+      ...onForecast,
+      userForecast: { ...userForecast, usedFrom: null },
+    }),
+  ).toBeNull();
+  expect(indexValuesAssumption(workspace)).toBeNull();
+  expect(indexValuesAssumption({ ...workspace, curve: null })).toBeNull();
 });

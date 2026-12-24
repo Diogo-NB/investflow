@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../http/api-error';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
 import { simulationKeys } from '../../simulations/api/simulation-api';
+import { useLinkedSimulations } from '../../simulations/feature/use-linked-simulations';
 import {
   createCurve,
   curveDetailQuery,
@@ -20,7 +21,6 @@ import {
   type CurveFormValues,
 } from '../utils/curve-form';
 import { curveListSearch, parseCurveIndex } from '../utils/curve-list-search';
-import { useCurveSimulations } from './use-curve-details';
 
 export interface CurveSaveProblem {
   // Shown above the actions: the form checks every field rule before saving,
@@ -105,7 +105,7 @@ export function useCurveEditor(curveId: string | undefined) {
     ...curveDetailQuery(fetchFn, curveId ?? ''),
     enabled: curveId !== undefined,
   });
-  const simulations = useCurveSimulations(curveId);
+  const simulations = useLinkedSimulations({ curveId });
   // Bumped after a reload so the editor restarts from the version read.
   const [loadGeneration, setLoadGeneration] = useState(0);
   const bases = useBaseCurves(curveId === undefined);

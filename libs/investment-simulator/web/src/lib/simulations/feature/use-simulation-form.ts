@@ -13,7 +13,7 @@ import type { SimulationOptions } from '../models/simulation.types';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import {
   changesOfferTerms,
-  defaultCurveId,
+  defaultIndexValues,
   offerTermValues,
   remunerationOption,
   simulationFormSchema,
@@ -55,7 +55,12 @@ export function useSimulationForm({
     values.remunerationKind,
   );
   const curveOptions = remuneration?.curves ?? [];
-  const curve = curveOptions.find((option) => option.id === values.curveId);
+  const userForecastOptions = remuneration?.userForecasts ?? [];
+  // A forecast of the user's follows the values the market's curve has.
+  const publishedCurve = curveOptions.find((option) => option.followsMarket);
+  const curve = values.userForecastId
+    ? publishedCurve
+    : curveOptions.find((option) => option.id === values.curveId);
   const isOwnTerms =
     ownTermsOffer !== null && values.offerId === ownTermsOffer.id;
   const offer: OfferSummary | undefined = isOwnTerms
@@ -69,12 +74,12 @@ export function useSimulationForm({
     form.clearErrors(Object.keys(next) as (keyof SimulationFormValues)[]);
   }
 
-  /** A new kind changes the rate's unit, so the rate and curve start over. */
+  /** A new kind changes the rate's unit, so the rate and the forecast start over. */
   function changeKind(next: RemunerationKind) {
     setValues({
       remunerationKind: next,
       rate: '',
-      curveId: defaultCurveId(next, remunerations),
+      ...defaultIndexValues(next, remunerations),
     });
   }
 
@@ -85,7 +90,16 @@ export function useSimulationForm({
       ...terms,
       ...(terms.remunerationKind === values.remunerationKind
         ? {}
-        : { curveId: defaultCurveId(terms.remunerationKind, remunerations) }),
+        : defaultIndexValues(terms.remunerationKind, remunerations)),
+    });
+  }
+
+  /** The ids are unique, so the one field that shows both takes either. */
+  function chooseIndexValues(id: string) {
+    const isForecast = userForecastOptions.some((option) => option.id === id);
+    setValues({
+      curveId: isForecast ? '' : id,
+      userForecastId: isForecast ? id : '',
     });
   }
 
@@ -95,7 +109,10 @@ export function useSimulationForm({
       offerId: chosen.id,
       ...offerTermValues(
         chosen,
-        { curveId: form.getValues('curveId') },
+        {
+          curveId: form.getValues('curveId'),
+          userForecastId: form.getValues('userForecastId'),
+        },
         remunerations,
       ),
     });
@@ -123,11 +140,14 @@ export function useSimulationForm({
     title: titleTypeOption(titleTypes, values.titleType),
     index: remuneration?.index ?? null,
     curveOptions,
+    userForecastOptions,
+    // The curve chosen, or the one whose published values a forecast follows.
     curve,
     // Curve dates that may not cover the period; the API has the final word.
     startsBeforeCurve: startsBeforeCurve(values.investmentDate, curve),
     changeKind,
     changeTitleType,
+    chooseIndexValues,
     chooseOffer,
     showProblem,
   };

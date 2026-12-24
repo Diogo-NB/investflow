@@ -205,7 +205,7 @@ export function AddInvestmentPlanSimulationsDialog({
             <SimulationListFilterBar
               filters={picker.filters}
               sort={picker.sort}
-              onChange={picker.setFilter}
+              onChange={picker.setFilters}
               onSortChange={picker.setSort}
               onClear={clearFilters}
             />

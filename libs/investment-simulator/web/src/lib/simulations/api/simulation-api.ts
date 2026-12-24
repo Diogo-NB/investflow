@@ -73,6 +73,8 @@ export function simulationOptionsQuery(fetchFn: FetchFn) {
       requestJson<SimulationOptions>(fetchFn, `${BASE}/simulation-options`, {
         signal,
       }),
+    // The form links to a new forecast in another tab.
+    refetchOnWindowFocus: true,
   });
 }
 

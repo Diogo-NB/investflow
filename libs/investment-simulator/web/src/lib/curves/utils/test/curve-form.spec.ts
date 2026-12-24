@@ -33,6 +33,7 @@ const cdi: CurveDetail = {
   name: 'CDI base',
   description: 'Cenário base',
   origin: 'OWN',
+  followsMarket: false,
   revision: 3,
   intervals: [
     { startDate: '2026-10-01', endDate: '2026-10-30', value: '0.12' },

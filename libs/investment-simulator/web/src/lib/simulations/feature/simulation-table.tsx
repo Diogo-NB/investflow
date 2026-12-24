@@ -46,17 +46,26 @@ function NetAnnualReturn({ item }: { readonly item: SimulationListItem }) {
   );
 }
 
-function curveLabel(curve: NonNullable<SimulationListItem['curve']>): string {
+// Where the index's values come from; null for fixed rates.
+function indexForecastLabel({
+  curve,
+  userForecast,
+}: SimulationListItem): string | null {
+  if (userForecast) {
+    return userForecast.deleted ? 'Previsão excluída' : userForecast.name;
+  }
+  if (!curve) return null;
+  if (curve.followsMarket) return 'Do mercado';
   return curve.deleted ? 'Curva excluída' : curve.name;
 }
 
-function Curve({ item }: { readonly item: SimulationListItem }) {
-  return item.curve ? (
-    <>{curveLabel(item.curve)}</>
-  ) : (
+function IndexForecast({ item }: { readonly item: SimulationListItem }) {
+  const label = indexForecastLabel(item);
+  if (label) return label;
+  return (
     <span className="text-muted">
       <span aria-hidden="true">—</span>
-      <span className="sr-only">Sem curva</span>
+      <span className="sr-only">Sem previsão</span>
     </span>
   );
 }
@@ -126,7 +135,7 @@ export function SimulationTable({
             Oferta
           </th>
           <th scope="col" className="px-4 py-3 font-medium">
-            Curva
+            Previsão
           </th>
           <th scope="col" className="px-4 py-3 text-right font-medium">
             Valor aplicado
@@ -175,7 +184,7 @@ export function SimulationTable({
               </span>
             </td>
             <td className="px-4 py-3">
-              <Curve item={item} />
+              <IndexForecast item={item} />
             </td>
             <td className="px-4 py-3 text-right tabular-nums">
               {formatMoney(item.principal)}
@@ -246,7 +255,7 @@ export function SimulationRows({
                   ·{' '}
                 </>
               )}
-              {item.curve && <>{curveLabel(item.curve)} · </>}
+              {indexForecastLabel(item) && <>{indexForecastLabel(item)} · </>}
               {formatMoney(item.principal)} ·{' '}
               <span className="whitespace-nowrap tabular-nums">
                 {formatIsoDate(item.investmentDate)} a{' '}

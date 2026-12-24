@@ -15,13 +15,20 @@ export interface SimulationListFilters {
   // Part of the offer's name or issuer.
   readonly q?: string;
   readonly offerId?: string;
+  // One of the two at most.
   readonly curveId?: string;
+  readonly userForecastId?: string;
   readonly titleType?: TitleType;
   readonly remunerationKind?: RemunerationKind;
   readonly calculationStatus?: CalculationStatus;
 }
 
 export type SimulationListFilter = keyof SimulationListFilters;
+
+// The filters to set, or to clear with null; the others stay.
+export type SimulationListFilterChange = {
+  readonly [name in SimulationListFilter]?: string | null;
+};
 
 // Newest first when absent.
 export type SimulationListSort = 'netAnnualReturn';
@@ -34,6 +41,7 @@ const FILTER_VALUES: Record<SimulationListFilter, (value: string) => boolean> =
     q: (value) => value !== '' && value.trim() === value && value.length <= 100,
     offerId: (value) => UUID.test(value),
     curveId: (value) => UUID.test(value),
+    userForecastId: (value) => UUID.test(value),
     titleType: (value) => (TITLE_TYPES as readonly string[]).includes(value),
     remunerationKind: (value) =>
       (REMUNERATION_KINDS as readonly string[]).includes(value),

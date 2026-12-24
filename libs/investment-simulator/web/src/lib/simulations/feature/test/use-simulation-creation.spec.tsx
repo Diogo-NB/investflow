@@ -28,6 +28,7 @@ const values: SimulationFormValues = {
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
   curveId: 'cdi',
+  userForecastId: '',
 };
 
 // Terms typed without choosing an offer.
@@ -231,6 +232,7 @@ describe('useSimulationCreation', () => {
           principal: '10000',
           investmentDate: '2026-01-02',
           curveId: 'cdi',
+          userForecastId: null,
         },
       },
     ]);

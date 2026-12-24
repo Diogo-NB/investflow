@@ -50,7 +50,7 @@ type Workspace = ReturnType<typeof useSimulationWorkspace>;
 const ORIGIN_LABELS = { SYSTEM: 'Oferta do sistema', OWN: 'Minha oferta' };
 
 const DELETION_NOTICE =
-  'A simulação e o resultado deixam de aparecer. A oferta e a curva continuam disponíveis.';
+  'A simulação e o resultado deixam de aparecer. A oferta e a previsão continuam disponíveis.';
 
 function deletionNotice(plans: SimulationInvestmentPlansState): string {
   const count = plans.status === 'ready' ? plans.total : 0;

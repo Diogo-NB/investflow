@@ -81,6 +81,7 @@ describe('useSimulationTermsActions', () => {
           principal: '10000',
           investmentDate: '2026-01-02',
           curveId: 'cdi',
+          userForecastId: null,
         },
         revision: 3,
       },

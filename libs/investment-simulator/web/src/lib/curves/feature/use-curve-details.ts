@@ -3,11 +3,8 @@ import { useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../http/api-error';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
-import {
-  simulationKeys,
-  simulationListQuery,
-} from '../../simulations/api/simulation-api';
-import type { SimulationListItem } from '../../simulations/models/simulation.types';
+import { simulationKeys } from '../../simulations/api/simulation-api';
+import { useLinkedSimulations } from '../../simulations/feature/use-linked-simulations';
 import {
   curveDetailQuery,
   curveKeys,
@@ -23,36 +20,6 @@ export type CurveDetailsState =
   | { readonly status: 'error'; readonly retrying: boolean }
   | { readonly status: 'ready'; readonly curve: CurveDetail };
 
-// The user's simulations that use the curve; total also says how many a
-// change or deletion affects.
-export type CurveSimulationsState =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly retrying: boolean }
-  | {
-      readonly status: 'ready';
-      readonly items: readonly SimulationListItem[];
-      readonly total: number;
-    };
-
-/** The first page of the user's simulations that use a curve. */
-export function useCurveSimulations(curveId: string | undefined) {
-  const fetchFn = useApiFetch();
-  const query = useQuery({
-    ...simulationListQuery(fetchFn, { curveId: curveId ?? '', page: 1 }),
-    enabled: curveId !== undefined,
-  });
-  const state: CurveSimulationsState = query.data
-    ? {
-        status: 'ready',
-        items: query.data.items,
-        total: query.data.total,
-      }
-    : query.isError
-      ? { status: 'error', retrying: query.isFetching }
-      : { status: 'loading' };
-  return { state, retry: () => void query.refetch() };
-}
-
 export function useCurveDetails(curveId: string) {
   const fetchFn = useApiFetch();
   const queryClient = useQueryClient();
@@ -60,7 +27,7 @@ export function useCurveDetails(curveId: string) {
   const [searchParams] = useSearchParams();
   const listSearch = curveListSearch(searchParams);
   const query = useQuery(curveDetailQuery(fetchFn, curveId));
-  const simulations = useCurveSimulations(curveId);
+  const simulations = useLinkedSimulations({ curveId });
 
   const duplicate = useMutation({
     retry: 0,

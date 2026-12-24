@@ -18,6 +18,7 @@ const curve: CurveDetail = {
   name: 'CDI base',
   description: null,
   origin: 'OWN',
+  followsMarket: false,
   revision: 2,
   intervals: [
     { startDate: '2026-10-01', endDate: '2026-12-31', value: '0.12' },

@@ -17,7 +17,7 @@ import {
   parseFilters,
   parseSelection,
   parseSort,
-  type SimulationListFilter,
+  type SimulationListFilterChange,
   type SimulationListSort,
 } from '../utils/simulation-list-search';
 
@@ -116,10 +116,12 @@ export function useSimulationList() {
     state,
     correctedSearch,
     search: toSearch(searchParams),
-    setFilter: (name: SimulationListFilter, value: string | null) =>
+    setFilters: (change: SimulationListFilterChange) =>
       updateList((next) => {
-        if (value) next.set(name, value);
-        else next.delete(name);
+        for (const [name, value] of Object.entries(change)) {
+          if (value) next.set(name, value);
+          else next.delete(name);
+        }
       }),
     clearFilters: () =>
       updateList((next) => {

@@ -1,19 +1,13 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatIsoDate } from '../../dates/calendar-date';
+import { formatReturnPercent } from '../../decimals/format-decimal';
 import {
-  formatMoney,
-  formatReturnPercent,
-} from '../../decimals/format-decimal';
-import { offerTermsLabel } from '../../offers/models/offer-terms';
-import { EmptyState } from '../../ui/empty-state';
-import {
-  ArrowRightIcon,
   CopyIcon,
   CurveIcon,
   LockIcon,
   PencilIcon,
-  SimulationIcon,
+  PlusIcon,
   SpinningRefreshIcon,
   TrashIcon,
 } from '../../ui/icons';
@@ -33,10 +27,10 @@ import {
   isMonthly,
 } from '../models/curve-terms';
 import type { CurveDetail, CurveInterval } from '../models/curve.types';
-import {
-  useCurveDetails,
-  type CurveSimulationsState,
-} from './use-curve-details';
+import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
+import { IndexUserForecasts } from '../../user-index-forecasts/feature/index-user-forecasts';
+import { newUserIndexForecastPath } from '../../user-index-forecasts/utils/user-index-forecast-form';
+import { useCurveDetails } from './use-curve-details';
 
 // Keeps the charting library out of the details chunk.
 const CurveChart = lazy(() =>
@@ -53,6 +47,11 @@ const ConfirmDialog = lazy(() =>
     default: module.ConfirmDialog,
   })),
 );
+
+const CHART_LABELS = {
+  values: 'Curva',
+  forecast: 'Previsão do mercado',
+} as const;
 
 function simulationCount(total: number): string {
   return total === 1 ? '1 simulação' : `${total} simulações`;
@@ -160,6 +159,7 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
         >
           <Chart
             index={curve.index}
+            labels={CHART_LABELS}
             intervals={curve.intervals}
             forecastIntervals={curve.forecast?.intervals ?? []}
           />
@@ -212,87 +212,6 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
           </table>
         </div>
       </div>
-    </section>
-  );
-}
-
-function CurveSimulations({
-  curveId,
-  state,
-  onRetry,
-}: {
-  readonly curveId: string;
-  readonly state: CurveSimulationsState;
-  readonly onRetry: () => void;
-}) {
-  return (
-    <section aria-labelledby="curve-simulations-title" className="grid gap-3">
-      <h2
-        id="curve-simulations-title"
-        className="m-0 flex items-center gap-2 text-lg font-semibold"
-      >
-        <SimulationIcon className="size-5 shrink-0 text-accent" />
-        Simulações com esta curva
-      </h2>
-      <div className={surface}>
-        {state.status === 'loading' && (
-          <ListSkeleton label="Carregando simulações…" />
-        )}
-        {state.status === 'error' && (
-          <div role="alert" className="grid justify-items-start gap-4 p-6">
-            <p className="m-0">Não foi possível carregar as simulações.</p>
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={state.retrying}
-              onClick={onRetry}
-            >
-              {state.retrying ? 'Tentando…' : 'Tentar novamente'}
-            </button>
-          </div>
-        )}
-        {state.status === 'ready' && state.total === 0 && (
-          <EmptyState icon={SimulationIcon}>
-            <p className="m-0 text-muted">
-              Nenhuma das suas simulações usa esta curva.
-            </p>
-          </EmptyState>
-        )}
-        {state.status === 'ready' && state.total > 0 && (
-          <ul className="m-0 grid list-none p-0 motion-safe:animate-fade-in">
-            {state.items.map((item) => (
-              <li
-                key={item.id}
-                className="border-b border-border last:border-b-0"
-              >
-                <Link
-                  to={`/simulacoes/${item.id}`}
-                  className="group flex flex-wrap items-center justify-between gap-2 p-4 text-fg no-underline transition-colors duration-150 hover:bg-accent-soft"
-                >
-                  <span className="flex items-center gap-3 font-medium text-accent tabular-nums">
-                    <SimulationIcon className="size-5 shrink-0 text-muted transition-colors duration-150 group-hover:text-accent" />
-                    {formatMoney(item.principal)}
-                  </span>
-                  <span className="text-sm text-muted">
-                    {offerTermsLabel(item)} ·{' '}
-                    {formatIsoDate(item.investmentDate)} a{' '}
-                    {formatIsoDate(item.maturityDate)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {state.status === 'ready' && state.total > 0 && (
-        <Link
-          to={`/simulacoes?curveId=${curveId}`}
-          className={`${quietButton} group gap-1 justify-self-start`}
-        >
-          Ver todas ({state.total})
-          <ArrowRightIcon className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
-        </Link>
-      )}
     </section>
   );
 }
@@ -364,6 +283,15 @@ export function CurveDetailsPage() {
               {state.curve.name}
             </PageTitle>
             <div className="flex flex-wrap gap-2">
+              {state.curve.followsMarket && (
+                <Link
+                  to={newUserIndexForecastPath(state.curve.index)}
+                  className={primaryButton}
+                >
+                  <PlusIcon className="size-4 shrink-0" />
+                  Nova previsão
+                </Link>
+              )}
               {state.curve.origin === 'OWN' && (
                 <Link to={`editar${listSearch}`} className={primaryButton}>
                   <PencilIcon className="size-4 shrink-0" />
@@ -372,12 +300,7 @@ export function CurveDetailsPage() {
               )}
               <button
                 type="button"
-                // A system curve's only action.
-                className={
-                  state.curve.origin === 'SYSTEM'
-                    ? primaryButton
-                    : secondaryButton
-                }
+                className={secondaryButton}
                 disabled={duplicate.pending}
                 onClick={duplicate.run}
               >
@@ -414,17 +337,23 @@ export function CurveDetailsPage() {
                 </p>
                 <p className="m-0 text-sm text-muted">
                   Mantida pelo sistema para todos os usuários, ela não pode ser
-                  editada nem excluída. Duplique para ter uma cópia sua e
-                  alterar os intervalos
-                  {state.curve.forecast ? ', inclusive os da previsão' : ''}.
+                  editada nem excluída.{' '}
+                  {state.curve.followsMarket
+                    ? 'Para simular com o que você espera do índice, crie uma previsão.'
+                    : 'Duplique para ter uma cópia sua e alterar os intervalos.'}
                 </p>
               </div>
             </div>
           )}
           <CurveTerms curve={state.curve} />
+          {state.curve.followsMarket && (
+            <IndexUserForecasts index={state.curve.index} />
+          )}
           <CurveIntervals curve={state.curve} />
-          <CurveSimulations
-            curveId={curveId}
+          <LinkedSimulations
+            title="Simulações com esta curva"
+            emptyText="Nenhuma das suas simulações usa esta curva."
+            listSearch={`curveId=${curveId}`}
             state={simulations.state}
             onRetry={simulations.retry}
           />

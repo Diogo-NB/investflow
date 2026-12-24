@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import {
+  cdiCurve,
+  cdiForecast,
   cdiOffer,
   options,
   selicCurve,
@@ -20,6 +22,7 @@ const initialValues: SimulationFormValues = {
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
   curveId: 'cdi',
+  userForecastId: '',
 };
 
 function render(
@@ -48,6 +51,27 @@ describe('useSimulationForm', () => {
       redemptionKind: 'DAILY',
       curveId: '',
       principal: '10.000',
+    });
+  });
+
+  it('takes a forecast in place of the curve, following the published values', () => {
+    const { result } = render();
+    expect(result.current.userForecastOptions).toEqual([cdiForecast]);
+
+    act(() => result.current.chooseIndexValues('cdi-forecast'));
+    expect(result.current.values).toMatchObject({
+      curveId: '',
+      userForecastId: 'cdi-forecast',
+    });
+    expect(result.current.curve).toBe(cdiCurve);
+
+    // Another CDI offer keeps it; another index cannot use it.
+    act(() => result.current.chooseOffer(cdiOffer));
+    expect(result.current.values.userForecastId).toBe('cdi-forecast');
+    act(() => result.current.changeKind('SELIC_PERCENTAGE'));
+    expect(result.current.values).toMatchObject({
+      curveId: 'selic',
+      userForecastId: '',
     });
   });
 

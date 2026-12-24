@@ -9,11 +9,13 @@ import {
 } from 'recharts';
 import { formatIsoDate } from '../../dates/calendar-date';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
+import { ChartLegend, ChartLegendKey } from '../../ui/chart-legend';
 import { formatCurveValue } from '../models/curve-terms';
 import type { CurveInterval } from '../models/curve.types';
 import { ChartReadout } from '../ui/chart-readout';
 import {
   curveChartData,
+  type CurveChartLabels,
   type CurveChartPoint,
 } from '../utils/curve-chart-data';
 
@@ -41,10 +43,12 @@ function ActiveIntervalReadout({ index }: { readonly index: EconomicIndex }) {
 
 export function CurveChart({
   index,
+  labels: series,
   intervals,
   forecastIntervals,
 }: {
   readonly index: EconomicIndex;
+  readonly labels: CurveChartLabels;
   readonly intervals: readonly CurveInterval[];
   readonly forecastIntervals: readonly CurveInterval[];
 }) {
@@ -54,9 +58,9 @@ export function CurveChart({
   return (
     <figure className="m-0 px-3 pt-4 pb-2 sm:px-6">
       <figcaption className="sr-only">
-        Gráfico da taxa anual em cada intervalo da curva
+        Gráfico da taxa anual em cada intervalo
         {forecastIntervals.length > 0 &&
-          ', com a previsão do mercado pontilhada'}
+          `, com ${series.forecast.toLowerCase()} pontilhada`}
         , com o último valor tracejado depois do fim porque vale em diante; os
         valores exatos estão na tabela a seguir
       </figcaption>
@@ -126,6 +130,26 @@ export function CurveChart({
           isAnimationActive={false}
         />
       </LineChart>
+      <ChartLegend>
+        {[
+          { label: series.values, dash: undefined },
+          ...(forecastIntervals.length > 0
+            ? [{ label: series.forecast, dash: '2 3' }]
+            : []),
+          { label: 'Valor mantido', dash: '6 4' },
+        ].map(({ label, dash }) => (
+          <ChartLegendKey key={label} label={label}>
+            <line
+              x2="16"
+              y1="6"
+              y2="6"
+              stroke="var(--color-accent)"
+              strokeWidth="2"
+              strokeDasharray={dash}
+            />
+          </ChartLegendKey>
+        ))}
+      </ChartLegend>
     </figure>
   );
 }

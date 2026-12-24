@@ -41,7 +41,7 @@ describe('calculation status', () => {
         metadata: { missingRanges: [gap, gap, gap] },
       }),
     ).toBe(
-      'A curva não tem valores entre 02/01/2029 e 28/12/2029 e em mais 2 períodos. Escolha outra curva ou ajuste o período.',
+      'Faltam valores do índice entre 02/01/2029 e 28/12/2029 e em mais 2 períodos. Escolha outra previsão ou ajuste o período.',
     );
     expect(
       describeReason({
@@ -49,18 +49,18 @@ describe('calculation status', () => {
         metadata: { missingRanges: [gap] },
       }),
     ).toBe(
-      'A curva não tem valores entre 02/01/2029 e 28/12/2029. Escolha outra curva ou ajuste o período.',
+      'Faltam valores do índice entre 02/01/2029 e 28/12/2029. Escolha outra previsão ou ajuste o período.',
     );
   });
 
-  it("names the index a curve must have once the offer's index changed", () => {
+  it("names the index the values must be of once the offer's index changed", () => {
     expect(
       describeReason({
         code: 'INVESTMENT_CURVE_INCOMPATIBLE',
         metadata: { expectedIndex: 'SELIC', actualIndex: 'CDI' },
       }),
     ).toBe(
-      'A curva não é do SELIC, o índice da oferta. Escolha uma curva do SELIC e salve.',
+      'A previsão não é do SELIC, o índice da oferta. Escolha uma do SELIC e salve.',
     );
     expect(
       describeReason({
@@ -68,14 +68,14 @@ describe('calculation status', () => {
         metadata: { expectedIndex: null, actualIndex: 'CDI' },
       }),
     ).toBe(
-      'A oferta é prefixada e não usa curva. Salve novamente para removê-la.',
+      'A oferta é prefixada e não usa previsão. Salve novamente para removê-la.',
     );
     expect(
       describeReason({
         code: 'INVESTMENT_CURVE_REQUIRED',
         metadata: { index: 'CDI' },
       }),
-    ).toBe('A oferta usa o CDI. Escolha uma curva do CDI e salve.');
+    ).toBe('A oferta usa o CDI. Escolha uma previsão do CDI e salve.');
   });
 
   it('asks for another premise when one is gone', () => {
@@ -85,5 +85,8 @@ describe('calculation status', () => {
     expect(describeReason({ code: 'CURVE_NOT_FOUND', metadata: {} })).toBe(
       'Sem curva, escolha outra.',
     );
+    expect(
+      describeReason({ code: 'USER_INDEX_FORECAST_NOT_FOUND', metadata: {} }),
+    ).toBe('Sem previsão, escolha outra.');
   });
 });

@@ -48,8 +48,16 @@ export interface SimulationListItem {
   readonly titleType: TitleType;
   readonly issuerName: string | null;
   readonly remunerationTerms: RemunerationTerms;
-  // Null for fixed rates.
-  readonly curve: { readonly name: string; readonly deleted: boolean } | null;
+  // Both null for fixed rates; otherwise one of them.
+  readonly curve: {
+    readonly name: string;
+    readonly deleted: boolean;
+    readonly followsMarket: boolean;
+  } | null;
+  readonly userForecast: {
+    readonly name: string;
+    readonly deleted: boolean;
+  } | null;
   readonly calculationStatus: CalculationStatus;
   // Calculated from the current premises with nothing queued, so the result
   // shown is final.
@@ -67,6 +75,7 @@ export interface CurveOption {
   readonly name: string;
   readonly description: string | null;
   readonly origin: ContentOrigin;
+  readonly followsMarket: boolean;
   readonly coverage: { readonly startDate: string; readonly endDate: string };
   // What the market expects after the coverage.
   readonly forecast: {
@@ -75,11 +84,18 @@ export interface CurveOption {
   } | null;
 }
 
+export interface UserForecastOption {
+  readonly id: string;
+  readonly name: string;
+}
+
 export interface RemunerationOption {
   readonly kind: RemunerationKind;
   readonly index: EconomicIndex | null;
   // Visible curves of this kind's index.
   readonly curves: readonly CurveOption[];
+  // The user's forecasts of it.
+  readonly userForecasts: readonly UserForecastOption[];
 }
 
 export interface IofDailyRate {
@@ -205,7 +221,9 @@ export interface SimulationResult {
 export interface Investment {
   readonly principal: string;
   readonly investmentDate: string;
+  // Both null for fixed rates; otherwise one of them.
   readonly curveId: string | null;
+  readonly userForecastId: string | null;
 }
 
 export type WorkspaceOffer = OfferSummary & {
@@ -239,6 +257,7 @@ export interface SimulationWorkspace {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;
+    readonly followsMarket: boolean;
     // The curve's last declared date.
     readonly lastIntervalEnd: string;
     // What the calculation reads after it, until the current maturity.
@@ -252,14 +271,22 @@ export interface SimulationWorkspace {
       readonly heldFrom: string | null;
     };
   } | null;
+  readonly userForecast: {
+    readonly id: string;
+    readonly name: string;
+    readonly deleted: boolean;
+    // The day after the last published value; null when the current terms
+    // read only published values.
+    readonly usedFrom: string | null;
+  } | null;
   // When a price index corrects the balance; null for other remunerations.
   readonly priceIndexUpdate: PriceIndexUpdate | null;
   // The custody fee of the current terms; null for a title without one.
   readonly custodyFeeRule: CustodyFeeRule | null;
   readonly calculation: SimulationCalculation;
   // Calculated from the current premises with nothing queued, so the result
-  // shown is final. The premises are the simulation, its offer or curve, and
-  // the rules of its calculation.
+  // shown is final. The premises are the simulation, its offer, the
+  // values of its index, and the rules of its calculation.
   readonly isSettled: boolean;
   // From the current dates on today's UTC date, in any status; null without
   // an offer or when maturity precedes the investment date.

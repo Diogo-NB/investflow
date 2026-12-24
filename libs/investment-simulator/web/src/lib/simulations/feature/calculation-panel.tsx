@@ -107,7 +107,7 @@ function StaleNotice({
       ? null
       : calculation.status !== 'CALCULATED'
         ? 'Este resultado é anterior às últimas alterações.'
-        : 'A simulação, a oferta, a curva ou as regras de cálculo mudaram desde este cálculo. Salve e calcule para ver o resultado atual.';
+        : 'A simulação, a oferta, os valores do índice ou as regras de cálculo mudaram desde este cálculo. Salve e calcule para ver o resultado atual.';
   if (!reason) return null;
   return (
     <p className="m-0 flex items-start gap-2 rounded-control border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning">

@@ -7,6 +7,8 @@ export interface CurveSummary {
   readonly name: string;
   readonly description: string | null;
   readonly origin: ContentOrigin;
+  // The index's published values and, after them, what the market expects.
+  readonly followsMarket: boolean;
   readonly revision: number;
   // First and last covered dates; nothing is missing between them.
   readonly coverage: { readonly startDate: string; readonly endDate: string };
@@ -32,6 +34,7 @@ export interface CurveDetail {
   readonly name: string;
   readonly description: string | null;
   readonly origin: ContentOrigin;
+  readonly followsMarket: boolean;
   readonly revision: number;
   // Ordered by start date.
   readonly intervals: readonly CurveInterval[];

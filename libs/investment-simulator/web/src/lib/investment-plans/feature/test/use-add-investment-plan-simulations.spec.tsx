@@ -67,8 +67,8 @@ describe('useAddInvestmentPlanSimulations', () => {
     act(() => result.current.setPage(2));
 
     act(() => {
-      result.current.setFilter('titleType', 'LCI');
-      result.current.setFilter('q', 'Banco X');
+      result.current.setFilters({ titleType: 'LCI' });
+      result.current.setFilters({ q: 'Banco X' });
     });
 
     expect(result.current.page).toBe(1);
@@ -85,7 +85,7 @@ describe('useAddInvestmentPlanSimulations', () => {
     );
     act(() => {
       result.current.setSort(null);
-      result.current.setFilter('titleType', null);
+      result.current.setFilters({ titleType: null });
     });
     await waitFor(() =>
       expect(result.current.state).toMatchObject({

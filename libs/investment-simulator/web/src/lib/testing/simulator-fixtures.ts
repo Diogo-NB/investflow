@@ -7,6 +7,7 @@ import type {
   SimulationOptions,
   SimulationWorkspace,
   TitleTypeOption,
+  UserForecastOption,
 } from '../simulations/models/simulation.types';
 
 export const cdiCurve: CurveOption = {
@@ -14,6 +15,7 @@ export const cdiCurve: CurveOption = {
   name: 'CDI Local',
   description: null,
   origin: 'SYSTEM',
+  followsMarket: true,
   coverage: { startDate: '2026-01-01', endDate: '2028-12-31' },
   forecast: null,
 };
@@ -24,22 +26,30 @@ export const selicCurve: CurveOption = {
   name: 'SELIC Local',
 };
 
+export const cdiForecast: UserForecastOption = {
+  id: 'cdi-forecast',
+  name: 'Queda lenta',
+};
+
 export const remunerations: RemunerationOption[] = [
-  { kind: 'PREFIXED', index: null, curves: [] },
+  { kind: 'PREFIXED', index: null, curves: [], userForecasts: [] },
   {
     kind: 'CDI_PERCENTAGE',
     index: 'CDI',
     curves: [cdiCurve],
+    userForecasts: [cdiForecast],
   },
   {
     kind: 'SELIC_PERCENTAGE',
     index: 'SELIC',
     curves: [selicCurve],
+    userForecasts: [],
   },
   {
     kind: 'IPCA_PLUS',
     index: 'IPCA',
     curves: [],
+    userForecasts: [],
   },
 ];
 
@@ -228,6 +238,7 @@ export const workspace: SimulationWorkspace = {
       principal: '10000',
       investmentDate: '2026-01-02',
       curveId: 'cdi',
+      userForecastId: null,
     },
   },
   offer: {
@@ -248,9 +259,11 @@ export const workspace: SimulationWorkspace = {
     id: 'cdi',
     name: 'CDI Local',
     deleted: false,
+    followsMarket: true,
     lastIntervalEnd: '2028-12-31',
     assumedValues: { forecast: null, heldFrom: null },
   },
+  userForecast: null,
   priceIndexUpdate: null,
   custodyFeeRule: null,
   calculation: {

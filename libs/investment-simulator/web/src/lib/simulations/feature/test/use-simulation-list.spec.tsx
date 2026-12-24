@@ -179,17 +179,17 @@ describe('useSimulationList', () => {
       harness(api, '/simulacoes?page=3&tab=x'),
     );
 
-    act(() => result.current.hook.setFilter('calculationStatus', 'FAILED'));
+    act(() => result.current.hook.setFilters({ calculationStatus: 'FAILED' }));
     expect(result.current.location.search).toBe(
       '?tab=x&calculationStatus=FAILED',
     );
-    act(() => result.current.hook.setFilter('offerId', OFFER_ID));
+    act(() => result.current.hook.setFilters({ offerId: OFFER_ID }));
     expect(result.current.hook.filters).toEqual({
       offerId: OFFER_ID,
       calculationStatus: 'FAILED',
     });
 
-    act(() => result.current.hook.setFilter('calculationStatus', null));
+    act(() => result.current.hook.setFilters({ calculationStatus: null }));
     expect(result.current.hook.filters).toEqual({ offerId: OFFER_ID });
     act(() => result.current.hook.clearFilters());
     expect(result.current.location.search).toBe('?tab=x');
@@ -279,7 +279,7 @@ describe('useSimulationList', () => {
       expect(result.current.hook.page).toBe(2);
 
       act(() => result.current.hook.toggleSelected(ids[1]));
-      act(() => result.current.hook.setFilter('titleType', 'CDB'));
+      act(() => result.current.hook.setFilters({ titleType: 'CDB' }));
       expect(result.current.hook.selected).toEqual([ids[0], ids[1]]);
       expect(result.current.hook.comparisonSearch).toBe(
         `?ids=${ids[0]}%2C${ids[1]}`,

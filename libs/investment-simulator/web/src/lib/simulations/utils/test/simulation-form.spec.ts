@@ -12,7 +12,7 @@ import { toOfferInput } from '../../../offers/utils/offer-form';
 import {
   blankSimulationValues,
   startsBeforeCurve,
-  defaultCurveId,
+  defaultIndexValues,
   offerTermValues,
   changesOfferTerms,
   duplicateValues,
@@ -42,6 +42,7 @@ const valid: SimulationFormValues = {
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
   curveId: 'cdi',
+  userForecastId: '',
 };
 
 const typedOffer = (values: SimulationFormValues) =>
@@ -130,7 +131,7 @@ describe('simulation form', () => {
       rate: 'Use apenas números, como 10.000,50.',
       investmentDate: 'Informe uma data válida no formato DD/MM/AAAA.',
       maturityDate: 'Informe a data.',
-      curveId: 'Escolha a curva do índice.',
+      curveId: 'Escolha a previsão do índice.',
     });
     expect(errors({ ...valid, maturityDate: '2026-01-02' })).toEqual({
       maturityDate: 'O vencimento deve ser depois da data da aplicação.',
@@ -140,7 +141,7 @@ describe('simulation form', () => {
     });
   });
 
-  it('starts blank simulations with today, no offer and a sole curve', () => {
+  it("starts blank simulations with today, no offer and the market's forecast", () => {
     expect(blankSimulationValues('2026-10-10', options)).toMatchObject({
       offerId: '',
       investmentDate: '2026-10-10',
@@ -150,11 +151,20 @@ describe('simulation form', () => {
       redemptionKind: 'AT_MATURITY',
       curveId: 'cdi',
     });
-    const twoCurves: RemunerationOption[] = [
-      { ...remunerations[1], curves: [cdi, { ...cdi, id: 'cdi-2' }] },
+    const ownCurveFirst: RemunerationOption[] = [
+      {
+        ...remunerations[1],
+        curves: [{ ...cdi, id: 'own', followsMarket: false }, cdi],
+      },
     ];
-    expect(defaultCurveId('CDI_PERCENTAGE', twoCurves)).toBe('');
-    expect(defaultCurveId('PREFIXED', remunerations)).toBe('');
+    expect(defaultIndexValues('CDI_PERCENTAGE', ownCurveFirst)).toEqual({
+      curveId: 'cdi',
+      userForecastId: '',
+    });
+    expect(defaultIndexValues('PREFIXED', remunerations)).toEqual({
+      curveId: '',
+      userForecastId: '',
+    });
   });
 
   it('edits saved simulations in the units the user typed', () => {
@@ -229,10 +239,44 @@ describe('simulation form', () => {
     expect(values.curveId).toBe('gone');
   });
 
+  it('sends a forecast in place of a curve, and keeps a deleted one', () => {
+    const chosen = { ...valid, curveId: '', userForecastId: 'cdi-forecast' };
+    expect(errors(chosen)).toEqual({});
+    expect(toSimulationInput(chosen).investment).toMatchObject({
+      curveId: null,
+      userForecastId: 'cdi-forecast',
+    });
+
+    const saved = (deleted: boolean) =>
+      simulationValues(
+        {
+          ...workspace,
+          curve: null,
+          userForecast: { id: 'gone', name: 'Queda', deleted, usedFrom: null },
+          simulation: {
+            ...workspace.simulation,
+            investment: {
+              ...workspace.simulation.investment,
+              curveId: null,
+              userForecastId: 'gone',
+            },
+          },
+        },
+        remunerations,
+      );
+    expect(saved(true)).toMatchObject({ curveId: '', userForecastId: 'gone' });
+    // One the index no longer takes gives way to the market's.
+    expect(saved(false)).toMatchObject({ curveId: 'cdi', userForecastId: '' });
+  });
+
   it('fills terms from an offer', () => {
     const filled = {
       ...valid,
-      ...offerTermValues(offer, { curveId: '' }, remunerations),
+      ...offerTermValues(
+        offer,
+        { curveId: '', userForecastId: '' },
+        remunerations,
+      ),
     };
     expect(filled).toMatchObject({
       titleType: 'CDB',
@@ -242,7 +286,11 @@ describe('simulation form', () => {
       curveId: 'cdi',
     });
     expect(
-      offerTermValues(offer, { curveId: 'selic' }, remunerations).curveId,
+      offerTermValues(
+        offer,
+        { curveId: 'selic', userForecastId: '' },
+        remunerations,
+      ).curveId,
     ).toBe('cdi');
   });
 
