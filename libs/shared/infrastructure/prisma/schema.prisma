@@ -364,8 +364,14 @@ model ProcessedEvent {
 // One row per post-migration script that ran. Inserting it is what keeps the
 // script from running again, so it stays after the script's file is deleted.
 model PostMigrationScriptRun {
-  scriptName String   @id @map("script_name")
-  ranAt      DateTime @default(now()) @map("ran_at") @db.Timestamptz(3)
+  // The script's file name: its creation timestamp and its name.
+  id         String    @id
+  name       String
+  startedAt  DateTime  @map("started_at") @db.Timestamptz(3)
+  // Null only inside the transaction that runs the script.
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  // What the script reported it did.
+  output     Json?
 
   @@map("post_migration_script_runs")
 }

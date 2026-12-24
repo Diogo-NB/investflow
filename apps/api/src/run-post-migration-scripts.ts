@@ -14,7 +14,7 @@ async function main(): Promise<void> {
     console.log(`Post-migration scripts: ${postMigrationScripts.length}`);
     for (const script of postMigrationScripts) {
       const ran = await runner.runOnce(script);
-      console.log(`${script.name}: ${ran ? 'ran' : 'already ran'}`);
+      console.log(`${script.id}: ${ran ? 'ran' : 'already ran'}`);
     }
   } finally {
     await app.close();

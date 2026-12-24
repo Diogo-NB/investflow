@@ -25,7 +25,7 @@ services:
       - -c
       - |
         node_modules/.bin/prisma migrate deploy --config=prisma/prisma.config.ts || exit 1
-        if [ -d prisma/migrations/20261224155740_create_post_migration_script_runs ]; then
+        if [ -d prisma/migrations/20261224170655_create_post_migration_script_runs ]; then
           exec node run-post-migration-scripts.js
         fi
         echo 'This version has no post-migration scripts'

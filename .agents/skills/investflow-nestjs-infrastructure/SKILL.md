@@ -103,19 +103,25 @@ screen reads.
   post-migration script; anything else is SQL in the migration (see
   "Post-migration scripts" in `docs/architecture/deployment.md`). Add
   `<yyyymmddhhmmss>-<what-it-does>.ts` in
-  `apps/api/src/post-migration-scripts/`, exporting a `PostMigrationScript`
-  named as its file, and list it in `post-migration-scripts.ts`:
+  `apps/api/src/post-migration-scripts/` and list it in
+  `post-migration-scripts.ts`. Its id, derived from its creation timestamp and
+  name, is the file's name:
 
   ```ts
-  export const requestForecastCalculations: PostMigrationScript = {
-    name: '20270110090000-request-forecast-calculations',
+  // 20270110090000-request-forecast-calculations.ts
+  export const requestForecastCalculations = new PostMigrationScript({
+    createdAt: '20270110090000',
+    name: 'Request forecast calculations',
     async run(app) {
-      return app.get(RequestForecastCalculationsUseCase).execute();
+      const requested = await app.get(RequestForecastCalculationsUseCase).execute();
+      if (requested.isErr()) return requested;
+      return Result.ok({ simulationsRequested: requested.value });
     },
-  };
+  });
   ```
 
-  It returns the use case's `Result`, and the runner owns the transaction. It
+  It returns a `Result` whose value, a JSON object or nothing, is stored as its
+  output, and the runner owns the transaction. It
   succeeds when there is nothing to change, leaves changes to many
   aggregates to the consumers through events, and is deleted once production
   ran it. `PostMigrationScriptsModule` imports the contexts it uses.

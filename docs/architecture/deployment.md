@@ -112,9 +112,16 @@ and the alternative was a command someone had to remember. Rails' `data_migrate`
   failed migration does; the SQL migrations and the scripts before it stay applied.
   Locally, `pnpm db:migrate --create-only` does not run them: a script that finds nothing to do yet
   would be recorded, and skipped once the migration is applied.
-- **Once or not at all.** `PostMigrationScriptRunner` inserts the script's name in
-  `post_migration_script_runs`, runs it, and commits both with its events in one unit of work. An
-  overlapping run waits for that insert, then skips the script.
+- **Once or not at all.** `PostMigrationScriptRunner` inserts the script's row in
+  `post_migration_script_runs`, runs it, and completes the row, all in one unit of work with the
+  script's changes and events. An overlapping run waits for that insert, then skips the script.
+- **The record** follows Prisma's `_prisma_migrations`: `id` (the creation timestamp and the name,
+  which is also the file's name, so files sort in the order they run), `name`, `started_at`,
+  `finished_at`, and `output`, what the script reported it did. The times come from the clock,
+  because PostgreSQL's `now()` is the start of the transaction.
+- **A failed run leaves no row**, unlike Prisma, which keeps the failed one and refuses to go on until
+  someone resolves it by hand. A SQL migration can fail halfway, but a script's changes are always
+  undone, so the next deploy can simply run it again. The error is in the service's log.
 - **Where.** They are files in `apps/api/src/post-migration-scripts/`, built as a second entry of the
   API, `run-post-migration-scripts.js`, so they ship in the image the service already uses. An app of
   their own would need its own image for what is usually an empty list.

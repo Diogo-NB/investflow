@@ -29,7 +29,6 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
   let app: TestingModule;
   let prisma: PrismaService;
   let runner: PostMigrationScriptRunner;
-  let name: string;
   let aggregateId: string;
 
   function recordEvent(context: INestApplicationContext): void {
@@ -45,13 +44,21 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
   }
 
   function script(run: PostMigrationScript['run']): PostMigrationScript {
-    return { name, run };
+    return new PostMigrationScript({
+      createdAt: '20261224120000',
+      name: `Test ${aggregateId}`,
+      run,
+    });
+  }
+
+  function scriptId(): string {
+    return `20261224120000-test-${aggregateId}`;
   }
 
   async function committed(): Promise<{ records: number; events: number }> {
     return {
       records: await prisma.client.postMigrationScriptRun.count({
-        where: { scriptName: name },
+        where: { id: scriptId() },
       }),
       events: await prisma.client.outboxEvent.count({ where: { aggregateId } }),
     };
@@ -69,12 +76,11 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
 
   beforeEach(() => {
     aggregateId = generateUuid();
-    name = `test-${aggregateId}`;
   });
 
   afterEach(async () => {
     await prisma.client.postMigrationScriptRun.deleteMany({
-      where: { scriptName: name },
+      where: { id: scriptId() },
     });
     await prisma.client.outboxEvent.deleteMany({ where: { aggregateId } });
   });
@@ -92,6 +98,26 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
     expect(await committed()).toEqual({ records: 1, events: 1 });
   });
 
+  it('records when the script started and finished, and its output', async () => {
+    const before = new Date();
+    await runner.runOnce(
+      script(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return Result.ok({ simulationsRequested: 42 });
+      }),
+    );
+
+    const run = await prisma.client.postMigrationScriptRun.findUniqueOrThrow({
+      where: { id: scriptId() },
+    });
+    expect(run).toMatchObject({
+      name: `Test ${aggregateId}`,
+      output: { simulationsRequested: 42 },
+    });
+    expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(run.finishedAt?.getTime()).toBeGreaterThan(run.startedAt.getTime());
+  });
+
   it('commits nothing when the script returns an error, and runs it again', async () => {
     const error = new RepositoryFindError('Simulation', aggregateId, 'down');
     const failing = script(async (context) => {
@@ -100,7 +126,7 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
     });
 
     await expect(runner.runOnce(failing)).rejects.toMatchObject({
-      message: `Post-migration script ${name} failed`,
+      message: `Post-migration script ${scriptId()} failed`,
       cause: { code: EAppErrorCode.REPOSITORY_FIND_FAILED },
     });
     expect(await committed()).toEqual({ records: 0, events: 0 });
@@ -115,7 +141,7 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
       throw new Error('broken');
     });
 
-    await expect(runner.runOnce(throwing)).rejects.toThrow(name);
+    await expect(runner.runOnce(throwing)).rejects.toThrow(scriptId());
     expect(await committed()).toEqual({ records: 0, events: 0 });
   });
 

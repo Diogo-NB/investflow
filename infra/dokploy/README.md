@@ -33,7 +33,7 @@ service's **Deploy** button in Dokploy does the same.
 
 ## If a post-migration script fails
 
-The API stays down, and the log of `investflow-migrate` says `Post-migration script <name> failed`,
+The API stays down, and the log of `investflow-migrate` says `Post-migration script <id> failed`,
 with the cause. The script changed nothing, and the SQL migrations before it are applied. Either:
 
 - Fix the script and release again. The deploy runs only the scripts that have not run.
@@ -43,7 +43,7 @@ Before deleting a script from the repository, check that production ran it:
 
 ```sh
 docker exec <postgres container> psql -U investflow investflow \
-  -c 'SELECT * FROM post_migration_script_runs ORDER BY script_name'
+  -c 'SELECT id, finished_at, output FROM post_migration_script_runs ORDER BY id'
 ```
 
 What they are is in
