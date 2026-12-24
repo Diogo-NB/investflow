@@ -23,7 +23,9 @@ export const remunerationTerms = z.object({
   kind: remunerationKind,
   rate: fraction.describe(
     'Decimal fraction, never a percentage: "0.12" is 12% a year, "1.1" is 110% of the ' +
-      'index, "0.015" is CDI or Selic + 1.5% a year, "0.06" is IPCA + 6% a year',
+      'index, "0.015" is CDI or Selic + 1.5% a year, "0.06" is IPCA + 6% a year. Over an ' +
+      'index it can be zero or negative ("-0.001" is the index less 0.1% a year); otherwise ' +
+      'it is above zero',
   ),
 });
 

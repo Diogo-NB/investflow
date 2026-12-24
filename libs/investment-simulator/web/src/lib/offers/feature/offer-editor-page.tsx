@@ -228,6 +228,10 @@ function OfferEditorForm({
                 <DecimalInput
                   {...control}
                   {...form.register('rate')}
+                  // Decimal keypads have no minus sign.
+                  inputMode={
+                    REMUNERATIONS[kind].isRateOverIndex ? 'text' : 'decimal'
+                  }
                   suffix={REMUNERATIONS[kind].rateUnit}
                   placeholder={REMUNERATIONS[kind].rateExample}
                 />

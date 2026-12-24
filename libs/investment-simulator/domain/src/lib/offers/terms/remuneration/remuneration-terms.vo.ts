@@ -10,9 +10,19 @@ import Decimal from 'decimal.js';
 import { EEconomicIndex } from '../../../curves/economic-index.enum';
 import { INDEX_VALUE_CONVENTIONS } from '../../../curves/index-value-convention.domain-service';
 import { Indexation } from '../indexation/indexation.vo';
+import { AnnualSpread } from './annual-spread.vo';
 
 // What a title pays, as contracted.
 export type RemunerationTerms = FixedRateRemuneration | IndexedRemuneration;
+
+// What a title pays without its rate, such as "the IPCA plus a rate"; null for
+// a fixed rate, which follows no index.
+export type RemunerationBasis = IndexedRemunerationBasis | null;
+
+export interface IndexedRemunerationBasis {
+  readonly index: EEconomicIndex;
+  readonly form: EIndexedRemunerationForm;
+}
 
 // The same rate every year until maturity: 12% a.a.
 export class FixedRateRemuneration extends ValueObject<RemunerationTerms> {
@@ -27,6 +37,10 @@ export class FixedRateRemuneration extends ValueObject<RemunerationTerms> {
   // The growth factor of the investment on each business day.
   get dailyGrowth(): Decimal {
     return dailyGrowthOf(this.annualRate);
+  }
+
+  get basis(): null {
+    return null;
   }
 
   indexationUntil(): null {
@@ -49,12 +63,20 @@ export enum EIndexedRemunerationForm {
   INDEX_PLUS_RATE = 'INDEX_PLUS_RATE',
 }
 
-export interface IndexedRemunerationProps {
+export type IndexedRemunerationProps = {
   readonly index: EEconomicIndex;
-  readonly form: EIndexedRemunerationForm;
-  // 1.1 is 110% of the index; 0.06 is the index plus 6% a year.
-  readonly rate: Rate;
-}
+} & (
+  | {
+      readonly form: EIndexedRemunerationForm.INDEX_PERCENTAGE;
+      // 1.1 is 110% of the index.
+      readonly rate: Rate;
+    }
+  | {
+      readonly form: EIndexedRemunerationForm.INDEX_PLUS_RATE;
+      // 0.06 is the index plus 6% a year.
+      readonly rate: AnnualSpread;
+    }
+);
 
 export class IndexedRemuneration extends ValueObject<RemunerationTerms> {
   private constructor(private readonly props: IndexedRemunerationProps) {
@@ -87,22 +109,23 @@ export class IndexedRemuneration extends ValueObject<RemunerationTerms> {
     return this.props.index;
   }
 
-  get form(): EIndexedRemunerationForm {
-    return this.props.form;
+  get basis(): IndexedRemunerationBasis {
+    return { index: this.props.index, form: this.props.form };
   }
 
-  get rate(): Rate {
+  get rate(): Rate | AnnualSpread {
     return this.props.rate;
   }
 
   // The growth factor of the investment on a business day in which the index
   // grew by the one given.
   dailyGrowth(indexGrowth: Decimal): Decimal {
-    switch (this.form) {
+    const { form, rate } = this.props;
+    switch (form) {
       case EIndexedRemunerationForm.INDEX_PERCENTAGE:
-        return indexGrowth.minus(1).times(this.rate.value).plus(1);
+        return indexGrowth.minus(1).times(rate.value).plus(1);
       case EIndexedRemunerationForm.INDEX_PLUS_RATE:
-        return indexGrowth.times(dailyGrowthOf(this.rate));
+        return indexGrowth.times(dailyGrowthOf(rate));
     }
   }
 
@@ -114,13 +137,13 @@ export class IndexedRemuneration extends ValueObject<RemunerationTerms> {
     return (
       other instanceof IndexedRemuneration &&
       this.index === other.index &&
-      this.form === other.form &&
-      this.rate.equals(other.rate)
+      this.props.form === other.props.form &&
+      this.rate.value.equals(other.rate.value)
     );
   }
 }
 
-function dailyGrowthOf(annualRate: Rate): Decimal {
+function dailyGrowthOf(annualRate: Rate | AnnualSpread): Decimal {
   return annualRate.value
     .plus(1)
     .pow(new Decimal(1).div(BusinessDayCalendar.DAYS_PER_YEAR));

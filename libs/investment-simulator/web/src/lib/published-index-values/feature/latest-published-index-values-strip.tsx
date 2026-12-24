@@ -3,7 +3,6 @@ import { formatIsoDate, formatShortMonth } from '../../dates/calendar-date';
 import {
   formatExchangeRate,
   formatReturnPercent,
-  formatVariationPercent,
 } from '../../decimals/format-decimal';
 import { ArrowDownIcon, ArrowUpIcon } from '../../ui/icons';
 import { secondaryButton, surface } from '../../ui/styles';
@@ -41,7 +40,7 @@ const FORMATS: Readonly<
     formatReferenceDate: formatIsoDate,
   },
   FRACTION_PER_MONTH: {
-    formatValue: formatVariationPercent,
+    formatValue: formatReturnPercent,
     formatReferenceDate: formatShortMonth,
   },
   BRL_PER_USD: {

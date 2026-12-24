@@ -36,7 +36,11 @@ when an offer is renamed.
 - `FixedRateRemuneration`: an annual rate, with no index.
 - `IndexedRemuneration`: an index, a form and a rate. `INDEX_PERCENTAGE` pays a share
   of what the index earns each day (110% of the CDI), and only of an index quoted as an
-  annual rate. `INDEX_PLUS_RATE` compounds a yearly rate over the index (IPCA + 6%).
+  annual rate. `INDEX_PLUS_RATE` compounds an `AnnualSpread` over the index (IPCA + 6%):
+  above -100%, so it can be zero or negative, unlike every other `Rate`.
+
+Its `basis` is the remuneration without the rate: the index and the form, or null for a
+fixed rate.
 
 The codes the API and the database use for them (`CDI_PLUS`) belong to
 `RemunerationCodec`, in the application layer.

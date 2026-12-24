@@ -1,5 +1,6 @@
 import { Rate } from '@investflow/shared-domain';
 import { EEconomicIndex } from '../../../../curves/economic-index.enum';
+import { AnnualSpread } from '../annual-spread.vo';
 import {
   EIndexedRemunerationForm,
   FixedRateRemuneration,
@@ -20,5 +21,5 @@ export const indexPlus = (index: EEconomicIndex, rate = '0.06') =>
   IndexedRemuneration.create({
     index,
     form: EIndexedRemunerationForm.INDEX_PLUS_RATE,
-    rate: Rate.of(rate),
+    rate: AnnualSpread.of(rate),
   });

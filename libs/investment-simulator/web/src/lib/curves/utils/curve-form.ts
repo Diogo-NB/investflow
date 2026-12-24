@@ -12,7 +12,7 @@ import {
 } from '../../dates/calendar-date';
 import {
   fitsDecimalStorage,
-  isPositiveDecimal,
+  isAboveMinusOne,
   parseBrazilianDecimal,
   shiftDecimal,
   toBrazilianInput,
@@ -102,24 +102,14 @@ function datedRanges(index: EconomicIndex | '', rows: readonly IntervalRow[]) {
  * when it is not a number. Only monthly variations may be negative.
  */
 function parsePercent(index: EconomicIndex, text: string): string | null {
-  const trimmed = text.trim().replace('−', '-');
-  const negative = trimmed.startsWith('-');
-  if (negative && !isMonthly(index)) return null;
-  const parsed = parseBrazilianDecimal(negative ? trimmed.slice(1) : trimmed);
+  const parsed = parseBrazilianDecimal(text);
   if (parsed === null) return null;
-  const fraction = shiftDecimal(parsed, -2);
-  return negative && isPositiveDecimal(fraction) ? `-${fraction}` : fraction;
+  if (parsed.startsWith('-') && !isMonthly(index)) return null;
+  return shiftDecimal(parsed, -2);
 }
 
 function percentInput(fraction: string): string {
-  const negative = fraction.startsWith('-');
-  const percent = shiftDecimal(negative ? fraction.slice(1) : fraction, 2);
-  return `${negative ? '-' : ''}${toBrazilianInput(percent)}`;
-}
-
-// Below -100% a monthly variation would turn the balance negative.
-function isAboveMinusOneHundred(fraction: string): boolean {
-  return !fraction.startsWith('-') || fraction.startsWith('-0.');
+  return toBrazilianInput(shiftDecimal(fraction, 2));
 }
 
 function validateRow(
@@ -157,9 +147,10 @@ function validateRow(
         ? 'As taxas não podem ser negativas.'
         : 'Use apenas números, como 12,5.',
     );
-  } else if (!isAboveMinusOneHundred(fraction)) {
+  } else if (!isAboveMinusOne(fraction)) {
+    // Below -100% the balance would turn negative.
     report('value', 'A variação deve ser maior que -100%.');
-  } else if (!fitsDecimalStorage(fraction.replace('-', ''))) {
+  } else if (!fitsDecimalStorage(fraction)) {
     report('value', 'Valor com casas decimais demais.');
   }
 }

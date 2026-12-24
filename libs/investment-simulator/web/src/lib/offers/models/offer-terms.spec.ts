@@ -20,6 +20,12 @@ it('labels each remuneration with its own unit', () => {
   expect(remunerationLabel({ kind: 'IPCA_PLUS', rate: '0.06' })).toBe(
     'IPCA + 6% a.a.',
   );
+  expect(remunerationLabel({ kind: 'SELIC_PLUS', rate: '0' })).toBe(
+    'SELIC + 0% a.a.',
+  );
+  expect(remunerationLabel({ kind: 'IPCA_PLUS', rate: '-0.0158' })).toBe(
+    'IPCA − 1,58% a.a.',
+  );
 });
 
 it('labels an offer by its title type and remuneration', () => {

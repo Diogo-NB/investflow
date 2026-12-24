@@ -8,8 +8,10 @@ import {
 } from '../../decimals/decimal-string';
 import {
   decimalText,
+  isPositiveOrUnreadable,
   offerEdit,
   offerTermFields,
+  refineOfferTerms,
   requiredDate,
   validatedDecimal,
   type OfferFormValues,
@@ -68,18 +70,21 @@ export function simulationFormSchema(
     .object({
       offerId: z.string(),
       offerName: z.string().max(100, 'Use até 100 caracteres.'),
-      principal: decimalText(
-        'Informe o valor aplicado.',
-        'O valor aplicado deve ser maior que zero.',
-      ).refine((value) => {
-        const decimal = parseBrazilianDecimal(value);
-        return decimal === null || fitsDecimalStorage(decimal);
-      }, 'Valor grande demais.'),
+      principal: decimalText('Informe o valor aplicado.')
+        .refine(
+          isPositiveOrUnreadable,
+          'O valor aplicado deve ser maior que zero.',
+        )
+        .refine((value) => {
+          const decimal = parseBrazilianDecimal(value);
+          return decimal === null || fitsDecimalStorage(decimal);
+        }, 'Valor grande demais.'),
       investmentDate: requiredDate,
       ...offerTermFields,
       curveId: z.string(),
     })
     .superRefine((values, context) => {
+      refineOfferTerms(values, context);
       if (
         remunerationOption(remunerations, values.remunerationKind)?.index &&
         !values.curveId

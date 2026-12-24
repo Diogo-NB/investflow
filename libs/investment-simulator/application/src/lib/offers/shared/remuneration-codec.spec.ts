@@ -1,23 +1,38 @@
 import {
+  AnnualSpread,
   EEconomicIndex,
   EIndexedRemunerationForm,
   FixedRateRemuneration,
   IndexedRemuneration,
   RemunerationTerms,
 } from '@investflow/investment-simulator-domain';
-import { Rate } from '@investflow/shared-domain';
+import { EAppErrorCode, Rate } from '@investflow/shared-domain';
 import { RemunerationCodec } from './remuneration-codec';
 
-const rate = Rate.of('0.015000000000000000000000000001');
+const RATE = '0.015000000000000000000000000001';
 
 // Everything a title can pay, from the enums, so a new index or form is here.
 const contractable: readonly RemunerationTerms[] = [
-  FixedRateRemuneration.create(rate),
-  ...Object.values(EEconomicIndex).flatMap((index) =>
-    Object.values(EIndexedRemunerationForm)
-      .filter((form) => IndexedRemuneration.isContractable(index, form))
-      .map((form) => IndexedRemuneration.create({ index, form, rate })),
-  ),
+  FixedRateRemuneration.create(Rate.of(RATE)),
+  ...Object.values(EEconomicIndex).flatMap((index) => [
+    ...(IndexedRemuneration.isContractable(
+      index,
+      EIndexedRemunerationForm.INDEX_PERCENTAGE,
+    )
+      ? [
+          IndexedRemuneration.create({
+            index,
+            form: EIndexedRemunerationForm.INDEX_PERCENTAGE,
+            rate: Rate.of(RATE),
+          }),
+        ]
+      : []),
+    IndexedRemuneration.create({
+      index,
+      form: EIndexedRemunerationForm.INDEX_PLUS_RATE,
+      rate: AnnualSpread.of(RATE),
+    }),
+  ]),
 ];
 
 describe('RemunerationCodec', () => {
@@ -36,6 +51,26 @@ describe('RemunerationCodec', () => {
     }
     expect(contractable).toHaveLength(RemunerationCodec.KINDS.length);
   });
+
+  it.each(['0', '-0.0002'])(
+    'reads %s over an index and writes it back',
+    (rate) => {
+      const encoded = { kind: 'SELIC_PLUS' as const, rate };
+
+      expect(
+        RemunerationCodec.encode(RemunerationCodec.decode(encoded)),
+      ).toEqual(encoded);
+    },
+  );
+
+  it.each(['PREFIXED', 'CDI_PERCENTAGE'] as const)(
+    'requires a positive rate for %s',
+    (kind) => {
+      expect(() => RemunerationCodec.decode({ kind, rate: '0' })).toThrow(
+        expect.objectContaining({ code: EAppErrorCode.INVALID_RATE }),
+      );
+    },
+  );
 
   it('knows the index of each kind', () => {
     expect(

@@ -27,7 +27,5 @@ export function isMonthly(index: EconomicIndex): boolean {
 }
 
 export function formatCurveValue(index: EconomicIndex, fraction: string) {
-  const negative = fraction.startsWith('-');
-  const percent = formatPercentOf(negative ? fraction.slice(1) : fraction);
-  return `${negative ? '−' : ''}${percent}${VALUE_UNITS[index]}`;
+  return `${formatPercentOf(fraction)}${VALUE_UNITS[index]}`;
 }

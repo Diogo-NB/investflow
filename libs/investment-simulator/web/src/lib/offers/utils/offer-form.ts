@@ -6,6 +6,7 @@ import {
 import { isIsoDate, todayInSaoPaulo } from '../../dates/calendar-date';
 import {
   fitsDecimalStorage,
+  isAboveMinusOne,
   isPositiveDecimal,
   parseBrazilianDecimal,
   shiftDecimal,
@@ -13,6 +14,7 @@ import {
 } from '../../decimals/decimal-string';
 import {
   REMUNERATION_KINDS,
+  REMUNERATIONS,
   type RedemptionKind,
   type RemunerationKind,
   type TitleType,
@@ -37,18 +39,19 @@ export const requiredDate = z
     { error: () => outsideAcceptedYearsMessage(todayInSaoPaulo()) },
   );
 
-export function decimalText(empty: string, positive: string) {
+export function decimalText(empty: string) {
   return z
     .string()
     .refine((value) => value.trim() !== '', empty)
     .refine(
       (value) => value.trim() === '' || parseBrazilianDecimal(value) !== null,
       'Use apenas números, como 10.000,50.',
-    )
-    .refine((value) => {
-      const decimal = parseBrazilianDecimal(value);
-      return decimal === null || isPositiveDecimal(decimal);
-    }, positive);
+    );
+}
+
+export function isPositiveOrUnreadable(text: string): boolean {
+  const decimal = parseBrazilianDecimal(text);
+  return decimal === null || isPositiveDecimal(decimal);
 }
 
 export function validatedDecimal(text: string): string {
@@ -64,10 +67,7 @@ export const offerTermFields = {
   remunerationKind: z.enum(REMUNERATION_KINDS),
   // Percentage in the kind's unit: "110" (% do CDI), "12,5" (% a.a.) or "1,5"
   // (CDI + 1,5% a.a.).
-  rate: decimalText(
-    'Informe a taxa.',
-    'A taxa deve ser maior que zero.',
-  ).refine((value) => {
+  rate: decimalText('Informe a taxa.').refine((value) => {
     const decimal = parseBrazilianDecimal(value);
     return decimal === null || fitsDecimalStorage(shiftDecimal(decimal, -2));
   }, 'Taxa com casas decimais demais.'),
@@ -89,10 +89,40 @@ export interface OfferFormValues {
 
 export type OfferField = keyof OfferFormValues;
 
-export const offerFormSchema = z.object({
-  name: z.string().max(100, 'Use até 100 caracteres.'),
-  ...offerTermFields,
-});
+/** The rules that relate one term to another, in any form that types them. */
+export function refineOfferTerms(
+  {
+    remunerationKind,
+    rate,
+  }: Pick<OfferFormValues, 'remunerationKind' | 'rate'>,
+  context: z.RefinementCtx,
+): void {
+  if (!REMUNERATIONS[remunerationKind].isRateOverIndex) {
+    if (!isPositiveOrUnreadable(rate)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['rate'],
+        message: 'A taxa deve ser maior que zero.',
+      });
+    }
+    return;
+  }
+  const decimal = parseBrazilianDecimal(rate);
+  if (decimal !== null && !isAboveMinusOne(shiftDecimal(decimal, -2))) {
+    context.addIssue({
+      code: 'custom',
+      path: ['rate'],
+      message: 'A taxa somada ao índice deve ser maior que -100%.',
+    });
+  }
+}
+
+export const offerFormSchema = z
+  .object({
+    name: z.string().max(100, 'Use até 100 caracteres.'),
+    ...offerTermFields,
+  })
+  .superRefine(refineOfferTerms);
 
 export function blankOfferValues(): OfferFormValues {
   return {

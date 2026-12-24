@@ -56,6 +56,41 @@ describe('offerFormSchema', () => {
     expect(toOfferInput(values).name).toBeNull();
   });
 
+  it.each([
+    ['SELIC_PLUS', '0', []],
+    ['IPCA_PLUS', '-1,58', []],
+    [
+      'IPCA_PLUS',
+      '-100',
+      ['A taxa somada ao índice deve ser maior que -100%.'],
+    ],
+    ['CDI_PERCENTAGE', '-110', ['A taxa deve ser maior que zero.']],
+    ['PREFIXED', '0', ['A taxa deve ser maior que zero.']],
+    ['PREFIXED', '', ['Informe a taxa.']],
+  ] as const)('checks a rate of %s %s', (remunerationKind, rate, messages) => {
+    const result = offerFormSchema.safeParse({
+      ...offerValues(offer),
+      remunerationKind,
+      rate,
+    });
+
+    expect(result.error?.issues.map(({ message }) => message) ?? []).toEqual(
+      messages,
+    );
+  });
+
+  it('sends a negative rate over an index as a fraction and reads it back', () => {
+    const values = {
+      ...offerValues(offer),
+      remunerationKind: 'IPCA_PLUS' as const,
+      rate: '-1,58',
+    };
+    const { remunerationTerms } = toOfferInput(values);
+
+    expect(remunerationTerms).toEqual({ kind: 'IPCA_PLUS', rate: '-0.0158' });
+    expect(offerValues({ ...offer, remunerationTerms }).rate).toBe('-1,58');
+  });
+
   it('rejects a maturity outside the years the page accepts', () => {
     const year = Number(todayInSaoPaulo().slice(0, 4));
     const result = offerFormSchema.safeParse({

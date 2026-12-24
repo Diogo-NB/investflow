@@ -80,6 +80,28 @@ describe('onlyDifferences', () => {
   });
 });
 
+it('shows a simulation that loses money', () => {
+  const result = simulationResult();
+  const losing = {
+    ...compared('a'),
+    result: {
+      ...result,
+      net: {
+        ...result.net,
+        earnings: '-12.5',
+        rateOfReturn: {
+          annual: '-0.0123',
+          monthly: '-0.001',
+          forPeriod: '-0.02',
+        },
+      },
+    },
+  };
+
+  expect(row('Rentabilidade ao ano').value(losing)).toBe('−1,23%');
+  expect(row('Rentabilidade ao mês').value(losing)).toBe('−0,10%');
+});
+
 describe('rankingMark', () => {
   const leader = compared('a');
   const second = compared('b', {
