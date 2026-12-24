@@ -13,11 +13,11 @@ import { formatMoney } from '../../decimals/format-decimal';
 import { ChartHatchPattern } from '../../ui/chart-hatch-pattern';
 import { ChartLegend, ChartLegendKey } from '../../ui/chart-legend';
 import type { MonthlyBalance } from '../models/simulation.types';
+import { balanceBarSegments } from '../utils/balance-bar-segments';
 
 interface Point {
   readonly month: string;
-  // Plotting only; the tooltip shows the exact decimal strings. Together
-  // they are the gross balance.
+  // Plotting only; the tooltip shows the exact decimal strings.
   readonly invested: number;
   readonly earnings: number;
   readonly source: MonthlyBalance;
@@ -57,15 +57,14 @@ export function MonthlyBalanceChart({
   readonly months: readonly MonthlyBalance[];
 }) {
   const hatchId = useId();
-  const points: Point[] = months.map((month) => {
-    const earnings = Number(month.accumulatedGrossEarnings);
-    return {
-      month: month.month,
-      invested: Number(month.closingGrossBalance) - earnings,
-      earnings,
-      source: month,
-    };
-  });
+  const points: Point[] = months.map((month) => ({
+    month: month.month,
+    ...balanceBarSegments(
+      month.closingGrossBalance,
+      month.accumulatedGrossEarnings,
+    ),
+    source: month,
+  }));
   const hatch = `url(#${hatchId})`;
   return (
     <figure className="m-0 border-t border-border px-3 pt-4 pb-2 sm:px-6">
@@ -83,7 +82,7 @@ export function MonthlyBalanceChart({
         barCategoryGap={months.length > 60 ? 0 : '20%'}
       >
         <defs>
-          <ChartHatchPattern id={hatchId} />
+          <ChartHatchPattern id={hatchId} stripeWidth={1} />
         </defs>
         <CartesianGrid vertical={false} stroke="var(--color-border)" />
         <XAxis
@@ -106,7 +105,6 @@ export function MonthlyBalanceChart({
           content={BalanceTooltip}
           cursor={{ fill: 'var(--color-border)' }}
         />
-        {/* Recharts animates in JS, outside the reduced-motion CSS rule. */}
         {/* Recharts animates in JS, outside the reduced-motion CSS rule. */}
         <Bar
           dataKey="invested"
