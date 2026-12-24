@@ -116,16 +116,31 @@ describe('SystemCurveConsumer', () => {
       expect(command.medians[0].value.value.toFixed()).toBe('0.0041');
     });
 
-    it.each([CdiCurveConsumer, SelicCurveConsumer])(
-      'is ignored by %o, whose curve follows another',
-      async (Consumer) => {
-        const { applySurvey, consumer } = setup(Consumer);
+    it.each([
+      [CdiCurveConsumer, EEconomicIndex.CDI],
+      [SelicCurveConsumer, EEconomicIndex.SELIC],
+    ])('of the target SELIC is applied by %o', async (Consumer, index) => {
+      const { applySurvey, consumer } = setup(Consumer);
 
-        await consumer.onIndexForecastSurveyImported(survey);
+      await consumer.onIndexForecastSurveyImported({
+        ...survey,
+        index: 'SELIC_TARGET',
+      });
 
-        expect(applySurvey.execute).not.toHaveBeenCalled();
-      },
-    );
+      expect(applySurvey.execute.mock.calls[0][0].index).toBe(index);
+    });
+
+    it.each([
+      [CdiCurveConsumer, 'IPCA'],
+      [SelicCurveConsumer, 'IPCA'],
+      [IpcaCurveConsumer, 'SELIC_TARGET'],
+    ])('is ignored by %o when it is of the %s', async (Consumer, index) => {
+      const { applySurvey, consumer } = setup(Consumer);
+
+      await consumer.onIndexForecastSurveyImported({ ...survey, index });
+
+      expect(applySurvey.execute).not.toHaveBeenCalled();
+    });
 
     it('throws an unapplied one so the queue retries it', async () => {
       const failure = new AppError('Falhou.', {

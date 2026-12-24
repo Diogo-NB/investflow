@@ -25,7 +25,7 @@ const publishedIndexValuesImported = z.object({
 >;
 
 const indexForecastSurveyImported = z.object({
-  index: z.enum(['IPCA']),
+  index: z.enum(['IPCA', 'SELIC_TARGET']),
   surveyDate: z.iso.date(),
   medians: z.array(
     z.object({
@@ -48,10 +48,9 @@ const indexForecastSurveyImported = z.object({
 @Injectable()
 export abstract class SystemCurveConsumer {
   protected abstract readonly curveIndex: `${EEconomicIndex}`;
-  // The index whose survey is the curve's forecast; null when none is.
-  protected abstract readonly surveyedIndex:
-    | IndexForecastSurveyImportedContract['index']
-    | null;
+  // The index whose survey is the curve's forecast. The market is asked for the
+  // target SELIC, never for the CDI or the effective SELIC.
+  protected abstract readonly surveyedIndex: IndexForecastSurveyImportedContract['index'];
 
   constructor(
     private readonly applyPublishedIndexValues: ApplyPublishedIndexValuesUseCase,
@@ -92,13 +91,13 @@ export abstract class SystemCurveConsumer {
 @Injectable()
 export class CdiCurveConsumer extends SystemCurveConsumer {
   protected readonly curveIndex = 'CDI';
-  protected readonly surveyedIndex = null;
+  protected readonly surveyedIndex = 'SELIC_TARGET';
 }
 
 @Injectable()
 export class SelicCurveConsumer extends SystemCurveConsumer {
   protected readonly curveIndex = 'SELIC';
-  protected readonly surveyedIndex = null;
+  protected readonly surveyedIndex = 'SELIC_TARGET';
 }
 
 @Injectable()

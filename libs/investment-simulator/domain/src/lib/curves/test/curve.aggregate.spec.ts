@@ -879,7 +879,7 @@ describe('Curve.applyForecastSurvey', () => {
     const cdi = create({ ownerId: null }).value;
 
     expect(
-      cdi.applyForecastSurvey(day('2026-12-18'), SURVEY, LATER).error.code,
+      cdi.applyForecastSurvey(day('2026-12-18'), [], LATER).error.code,
     ).toBe(EAppErrorCode.INVALID_CURVE);
     expect(
       ipcaCurve().applyForecastSurvey(day('2026-12-18'), [SURVEY[0]], LATER)
