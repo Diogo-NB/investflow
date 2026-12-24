@@ -5,27 +5,13 @@ import { AppError, Result } from '@investflow/shared-domain';
 import { PrismaService } from '../prisma/prisma.service';
 import { UnitOfWork } from '../unit-of-work';
 
-interface PostMigrationScriptDefinition {
-  // When it was written, as yyyymmddhhmmss.
-  readonly createdAt: string;
-  readonly name: string;
+export interface PostMigrationScript {
+  // Its file name: the day it was written and what it does.
+  readonly id: string;
   // What it returns is stored as its output.
   run(
     app: INestApplicationContext,
   ): Promise<Result<Prisma.InputJsonObject | undefined, AppError>>;
-}
-
-export class PostMigrationScript {
-  // Also the name of its file, so files sort in the order they run.
-  readonly id: string;
-  readonly name: string;
-  readonly run: PostMigrationScriptDefinition['run'];
-
-  constructor({ createdAt, name, run }: PostMigrationScriptDefinition) {
-    this.id = `${createdAt}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-    this.name = name;
-    this.run = run;
-  }
 }
 
 export class PostMigrationScriptRunner {
@@ -37,14 +23,14 @@ export class PostMigrationScriptRunner {
     const unitOfWork = this.app.get(UnitOfWork);
     const prisma = this.app.get(PrismaService);
     const clock = this.app.get(Clock);
-    const { id, name } = script;
+    const { id } = script;
     try {
       return await unitOfWork.run(async () => {
         // Recording it before it runs makes an overlapping deploy wait for
         // this transaction, and skip the script once it commits.
         const { count } = await prisma.client.postMigrationScriptRun.createMany(
           {
-            data: [{ id, name, startedAt: clock.now().date }],
+            data: [{ id, startedAt: clock.now().date }],
             skipDuplicates: true,
           },
         );

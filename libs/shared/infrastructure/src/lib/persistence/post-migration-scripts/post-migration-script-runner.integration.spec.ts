@@ -44,15 +44,11 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
   }
 
   function script(run: PostMigrationScript['run']): PostMigrationScript {
-    return new PostMigrationScript({
-      createdAt: '20261224120000',
-      name: `Test ${aggregateId}`,
-      run,
-    });
+    return { id: scriptId(), run };
   }
 
   function scriptId(): string {
-    return `20261224120000-test-${aggregateId}`;
+    return `20261224-test-${aggregateId}`;
   }
 
   async function committed(): Promise<{ records: number; events: number }> {
@@ -111,7 +107,6 @@ describe('PostMigrationScriptRunner on PostgreSQL', () => {
       where: { id: scriptId() },
     });
     expect(run).toMatchObject({
-      name: `Test ${aggregateId}`,
       output: { simulationsRequested: 42 },
     });
     expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());

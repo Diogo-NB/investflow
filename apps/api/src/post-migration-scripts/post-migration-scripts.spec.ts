@@ -5,13 +5,22 @@ import { postMigrationScripts } from './post-migration-scripts';
 const WORKSPACE = join(__dirname, '../../../..');
 
 describe('Post-migration scripts', () => {
-  it('lists every script file, with the id its file is named after, oldest first', () => {
+  it('lists every script file once, under the id it is named after', () => {
     const files = readdirSync(__dirname)
-      .filter((file) => /^\d{14}-.+\.ts$/.test(file))
-      .map((file) => file.replace(/\.ts$/, ''))
-      .sort();
+      .filter((file) => !file.startsWith('post-migration-scripts.'))
+      .map((file) => file.replace(/\.ts$/, ''));
 
-    expect(postMigrationScripts.map((script) => script.id)).toEqual(files);
+    expect(postMigrationScripts.map((script) => script.id).sort()).toEqual(
+      files.sort(),
+    );
+  });
+
+  it('dates every id, so that no script reuses the one of a deleted script', () => {
+    for (const { id } of postMigrationScripts) {
+      expect(id).toMatch(
+        /^20\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-[a-z0-9-]+$/,
+      );
+    }
   });
 
   // The deploy skips the scripts when the image lacks this folder, so a wrong

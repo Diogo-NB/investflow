@@ -115,10 +115,12 @@ and the alternative was a command someone had to remember. Rails' `data_migrate`
 - **Once or not at all.** `PostMigrationScriptRunner` inserts the script's row in
   `post_migration_script_runs`, runs it, and completes the row, all in one unit of work with the
   script's changes and events. An overlapping run waits for that insert, then skips the script.
-- **The record** follows Prisma's `_prisma_migrations`: `id` (the creation timestamp and the name,
-  which is also the file's name, so files sort in the order they run), `name`, `started_at`,
-  `finished_at`, and `output`, what the script reported it did. The times come from the clock,
+- **The record** follows Prisma's `_prisma_migrations`: `id` (the script's file name),
+  `started_at`, `finished_at`, and `output`, what the script reported it did. The times come from the clock,
   because PostgreSQL's `now()` is the start of the transaction.
+- **The id starts with a date**, the day the script was written, because the row stays after the script
+  is deleted: a later script reusing the name would be skipped without an error. It does not set the
+  order; the list in `post-migration-scripts.ts` does.
 - **A failed run leaves no row**, unlike Prisma, which keeps the failed one and refuses to go on until
   someone resolves it by hand. A SQL migration can fail halfway, but a script's changes are always
   undone, so the next deploy can simply run it again. The error is in the service's log.

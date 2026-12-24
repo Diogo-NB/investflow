@@ -102,22 +102,21 @@ screen reads.
 - A data change that needs use cases, domain rules, or events is a
   post-migration script; anything else is SQL in the migration (see
   "Post-migration scripts" in `docs/architecture/deployment.md`). Add
-  `<yyyymmddhhmmss>-<what-it-does>.ts` in
+  `<yyyymmdd>-<what-it-does>.ts` in
   `apps/api/src/post-migration-scripts/` and list it in
-  `post-migration-scripts.ts`. Its id, derived from its creation timestamp and
-  name, is the file's name:
+  `post-migration-scripts.ts`, whose order is the one they run in. The id is
+  the file's name; changing it after the script ran would run it again:
 
   ```ts
-  // 20270110090000-request-forecast-calculations.ts
-  export const requestForecastCalculations = new PostMigrationScript({
-    createdAt: '20270110090000',
-    name: 'Request forecast calculations',
+  // 20270110-request-forecast-calculations.ts
+  export const requestForecastCalculations: PostMigrationScript = {
+    id: '20270110-request-forecast-calculations',
     async run(app) {
       const requested = await app.get(RequestForecastCalculationsUseCase).execute();
       if (requested.isErr()) return requested;
       return Result.ok({ simulationsRequested: requested.value });
     },
-  });
+  };
   ```
 
   It returns a `Result` whose value, a JSON object or nothing, is stored as its
