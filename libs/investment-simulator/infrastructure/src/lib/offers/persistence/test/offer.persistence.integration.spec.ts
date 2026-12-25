@@ -3,6 +3,7 @@ import {
   EOfferScope,
   ETitleType,
   Offer,
+  TitleTerms,
   RedemptionTerms,
 } from '@investflow/investment-simulator-domain';
 import {
@@ -73,11 +74,11 @@ describe('Offer PostgreSQL persistence', () => {
   });
 
   async function savedOffer() {
-    const offer = Offer.create(
-      {
-        ownerId: 'user-id',
+    const offer = Offer.create({
+      ownerId: 'user-id',
+      name: 'CDB 110% do CDI',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'CDB 110% do CDI',
         issuerName: 'Banco Local',
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -85,9 +86,9 @@ describe('Offer PostgreSQL persistence', () => {
           kind: 'CDI_PERCENTAGE',
           rate: '1.123456789012345678901234567891',
         }),
-      },
-      AT,
-    ).value;
+      }).value,
+      occurredAt: AT,
+    });
     offerIds.push(offer.id);
     const saved = await inUnitOfWork(
       unitOfWork,
@@ -132,8 +133,16 @@ describe('Offer PostgreSQL persistence', () => {
     const mine = (await first.findById(offer.id)).value;
     const theirs = (await second.findById(offer.id)).value;
 
-    mine.edit({ maturityDate: CalendarDate.of('2031-01-02') }, AT);
-    theirs.edit({ name: 'Concorrente' }, AT);
+    mine.edit({
+      actorId: mine.ownerId,
+      terms: { maturityDate: CalendarDate.of('2031-01-02') },
+      occurredAt: AT,
+    });
+    theirs.edit({
+      actorId: theirs.ownerId,
+      name: 'Concorrente',
+      occurredAt: AT,
+    });
 
     expect((await first.save(mine)).isOk()).toBe(true);
     const conflict = await second.save(theirs);
@@ -159,7 +168,13 @@ describe('Offer PostgreSQL persistence', () => {
     );
 
     const loaded = (await offers.findById(offer.id)).value;
-    expect((await offers.save(loaded.delete(AT))).isOk()).toBe(true);
+    expect(
+      (
+        await offers.save(
+          loaded.delete({ actorId: loaded.ownerId, occurredAt: AT }).value,
+        )
+      ).isOk(),
+    ).toBe(true);
 
     expect((await offers.findById(offer.id)).error.code).toBe(
       EAppErrorCode.OFFER_NOT_FOUND,
@@ -168,10 +183,10 @@ describe('Offer PostgreSQL persistence', () => {
 
   it("round trips a simulation's own terms with their base, then moves them to the catalog", async () => {
     const base = await savedOffer();
-    const own = Offer.createSimulationScoped(
-      {
-        ownerId: 'user-id',
-        basedOnOfferId: base.id,
+    const own = Offer.createSimulationScoped({
+      ownerId: 'user-id',
+      basedOnOfferId: base.id,
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -179,9 +194,10 @@ describe('Offer PostgreSQL persistence', () => {
           kind: 'CDI_PERCENTAGE',
           rate: '1.2',
         }),
-      },
-      AT,
-    ).value;
+        issuerName: null,
+      }).value,
+      occurredAt: AT,
+    });
     offerIds.push(own.id);
     const offers = inUnitOfWork(
       unitOfWork,
@@ -193,7 +209,14 @@ describe('Offer PostgreSQL persistence', () => {
     expect(loaded.scope).toBe(EOfferScope.SIMULATION);
     expect(loaded.basedOnOfferId).toBe(base.id);
 
-    expect((await offers.save(loaded.moveToCatalog(AT))).isOk()).toBe(true);
+    expect(
+      (
+        await offers.save(
+          loaded.moveToCatalog({ actorId: loaded.ownerId, occurredAt: AT })
+            .value,
+        )
+      ).isOk(),
+    ).toBe(true);
     const moved = (await offers.findById(own.id)).value;
     expect(moved.scope).toBe(EOfferScope.CATALOG);
     expect(moved.basedOnOfferId).toBeNull();
@@ -201,10 +224,10 @@ describe('Offer PostgreSQL persistence', () => {
   });
 
   it("keeps a simulation's own terms out of Ofertas", async () => {
-    const own = Offer.createSimulationScoped(
-      {
-        ownerId: 'scope-viewer',
-        basedOnOfferId: null,
+    const own = Offer.createSimulationScoped({
+      ownerId: 'scope-viewer',
+      basedOnOfferId: null,
+      terms: TitleTerms.create({
         titleType: ETitleType.LCA,
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -212,9 +235,10 @@ describe('Offer PostgreSQL persistence', () => {
           kind: 'PREFIXED',
           rate: '0.1',
         }),
-      },
-      AT,
-    ).value;
+        issuerName: null,
+      }).value,
+      occurredAt: AT,
+    });
     offerIds.push(own.id);
     await inUnitOfWork(
       unitOfWork,

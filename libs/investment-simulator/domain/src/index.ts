@@ -39,6 +39,8 @@ export * from './lib/offers/terms/indexation/indexation.vo';
 export * from './lib/offers/terms/remuneration/annual-spread.vo';
 export * from './lib/offers/terms/remuneration/remuneration-terms.vo';
 export * from './lib/offers/title-type.enum';
+export * from './lib/offers/title-terms.error';
+export * from './lib/offers/title-terms.vo';
 export * from './lib/offers/minimum-term.vo';
 export * from './lib/custody/custody-fee-policy.domain-service';
 export * from './lib/offers/title-remunerations.vo';

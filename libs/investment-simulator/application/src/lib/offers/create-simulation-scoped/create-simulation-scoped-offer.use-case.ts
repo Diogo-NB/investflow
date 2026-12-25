@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { EOfferScope, Offer } from '@investflow/investment-simulator-domain';
+import {
+  EOfferScope,
+  Offer,
+  TitleTerms,
+} from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { OfferNotFoundError } from '../offer-not-found.error';
@@ -31,22 +35,23 @@ export class CreateSimulationScopedOfferUseCase
     const base = await this.checkBase(command);
     if (base.isErr()) return base;
 
-    const offer = Offer.createSimulationScoped(
-      {
-        ownerId: command.actorId,
-        titleType: command.titleType,
-        name: command.name,
-        issuerName: command.issuerName,
-        maturityDate: command.maturityDate,
-        redemptionTerms: command.redemptionTerms,
-        remunerationTerms: command.remunerationTerms,
-        basedOnOfferId: command.basedOnOfferId,
-      },
-      this.clock.now(),
-    );
-    if (offer.isErr()) return offer;
-    const saved = await this.offerRepository.save(offer.value);
-    return saved.map(() => ({ offerId: offer.value.id }));
+    const terms = TitleTerms.create({
+      titleType: command.titleType,
+      issuerName: command.issuerName ?? null,
+      maturityDate: command.maturityDate,
+      redemptionTerms: command.redemptionTerms,
+      remunerationTerms: command.remunerationTerms,
+    });
+    if (terms.isErr()) return terms;
+    const offer = Offer.createSimulationScoped({
+      ownerId: command.actorId,
+      name: command.name,
+      terms: terms.value,
+      occurredAt: this.clock.now(),
+      basedOnOfferId: command.basedOnOfferId,
+    });
+    const saved = await this.offerRepository.save(offer);
+    return saved.map(() => ({ offerId: offer.id }));
   }
 
   // The base is an offer the actor can choose, so it is in the catalog.

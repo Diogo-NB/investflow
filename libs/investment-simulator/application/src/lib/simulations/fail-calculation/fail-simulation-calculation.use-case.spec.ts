@@ -87,7 +87,11 @@ describe('FailSimulationCalculationUseCase', () => {
     const { offer, simulation, simulations, execute } = setup();
     recordCalculated(simulation, offer);
     offer.markPersisted();
-    offer.edit({ maturityDate: CalendarDate.of('2031-01-02') }, NOW);
+    offer.edit({
+      actorId: offer.ownerId,
+      terms: { maturityDate: CalendarDate.of('2031-01-02') },
+      occurredAt: NOW,
+    });
 
     expect((await execute()).isOk()).toBe(true);
 

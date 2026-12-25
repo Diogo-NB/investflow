@@ -25,6 +25,7 @@ export interface MoveOfferToCatalogCommandInput {
 }
 
 export interface EditOfferCommandInput {
+  readonly titleType?: ETitleType;
   readonly revision: number;
   readonly name?: string | null;
   readonly issuerName?: string | null;

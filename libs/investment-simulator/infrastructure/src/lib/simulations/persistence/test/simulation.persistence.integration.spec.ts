@@ -12,6 +12,7 @@ import {
   InvestmentCalculator,
   InvestmentInputs,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationCause,
@@ -176,11 +177,11 @@ describe('Simulation PostgreSQL persistence', () => {
   // A saved simulation of a CDI title over about one year of business days.
   async function savedSimulation(titleType = ETitleType.CDB) {
     const forecast = await savedForecast();
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'Integration 105% do CDI',
+      terms: TitleTerms.create({
         titleType,
-        name: 'Integration 105% do CDI',
         issuerName,
         maturityDate: CalendarDate.of('2027-01-04'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
@@ -188,9 +189,9 @@ describe('Simulation PostgreSQL persistence', () => {
           kind: 'CDI_PERCENTAGE',
           rate: '1.05',
         }),
-      },
-      at('2026-10-09'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-09'),
+    });
     const created = Simulation.create(
       { ownerId, offerId: offer.id, investment: investmentOf(forecast) },
       cause(),
@@ -414,12 +415,11 @@ describe('Simulation PostgreSQL persistence', () => {
   });
 
   it('restores a Tesouro with its custody fee and the day it is paid', async () => {
-    const offer = Offer.create(
-      {
-        // Its issuer is fixed, so the cleanup finds it by owner.
-        ownerId,
+    const offer = Offer.create({
+      ownerId,
+      name: null,
+      terms: TitleTerms.create({
         titleType: ETitleType.TREASURY_BOND,
-        name: null,
         issuerName: null,
         maturityDate: CalendarDate.of('2026-01-01'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -427,9 +427,9 @@ describe('Simulation PostgreSQL persistence', () => {
           kind: 'PREFIXED',
           rate: '0.0968',
         }),
-      },
-      at('2026-10-09'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-09'),
+    });
     expect((await offers.save(offer)).isOk()).toBe(true);
     const created = Simulation.create(
       {
@@ -489,18 +489,18 @@ describe('Simulation PostgreSQL persistence', () => {
   it('replaces the result and its balances when an edit is calculated', async () => {
     const { simulation, offer, forecast } = await savedSimulation();
     const loaded = await load(simulation.id);
-    const shorter = Offer.create(
-      {
-        ownerId,
+    const shorter = Offer.create({
+      ownerId,
+      name: 'Integration curta',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'Integration curta',
         issuerName,
         maturityDate: CalendarDate.of('2026-03-02'),
         redemptionTerms: offer.redemptionTerms,
         remunerationTerms: offer.remunerationTerms,
-      },
-      at('2026-10-10'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-10'),
+    });
     expect((await offers.save(shorter)).isOk()).toBe(true);
 
     loaded.edit(
@@ -610,22 +610,27 @@ describe('Simulation PostgreSQL persistence', () => {
     });
 
     const renamed = (await offers.findById(offer.id)).value;
-    renamed.edit({ name: 'Integration renomeada' }, at('2026-10-09'));
+    renamed.edit({
+      actorId: renamed.ownerId,
+      name: 'Integration renomeada',
+      occurredAt: at('2026-10-09'),
+    });
     expect((await offers.save(renamed)).isOk()).toBe(true);
     const afterRename = await read();
     expect(afterRename.workspace.isSettled).toBe(true);
     expect(afterRename.listed?.isSettled).toBe(true);
 
     const edited = (await offers.findById(offer.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'CDI_PERCENTAGE',
           rate: '1.1',
         }),
       },
-      at('2026-10-10'),
-    );
+      occurredAt: at('2026-10-10'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
     const changed = await read();
     expect(changed.workspace.isSettled).toBe(false);
@@ -677,7 +682,12 @@ describe('Simulation PostgreSQL persistence', () => {
       const { simulation, offer, forecast } = await savedSimulation();
       const saved =
         premise === 'offer'
-          ? await offers.save(offer.delete(at('2026-10-10')))
+          ? await offers.save(
+              offer.delete({
+                actorId: offer.ownerId,
+                occurredAt: at('2026-10-10'),
+              }).value,
+            )
           : await forecasts.save(
               forecast.delete({
                 actorId: ownerId,

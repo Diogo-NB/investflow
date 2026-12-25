@@ -277,10 +277,11 @@ describe('SimulationCalculationService', () => {
       );
 
       chosen.markPersisted();
-      chosen.edit(
-        { maturityDate: CalendarDate.of('2026-01-07') },
-        CALCULATED_AT,
-      );
+      chosen.edit({
+        actorId: chosen.ownerId,
+        terms: { maturityDate: CalendarDate.of('2026-01-07') },
+        occurredAt: CALCULATED_AT,
+      });
 
       expect(chosen.termsRevision).toBe(2);
       expect(

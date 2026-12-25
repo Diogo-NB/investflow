@@ -9,6 +9,7 @@ import {
   InvestmentCalculator,
   InvestmentInputs,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationService,
@@ -119,18 +120,18 @@ describe('Compared simulations PostgreSQL read', () => {
   const at = (iso: string) => UtcInstant.ofIso(`${iso}T12:00:00.000Z`);
 
   async function savedOffer(rate = '0.12') {
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'Integration prefixado',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'Integration prefixado',
         issuerName,
         maturityDate: CalendarDate.of('2027-01-04'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
         remunerationTerms: RemunerationCodec.decode({ kind: 'PREFIXED', rate }),
-      },
-      at('2026-10-01'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-01'),
+    });
     expect((await offers.save(offer)).isOk()).toBe(true);
     return offer;
   }
@@ -234,15 +235,16 @@ describe('Compared simulations PostgreSQL read', () => {
     await calculated(stale, changing);
     await calculated(current, steady);
     const edited = (await offers.findById(changing.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.11',
         }),
       },
-      at('2026-10-03'),
-    );
+      occurredAt: at('2026-10-03'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
 
     const comparison = (

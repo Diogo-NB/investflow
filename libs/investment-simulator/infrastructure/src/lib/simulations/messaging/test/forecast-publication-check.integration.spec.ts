@@ -21,6 +21,7 @@ import {
   InvestmentCalculator,
   InvestmentInputs,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationService,
@@ -241,11 +242,11 @@ describe('Check of a forecast against a publication', () => {
     const forecastId = await savedForecast();
     const simulations = () => new PrismaSimulationRepository(prisma, events);
     const offers = new PrismaOfferRepository(prisma, events);
-    const offer = Offer.create(
-      {
-        ownerId,
+    const offer = Offer.create({
+      ownerId,
+      name: 'CDB IPCA + 6%',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'CDB IPCA + 6%',
         issuerName: 'Banco Local',
         maturityDate: day('2030-01-15'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
@@ -253,9 +254,9 @@ describe('Check of a forecast against a publication', () => {
           kind: 'IPCA_PLUS',
           rate: '0.06',
         }),
-      },
-      NOW,
-    ).value;
+      }).value,
+      occurredAt: NOW,
+    });
     await saved(() => offers.save(offer));
     const created = Simulation.create(
       {

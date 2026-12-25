@@ -2,6 +2,7 @@
 import {
   ETitleType,
   Offer,
+  TitleTerms,
   RedemptionTerms,
 } from '@investflow/investment-simulator-domain';
 import { Clock } from '@investflow/shared-application';
@@ -38,11 +39,11 @@ export function offerFixture(spy: Spy) {
 
   // Stores an offer without recording the save.
   function given(ownerId: string | null): Offer {
-    const offer = Offer.create(
-      {
-        ownerId,
+    const offer = Offer.create({
+      ownerId,
+      name: 'CDB 110% do CDI',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'CDB 110% do CDI',
         issuerName: 'Banco Local',
         maturityDate: CalendarDate.of('2028-12-29'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -50,9 +51,9 @@ export function offerFixture(spy: Spy) {
           kind: 'CDI_PERCENTAGE',
           rate: '1.10',
         }),
-      },
-      NOW,
-    ).value.markPersisted();
+      }).value,
+      occurredAt: NOW,
+    }).markPersisted();
     offers.set(offer.id, offer);
     return offer;
   }
@@ -62,10 +63,10 @@ export function offerFixture(spy: Spy) {
     ownerId: string,
     basedOnOfferId: string | null,
   ): Offer {
-    const offer = Offer.createSimulationScoped(
-      {
-        ownerId,
-        basedOnOfferId,
+    const offer = Offer.createSimulationScoped({
+      ownerId,
+      basedOnOfferId,
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
         maturityDate: CalendarDate.of('2028-12-29'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -73,9 +74,10 @@ export function offerFixture(spy: Spy) {
           kind: 'CDI_PERCENTAGE',
           rate: '1.15',
         }),
-      },
-      NOW,
-    ).value.markPersisted();
+        issuerName: null,
+      }).value,
+      occurredAt: NOW,
+    }).markPersisted();
     offers.set(offer.id, offer);
     return offer;
   }

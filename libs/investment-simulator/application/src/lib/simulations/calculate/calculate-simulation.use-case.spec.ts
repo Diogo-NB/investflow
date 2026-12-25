@@ -240,7 +240,13 @@ describe('CalculateSimulationUseCase', () => {
     [
       'a renamed offer',
       (deps: ReturnType<typeof setup>) =>
-        deps.offer.markPersisted().edit({ name: 'Renomeada' }, NOW),
+        deps.offer
+          .markPersisted()
+          .edit({
+            actorId: deps.offer.ownerId,
+            name: 'Renomeada',
+            occurredAt: NOW,
+          }),
     ],
   ])(
     'skips a calculation already recorded for the current inputs after %s',
@@ -262,7 +268,11 @@ describe('CalculateSimulationUseCase', () => {
     await execute();
     offer
       .markPersisted()
-      .edit({ maturityDate: offer.maturityDate.addDays(-1) }, NOW);
+      .edit({
+        actorId: offer.ownerId,
+        terms: { maturityDate: offer.maturityDate.addDays(-1) },
+        occurredAt: NOW,
+      });
 
     expect((await execute()).isOk()).toBe(true);
 

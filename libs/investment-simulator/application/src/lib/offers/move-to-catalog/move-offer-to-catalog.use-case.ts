@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { OfferReadOnlyError } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { OfferNotFoundError } from '../offer-not-found.error';
@@ -26,15 +25,16 @@ export class MoveOfferToCatalogUseCase
     if (!offer.isVisibleTo(command.actorId)) {
       return Result.err(new OfferNotFoundError(offer.id));
     }
-    if (!offer.canBeChangedBy(command.actorId)) {
-      return Result.err(new OfferReadOnlyError(offer.id));
-    }
-    const current = offer.assertRevision(command.revision);
-    if (current.isErr()) return current;
-
-    const now = this.clock.now();
-    const renamed = offer.moveToCatalog(now).edit({ name: command.name }, now);
+    const occurredAt = this.clock.now();
+    const renamed = offer.edit({
+      actorId: command.actorId,
+      expectedRevision: command.revision,
+      name: command.name,
+      occurredAt,
+    });
     if (renamed.isErr()) return renamed;
+    const moved = offer.moveToCatalog({ actorId: command.actorId, occurredAt });
+    if (moved.isErr()) return moved;
     return this.offerRepository.save(offer);
   }
 }

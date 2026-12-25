@@ -6,6 +6,7 @@ import {
   InvestmentPlan,
   InvestmentPlanTotalsCalculator,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationService,
@@ -150,11 +151,11 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     maturityDate?: string;
     redemption?: 'AT_MATURITY' | 'DAILY';
   } = {}) {
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'Integration prefixado',
+      terms: TitleTerms.create({
         titleType,
-        name: 'Integration prefixado',
         issuerName,
         maturityDate: CalendarDate.of(maturityDate),
         redemptionTerms: RedemptionTerms.create(redemption),
@@ -162,9 +163,9 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
           kind: 'PREFIXED',
           rate: '0.12',
         }),
-      },
-      at('2026-10-01'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-01'),
+    });
     expect((await offers.save(offer)).isOk()).toBe(true);
     return offer;
   }
@@ -382,15 +383,16 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     ).toBe(true);
     const gone = await savedSimulation(offer);
     const edited = (await offers.findById(changingOffer.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.13',
         }),
       },
-      at('2026-10-03'),
-    );
+      occurredAt: at('2026-10-03'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
     const memberIds = [current, outdated, calculating, failing, gone].map(
       ({ id }) => id,
@@ -552,19 +554,27 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     const gone = await savedSimulation(atMaturity);
     await calculated(gone, atMaturity);
     const edited = (await offers.findById(changing.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.13',
         }),
       },
-      at('2026-10-03'),
-    );
+      occurredAt: at('2026-10-03'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
     const deletedOffer = (await offers.findById(removedOffer.id)).value;
     expect(
-      (await offers.save(deletedOffer.delete(at('2026-10-03')))).isOk(),
+      (
+        await offers.save(
+          deletedOffer.delete({
+            actorId: deletedOffer.ownerId,
+            occurredAt: at('2026-10-03'),
+          }).value,
+        )
+      ).isOk(),
     ).toBe(true);
     const plan = await savedPlan(
       'Totais',

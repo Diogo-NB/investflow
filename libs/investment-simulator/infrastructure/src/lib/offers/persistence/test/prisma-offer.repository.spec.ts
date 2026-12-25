@@ -2,6 +2,7 @@ import { RemunerationCodec } from '@investflow/investment-simulator-application'
 import {
   ETitleType,
   Offer,
+  TitleTerms,
   RedemptionTerms,
 } from '@investflow/investment-simulator-domain';
 import {
@@ -106,20 +107,21 @@ describe('PrismaOfferRepository', () => {
 
   it('inserts a new offer with its creation event', async () => {
     const test = fixture();
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'CDB prefixado',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'CDB prefixado',
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.12',
         }),
-      },
-      AT,
-    ).value;
+        issuerName: null,
+      }).value,
+      occurredAt: AT,
+    });
 
     expect((await test.repository.save(offer)).isOk()).toBe(true);
 
@@ -140,7 +142,11 @@ describe('PrismaOfferRepository', () => {
     const test = fixture();
     test.offer.findUnique.mockResolvedValue(record());
     const offer = (await test.repository.findById(ID)).value;
-    offer.edit({ name: 'LCI 96% do CDI' }, AT);
+    offer.edit({
+      actorId: offer.ownerId,
+      name: 'LCI 96% do CDI',
+      occurredAt: AT,
+    });
 
     expect((await test.repository.save(offer)).isOk()).toBe(true);
 
@@ -167,7 +173,7 @@ describe('PrismaOfferRepository', () => {
     test.offer.findUnique.mockResolvedValue(record());
     test.offer.updateMany.mockResolvedValue({ count: 0 });
     const offer = (await test.repository.findById(ID)).value;
-    offer.edit({ name: 'Outra' }, AT);
+    offer.edit({ actorId: offer.ownerId, name: 'Outra', occurredAt: AT });
 
     const result = await test.repository.save(offer);
 
