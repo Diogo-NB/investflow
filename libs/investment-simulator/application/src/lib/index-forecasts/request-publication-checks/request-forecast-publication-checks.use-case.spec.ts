@@ -20,8 +20,7 @@ import { RequestForecastPublicationChecksUseCase } from './request-forecast-publ
 
 function setup(...inUse: readonly IndexForecast[]) {
   const { forecastRepository } = indexForecastFixture(vi.fn, ...inUse);
-  const { curveRepository, clock, given } = curveFixture(vi.fn);
-  const curve = given(null);
+  const { curve, curveRepository, clock } = curveFixture(vi.fn);
   const events = { record: vi.fn() } as Mocked<DomainEventRecorder>;
   const useCase = new RequestForecastPublicationChecksUseCase(
     curveRepository,

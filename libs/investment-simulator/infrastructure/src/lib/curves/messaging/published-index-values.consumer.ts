@@ -53,7 +53,7 @@ const indexForecastSurveyApplied = forecastSurvey.extend({
 >;
 
 // Throwing leaves the message in the queue, which retries it and finally
-// dead-letters it. A missing curve or forecast also throws: its absence is a deployment
+// dead-letters it. A missing history or forecast also throws: its absence is a deployment
 // fault, and the dead-letter queue is where it shows.
 @Injectable()
 export class PublishedIndexValuesConsumer {
@@ -65,7 +65,7 @@ export class PublishedIndexValuesConsumer {
   @OnEvent(PUBLISHED_INDEX_VALUES_IMPORTED)
   async onPublishedIndexValuesImported(payload: unknown): Promise<void> {
     const { index, values } = publishedIndexValuesImported.parse(payload);
-    // These feed no curve.
+    // No remuneration follows these.
     if (index === 'SELIC_TARGET' || index === 'USD_PTAX_SELL') return;
 
     const result = await this.applyPublishedIndexValues.execute(

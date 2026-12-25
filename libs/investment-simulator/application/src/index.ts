@@ -1,10 +1,5 @@
 export {};
 export * from './lib/curves/curve.repository';
-export * from './lib/curves/curve-not-found.error';
-export * from './lib/curves/shared/curve-command-input.type';
-export * from './lib/curves/shared/published-curve-names';
-export * from './lib/curves/create/create-curve.command';
-export * from './lib/curves/create/create-curve.use-case';
 export * from './lib/curves/apply-published-values/apply-published-index-values.command';
 export * from './lib/curves/apply-published-values/apply-published-index-values.use-case';
 export * from './lib/index-forecasts/index-forecast.repository';

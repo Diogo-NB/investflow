@@ -12,7 +12,6 @@ import { ETitleType } from '../offers/title-type.enum';
 export interface SimulationReferences {
   readonly revision: number;
   readonly investmentDate: CalendarDate;
-  readonly curveId: string | null;
   readonly forecastId: string | null;
 }
 
@@ -23,15 +22,10 @@ export interface FoundPremises {
     readonly titleType: ETitleType;
     readonly termsRevision: number;
   } | null;
-  readonly curve: { readonly valuesRevision: number } | null;
   readonly forecast: { readonly valuesRevision: number } | null;
 }
 
-const NOTHING_FOUND: FoundPremises = {
-  offer: null,
-  curve: null,
-  forecast: null,
-};
+const NOTHING_FOUND: FoundPremises = { offer: null, forecast: null };
 
 export interface SimulationResultProps {
   readonly inputFingerprint: InputFingerprint;
@@ -52,22 +46,18 @@ export class SimulationResult extends ValueObject<SimulationResult> {
   // The only place that says what a simulation's calculation depends on. With
   // one premise missing, none counts.
   static inputFingerprintFor(
-    { revision, investmentDate, curveId, forecastId }: SimulationReferences,
+    { revision, investmentDate, forecastId }: SimulationReferences,
     found: FoundPremises,
   ): InputFingerprint {
     const isComplete =
-      found.offer !== null &&
-      (found.curve !== null || curveId === null) &&
-      (found.forecast !== null || forecastId === null);
-    const { offer, curve, forecast } = isComplete ? found : NOTHING_FOUND;
+      found.offer !== null && (found.forecast !== null || forecastId === null);
+    const { offer, forecast } = isComplete ? found : NOTHING_FOUND;
     return InputFingerprint.of(1, {
       simulation: revision,
       offerTerms: offer?.termsRevision ?? null,
-      // A forecast is read with the published values of its index, and its
-      // revision rises when either changes a value, so that curve is left out.
-      ...(forecast
-        ? { forecastValues: forecast.valuesRevision }
-        : { curveValues: curve?.valuesRevision ?? null }),
+      // Also rises when a published value changes what is read on the forecast,
+      // so the published values need no entry of their own.
+      forecastValues: forecast?.valuesRevision ?? null,
       methodology: offer
         ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
             investmentDate,

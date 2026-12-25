@@ -53,7 +53,7 @@ function setup() {
     offer('lci', 'LCI', 'PREFIXED'),
   ];
   const client = {
-    curve: { findMany: vi.fn().mockResolvedValue(histories) },
+    indexHistory: { findMany: vi.fn().mockResolvedValue(histories) },
     indexForecast: { findMany: vi.fn().mockResolvedValue(forecasts) },
     offer: { findMany: vi.fn().mockResolvedValue(offers) },
   };
@@ -215,7 +215,7 @@ describe('GetSimulationOptionsQueryHandler', () => {
 
   it('maps read failures to a query error', async () => {
     const { client, handler } = setup();
-    client.curve.findMany.mockRejectedValue(new Error('database'));
+    client.indexHistory.findMany.mockRejectedValue(new Error('database'));
 
     expect((await handler.execute({ viewerId: VIEWER })).error.code).toBe(
       EAppErrorCode.SIMULATION_WORKSPACE_QUERY_FAILED,

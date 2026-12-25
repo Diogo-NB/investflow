@@ -116,7 +116,7 @@ describe('IndexForecast.edit', () => {
     expect(forecast.name).toBe('Queda rápida');
     expect(forecast.revision).toBe(2);
     expect(forecast.valuesRevision).toBe(1);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-12-22',
     );
     expect(forecast.getDomainEvents()).toEqual([]);
@@ -208,7 +208,7 @@ describe('IndexForecast.edit', () => {
       steps: months(IndexForecast.STEP_LIMIT + 1),
       revision: 1,
       valuesRevision: 1,
-      valuesRevisionPublishedThrough: null,
+      valuesRevisionPublishedThrough: PUBLISHED_THROUGH,
       survey: null,
       deletedAt: null,
     });
@@ -456,7 +456,7 @@ describe('IndexForecast.applyPublishedValues', () => {
 
     expect(forecast.revision).toBe(1);
     expect(forecast.valuesRevision).toBe(1);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-12-22',
     );
     expect(forecast.getDomainEvents()).toEqual([]);
@@ -486,19 +486,8 @@ describe('IndexForecast.applyPublishedValues', () => {
     forecast.applyPublishedValues(publishedCdi('0.13', '0.13'), AT);
 
     expect(forecast.valuesRevision).toBe(2);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-12-24',
-    );
-  });
-
-  it('takes the first values of an index that had none as a change', () => {
-    const market = unsurveyedMarketForecast(CDI);
-
-    market.applyPublishedValues(publishedCdi(), AT);
-
-    expect(market.valuesRevision).toBe(2);
-    expect(market.valuesRevisionPublishedThrough?.toIsoString()).toBe(
-      '2026-12-22',
     );
   });
 });

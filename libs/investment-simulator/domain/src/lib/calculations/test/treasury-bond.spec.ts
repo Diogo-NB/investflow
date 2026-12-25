@@ -2,13 +2,14 @@ import {
   CalendarDate,
   CalendarDateRange,
   Money,
-  UtcInstant,
 } from '@investflow/shared-domain';
-import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
-import { IndexValuesUsedBuilder } from '../../index-values-used/index-values-used-builder.domain-service';
+import {
+  IndexValuesUsedBuilder,
+  type PublishedIndexValues,
+} from '../../index-values-used/index-values-used-builder.domain-service';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import {
   fixedRate,
@@ -21,28 +22,23 @@ import { InvestmentScenario } from '../investment-scenario.vo';
 
 const { SELIC, IPCA } = EEconomicIndex;
 
-function curveOf(
+function publishedValues(
   index: EEconomicIndex,
   intervals: readonly (readonly [string, string, string])[],
-): Curve {
-  return Curve.create(
-    {
-      ownerId: null,
-      name: 'Banco Central',
-      index,
-      intervals: intervals.map(([start, end, value]) =>
-        CurveInterval.create(
-          CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
-          IndexValue.of(value),
-        ),
+): PublishedIndexValues {
+  return {
+    index,
+    intervals: intervals.map(([start, end, value]) =>
+      CurveInterval.create(
+        CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
+        IndexValue.of(value),
       ),
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+    ),
+  };
 }
 
 // Effective Selic, series 1178 of the Banco Central.
-const selic = curveOf(SELIC, [
+const selic = publishedValues(SELIC, [
   ['2024-01-02', '2024-01-31', '0.1165'],
   ['2024-02-01', '2024-03-20', '0.1115'],
   ['2024-03-21', '2024-05-08', '0.1065'],
@@ -54,7 +50,7 @@ const selic = curveOf(SELIC, [
 ]);
 
 // IPCA of each month since July 2023, series 433, in basis points.
-const ipca = curveOf(
+const ipca = publishedValues(
   IPCA,
   [
     12, 23, 26, 24, 28, 56, 42, 83, 16, 38, 46, 21, 38, -2, 44, 56, 39, 52, 16,
@@ -74,7 +70,7 @@ function calculate(
   principal: string,
   investmentDate: string,
   maturityDate: string,
-  curve: Curve | null = null,
+  published: PublishedIndexValues | null = null,
   titleType = ETitleType.TREASURY_BOND,
 ) {
   const scenario = InvestmentScenario.create({
@@ -83,7 +79,12 @@ function calculate(
     maturityDate: CalendarDate.of(maturityDate),
     titleType,
     remuneration,
-    indexValues: curve && IndexValuesUsedBuilder.build(curve, null),
+    indexValues:
+      published &&
+      IndexValuesUsedBuilder.build(published, {
+        index: published.index,
+        steps: [],
+      }),
   });
   return new InvestmentCalculator().calculate(scenario.value).value;
 }

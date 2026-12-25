@@ -14,14 +14,7 @@ import {
   EconomicIndex as PersistedEconomicIndex,
   Prisma,
 } from '@prisma/client';
-import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
 import { SimulationQueryError } from '../queries/simulation-query.error';
-
-const lastDate = {
-  select: { endDate: true },
-  orderBy: { startDate: 'desc' },
-  take: 1,
-} as const;
 
 const assumptionsSelect = {
   id: true,
@@ -33,15 +26,12 @@ const assumptionsSelect = {
       rateValue: true,
     },
   },
-  curve: { select: { index: true, intervals: lastDate } },
   forecast: { select: { index: true, ownerId: true, surveyEndDate: true } },
 } satisfies Prisma.SimulationSelect;
 
 type SimulationAssumptionsRecord = Prisma.SimulationGetPayload<{
   select: typeof assumptionsSelect;
 }>;
-
-type CurveRecord = NonNullable<SimulationAssumptionsRecord['curve']>;
 
 // Reads at most the ids asked for: one workspace, or one comparison.
 @Injectable()
@@ -65,19 +55,29 @@ export class PrismaSimulationAssumptionsReader
         const indexes = new Set(
           records.flatMap(({ forecast }) => (forecast ? [forecast.index] : [])),
         );
-        const published = indexes.size
-          ? await this.prisma.client.curve.findMany({
-              where: PrismaCurveRepository.publishedCurvesWhere([...indexes]),
-              select: assumptionsSelect.curve.select,
+        const histories = indexes.size
+          ? await this.prisma.client.indexHistory.findMany({
+              where: { index: { in: [...indexes] } },
+              select: {
+                index: true,
+                intervals: {
+                  select: { endDate: true },
+                  orderBy: { startDate: 'desc' },
+                  take: 1,
+                },
+              },
             })
           : [];
-        const publishedCurves = new Map(
-          published.map((curve) => [curve.index, curve]),
+        const lastPublishedDates = new Map(
+          histories.map(({ index, intervals: [last] }) => [
+            index,
+            CalendarDate.fromUtcDate(last.endDate).value,
+          ]),
         );
         return new Map(
           records.map((record) => [
             record.id,
-            this.toDomain(record, publishedCurves),
+            this.toDomain(record, lastPublishedDates),
           ]),
         );
       },
@@ -86,10 +86,11 @@ export class PrismaSimulationAssumptionsReader
   }
 
   private toDomain(
-    { offer, curve, forecast }: SimulationAssumptionsRecord,
-    publishedCurves: ReadonlyMap<PersistedEconomicIndex, CurveRecord>,
+    { offer, forecast }: SimulationAssumptionsRecord,
+    lastPublishedDates: ReadonlyMap<PersistedEconomicIndex, CalendarDate>,
   ): SimulationAssumptions {
-    const declared = forecast ? publishedCurves.get(forecast.index) : curve;
+    const lastPublishedDate =
+      forecast && lastPublishedDates.get(forecast.index);
     return SimulationAssumptions.of({
       titleType: offer.titleType as ETitleType,
       remuneration: RemunerationCodec.decode({
@@ -97,20 +98,19 @@ export class PrismaSimulationAssumptionsReader
         rate: offer.rateValue.toString(),
       }),
       maturityDate: CalendarDate.fromUtcDate(offer.maturityDate).value,
-      indexValues: declared
-        ? {
-            index: declared.index as EEconomicIndex,
-            lastDeclaredDate: CalendarDate.fromUtcDate(
-              declared.intervals[0].endDate,
-            ).value,
-            forecast: forecast && {
-              ownerId: forecast.ownerId,
-              surveyEndDate:
-                forecast.surveyEndDate &&
-                CalendarDate.fromUtcDate(forecast.surveyEndDate).value,
-            },
-          }
-        : null,
+      indexValues:
+        forecast && lastPublishedDate
+          ? {
+              index: forecast.index as EEconomicIndex,
+              lastPublishedDate,
+              forecast: {
+                ownerId: forecast.ownerId,
+                surveyEndDate:
+                  forecast.surveyEndDate &&
+                  CalendarDate.fromUtcDate(forecast.surveyEndDate).value,
+              },
+            }
+          : null,
     });
   }
 }

@@ -11,9 +11,9 @@ export type InvestmentCalculationErrorCode =
   | EAppErrorCode.INVESTMENT_TERM_TOO_SHORT
   | EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID
   | EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY
-  | EAppErrorCode.INVESTMENT_CURVE_REQUIRED
-  | EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE
-  | EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING
+  | EAppErrorCode.INVESTMENT_INDEX_FORECAST_REQUIRED
+  | EAppErrorCode.INVESTMENT_INDEX_FORECAST_INCOMPATIBLE
+  | EAppErrorCode.INVESTMENT_INDEX_VALUES_MISSING
   | EAppErrorCode.INVESTMENT_CALCULATION_FAILED;
 
 export class InvestmentCalculationError extends DomainError {
@@ -45,12 +45,12 @@ export class InvestmentCalculationError extends DomainError {
     );
   }
 
-  static curveCoverageMissing({
+  static indexValuesMissing({
     message,
     metadata,
   }: IndexValueCoverageError): InvestmentCalculationError {
     return new InvestmentCalculationError(
-      EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
+      EAppErrorCode.INVESTMENT_INDEX_VALUES_MISSING,
       message,
       metadata,
     );

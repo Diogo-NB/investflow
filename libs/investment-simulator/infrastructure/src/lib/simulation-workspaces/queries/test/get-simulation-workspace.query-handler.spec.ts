@@ -19,12 +19,10 @@ const fingerprint = (simulationRevision: number) =>
     {
       revision: simulationRevision,
       investmentDate: CalendarDate.of('2026-01-02'),
-      curveId: null,
       forecastId: null,
     },
     {
       offer: { titleType: ETitleType.CDB, termsRevision: 3 },
-      curve: null,
       forecast: null,
     },
   );
@@ -69,8 +67,10 @@ function setup(
   record: unknown,
   {
     today = '2026-02-27',
-    // The curve of published values that a forecast is read after.
-    published = [] as { index: string; intervals: { endDate: Date }[] }[],
+    // The last published date of each index that a forecast is read after.
+    published = [
+      { index: 'CDI', intervals: [{ endDate: date('2026-02-02') }] },
+    ],
     validity = settled as SimulationResultValidity | null,
   } = {},
 ) {
@@ -78,7 +78,7 @@ function setup(
   const prisma = {
     client: {
       simulation: { findFirst, findMany: async () => (record ? [record] : []) },
-      curve: { findMany: async () => published },
+      indexHistory: { findMany: async () => published },
     },
   } as unknown as PrismaService;
   const clock = { today: () => CalendarDate.of(today) } as Clock;
@@ -101,7 +101,6 @@ function workspace(
   overrides: {
     result?: unknown;
     offer?: Partial<Record<string, unknown>>;
-    curve?: Partial<Record<string, unknown>>;
     forecast?: Partial<Record<string, unknown>>;
     calculation?: Partial<Record<string, unknown>>;
   } = {},
@@ -111,20 +110,17 @@ function workspace(
     revision: 2,
     principal: new Prisma.Decimal('1000.50'),
     investmentDate: date('2026-01-02'),
-    curveId: overrides.forecast ? null : 'curve-id',
-    forecastId: overrides.forecast ? 'forecast-id' : null,
-    forecast: overrides.forecast
-      ? {
-          id: 'forecast-id',
-          index: 'CDI',
-          ownerId: null,
-          name: 'Do mercado',
-          surveyDate: null,
-          surveyEndDate: null,
-          deletedAt: null,
-          ...overrides.forecast,
-        }
-      : null,
+    forecastId: 'forecast-id',
+    forecast: {
+      id: 'forecast-id',
+      index: 'CDI',
+      ownerId: null,
+      name: 'Do mercado',
+      surveyDate: null,
+      surveyEndDate: null,
+      deletedAt: null,
+      ...overrides.forecast,
+    },
     offer: {
       id: 'offer-id',
       titleType: 'CDB',
@@ -139,16 +135,6 @@ function workspace(
       deletedAt: null,
       ...overrides.offer,
     },
-    curve: overrides.forecast
-      ? null
-      : {
-          id: 'curve-id',
-          index: 'CDI',
-          name: 'CDI base',
-          deletedAt: null,
-          intervals: [{ endDate: date('2026-02-02') }],
-          ...overrides.curve,
-        },
     calculation: {
       status: 'CALCULATED',
       changedAt: new Date('2026-10-10T12:00:00.000Z'),
@@ -168,7 +154,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
         calculation: {
           status: 'INVALID',
           causeKind: 'CREATED',
-          reasonCode: 'INVESTMENT_CURVE_COVERAGE_MISSING',
+          reasonCode: 'INVESTMENT_INDEX_VALUES_MISSING',
           reasonMetadata: {
             missingRanges: [{ start: '2026-02-02', end: '2026-02-27' }],
           },
@@ -181,7 +167,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       changedAt: '2026-10-10T12:00:00.000Z',
       cause: { kind: 'CREATED' },
       reason: {
-        code: 'INVESTMENT_CURVE_COVERAGE_MISSING',
+        code: 'INVESTMENT_INDEX_VALUES_MISSING',
         metadata: {
           missingRanges: [{ start: '2026-02-02', end: '2026-02-27' }],
         },
@@ -198,8 +184,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       investment: {
         principal: '1000.5',
         investmentDate: '2026-01-02',
-        curveId: 'curve-id',
-        forecastId: null,
+        forecastId: 'forecast-id',
       },
     });
     expect(output.value.offer).toEqual({
@@ -214,14 +199,15 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       revision: 3,
       deleted: false,
     });
-    expect(output.value.curve).toEqual({
-      id: 'curve-id',
-      name: 'CDI base',
+    expect(output.value.forecast).toEqual({
+      id: 'forecast-id',
+      name: 'Do mercado',
+      origin: 'SYSTEM',
       deleted: false,
-      lastIntervalEnd: '2026-02-02',
+      surveyDate: null,
+      usedFrom: null,
       heldFrom: '2026-02-03',
     });
-    expect(output.value.forecast).toBeNull();
     expect(output.value.priceIndexUpdate).toBeNull();
     expect(output.value.custodyFeeRule).toBeNull();
     expect(output.value.calculation).toEqual({
@@ -332,7 +318,6 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       dayOfMonth: 10,
       indexLagMonths: 2,
     });
-    expect(value.curve).toBeNull();
     expect(value.forecast).toEqual({
       id: 'forecast-id',
       name: 'Do mercado',
@@ -358,10 +343,6 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       ).value;
 
     const value = await readWith('2026-02-02');
-    expect(value.simulation.investment).toMatchObject({
-      curveId: null,
-      forecastId: 'forecast-id',
-    });
     expect(value.forecast).toEqual({
       id: 'forecast-id',
       name: 'Queda lenta',
@@ -430,12 +411,12 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       workspace({
         result: null,
         offer: { deletedAt: new Date() },
-        curve: { deletedAt: new Date() },
+        forecast: { deletedAt: new Date() },
       }),
     )();
 
     expect(output.value.offer.deleted).toBe(true);
-    expect(output.value.curve?.deleted).toBe(true);
+    expect(output.value.forecast?.deleted).toBe(true);
     expect(output.value.result).toBeNull();
   });
 

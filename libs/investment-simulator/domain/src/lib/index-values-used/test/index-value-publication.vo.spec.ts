@@ -66,7 +66,7 @@ function publish({
       ...INDEX_VALUE_CONVENTIONS[curve.index].continueInterval(last, {
         referenceDate,
         value,
-      }),
+      }).value,
     ],
   };
 }

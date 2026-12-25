@@ -3,10 +3,8 @@ import { CalendarDate, ValueObject } from '@investflow/shared-domain';
 export interface AssumedIndexValuesProps {
   // The last date whose value is read.
   readonly lastDateRead: CalendarDate;
-  // The last one published, or declared in a user's own curve.
-  readonly lastDeclaredDate: CalendarDate;
-  // Null when nothing is expected after it.
-  readonly forecast: AssumedForecast | null;
+  readonly lastPublishedDate: CalendarDate;
+  readonly forecast: AssumedForecast;
 }
 
 export interface AssumedForecast {
@@ -16,8 +14,8 @@ export interface AssumedForecast {
   readonly surveyEndDate: CalendarDate | null;
 }
 
-// Which of the values read for an index are not published or declared, and so
-// what a result rests on.
+// Which of the values read for an index are not published, and so what a result
+// rests on.
 export class AssumedIndexValues extends ValueObject<AssumedIndexValues> {
   private constructor(
     // The first date read that follows the forecast, which repeats the last
@@ -32,21 +30,19 @@ export class AssumedIndexValues extends ValueObject<AssumedIndexValues> {
 
   static of({
     lastDateRead,
-    lastDeclaredDate,
+    lastPublishedDate,
     forecast,
   }: AssumedIndexValuesProps): AssumedIndexValues {
-    if (!lastDateRead.isAfter(lastDeclaredDate)) {
+    if (!lastDateRead.isAfter(lastPublishedDate)) {
       return new AssumedIndexValues(null, null);
     }
-    const firstAssumed = lastDeclaredDate.addDays(1);
-    if (!forecast) return new AssumedIndexValues(null, firstAssumed);
-
+    const firstAssumed = lastPublishedDate.addDays(1);
     const { ownerId, surveyEndDate } = forecast;
     // A user means the last value to go on.
     if (ownerId !== null) return new AssumedIndexValues(firstAssumed, null);
     if (!surveyEndDate) return new AssumedIndexValues(null, firstAssumed);
     // Past the last date surveyed, what is held is the survey's last value.
-    const firstHeld = surveyEndDate.isAfter(lastDeclaredDate)
+    const firstHeld = surveyEndDate.isAfter(lastPublishedDate)
       ? surveyEndDate.addDays(1)
       : firstAssumed;
     return new AssumedIndexValues(

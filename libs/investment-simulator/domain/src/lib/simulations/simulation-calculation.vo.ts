@@ -20,7 +20,7 @@ export enum ESimulationCalculationCauseKind {
   SIMULATION_EDITED = 'SIMULATION_EDITED',
   METHODOLOGY_CHANGED = 'METHODOLOGY_CHANGED',
   RETRY_REQUESTED = 'RETRY_REQUESTED',
-  // The simulation's offer or curve changed; recorded with the outcome, since
+  // The simulation's offer or forecast changed; recorded with the outcome, since
   // the fan-out queues the calculation without marking the simulation.
   PREMISES_CHANGED = 'PREMISES_CHANGED',
 }
@@ -66,7 +66,7 @@ export interface SimulationCalculationProps {
 // The current calculation state of a simulation. The cause is set when the
 // calculation is queued and kept on its outcome. A simulation's own create,
 // edit, or retry always marks it pending, so an outcome recorded while it is
-// not pending was queued by a change to its offer or curve.
+// not pending was queued by a change to its offer or forecast.
 export class SimulationCalculation extends ValueObject<SimulationCalculation> {
   private constructor(private readonly props: SimulationCalculationProps) {
     super();

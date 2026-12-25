@@ -20,8 +20,8 @@ interface SgsSeries {
   readonly unit: 'PERCENT' | 'BRL';
 }
 
-// CDI and SELIC are the annualized, base-252 series, in the convention of the
-// curves. SELIC_TARGET lists every calendar day, up to the next Copom decision.
+// CDI and SELIC are the annualized, base-252 series, as the simulator reads
+// them. SELIC_TARGET lists every calendar day, up to the next Copom decision.
 // USD_PTAX_SELL is the closing PTAX rate, in reais per US dollar. IPCA is the
 // change in each month, dated its first day.
 const SGS_SERIES_BY_INDEX: Readonly<Record<EPublishedIndex, SgsSeries>> = {

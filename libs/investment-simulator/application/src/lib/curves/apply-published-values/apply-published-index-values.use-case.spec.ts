@@ -13,7 +13,6 @@ import {
   Result,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveNotFoundError } from '../curve-not-found.error';
 import { CurveRepository } from '../curve.repository';
 import { ApplyPublishedIndexValuesCommand } from './apply-published-index-values.command';
 import { ApplyPublishedIndexValuesUseCase } from './apply-published-index-values.use-case';
@@ -22,12 +21,7 @@ const curve = () =>
   Curve.reconstitute({
     id: 'curve-1',
     index: EEconomicIndex.SELIC,
-    ownerId: null,
-    name: 'SELIC',
-    description: null,
     revision: 1,
-    valuesRevision: 1,
-    deletedAt: null,
     intervals: [
       CurveInterval.create(
         CalendarDateRange.of(
@@ -40,17 +34,17 @@ const curve = () =>
   });
 
 function setup(found: Result<Curve, AppError>) {
-  const findSystemCurve = vi.fn().mockResolvedValue(found);
+  const findByIndex = vi.fn().mockResolvedValue(found);
   const save = vi.fn().mockResolvedValue(Result.ok(undefined));
   const clock: Clock = {
     now: () => UtcInstant.ofIso('2026-11-04T13:00:00.000Z'),
     today: () => CalendarDate.of('2026-11-04'),
   };
   const useCase = new ApplyPublishedIndexValuesUseCase(
-    { findSystemCurve, save } as unknown as CurveRepository,
+    { findByIndex, save } as unknown as CurveRepository,
     clock,
   );
-  return { useCase, findSystemCurve, save };
+  return { useCase, findByIndex, save };
 }
 
 const command = ApplyPublishedIndexValuesCommand.fromRequest({
@@ -59,26 +53,28 @@ const command = ApplyPublishedIndexValuesCommand.fromRequest({
 });
 
 describe('ApplyPublishedIndexValuesUseCase', () => {
-  it('finds the system curve by index and name, applies, and saves', async () => {
+  it('applies the values to the ones of their index and saves', async () => {
     const found = curve();
-    const { useCase, findSystemCurve, save } = setup(Result.ok(found));
+    const { useCase, findByIndex, save } = setup(Result.ok(found));
 
     const result = await useCase.execute(command);
 
     expect(result.isOk()).toBe(true);
-    expect(findSystemCurve).toHaveBeenCalledWith(EEconomicIndex.SELIC, 'SELIC');
+    expect(findByIndex).toHaveBeenCalledWith(EEconomicIndex.SELIC);
     expect(found.lastInterval.range.end.toIsoString()).toBe('2026-11-03');
     expect(save).toHaveBeenCalledWith(found);
   });
 
-  it('reports a missing curve and saves nothing', async () => {
-    const { useCase, save } = setup(
-      Result.err(new CurveNotFoundError('SELIC')),
-    );
+  it('returns a failed read and saves nothing', async () => {
+    const failure = new AppError('Falhou.', {
+      code: EAppErrorCode.REPOSITORY_FIND_FAILED,
+      kind: 'infrastructure',
+    });
+    const { useCase, save } = setup(Result.err(failure));
 
     const result = await useCase.execute(command);
 
-    expect(result.error.code).toBe(EAppErrorCode.CURVE_NOT_FOUND);
+    expect(result.error).toBe(failure);
     expect(save).not.toHaveBeenCalled();
   });
 });

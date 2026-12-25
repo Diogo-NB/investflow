@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import {
   ApplyIndexForecastSurveyUseCase,
   ApplyPublishedIndexValuesUseCase,
-  CreateCurveUseCase,
   CurveRepository,
   IndexForecastRepository,
 } from '@investflow/investment-simulator-application';
@@ -13,8 +12,8 @@ import { EconomicIndexController } from '../index-histories/http/economic-index.
 import { GetEconomicIndexQueryHandler } from '../index-histories/queries/get-economic-index.query-handler';
 import { ListEconomicIndexesQueryHandler } from '../index-histories/queries/list-economic-indexes.query-handler';
 
-// Needs Clock and PrismaService from the host. Seed and import processes use
-// it without HTTP to write system curves through the use cases.
+// Needs Clock and PrismaService from the host. The seed uses it without HTTP to
+// apply published values.
 @Module({
   controllers: [EconomicIndexController],
   providers: [
@@ -26,10 +25,9 @@ import { ListEconomicIndexesQueryHandler } from '../index-histories/queries/list
     ApplyPublishedIndexValuesUseCase,
     ApplyIndexForecastSurveyUseCase,
     PublishedIndexValuesConsumer,
-    CreateCurveUseCase,
     GetEconomicIndexQueryHandler,
     ListEconomicIndexesQueryHandler,
   ],
-  exports: [CurveRepository, CreateCurveUseCase],
+  exports: [CurveRepository, ApplyPublishedIndexValuesUseCase],
 })
 export class CurvesModule {}

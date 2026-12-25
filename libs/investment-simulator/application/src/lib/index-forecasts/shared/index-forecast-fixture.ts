@@ -39,7 +39,7 @@ export function marketForecast(
     survey: null,
     revision: 1,
     valuesRevision: 1,
-    valuesRevisionPublishedThrough: null,
+    valuesRevisionPublishedThrough: CalendarDate.of('2026-10-31'),
     deletedAt: null,
   });
 }

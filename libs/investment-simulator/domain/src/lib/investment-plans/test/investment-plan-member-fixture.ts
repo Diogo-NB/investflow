@@ -26,12 +26,10 @@ function fingerprint(simulationRevision: number) {
     {
       revision: simulationRevision,
       investmentDate: CalendarDate.of('2026-01-02'),
-      curveId: null,
       forecastId: null,
     },
     {
       offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-      curve: null,
       forecast: null,
     },
   );

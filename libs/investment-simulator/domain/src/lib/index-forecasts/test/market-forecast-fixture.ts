@@ -20,7 +20,7 @@ export function unsurveyedMarketForecast(index: EEconomicIndex): IndexForecast {
     survey: null,
     revision: 1,
     valuesRevision: 1,
-    valuesRevisionPublishedThrough: null,
+    valuesRevisionPublishedThrough: CalendarDate.of('2026-12-23'),
     deletedAt: null,
   });
 }

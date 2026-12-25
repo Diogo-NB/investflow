@@ -8,11 +8,8 @@ describe('CurveInterval', () => {
     CalendarDate.of('2026-10-31'),
   );
 
-  it('contains both endpoints and compares its range and value', () => {
+  it('compares its range and value', () => {
     const interval = CurveInterval.create(range, IndexValue.of('0.12'));
-    expect(interval.contains(range.start)).toBe(true);
-    expect(interval.contains(range.end)).toBe(true);
-    expect(interval.contains(CalendarDate.of('2026-11-01'))).toBe(false);
     expect(
       interval.equals(CurveInterval.create(range, IndexValue.of('0.120'))),
     ).toBe(true);

@@ -144,7 +144,6 @@ describe('Compared simulations PostgreSQL read', () => {
         investment: InvestmentInputs.create({
           principal: Money.of('10000.01'),
           investmentDate: CalendarDate.of('2026-01-02'),
-          curveId: null,
           forecastId: null,
         }),
       },
@@ -160,7 +159,7 @@ describe('Compared simulations PostgreSQL read', () => {
     loaded.recordCalculation(
       calculation.calculate({
         simulation: loaded,
-        premises: { offer, curve: null, forecast: null },
+        premises: { offer, indexValues: null },
         calculatedAt: at('2026-10-02'),
       }),
       at('2026-10-02'),

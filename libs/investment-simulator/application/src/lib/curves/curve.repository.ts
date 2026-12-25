@@ -1,10 +1,7 @@
 import { Curve, EEconomicIndex } from '@investflow/investment-simulator-domain';
 import { AppError, Repository, Result } from '@investflow/shared-domain';
 
-// A deleted curve is reported as missing.
+// Every index has one, so a missing one is a failure, not a not-found.
 export abstract class CurveRepository extends Repository<Curve> {
-  abstract findSystemCurve(
-    index: EEconomicIndex,
-    name: string,
-  ): Promise<Result<Curve, AppError>>;
+  abstract findByIndex(index: EEconomicIndex): Promise<Result<Curve, AppError>>;
 }

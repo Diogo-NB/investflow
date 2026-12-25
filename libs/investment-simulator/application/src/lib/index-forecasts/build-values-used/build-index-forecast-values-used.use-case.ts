@@ -7,7 +7,6 @@ import {
 import { QueryHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { CurveRepository } from '../../curves/curve.repository';
-import { PUBLISHED_CURVE_NAMES } from '../../curves/shared/published-curve-names';
 import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { BuildIndexForecastValuesUsedQuery } from './build-index-forecast-values-used.query';
@@ -41,10 +40,7 @@ export class BuildIndexForecastValuesUsedUseCase
       return Result.err(new IndexForecastNotFoundError(forecastId));
     }
 
-    const curve = await this.curveRepository.findSystemCurve(
-      forecast.index,
-      PUBLISHED_CURVE_NAMES[forecast.index],
-    );
+    const curve = await this.curveRepository.findByIndex(forecast.index);
     if (curve.isErr()) return curve;
     return Result.ok({
       forecast,

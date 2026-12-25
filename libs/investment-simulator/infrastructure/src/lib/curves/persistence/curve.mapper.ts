@@ -4,22 +4,15 @@ import {
   EEconomicIndex,
   IndexValue,
 } from '@investflow/investment-simulator-domain';
-import {
-  CalendarDate,
-  CalendarDateRange,
-  UtcInstant,
-} from '@investflow/shared-domain';
-import {
-  EconomicIndex as PersistedEconomicIndex,
-  Prisma,
-} from '@prisma/client';
+import { CalendarDate, CalendarDateRange } from '@investflow/shared-domain';
+import { Prisma } from '@prisma/client';
 import { IndexValueMapper } from './index-value.mapper';
 
 export const curveInclude = {
   intervals: { orderBy: { startDate: 'asc' } },
-} satisfies Prisma.CurveInclude;
+} satisfies Prisma.IndexHistoryInclude;
 
-export type CurveRecord = Prisma.CurveGetPayload<{
+export type CurveRecord = Prisma.IndexHistoryGetPayload<{
   include: typeof curveInclude;
 }>;
 
@@ -28,31 +21,9 @@ export class CurveMapper {
     return Curve.reconstitute({
       id: record.id,
       index: record.index as EEconomicIndex,
-      ownerId: record.ownerId,
-      name: record.name,
-      description: record.description,
       revision: record.revision,
-      valuesRevision: record.valuesRevision,
-      deletedAt: record.deletedAt
-        ? UtcInstant.fromDate(record.deletedAt).value
-        : null,
       intervals: record.intervals.map(CurveMapper.intervalToDomain),
     });
-  }
-
-  static toPersistence(
-    curve: Curve,
-  ): Omit<Prisma.CurveUncheckedCreateInput, 'intervals' | 'simulations'> {
-    return {
-      id: curve.id,
-      ownerId: curve.ownerId,
-      index: curve.index as PersistedEconomicIndex,
-      name: curve.name,
-      description: curve.description,
-      revision: curve.revision,
-      valuesRevision: curve.valuesRevision,
-      deletedAt: curve.deletedAt?.date ?? null,
-    };
   }
 
   static intervalToDomain(
@@ -73,9 +44,9 @@ export class CurveMapper {
   static intervalsToPersistence({
     id,
     intervals,
-  }: Curve): Prisma.CurveIntervalCreateManyInput[] {
+  }: Curve): Prisma.IndexHistoryIntervalCreateManyInput[] {
     return intervals.map((interval) => ({
-      curveId: id,
+      historyId: id,
       startDate: interval.range.start.toUtcDate(),
       endDate: interval.range.end.toUtcDate(),
       value: IndexValueMapper.toPersistence(interval.value),

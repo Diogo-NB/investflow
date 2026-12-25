@@ -12,7 +12,7 @@ export class InvalidCurveError extends DomainError {
   }
 }
 
-// A day the curve needs between its first and last dates has no value.
+// A value was published after a period that has none.
 export class CurveIntervalGapError extends DomainError {
   constructor(start: CalendarDate, end: CalendarDate) {
     super(

@@ -46,9 +46,8 @@ interface IndexForecastProps {
   steps: readonly ForecastStep[];
   // Null on a user's, and on the market's before the first one.
   survey: AppliedSurvey | null;
-  // The last published date of the index when valuesRevision last rose. Null
-  // only on the market's, when its index had no published values yet.
-  valuesRevisionPublishedThrough: CalendarDate | null;
+  // The last published date of the index when valuesRevision last rose.
+  valuesRevisionPublishedThrough: CalendarDate;
   deletedAt: UtcInstant | null;
 }
 
@@ -136,7 +135,7 @@ export class IndexForecast extends AggregateRoot {
     return this.valuesRevisionTracker.value;
   }
 
-  get valuesRevisionPublishedThrough(): CalendarDate | null {
+  get valuesRevisionPublishedThrough(): CalendarDate {
     return this.props.valuesRevisionPublishedThrough;
   }
 
@@ -263,10 +262,7 @@ export class IndexForecast extends AggregateRoot {
     occurredAt: UtcInstant,
   ): this {
     const { valuesRevisionPublishedThrough: since } = this.props;
-    if (
-      since &&
-      !IndexValuePublication.of(published, since).changesValuesOn(this)
-    ) {
+    if (!IndexValuePublication.of(published, since).changesValuesOn(this)) {
       return this;
     }
 

@@ -40,12 +40,12 @@ export class EditSimulationUseCase
     const premises = await this.premises.resolve({
       ownerId: command.ownerId,
       offerId: command.offerId,
-      indexValuesSource: command.investment,
+      forecastId: command.investment.forecastId,
       simulationId: command.simulationId,
     });
     if (premises.isErr()) return premises;
-    const investment = command.investment.withIndexValuesFrom(
-      SimulationCalculationService.indexValuesSourceOf(premises.value),
+    const investment = command.investment.withForecast(
+      premises.value.indexValues?.forecast.id ?? null,
     );
     const valid = this.calculation.validate(investment, premises.value);
     if (valid.isErr()) return valid;

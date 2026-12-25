@@ -12,13 +12,13 @@ import { IndexValueCoverageError } from './index-values-used.error';
 
 export interface IndexValuesUsedProps {
   readonly index: EEconomicIndex;
-  // Both sorted, with no overlaps. What a user's own curve declares counts as
-  // published.
+  // Sorted, with no gaps.
   readonly published: readonly CurveInterval[];
   // The last published value, over the dates until the first expected one; null
   // when no date is left between them, or nothing is expected.
   readonly repeated: CurveInterval | null;
-  // After the dates above; empty when nothing is expected.
+  // After the dates above; empty when nothing is expected, as on the market's
+  // forecast before its first survey.
   readonly expected: readonly CurveInterval[];
 }
 

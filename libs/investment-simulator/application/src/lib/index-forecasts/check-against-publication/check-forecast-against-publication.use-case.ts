@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { CurveRepository } from '../../curves/curve.repository';
-import { PUBLISHED_CURVE_NAMES } from '../../curves/shared/published-curve-names';
 import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { CheckForecastAgainstPublicationCommand } from './check-forecast-against-publication.command';
@@ -30,10 +29,7 @@ export class CheckForecastAgainstPublicationUseCase
         : found;
     }
     const forecast = found.value;
-    const published = await this.curveRepository.findSystemCurve(
-      forecast.index,
-      PUBLISHED_CURVE_NAMES[forecast.index],
-    );
+    const published = await this.curveRepository.findByIndex(forecast.index);
     if (published.isErr()) return published;
 
     return this.forecastRepository.save(

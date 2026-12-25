@@ -3,18 +3,19 @@ import {
   CalendarDate,
   CalendarDateRange,
   CalendarMonth,
+  Result,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
 import { ForecastStep } from '../index-forecasts/forecast-step.vo';
 import { InvalidIndexForecastError } from '../index-forecasts/index-forecast.error';
 import { CurveInterval } from './curve-interval.vo';
-import { InvalidCurveError } from './curve.error';
+import { CurveIntervalGapError, InvalidCurveError } from './curve.error';
 import { EEconomicIndex } from './economic-index.enum';
 import { IndexValue } from './index-value.vo';
 
 const ONE_TWELFTH = new Decimal(1).dividedBy(12);
-// 0.0001%, the precision screens show and a survey's medians have, so a copied
-// curve holds the values its owner reads.
+// 0.0001%, the precision screens show and a survey's medians have, so a forecast
+// copied from the market's holds the values its owner reads.
 const FORECAST_DECIMALS = 6;
 // The CDI and the effective SELIC stay 0.10 points below the target SELIC: on
 // every business day since 2018-10-01 and 2015-04-30.
@@ -29,7 +30,7 @@ export interface PublishedCurveValue {
 }
 
 // What the market expects over a period: the index's change over a whole month
-// or a whole year, or, for a curve of annual rates, the target SELIC in force.
+// or a whole year, or, for an annual rate, the target SELIC in force.
 export interface SurveyedIndexMedian {
   readonly period: CalendarDateRange;
   readonly value: IndexValue;
@@ -42,28 +43,23 @@ export interface SurveyedForecast {
   readonly endDate: CalendarDate;
 }
 
-// What a value of an index means, and so which period it covers. Everything a
-// curve does differently from one index to another is here.
+// What a value of an index means, and so which period it covers. Everything that
+// differs from one index to another is here.
 export abstract class IndexValueConvention {
   // Whether a value is a rate in force, and not a change that happened.
   abstract readonly isAnnualRate: boolean;
 
-  abstract validateInterval(interval: CurveInterval): InvalidCurveError | null;
-
   abstract validateStep(step: ForecastStep): InvalidIndexForecastError | null;
 
-  // From the first to the last date that needs a value and has none.
-  abstract missingBetween(
-    previous: CurveInterval,
-    next: CurveInterval,
-  ): CalendarDateRange | null;
-
-  // What replaces a curve's last interval when a value is published after its
-  // end: that interval extended by an equal value, or followed by a new one.
+  // What replaces the last interval when a value is published after its end:
+  // that interval extended by an equal value, or followed by a new one.
   abstract continueInterval(
     last: CurveInterval,
     published: PublishedCurveValue,
-  ): readonly CurveInterval[];
+  ): Result<
+    readonly CurveInterval[],
+    InvalidCurveError | CurveIntervalGapError
+  >;
 
   // What a survey's medians say of the index; null when they say nothing.
   abstract forecastFrom(
@@ -88,12 +84,6 @@ export abstract class IndexValueConvention {
 export class AnnualRateConvention extends IndexValueConvention {
   readonly isAnnualRate = true;
 
-  validateInterval({ value }: CurveInterval): InvalidCurveError | null {
-    return value.value.lessThan(0)
-      ? new InvalidCurveError('As taxas não podem ser negativas.')
-      : null;
-  }
-
   validateStep({
     startDate,
     value,
@@ -105,39 +95,27 @@ export class AnnualRateConvention extends IndexValueConvention {
       : null;
   }
 
-  // Business days are the only days a calculation reads.
-  missingBetween(
-    previous: CurveInterval,
-    next: CurveInterval,
-  ): CalendarDateRange | null {
-    let first = previous.range.end.addDays(1);
-    while (
-      first.isBefore(next.range.start) &&
-      !BusinessDayCalendar.isBusinessDay(first)
-    ) {
-      first = first.addDays(1);
-    }
-    if (!first.isBefore(next.range.start)) return null;
-
-    let last = next.range.start.addDays(-1);
-    while (!BusinessDayCalendar.isBusinessDay(last)) last = last.addDays(-1);
-    return CalendarDateRange.of(first, last);
-  }
-
   // A rate stays in force until another is published, so the days between with
   // nothing published keep it.
   continueInterval(
     last: CurveInterval,
     { referenceDate, value }: PublishedCurveValue,
-  ): readonly CurveInterval[] {
-    if (value.equals(last.value)) return [last.endingOn(referenceDate)];
-    return [
+  ): Result<readonly CurveInterval[], InvalidCurveError> {
+    if (value.value.lessThan(0)) {
+      return Result.err(
+        new InvalidCurveError('As taxas não podem ser negativas.'),
+      );
+    }
+    if (value.equals(last.value)) {
+      return Result.ok([last.endingOn(referenceDate)]);
+    }
+    return Result.ok([
       last.endingOn(referenceDate.addDays(-1)),
       CurveInterval.create(
         CalendarDateRange.of(referenceDate, referenceDate),
         value,
       ),
-    ];
+    ]);
   }
 
   // Each rate lasts until the next one that differs.
@@ -220,14 +198,6 @@ export class AnnualRateConvention extends IndexValueConvention {
 export class MonthlyVariationConvention extends IndexValueConvention {
   readonly isAnnualRate = false;
 
-  validateInterval({ range }: CurveInterval): InvalidCurveError | null {
-    return range.start.isFirstDayOfMonth && range.end.isLastDayOfMonth
-      ? null
-      : new InvalidCurveError(
-          'Intervalos mensais devem cobrir meses completos.',
-        );
-  }
-
   validateStep({ startDate }: ForecastStep): InvalidIndexForecastError | null {
     return startDate.isFirstDayOfMonth
       ? null
@@ -237,29 +207,24 @@ export class MonthlyVariationConvention extends IndexValueConvention {
         );
   }
 
-  missingBetween(
-    previous: CurveInterval,
-    next: CurveInterval,
-  ): CalendarDateRange | null {
-    const dayAfter = previous.range.end.addDays(1);
-    return dayAfter.isBefore(next.range.start)
-      ? CalendarDateRange.of(dayAfter, next.range.start.addDays(-1))
-      : null;
-  }
-
-  // A month with nothing published stays missing: the variation of the month
-  // before is not its own.
+  // A month with nothing published is missing: the variation of the month before
+  // is not its own.
   continueInterval(
     last: CurveInterval,
     { referenceDate, value }: PublishedCurveValue,
-  ): readonly CurveInterval[] {
-    const month = CurveInterval.create(
-      CalendarMonth.containing(referenceDate).days,
-      value,
+  ): Result<readonly CurveInterval[], CurveIntervalGapError> {
+    const month = CalendarMonth.containing(referenceDate).days;
+    const nextStart = last.range.end.addDays(1);
+    if (nextStart.isBefore(month.start)) {
+      return Result.err(
+        new CurveIntervalGapError(nextStart, month.start.addDays(-1)),
+      );
+    }
+    return Result.ok(
+      value.equals(last.value)
+        ? [last.endingOn(month.end)]
+        : [last, CurveInterval.create(month, value)],
     );
-    return value.equals(last.value) && !this.missingBetween(last, month)
-      ? [last.endingOn(month.range.end)]
-      : [last, month];
   }
 
   // Each month surveyed on its own, then the years, whose median is spread

@@ -14,9 +14,7 @@ const command = (value = '0.09') =>
 
 function setup() {
   const { forecasts, forecastRepository } = indexForecastFixture(vi.fn);
-  const { curveRepository, given } = curveFixture(vi.fn);
-  // The CDI published through 31 October 2026.
-  given(null);
+  const { curveRepository } = curveFixture(vi.fn);
   return {
     forecasts,
     forecastRepository,

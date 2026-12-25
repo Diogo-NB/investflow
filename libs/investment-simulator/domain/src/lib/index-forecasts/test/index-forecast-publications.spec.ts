@@ -109,7 +109,7 @@ class PublicationHistory {
         ...INDEX_VALUE_CONVENTIONS[index].continueInterval(
           intervals[intervals.length - 1],
           { referenceDate: period.start, value },
-        ),
+        ).value,
       ],
     };
     this.published++;

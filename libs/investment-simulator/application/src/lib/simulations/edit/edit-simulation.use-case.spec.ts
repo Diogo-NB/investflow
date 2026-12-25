@@ -43,14 +43,8 @@ function setup() {
   const offers = {
     findById: vi.fn().mockResolvedValue(Result.ok(offer)),
   } as unknown as Mocked<OfferRepository>;
-  const curves = {
-    findById: vi.fn(),
-    findSystemCurve: vi.fn(),
-    save: vi.fn(),
-  } as unknown as Mocked<CurveRepository>;
-  const forecasts = {
-    findOwned: vi.fn(),
-  } as unknown as Mocked<IndexForecastRepository>;
+  const curves = {} as CurveRepository;
+  const forecasts = {} as IndexForecastRepository;
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new EditSimulationUseCase(
     simulations,

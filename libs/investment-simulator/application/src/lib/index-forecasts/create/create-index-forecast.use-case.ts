@@ -3,7 +3,6 @@ import { IndexForecast } from '@investflow/investment-simulator-domain';
 import { CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { CurveRepository } from '../../curves/curve.repository';
-import { PUBLISHED_CURVE_NAMES } from '../../curves/shared/published-curve-names';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { CreateIndexForecastCommand } from './create-index-forecast.command';
 
@@ -25,10 +24,7 @@ export class CreateIndexForecastUseCase
     command: CreateIndexForecastCommand,
   ): Promise<Result<CreateIndexForecastOutput, AppError>> {
     const { ownerId, index, name, steps } = command;
-    const published = await this.curves.findSystemCurve(
-      index,
-      PUBLISHED_CURVE_NAMES[index],
-    );
+    const published = await this.curves.findByIndex(index);
     if (published.isErr()) return published;
 
     const forecast = IndexForecast.create({

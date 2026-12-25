@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { CurveRepository } from '../../curves/curve.repository';
-import { PUBLISHED_CURVE_NAMES } from '../../curves/shared/published-curve-names';
 import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { EditIndexForecastCommand } from './edit-index-forecast.command';
@@ -29,10 +28,7 @@ export class EditIndexForecastUseCase
     const current = forecast.assertRevision(command.revision);
     if (current.isErr()) return current;
 
-    const published = await this.curves.findSystemCurve(
-      forecast.index,
-      PUBLISHED_CURVE_NAMES[forecast.index],
-    );
+    const published = await this.curves.findByIndex(forecast.index);
     if (published.isErr()) return published;
 
     const edited = forecast.edit({

@@ -1,9 +1,8 @@
 export interface InvestmentCommandInput {
   readonly principal: string;
   readonly investmentDate: string;
-  // Without either, an index follows the market's forecast. Never both.
+  // Without one, an index follows the market's forecast.
   readonly forecastId?: string | null;
-  readonly curveId?: string | null;
 }
 
 export interface CreateSimulationCommandInput {

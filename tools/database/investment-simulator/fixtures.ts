@@ -53,53 +53,25 @@ export const offers = [
   },
 ] as const;
 
-// Snapshot as of 2026-10-05; seeding never fetches market data.
-// Effective SELIC and DI: https://www.anbima.com.br/informacoes/indicadores/
-// August 2026 trailing IPCA: https://www.ibge.gov.br/explica/inflacao.php
-const curveRange = { startDate: '2024-01-01', endDate: '2028-12-31' };
-
-// Monthly IPCA = (1.0422)^(1/12) - 1, rounded to the database's 30 decimal places.
-// Each is a system curve covering 2024–2028.
-export const curves = [
-  // The curves the index values importer keeps current, ending where a first
-  // import with --start-date=2026-10-31 continues, as in production. The one it
-  // keeps for the IPCA comes from a migration.
-  {
-    index: 'CDI',
-    name: 'CDI',
-    description: 'Local fixture: the curve the Banco Central import updates.',
-    value: '0.1365',
-    range: { startDate: '2026-09-17', endDate: '2026-10-30' },
-  },
-  {
-    index: 'SELIC',
-    name: 'SELIC',
-    description: 'Local fixture: the curve the Banco Central import updates.',
-    value: '0.1365',
-    range: { startDate: '2026-09-17', endDate: '2026-10-30' },
-  },
-  {
-    index: 'CDI',
-    name: 'CDI Local',
-    description:
-      'Local fixture: DI-B3 at 13.65% annually (252-day basis), reported by ANBIMA on 2026-10-05; held constant for 2024–2028.',
-    value: '0.1365',
-    range: curveRange,
-  },
-  {
-    index: 'SELIC',
-    name: 'SELIC Local',
-    description:
-      'Local fixture: effective SELIC at 13.65% annually (252-day basis), reported by ANBIMA on 2026-10-05; held constant for 2024–2028.',
-    value: '0.1365',
-    range: curveRange,
-  },
-  {
-    index: 'IPCA',
-    name: 'IPCA Local',
-    description:
-      'Local fixture: August 2026 IPCA at 4.22% over 12 months, published on 2026-09-11 and available as of 2026-10-05; monthly equivalent (1.0422)^(1/12) - 1 repeated for every month in 2024–2028.',
-    value: '0.003450427692416233215455407623',
-    range: curveRange,
-  },
+// The annual rate the Banco Central published for each business day, the same for
+// the CDI (SGS 4389) and the SELIC (SGS 1178), without the days that repeat it:
+// they continue the migration's first value, of 2 January 2024. The last date is
+// where a first import with --start-date=2026-10-31 continues.
+export const publishedAnnualRates = [
+  { referenceDate: '2024-02-01', value: '0.1115' },
+  { referenceDate: '2024-03-21', value: '0.1065' },
+  { referenceDate: '2024-05-09', value: '0.104' },
+  { referenceDate: '2024-09-19', value: '0.1065' },
+  { referenceDate: '2024-11-07', value: '0.1115' },
+  { referenceDate: '2024-12-12', value: '0.1215' },
+  { referenceDate: '2025-01-30', value: '0.1315' },
+  { referenceDate: '2025-03-20', value: '0.1415' },
+  { referenceDate: '2025-05-08', value: '0.1465' },
+  { referenceDate: '2025-06-20', value: '0.149' },
+  { referenceDate: '2026-03-19', value: '0.1465' },
+  { referenceDate: '2026-04-30', value: '0.144' },
+  { referenceDate: '2026-06-18', value: '0.1415' },
+  { referenceDate: '2026-08-06', value: '0.139' },
+  { referenceDate: '2026-09-17', value: '0.1365' },
+  { referenceDate: '2026-10-30', value: '0.1365' },
 ] as const;

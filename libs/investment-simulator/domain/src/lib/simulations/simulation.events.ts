@@ -11,7 +11,7 @@ export class SimulationCreated extends InvestmentSimulatorEvent {
 }
 
 // Raised on every save, also when nothing changed, since saving queues a
-// calculation from the current offer and curve.
+// calculation from the current offer and forecast.
 export class SimulationEdited extends InvestmentSimulatorEvent {
   readonly eventType = 'SimulationEdited';
   readonly aggregateType = 'Simulation';
@@ -22,7 +22,7 @@ export class SimulationEdited extends InvestmentSimulatorEvent {
 }
 
 // A calculation asked for without changing the simulation: "Tentar novamente",
-// or a change to the terms of its offer or the values of its curve.
+// or a change to the terms of its offer or the values read on its forecast.
 export class SimulationCalculationRequested extends InvestmentSimulatorEvent {
   readonly eventType = 'SimulationCalculationRequested';
   readonly aggregateType = 'Simulation';

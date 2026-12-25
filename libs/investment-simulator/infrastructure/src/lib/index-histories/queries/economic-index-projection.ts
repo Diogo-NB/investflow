@@ -1,4 +1,3 @@
-import { PUBLISHED_CURVE_NAMES } from '@investflow/investment-simulator-application';
 import { EEconomicIndex } from '@investflow/investment-simulator-domain';
 import { CalendarDate } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
@@ -27,13 +26,8 @@ export async function readEconomicIndex(
   index: EEconomicIndex,
 ): Promise<EconomicIndexProjection> {
   const [history, marketForecast] = await Promise.all([
-    prisma.client.curve.findFirstOrThrow({
-      where: {
-        index,
-        ownerId: null,
-        name: PUBLISHED_CURVE_NAMES[index],
-        deletedAt: null,
-      },
+    prisma.client.indexHistory.findUniqueOrThrow({
+      where: { index },
       select: {
         intervals: {
           select: { startDate: true, endDate: true, value: true },

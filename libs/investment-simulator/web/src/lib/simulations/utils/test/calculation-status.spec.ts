@@ -37,7 +37,7 @@ describe('calculation status', () => {
 
     expect(
       describeReason({
-        code: 'INVESTMENT_CURVE_COVERAGE_MISSING',
+        code: 'INVESTMENT_INDEX_VALUES_MISSING',
         metadata: { missingRanges: [gap, gap, gap] },
       }),
     ).toBe(
@@ -45,7 +45,7 @@ describe('calculation status', () => {
     );
     expect(
       describeReason({
-        code: 'INVESTMENT_CURVE_COVERAGE_MISSING',
+        code: 'INVESTMENT_INDEX_VALUES_MISSING',
         metadata: { missingRanges: [gap] },
       }),
     ).toBe(
@@ -56,7 +56,7 @@ describe('calculation status', () => {
   it("names the index the values must be of once the offer's index changed", () => {
     expect(
       describeReason({
-        code: 'INVESTMENT_CURVE_INCOMPATIBLE',
+        code: 'INVESTMENT_INDEX_FORECAST_INCOMPATIBLE',
         metadata: { expectedIndex: 'SELIC', actualIndex: 'CDI' },
       }),
     ).toBe(
@@ -64,7 +64,7 @@ describe('calculation status', () => {
     );
     expect(
       describeReason({
-        code: 'INVESTMENT_CURVE_INCOMPATIBLE',
+        code: 'INVESTMENT_INDEX_FORECAST_INCOMPATIBLE',
         metadata: { expectedIndex: null, actualIndex: 'CDI' },
       }),
     ).toBe(
@@ -72,7 +72,7 @@ describe('calculation status', () => {
     );
     expect(
       describeReason({
-        code: 'INVESTMENT_CURVE_REQUIRED',
+        code: 'INVESTMENT_INDEX_FORECAST_REQUIRED',
         metadata: { index: 'CDI' },
       }),
     ).toBe('A oferta usa o CDI. Escolha uma previsão do CDI e salve.');

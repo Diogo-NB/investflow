@@ -19,12 +19,10 @@ function result(overrides: Partial<Record<string, unknown>> = {}) {
       {
         revision: 2,
         investmentDate: CalendarDate.of('2026-01-02'),
-        curveId: null,
         forecastId: null,
       },
       {
         offer: { titleType: ETitleType.CDB, termsRevision: 3 },
-        curve: null,
         forecast: null,
       },
     ).toString(),
@@ -68,7 +66,6 @@ function simulation(
     revision: overrides.revision ?? 2,
     principal: new Prisma.Decimal('10000'),
     investmentDate: date('2026-01-02'),
-    curveId: null,
     forecastId: null,
     offer: {
       id: `offer-${id}`,
@@ -84,7 +81,6 @@ function simulation(
       termsRevision: 3,
       deletedAt: null,
     },
-    curve: null,
     forecast: null,
     calculation: {
       status: overrides.status ?? 'CALCULATED',

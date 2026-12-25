@@ -1,224 +1,68 @@
 import {
   AggregateRoot,
-  generateUuid,
   Result,
   Revision,
   UtcInstant,
 } from '@investflow/shared-domain';
 import { CurveInterval } from './curve-interval.vo';
-import {
-  CurveIntervalGapError,
-  CurveRevisionConflictError,
-  InvalidCurveError,
-} from './curve.error';
-import {
-  CurveCreated,
-  CurveDeleted,
-  CurveDetailsChanged,
-  CurvePublishedValuesApplied,
-  CurveValuesChanged,
-} from './curve.events';
+import { CurveIntervalGapError, InvalidCurveError } from './curve.error';
+import { CurvePublishedValuesApplied } from './curve.events';
 import { EEconomicIndex } from './economic-index.enum';
 import {
   INDEX_VALUE_CONVENTIONS,
   PublishedCurveValue,
 } from './index-value-convention.domain-service';
 
-export interface CurveContent {
-  readonly name: string;
-  readonly description: string | null;
-  readonly intervals: readonly CurveInterval[];
-}
-
 // Changed only by behavior methods; readonly fields never change.
 interface CurveProps {
   // Fixes the value convention.
   readonly index: EEconomicIndex;
-  readonly ownerId: string | null;
-  name: string;
-  description: string | null;
+  // Sorted by date, with no gaps, and never empty.
   intervals: readonly CurveInterval[];
-  deletedAt: UtcInstant | null;
 }
-
-export type CreateCurveProps = Pick<
-  CurveProps,
-  'index' | 'ownerId' | 'name' | 'intervals'
-> & { readonly description?: string | null };
 
 export type ReconstituteCurveProps = CurveProps & {
   readonly id: string;
   readonly revision: number;
-  readonly valuesRevision: number;
 };
 
-export type CurveEdit = Partial<CurveContent>;
-
-export type CurveContentError = InvalidCurveError | CurveIntervalGapError;
-
+// The values the Banco Central published for an index. The database starts with
+// one for each index, so no operation creates one.
 export class Curve extends AggregateRoot {
   private constructor(
     id: string,
     private readonly props: CurveProps,
     revision: Revision,
-    // Raised only by changes to what a calculation reads, so results stay
-    // current across renames.
-    private readonly valuesRevisionTracker: Revision,
   ) {
     super(id, revision);
   }
 
-  static create(
-    props: CreateCurveProps,
-    occurredAt: UtcInstant,
-  ): Result<Curve, CurveContentError> {
-    const content = Curve.normalize({
-      name: props.name,
-      description: props.description ?? null,
-      intervals: props.intervals,
-    });
-    const invalid = Curve.validate(props.index, content);
-    if (invalid) return Result.err(invalid);
-
-    const curve = new Curve(
-      generateUuid(),
-      {
-        ...content,
-        index: props.index,
-        ownerId: props.ownerId,
-        deletedAt: null,
-      },
-      Revision.initial(),
-      Revision.initial(),
-    );
-    return Result.ok(curve.apply(new CurveCreated(curve.id, occurredAt)));
-  }
-
-  static reconstitute(props: ReconstituteCurveProps): Curve {
-    const { id, revision, valuesRevision, ...state } = props;
-    return new Curve(
-      id,
-      { ...state, intervals: sortIntervals(state.intervals) },
-      Revision.restore(revision),
-      Revision.restore(valuesRevision),
-    );
-  }
-
-  get valuesRevision(): number {
-    return this.valuesRevisionTracker.value;
+  static reconstitute({
+    id,
+    revision,
+    ...state
+  }: ReconstituteCurveProps): Curve {
+    return new Curve(id, { ...state }, Revision.restore(revision));
   }
 
   get index(): EEconomicIndex {
     return this.props.index;
   }
 
-  get ownerId(): string | null {
-    return this.props.ownerId;
-  }
-
-  get name(): string {
-    return this.props.name;
-  }
-
-  get description(): string | null {
-    return this.props.description;
-  }
-
   get intervals(): readonly CurveInterval[] {
     return [...this.props.intervals];
-  }
-
-  // A curve always has an interval; intervals are sorted by start.
-  get firstInterval(): CurveInterval {
-    return this.props.intervals[0];
   }
 
   get lastInterval(): CurveInterval {
     return this.props.intervals[this.props.intervals.length - 1];
   }
 
-  get deletedAt(): UtcInstant | null {
-    return this.props.deletedAt;
-  }
-
-  isVisibleTo(actorId: string | null): boolean {
-    return this.props.ownerId === null || this.props.ownerId === actorId;
-  }
-
-  canBeChangedBy(actorId: string | null): boolean {
-    return this.props.ownerId === actorId;
-  }
-
-  assertRevision(expected: number): Result<this, CurveRevisionConflictError> {
-    return expected === this.revision
-      ? Result.ok(this)
-      : Result.err(new CurveRevisionConflictError(this.id, expected));
-  }
-
-  // A private copy for the actor, including of a system curve. The intervals are
-  // the curve's, or go on with what the market expects after them: in the copy
-  // that is an assumption of the actor's, to edit like any other.
-  duplicateFor({
-    ownerId,
-    intervals,
-    occurredAt,
-  }: {
-    readonly ownerId: string | null;
-    readonly intervals: readonly CurveInterval[];
-    readonly occurredAt: UtcInstant;
-  }): Result<Curve, CurveContentError> {
-    return Curve.create(
-      {
-        index: this.props.index,
-        ownerId,
-        name: `${this.props.name} (cópia)`,
-        description: this.props.description,
-        intervals,
-      },
-      occurredAt,
-    );
-  }
-
-  edit(
-    edit: CurveEdit,
-    occurredAt: UtcInstant,
-  ): Result<this, CurveContentError> {
-    const content = Curve.normalize({
-      name: edit.name ?? this.props.name,
-      description:
-        edit.description === undefined
-          ? this.props.description
-          : edit.description,
-      intervals: edit.intervals ?? this.props.intervals,
-    });
-    const invalid = Curve.validate(this.props.index, content);
-    if (invalid) return Result.err(invalid);
-
-    const valuesChanged = !this.hasIntervals(content.intervals);
-    const detailsChanged =
-      content.name !== this.props.name ||
-      content.description !== this.props.description;
-    if (!valuesChanged && !detailsChanged) return Result.ok(this);
-
-    this.props.name = content.name;
-    this.props.description = content.description;
-    this.props.intervals = content.intervals;
-    this.revisionTracker.increment();
-    if (valuesChanged) {
-      this.valuesRevisionTracker.increment();
-      this.apply(new CurveValuesChanged(this.id, occurredAt));
-    }
-    if (detailsChanged)
-      this.apply(new CurveDetailsChanged(this.id, occurredAt));
-    return Result.ok(this);
-  }
-
-  // Sorted by date. Dates up to the curve's end are ignored, so a redelivered
-  // or late value changes nothing.
+  // Sorted by date. Dates up to the last one published are ignored, so a
+  // redelivered or late value changes nothing.
   applyPublishedValues(
     values: readonly PublishedCurveValue[],
     occurredAt: UtcInstant,
-  ): Result<this, CurveContentError> {
+  ): Result<this, InvalidCurveError | CurveIntervalGapError> {
     const newer = values.filter(({ referenceDate }) =>
       referenceDate.isAfter(this.lastInterval.range.end),
     );
@@ -228,82 +72,14 @@ export class Curve extends AggregateRoot {
     const intervals = [...this.props.intervals];
     for (const published of newer) {
       const last = intervals[intervals.length - 1];
-      intervals.splice(-1, 1, ...convention.continueInterval(last, published));
+      const continued = convention.continueInterval(last, published);
+      if (continued.isErr()) return continued;
+      intervals.splice(-1, 1, ...continued.value);
     }
-
-    const invalid = Curve.validate(this.props.index, {
-      ...this.props,
-      intervals,
-    });
-    if (invalid) return Result.err(invalid);
     this.props.intervals = intervals;
     this.revisionTracker.increment();
     return Result.ok(
       this.apply(new CurvePublishedValuesApplied(this.id, occurredAt)),
     );
   }
-
-  delete(at: UtcInstant): this {
-    if (this.props.deletedAt) return this;
-    this.props.deletedAt = at;
-    this.revisionTracker.increment();
-    return this.apply(new CurveDeleted(this.id, at));
-  }
-
-  override markPersisted(): this {
-    this.valuesRevisionTracker.markPersisted();
-    return super.markPersisted();
-  }
-
-  private hasIntervals(other: readonly CurveInterval[]): boolean {
-    const { intervals } = this.props;
-    return (
-      other.length === intervals.length &&
-      other.every((interval, i) => interval.equals(intervals[i]))
-    );
-  }
-
-  private static normalize(content: CurveContent): CurveContent {
-    return {
-      name: content.name.trim(),
-      description: content.description?.trim() || null,
-      intervals: sortIntervals(content.intervals),
-    };
-  }
-
-  private static validate(
-    index: EEconomicIndex,
-    { name, intervals }: CurveContent,
-  ): CurveContentError | null {
-    if (!name.length) {
-      return new InvalidCurveError('Informe o nome da curva.');
-    }
-    if (intervals.length === 0) {
-      return new InvalidCurveError('Informe ao menos um intervalo.');
-    }
-
-    const convention = INDEX_VALUE_CONVENTIONS[index];
-    for (let i = 0; i < intervals.length; i++) {
-      const invalid = convention.validateInterval(intervals[i]);
-      if (invalid) return invalid;
-      if (i > 0 && intervals[i - 1].range.overlaps(intervals[i].range)) {
-        return new InvalidCurveError('Os intervalos não podem se sobrepor.', {
-          start: intervals[i].range.start.toIsoString(),
-        });
-      }
-    }
-    for (let i = 1; i < intervals.length; i++) {
-      const missing = convention.missingBetween(intervals[i - 1], intervals[i]);
-      if (missing) return new CurveIntervalGapError(missing.start, missing.end);
-    }
-    return null;
-  }
-}
-
-function sortIntervals(
-  intervals: readonly CurveInterval[],
-): readonly CurveInterval[] {
-  return [...intervals].sort(
-    (a, b) => a.range.start.daysUntil(b.range.start) * -1,
-  );
 }

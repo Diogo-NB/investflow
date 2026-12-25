@@ -10,7 +10,7 @@ import { CurveRepository } from '../../curves/curve.repository';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { RequestForecastPublicationChecksCommand } from './request-forecast-publication-checks.command';
 
-// Runs when a system curve took published values. Requests one check per forecast
+// Runs when an index took published values. Requests one check per forecast
 // in use, as RecalculateForecastSimulationsUseCase does for simulations: each
 // forecast says for itself whether it expected them. Returns how many it
 // requested.

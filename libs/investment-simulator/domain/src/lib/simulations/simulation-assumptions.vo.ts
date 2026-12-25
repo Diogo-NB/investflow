@@ -17,8 +17,8 @@ export interface SimulationAssumptionsProps {
   // Null for a fixed rate.
   readonly indexValues: {
     readonly index: EEconomicIndex;
-    readonly lastDeclaredDate: CalendarDate;
-    readonly forecast: AssumedForecast | null;
+    readonly lastPublishedDate: CalendarDate;
+    readonly forecast: AssumedForecast;
   } | null;
 }
 
@@ -48,7 +48,7 @@ export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
       remuneration.indexationUntil(maturityDate),
       indexValues &&
         AssumedIndexValues.of({
-          lastDeclaredDate: indexValues.lastDeclaredDate,
+          lastPublishedDate: indexValues.lastPublishedDate,
           forecast: indexValues.forecast,
           lastDateRead: lastDateRead(indexValues.index, maturityDate),
         }),

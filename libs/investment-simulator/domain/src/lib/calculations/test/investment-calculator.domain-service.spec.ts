@@ -3,14 +3,15 @@ import {
   CalendarDateRange,
   EAppErrorCode,
   Money,
-  UtcInstant,
   BusinessDayCalendar,
 } from '@investflow/shared-domain';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { IndexValue } from '../../curves/index-value.vo';
-import { IndexValuesUsedBuilder } from '../../index-values-used/index-values-used-builder.domain-service';
+import {
+  IndexValuesUsedBuilder,
+  type PublishedIndexValues,
+} from '../../index-values-used/index-values-used-builder.domain-service';
 import {
   fixedRate,
   indexPlus,
@@ -37,7 +38,7 @@ function scenario(
     end?: string;
     titleType?: ETitleType;
     principal?: string;
-    curve?: Curve | null;
+    published?: PublishedIndexValues;
   } = {},
 ) {
   return InvestmentScenario.create({
@@ -46,32 +47,30 @@ function scenario(
     maturityDate: CalendarDate.of(options.end ?? '2026-01-06'),
     titleType: options.titleType ?? ETitleType.CDB,
     remuneration: options.remuneration ?? fixedRate(),
-    indexValues: options.curve
-      ? IndexValuesUsedBuilder.build(options.curve, null)
+    indexValues: options.published
+      ? IndexValuesUsedBuilder.build(options.published, {
+          index: options.published.index,
+          steps: [],
+        })
       : null,
   }).value;
 }
 
-function curve(
+function publishedValues(
   index: EEconomicIndex,
   intervals: readonly [string, string, string][] = [
     ['2026-01-02', '2026-01-05', '0.12'],
   ],
-) {
-  return Curve.create(
-    {
-      ownerId: null,
-      name: 'Scenario',
-      index,
-      intervals: intervals.map(([start, end, rate]) =>
-        CurveInterval.create(
-          CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
-          IndexValue.of(rate),
-        ),
+): PublishedIndexValues {
+  return {
+    index,
+    intervals: intervals.map(([start, end, rate]) =>
+      CurveInterval.create(
+        CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
+        IndexValue.of(rate),
       ),
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+    ),
+  };
 }
 
 // The variation published for each month since January 2024, in percent.
@@ -111,7 +110,7 @@ const PUBLISHED_IPCA = [
   '0.82',
 ];
 
-const publishedIpca = curve(
+const publishedIpca = publishedValues(
   EEconomicIndex.IPCA,
   PUBLISHED_IPCA.map((percent, month) => {
     const start = CalendarDate.of('2024-01-01').addMonths(month);
@@ -211,7 +210,7 @@ describe('InvestmentCalculator domain service', () => {
   );
 
   it('skips Good Friday and the weekend without adding accrual periods', () => {
-    const cdi = curve(EEconomicIndex.CDI, [
+    const cdi = publishedValues(EEconomicIndex.CDI, [
       ['2026-04-02', '2026-04-02', '0.12'],
     ]);
     const result = calculator.calculate(
@@ -219,7 +218,7 @@ describe('InvestmentCalculator domain service', () => {
         remuneration: percentageOf(EEconomicIndex.CDI, '1'),
         start: '2026-04-02',
         end: '2026-04-06',
-        curve: cdi,
+        published: cdi,
       }),
     ).value;
     expect(result.term.businessDays).toBe(1);
@@ -244,7 +243,7 @@ describe('InvestmentCalculator domain service', () => {
           const result = calculator.calculate(
             scenario({
               remuneration: percentageOf(index, rate),
-              curve: curve(index),
+              published: publishedValues(index),
             }),
           ).value;
           const expectedFactor =
@@ -261,7 +260,7 @@ describe('InvestmentCalculator domain service', () => {
           scenario({
             remuneration: percentageOf(index, '1.05'),
             end,
-            curve: curve(index, [
+            published: publishedValues(index, [
               ['2026-01-02', '2026-01-02', '0.12'],
               ['2026-01-05', '2026-01-05', '0.20'],
             ]),
@@ -290,7 +289,9 @@ describe('InvestmentCalculator domain service', () => {
         const result = calculator.calculate(
           scenario({
             remuneration: percentageOf(index),
-            curve: curve(index, [['2026-01-02', '2026-01-05', '0']]),
+            published: publishedValues(index, [
+              ['2026-01-02', '2026-01-05', '0'],
+            ]),
           }),
         ).value;
         expect(result.gross.finalBalance.amount.toString()).toBe('1000');
@@ -306,13 +307,15 @@ describe('InvestmentCalculator domain service', () => {
         const result = calculator.calculate(
           scenario({
             remuneration: percentageOf(index),
-            curve: curve(index, [['2026-01-06', '2026-01-06', '0.12']]),
+            published: publishedValues(index, [
+              ['2026-01-06', '2026-01-06', '0.12'],
+            ]),
           }),
         );
         expect(result.isErr()).toBe(true);
         expect(result.error).toBeInstanceOf(InvestmentCalculationError);
         expect(result.error.code).toBe(
-          EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
+          EAppErrorCode.INVESTMENT_INDEX_VALUES_MISSING,
         );
         // 2026-01-02 and 2026-01-05 are consecutive business-day references.
         expect(result.error.metadata?.['missingRanges']).toEqual([
@@ -324,11 +327,16 @@ describe('InvestmentCalculator domain service', () => {
         const held = calculator.calculate(
           scenario({
             remuneration: percentageOf(index),
-            curve: curve(index, [['2026-01-02', '2026-01-02', '0.12']]),
+            published: publishedValues(index, [
+              ['2026-01-02', '2026-01-02', '0.12'],
+            ]),
           }),
         ).value;
         const covered = calculator.calculate(
-          scenario({ remuneration: percentageOf(index), curve: curve(index) }),
+          scenario({
+            remuneration: percentageOf(index),
+            published: publishedValues(index),
+          }),
         ).value;
         expect(held.gross.finalBalance.equals(covered.gross.finalBalance)).toBe(
           true,
@@ -346,7 +354,7 @@ describe('InvestmentCalculator domain service', () => {
         principal: '10000',
         start: '2024-01-02',
         end: '2025-01-02',
-        curve: curve(EEconomicIndex.SELIC, [
+        published: publishedValues(EEconomicIndex.SELIC, [
           ['2024-01-02', '2024-01-31', '0.1165'],
           ['2024-02-01', '2024-03-20', '0.1115'],
           ['2024-03-21', '2024-05-08', '0.1065'],
@@ -381,7 +389,7 @@ describe('InvestmentCalculator domain service', () => {
           principal: '10000',
           start,
           end,
-          curve: publishedIpca,
+          published: publishedIpca,
         }),
       ).value;
 
@@ -399,7 +407,7 @@ describe('InvestmentCalculator domain service', () => {
           remuneration: indexPlus(EEconomicIndex.IPCA, '0.000000000000001'),
           start,
           end: '2025-10-15',
-          curve: publishedIpca,
+          published: publishedIpca,
         }),
       ).value.gross.finalBalance.amount;
     // Two purchases with the same maturity differ by what the first one earned
@@ -482,7 +490,9 @@ describe('InvestmentCalculator domain service', () => {
       scenario({
         remuneration: percentageOf(EEconomicIndex.SELIC, '1'),
         principal: '1000.123456789123456',
-        curve: curve(EEconomicIndex.SELIC, [['2026-01-02', '2026-01-05', '0']]),
+        published: publishedValues(EEconomicIndex.SELIC, [
+          ['2026-01-02', '2026-01-05', '0'],
+        ]),
       }),
     ).value;
     expect(result.net.finalBalance.amount.toString()).toBe(

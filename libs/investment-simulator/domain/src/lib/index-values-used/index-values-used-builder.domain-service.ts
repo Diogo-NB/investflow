@@ -5,7 +5,8 @@ import { INDEX_VALUE_CONVENTIONS } from '../curves/index-value-convention.domain
 import type { ForecastStep } from '../index-forecasts/forecast-step.vo';
 import { IndexValuesUsed } from './index-values-used.vo';
 
-// The part of a Curve that is published. Sorted, with no gaps, and never empty.
+// What a Curve says, now or up to an earlier date. Sorted, with no gaps, and
+// never empty.
 export interface PublishedIndexValues {
   readonly index: EEconomicIndex;
   readonly intervals: readonly CurveInterval[];
@@ -20,13 +21,11 @@ export interface ExpectedIndexSteps {
 
 // Says which values a calculation reads when they come from two aggregates.
 export class IndexValuesUsedBuilder {
-  // Without a forecast, for a user's own curve, nothing is expected after what
-  // it declares.
   static build(
     { index, intervals }: PublishedIndexValues,
-    forecast: ExpectedIndexSteps | null,
+    forecast: ExpectedIndexSteps,
   ): IndexValuesUsed {
-    if (forecast && forecast.index !== index) {
+    if (forecast.index !== index) {
       throw new Error(
         `A forecast of the ${forecast.index} cannot follow the ${index}.`,
       );
@@ -35,7 +34,7 @@ export class IndexValuesUsedBuilder {
     const firstDate = last.range.end.addDays(1);
     const expected = INDEX_VALUE_CONVENTIONS[index].expectedAfter(
       last.range.end,
-      forecast?.steps ?? [],
+      forecast.steps,
     );
     const isRepeated = expected[0]?.startDate.isAfter(firstDate) ?? false;
     return IndexValuesUsed.of({

@@ -23,9 +23,7 @@ async function edit({
   readonly forecast?: IndexForecast;
 }) {
   const { forecastRepository } = indexForecastFixture(vi.fn, forecast);
-  const { curveRepository, given } = curveFixture(vi.fn);
-  // The CDI published through 31 October 2026.
-  given(null);
+  const { curveRepository } = curveFixture(vi.fn);
   const result = await new EditIndexForecastUseCase(
     forecastRepository,
     curveRepository,
@@ -53,7 +51,7 @@ describe('EditIndexForecastUseCase', () => {
     expect(result.isOk()).toBe(true);
     expect(forecast.name).toBe('Queda lenta');
     expect(forecast.steps[0].startDate.toIsoString()).toBe('2028-01-03');
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-10-31',
     );
   });

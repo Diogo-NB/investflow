@@ -16,7 +16,7 @@ export class IndexValuePublication extends ValueObject<IndexValuePublication> {
     super();
   }
 
-  // The curve as it is now, and the last date it had before.
+  // What is published now, and the last date that was before.
   static of(
     { index, intervals }: PublishedIndexValues,
     previousPublishedThrough: CalendarDate,
@@ -66,8 +66,10 @@ export class IndexValuePublication extends ValueObject<IndexValuePublication> {
   equals(other: IndexValuePublication): boolean {
     return (
       this.previousPublishedThrough.equals(other.previousPublishedThrough) &&
-      IndexValuesUsedBuilder.build(this.current, null).equals(
-        IndexValuesUsedBuilder.build(other.current, null),
+      this.index === other.index &&
+      this.current.intervals.length === other.current.intervals.length &&
+      this.current.intervals.every((interval, i) =>
+        interval.equals(other.current.intervals[i]),
       )
     );
   }

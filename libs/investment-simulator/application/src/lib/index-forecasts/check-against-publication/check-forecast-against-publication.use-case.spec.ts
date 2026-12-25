@@ -29,9 +29,7 @@ const contradicted = () =>
 
 function setup(...stored: readonly IndexForecast[]) {
   const { forecastRepository } = indexForecastFixture(vi.fn, ...stored);
-  const { curveRepository, clock, given } = curveFixture(vi.fn);
-  // The CDI published at 12% through 31 October 2026.
-  given(null);
+  const { curveRepository, clock } = curveFixture(vi.fn);
   const useCase = new CheckForecastAgainstPublicationUseCase(
     forecastRepository,
     curveRepository,
@@ -53,7 +51,7 @@ describe('CheckForecastAgainstPublicationUseCase', () => {
     expect((await execute(forecast.id)).isOk()).toBe(true);
 
     expect(forecast.valuesRevision).toBe(2);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-10-31',
     );
     expect(forecastRepository.save).toHaveBeenCalledWith(forecast);
@@ -73,7 +71,7 @@ describe('CheckForecastAgainstPublicationUseCase', () => {
     });
     const forecast = contradicted();
     const { forecastRepository, curveRepository, execute } = setup(forecast);
-    vi.spyOn(curveRepository, 'findSystemCurve').mockResolvedValueOnce(
+    vi.spyOn(curveRepository, 'findByIndex').mockResolvedValueOnce(
       Result.err(failure) as never,
     );
     expect((await execute(forecast.id)).error).toBe(failure);

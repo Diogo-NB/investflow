@@ -11,9 +11,7 @@ import { BuildIndexForecastValuesUsedUseCase } from './build-index-forecast-valu
 
 function setup(forecast: IndexForecast) {
   const { forecastRepository } = indexForecastFixture(vi.fn, forecast);
-  const { curveRepository, given } = curveFixture(vi.fn);
-  // The CDI published at 12% through 31 October 2026.
-  given(null);
+  const { curveRepository } = curveFixture(vi.fn);
   const useCase = new BuildIndexForecastValuesUsedUseCase(
     forecastRepository,
     curveRepository,
@@ -62,6 +60,6 @@ describe('BuildIndexForecastValuesUsedUseCase', () => {
     expect((await execute('user-1', 'unknown')).error.code).toBe(
       EAppErrorCode.INDEX_FORECAST_NOT_FOUND,
     );
-    expect(curveRepository.findSystemCurve).not.toHaveBeenCalled();
+    expect(curveRepository.findByIndex).not.toHaveBeenCalled();
   });
 });

@@ -36,23 +36,20 @@ export function cause(
 }
 
 export function cdiCurve(lastDate = '2026-01-31'): Curve {
-  return Curve.create(
-    {
-      ownerId: null,
-      name: 'CDI',
-      index: EEconomicIndex.CDI,
-      intervals: [
-        CurveInterval.create(
-          CalendarDateRange.of(
-            CalendarDate.of('2026-01-01'),
-            CalendarDate.of(lastDate),
-          ),
-          IndexValue.of('0.0005'),
+  return Curve.reconstitute({
+    id: 'cdi-curve',
+    revision: 1,
+    index: EEconomicIndex.CDI,
+    intervals: [
+      CurveInterval.create(
+        CalendarDateRange.of(
+          CalendarDate.of('2026-01-01'),
+          CalendarDate.of(lastDate),
         ),
-      ],
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+        IndexValue.of('0.0005'),
+      ),
+    ],
+  });
 }
 
 export function offer(
@@ -89,7 +86,6 @@ export function cdiForecast(): IndexForecast {
 
 export function investment(
   overrides: {
-    curveId?: string | null;
     forecastId?: string | null;
     principal?: Money;
     investmentDate?: string;
@@ -98,7 +94,6 @@ export function investment(
   return InvestmentInputs.create({
     principal: overrides.principal ?? Money.of('1000'),
     investmentDate: CalendarDate.of(overrides.investmentDate ?? '2026-01-02'),
-    curveId: overrides.curveId ?? null,
     forecastId: overrides.forecastId ?? null,
   });
 }

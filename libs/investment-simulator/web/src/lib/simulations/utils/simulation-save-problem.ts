@@ -12,8 +12,8 @@ export interface SaveProblem {
 
 // The API explains the failure; the form only needs to know where to point.
 const FIELD_BY_CODE: Readonly<Record<string, SimulationField>> = {
-  INVESTMENT_CURVE_REQUIRED: 'forecastId',
-  INVESTMENT_CURVE_INCOMPATIBLE: 'forecastId',
+  INVESTMENT_INDEX_FORECAST_REQUIRED: 'forecastId',
+  INVESTMENT_INDEX_FORECAST_INCOMPATIBLE: 'forecastId',
   INDEX_FORECAST_NOT_FOUND: 'forecastId',
   OFFER_NOT_FOUND: 'offerId',
   INVESTMENT_PRINCIPAL_INVALID: 'principal',

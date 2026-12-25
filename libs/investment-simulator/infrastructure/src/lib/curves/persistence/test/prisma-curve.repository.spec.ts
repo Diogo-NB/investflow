@@ -1,12 +1,10 @@
 import {
   Curve,
-  CurveInterval,
   EEconomicIndex,
   IndexValue,
 } from '@investflow/investment-simulator-domain';
 import {
   CalendarDate,
-  CalendarDateRange,
   DomainEventRecorder,
   EAppErrorCode,
   UtcInstant,
@@ -23,22 +21,21 @@ const ID = 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c';
 const AT = UtcInstant.ofIso('2026-10-11T12:00:00Z');
 
 function fixture() {
-  const curve = {
-    findUnique: vi.fn(),
-    create: vi.fn(),
+  const history = {
+    findUniqueOrThrow: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const interval = { deleteMany: vi.fn(), createMany: vi.fn() };
   const events = { record: vi.fn() };
   return {
-    curve,
+    history,
     interval,
     events,
     repository: new PrismaCurveRepository(
       {
         client: {
-          curve,
-          curveInterval: interval,
+          indexHistory: history,
+          indexHistoryInterval: interval,
         },
       } as unknown as PrismaService,
       events as unknown as DomainEventRecorder,
@@ -49,131 +46,115 @@ function fixture() {
 function record(value = '0.12'): CurveRecord {
   return {
     id: ID,
-    ownerId: 'user-id',
     index: DbIndex.SELIC,
-    name: 'SELIC',
-    description: null,
     revision: 3,
-    valuesRevision: 2,
-    deletedAt: null,
     createdAt: new Date('2026-10-01T12:00:00Z'),
     updatedAt: new Date('2026-10-01T12:00:00Z'),
     intervals: [
       {
-        curveId: ID,
+        historyId: ID,
         startDate: new Date('2026-10-01T00:00:00Z'),
-        endDate: new Date('2026-10-31T00:00:00Z'),
+        endDate: new Date('2026-10-30T00:00:00Z'),
         value: new Prisma.Decimal(value),
       },
     ],
   };
 }
 
-function interval(value: string) {
-  return CurveInterval.create(
-    CalendarDateRange.of(
-      CalendarDate.of('2026-10-01'),
-      CalendarDate.of('2026-10-31'),
-    ),
-    IndexValue.of(value),
+async function loaded(test: ReturnType<typeof fixture>) {
+  test.history.findUniqueOrThrow.mockResolvedValue(record());
+  return (await test.repository.findById(ID)).value;
+}
+
+function publish(curve: Curve, value: string) {
+  const applied = curve.applyPublishedValues(
+    [
+      {
+        referenceDate: CalendarDate.of('2026-11-03'),
+        value: IndexValue.of(value),
+      },
+    ],
+    AT,
   );
+  if (applied.isErr()) throw applied.error;
 }
 
 describe('PrismaCurveRepository', () => {
-  it('loads an active curve with its index and all decimal digits', async () => {
+  it('loads the values of an index with all decimal digits', async () => {
     const test = fixture();
-    test.curve.findUnique.mockResolvedValue(
+    test.history.findUniqueOrThrow.mockResolvedValue(
       record('0.123456789012345678901234567891'),
     );
 
-    const curve = (await test.repository.findById(ID)).value;
+    const curve = (await test.repository.findByIndex(EEconomicIndex.SELIC))
+      .value;
 
-    expect(test.curve.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: ID, deletedAt: null } }),
+    expect(test.history.findUniqueOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { index: 'SELIC' } }),
     );
     expect(curve.index).toBe(EEconomicIndex.SELIC);
     expect(curve.revision).toBe(3);
-    expect(curve.intervals[0].value.value.toString()).toBe(
+    expect(curve.lastInterval.value.value.toString()).toBe(
       '0.123456789012345678901234567891',
     );
   });
 
-  it('reports a missing curve and wraps read failures', async () => {
-    const missing = fixture();
-    missing.curve.findUnique.mockResolvedValue(null);
-    const failing = fixture();
-    failing.curve.findUnique.mockRejectedValue(new Error('read'));
+  it('wraps read failures, such as a missing history', async () => {
+    const test = fixture();
+    test.history.findUniqueOrThrow.mockRejectedValue(new Error('read'));
 
-    expect((await missing.repository.findById(ID)).error.code).toBe(
-      EAppErrorCode.CURVE_NOT_FOUND,
-    );
-    expect((await failing.repository.findById(ID)).error).toBeInstanceOf(
+    expect((await test.repository.findById(ID)).error).toBeInstanceOf(
       RepositoryFindError,
     );
   });
 
-  it('inserts a new curve with its intervals', async () => {
-    const test = fixture();
-    const curve = Curve.create(
-      {
-        index: EEconomicIndex.CDI,
-        ownerId: null,
-        name: 'CDI',
-        intervals: [interval('0.12')],
-      },
-      AT,
-    ).value;
-
-    expect((await test.repository.save(curve)).isOk()).toBe(true);
-
-    expect(test.curve.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ id: curve.id, revision: 1 }),
-    });
-    expect(test.interval.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ curveId: curve.id, value: '0.12' })],
-    });
-    expect(test.curve.updateMany).not.toHaveBeenCalled();
-    expect(test.events.record).toHaveBeenCalledTimes(1);
-  });
-
   it('updates from the revision it read and replaces the intervals', async () => {
     const test = fixture();
-    test.curve.findUnique.mockResolvedValue(record());
-    const curve = (await test.repository.findById(ID)).value;
-    curve.edit({ intervals: [interval('0.11')] }, AT);
+    const curve = await loaded(test);
+    publish(curve, '0.11');
 
     expect((await test.repository.save(curve)).isOk()).toBe(true);
 
-    expect(test.curve.updateMany).toHaveBeenCalledWith({
+    expect(test.history.updateMany).toHaveBeenCalledWith({
       where: { id: ID, revision: 3 },
-      data: expect.objectContaining({ revision: 4 }),
+      data: { revision: 4 },
     });
     expect(test.interval.deleteMany).toHaveBeenCalledWith({
-      where: { curveId: ID },
+      where: { historyId: ID },
     });
     expect(test.interval.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ value: '0.11' })],
+      data: [
+        expect.objectContaining({ historyId: ID, value: '0.12' }),
+        expect.objectContaining({ historyId: ID, value: '0.11' }),
+      ],
     });
-    expect(test.curve.create).not.toHaveBeenCalled();
   });
 
-  it('writes nothing for an unchanged curve', async () => {
+  it('writes nothing when nothing changed', async () => {
     const test = fixture();
-    test.curve.findUnique.mockResolvedValue(record());
-    const curve = (await test.repository.findById(ID)).value;
+    const curve = await loaded(test);
 
     expect((await test.repository.save(curve)).isOk()).toBe(true);
 
-    expect(test.curve.updateMany).not.toHaveBeenCalled();
+    expect(test.history.updateMany).not.toHaveBeenCalled();
     expect(test.interval.createMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses one it did not read', async () => {
+    const curve = await loaded(fixture());
+    publish(curve, '0.11');
+    const test = fixture();
+
+    expect((await test.repository.save(curve)).isErr()).toBe(true);
+
+    expect(test.history.updateMany).not.toHaveBeenCalled();
   });
 
   it('reports a conflict when another writer changed the revision', async () => {
     const test = fixture();
-    test.curve.findUnique.mockResolvedValue(record());
-    test.curve.updateMany.mockResolvedValue({ count: 0 });
-    const curve = (await test.repository.findById(ID)).value;
-    curve.edit({ name: 'SELIC otimista' }, AT);
+    const curve = await loaded(test);
+    test.history.updateMany.mockResolvedValue({ count: 0 });
+    publish(curve, '0.11');
 
     const result = await test.repository.save(curve);
 
@@ -187,9 +168,8 @@ describe('PrismaCurveRepository', () => {
     'rejects unrepresentable value %s before writing',
     async (value) => {
       const test = fixture();
-      test.curve.findUnique.mockResolvedValue(record());
-      const curve = (await test.repository.findById(ID)).value;
-      curve.edit({ intervals: [interval(value)] }, AT);
+      const curve = await loaded(test);
+      publish(curve, value);
 
       const result = await test.repository.save(curve);
 
@@ -197,7 +177,7 @@ describe('PrismaCurveRepository', () => {
         EAppErrorCode.INDEX_VALUE_NOT_REPRESENTABLE,
       );
       expect(result.error.kind).toBe('validation');
-      expect(test.curve.updateMany).not.toHaveBeenCalled();
+      expect(test.history.updateMany).not.toHaveBeenCalled();
     },
   );
 });

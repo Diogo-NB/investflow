@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import {
-  PUBLISHED_CURVE_NAMES,
   RemunerationCodec,
   RemunerationKind,
 } from '@investflow/investment-simulator-application';
@@ -168,12 +167,7 @@ export class GetSimulationOptionsQueryHandler
     return Result.fromPromise(
       async () => {
         const [histories, forecasts, offers] = await Promise.all([
-          this.prisma.client.curve.findMany({
-            where: {
-              ownerId: null,
-              name: { in: Object.values(PUBLISHED_CURVE_NAMES) },
-              deletedAt: null,
-            },
+          this.prisma.client.indexHistory.findMany({
             select: {
               index: true,
               intervals: {

@@ -8,22 +8,19 @@ import {
 
 describe('SimulationResult', () => {
   const CDB = { titleType: ETitleType.CDB, termsRevision: 3 };
-  const curve = { valuesRevision: 1 };
   const forecast = { valuesRevision: 4 };
-  const onCurve: SimulationReferences = {
+  const simulation: SimulationReferences = {
     revision: 2,
     investmentDate: CalendarDate.of('2026-01-02'),
-    curveId: 'curve',
-    forecastId: null,
+    forecastId: 'forecast',
   };
-  const found: FoundPremises = { offer: CDB, curve, forecast: null };
-  const recorded = SimulationResult.inputFingerprintFor(onCurve, found);
-  const onAForecast = { ...onCurve, curveId: null, forecastId: 'forecast' };
+  const found: FoundPremises = { offer: CDB, forecast };
+  const recorded = SimulationResult.inputFingerprintFor(simulation, found);
 
   it('has the same input fingerprint for the same premises', () => {
     expect(
       recorded.equals(
-        SimulationResult.inputFingerprintFor({ ...onCurve }, { ...found }),
+        SimulationResult.inputFingerprintFor({ ...simulation }, { ...found }),
       ),
     ).toBe(true);
   });
@@ -31,7 +28,11 @@ describe('SimulationResult', () => {
   it.each<[string, Partial<SimulationReferences>, Partial<FoundPremises>]>([
     ['the simulation', { revision: 3 }, {}],
     ['the offer terms', {}, { offer: { ...CDB, termsRevision: 4 } }],
-    ['the curve values', {}, { curve: { valuesRevision: 2 } }],
+    [
+      'the values read on its forecast',
+      {},
+      { forecast: { valuesRevision: 5 } },
+    ],
     [
       'the methodology of the title type',
       {},
@@ -41,49 +42,38 @@ describe('SimulationResult', () => {
     expect(
       recorded.equals(
         SimulationResult.inputFingerprintFor(
-          { ...onCurve, ...change },
+          { ...simulation, ...change },
           { ...found, ...now },
         ),
       ),
     ).toBe(false);
   });
 
-  it.each<[string, SimulationReferences, FoundPremises]>([
-    ['the offer', onCurve, { ...found, offer: null }],
-    ['the curve', onCurve, { ...found, curve: null }],
-    ['the forecast', onAForecast, found],
-  ])('counts no premise without %s', (_, simulation, premises) => {
+  it.each<[string, FoundPremises]>([
+    ['the offer', { ...found, offer: null }],
+    ['the forecast', { ...found, forecast: null }],
+  ])('counts no premise without %s', (_, premises) => {
     expect(
       SimulationResult.inputFingerprintFor(simulation, premises).toString(),
-    ).toBe('v1|simulation:2|offerTerms:null|curveValues:null|methodology:null');
+    ).toBe(
+      'v1|simulation:2|offerTerms:null|forecastValues:null|methodology:null',
+    );
   });
 
   // Stored results compare against these texts, so changing one makes every
   // result outdated.
   it('keeps the text of the fingerprint', () => {
     expect(recorded.toString()).toBe(
-      'v1|simulation:2|offerTerms:3|curveValues:1|methodology:"cdb-252-v1"',
+      'v1|simulation:2|offerTerms:3|forecastValues:4|methodology:"cdb-252-v1"',
     );
     expect(
       SimulationResult.inputFingerprintFor(
-        { ...onCurve, curveId: null },
-        { ...found, curve: null },
+        { ...simulation, forecastId: null },
+        { ...found, forecast: null },
       ).toString(),
     ).toBe(
-      'v1|simulation:2|offerTerms:3|curveValues:null|methodology:"cdb-252-v1"',
+      'v1|simulation:2|offerTerms:3|forecastValues:null|methodology:"cdb-252-v1"',
     );
-    // Also with the curve of its index, as a calculation loads it.
-    for (const published of [null, curve]) {
-      expect(
-        SimulationResult.inputFingerprintFor(onAForecast, {
-          offer: CDB,
-          curve: published,
-          forecast,
-        }).toString(),
-      ).toBe(
-        'v1|simulation:2|offerTerms:3|forecastValues:4|methodology:"cdb-252-v1"',
-      );
-    }
   });
 
   // Results calculated before the 2027 rule stay current only where their
@@ -98,7 +88,7 @@ describe('SimulationResult', () => {
     'records for %s invested on %s the methodology %s',
     (titleType, day, version) => {
       const fingerprint = SimulationResult.inputFingerprintFor(
-        { ...onCurve, investmentDate: CalendarDate.of(day) },
+        { ...simulation, investmentDate: CalendarDate.of(day) },
         { ...found, offer: { ...CDB, titleType } },
       );
       expect(fingerprint.toString()).toContain(`methodology:"${version}"`);
