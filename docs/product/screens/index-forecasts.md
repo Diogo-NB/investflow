@@ -51,8 +51,7 @@ desconhecido leva a `/indices`. O índice não muda depois da criação.
   IPCA, ela já vem com o primeiro mês não publicado.
 - Cada linha é uma mudança: "a partir de", com data (CDI e SELIC) ou MM/AAAA
   (IPCA), e o valor, em % ao ano ou % no mês. As linhas ficam em ordem de data ao
-  salvar, e são no máximo 120. Uma previsão convertida de uma curva pode ter mais: ela pode ser renomeada, e mudar
-  seus valores exige chegar a 120.
+  salvar, e são no máximo 120.
 - "Começar em branco" e remover uma linha oferecem "Desfazer".
 - Uma mudança em data que já tem valor publicado mostra "já passou". Não é erro.
 - Uma data repetida é apontada na própria linha.

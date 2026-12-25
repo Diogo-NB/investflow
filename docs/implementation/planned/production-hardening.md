@@ -13,7 +13,7 @@ The deployment these build on is in
   `pnpm check:integration` needs PostgreSQL and Floci as job services, and
   Keycloak for the realm. That leaves the migrations untested in CI too. Kept as a
   tradeoff for [Version 2.0.0](./version-2.md) (decided 2026-12-24): it would add their cost to
-  every pull request, and they run locally before each one and on a restored copy of production before that
+  every pull request, and they run locally before each one and from an empty database before that
   release. Revisit when a regression reaches `main` that the
   integration tests would have caught.
 - **IAM Roles Anywhere** instead of the `investflow-api` access key: a

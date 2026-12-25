@@ -14,8 +14,7 @@ this file in the same change that ships or changes a built behavior.
   [Production Deployment](../architecture/deployment.md); follow-ups are in
   [Production Hardening](./planned/production-hardening.md).
 - **Post-migration scripts:** the deploy runs data changes that need the app's code, once
-  each, after the SQL migrations. The first one, not released, calculates again every simulation on the market, whose results
-  now record the values they read. How they work is in
+  each, after the SQL migrations. None exists yet. How they work is in
   [Production Deployment](../architecture/deployment.md#post-migration-scripts).
 - **Configuration:** each backend capability declares its environment
   variables in a zod schema, checked when the host starts; providers get
@@ -42,8 +41,9 @@ this file in the same change that ships or changes a built behavior.
   published, and only `PublishedIndexValuesConsumer` changes it. `GET investment-simulator/indexes` and
   `/indexes/:index` read them, the `/indices` screens show them with the market's forecast and the user's
   ([screens/indexes.md](../product/screens/indexes.md)), and the MCP tool `get_index_history` answers them. Users no
-  longer write curves: a migration turned each into a forecast with its id
-  ([Recalculation](../architecture/recalculation.md)).
+  longer write curves ([Recalculation](../architecture/recalculation.md)). Version 2.0.0 starts with an empty database:
+  a migration creates the three histories, each with its first value, and refuses a database that still has data
+  ([Version 2.0.0](./planned/version-2.md)).
 - **Index forecasts** (2026-12-24, not released)**:** an `IndexForecast` holds what is expected of the CDI, the SELIC, or the
   IPCA after its published values, as dated steps. The market's, one per index, takes the Focus surveys and is read-only; a user's
   has up to 120 steps and is private to them. The API under
@@ -96,11 +96,7 @@ this file in the same change that ships or changes a built behavior.
   holiday is paid on the next business day (`term.paymentDate`). The fee is stored in
   `simulation_result.custody_fee`, zero for the other titles, and summed in a plan's
   totals. The rules nobody confirmed are in the
-  [PRD](../product/investment-simulator-prd.md#suposições-não-confirmadas). After a rollback
-  to `v1.2.0` or earlier, which cannot read a bond, the simulation and plan screens fail
-  for whoever has one, and for everybody if a system offer is a bond; an offer with a zero
-  or negative rate over an index is listed but cannot be simulated. Other users and
-  titles work, and returning to the newer version recovers everything.
+  [PRD](../product/investment-simulator-prd.md#suposições-não-confirmadas).
 - **Asynchronous calculation:** saving validates every rule except coverage on the request's fields, stores the calculation `PENDING` with its
   cause in `simulation_calculation`, and raises `SimulationCreated` or
   `SimulationEdited`; `PATCH` answers the new revision. The
@@ -217,14 +213,13 @@ this file in the same change that ships or changes a built behavior.
   overview query is in [Home Overview Query](./planned/home-overview-query.md).
 
 - **Market data.** The `libs/market-data` context stores what the Banco Central
-  publishes for the CDI and the effective SELIC, from 2026-10-31 onwards, and
+  publishes for the CDI and the effective SELIC, from 2024-01-03, and
   for the IPCA (SGS 433, monthly), from 2023-01, in `PublishedIndexSeries`, one
   aggregate per index and year.
   `apps/index-values-importer`, run by one Dokploy schedule job per index, stores new values
   and records `PublishedIndexValuesImported`; a consumer in the API applies them
-  to the histories of the CDI, the SELIC, and the IPCA. The values of the first
-  two up to 2026-10-30 came from a one-off load, run once and since removed. A
-  migration creates the IPCA's with January 2023, and the import brings the rest, one year per run (`--end-date`). See the
+  to the histories of the CDI, the SELIC, and the IPCA. A
+  migration creates each history with its first value, and the imports bring the rest, one year per run (`--end-date`). See the
   [runbook](../../infra/dokploy/README.md) and "Published index values" in
   [Messaging Transport](../architecture/messaging.md).
   Once a month, the importer's second command stores the latest Focus survey

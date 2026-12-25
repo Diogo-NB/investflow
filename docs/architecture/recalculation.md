@@ -25,8 +25,8 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   gaps, and a `revision`. Only a publication changes it, through `ApplyPublishedIndexValuesUseCase`, and its migration
   creates it, so no code does.
   - **Users write no past (decided 2026-12-25).** Until version 1.2.0 a user could write a whole curve, past and future.
-    A copy never received published values, and an invented past made comparisons look valid. Each became a forecast
-    with its id, by migration. _Rejected:_ keeping curves read-only, a second source of values every rule must consider.
+    A copy never received published values, and an invented past made comparisons look valid. _Rejected:_ keeping
+    curves read-only, a second source of values every rule must consider.
 - What is expected of an index is an `IndexForecast` (decided 2026-12-24), an aggregate apart from
   the history: its index (fixed), a name, and steps, each a start date and
   the value from then on. A user owns their own; the market's has no owner, one per index, and takes the Focus surveys. The rules are in "Previsão" in
@@ -177,8 +177,6 @@ The index values are `forecastValues:3`, the `valuesRevision` of the forecast, t
 - `SimulationResult.inputFingerprintFor()` takes the whole premises and decides alone which of them count. The mapper of
   the read side (`SimulationInputFingerprintMapper`) only converts.
 - _Rejected:_ the forecast's revision with the last published date, which outdates every result each business day.
-- Version 1.2.0 recorded `curveValues`. The migration rewrote it for fixed rates, whose results stayed current. The others
-  are calculated again once, by a [post-migration script](./deployment.md#post-migration-scripts).
 
 Rules for every fingerprint:
 

@@ -282,18 +282,6 @@ que contradiz a previsão, os resultados ainda aparecem como atualizados.
 - Uma previsão em uso não pode ser excluída: o usuário vê quantas simulações a usam,
   escolhe outra nelas ou as exclui, e então a exclui. A exclusão é definitiva para o usuário.
 
-### Curvas Convertidas
-
-Decisão de 2026-12-25. Até a versão 1.2.0, o usuário escrevia curvas, que misturavam o passado com o
-que ele esperava. Cada uma virou uma previsão com o mesmo nome, e as simulações dela a acompanharam:
-
-- Ficam o valor que valia no último dia publicado e as mudanças posteriores. Quando todas as posteriores repetem
-  esse valor, só ele fica.
-- O passado escrito pelo usuário dá lugar ao publicado, e a descrição deixa de existir.
-- Uma simulação que dependia de um passado anterior ao publicado passa a "Requer ação".
-- Uma curva com mais de 120 mudanças as mantém. Renomeá-la é possível; para mudar os valores, é
-  preciso reduzi-las a 120.
-
 ### De Onde Vem a Previsão do Mercado
 
 Decisão de 2026-12-23 para o IPCA e de 2026-12-24 para o CDI e a SELIC. Ela segue as medianas
