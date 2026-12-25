@@ -1,6 +1,6 @@
 import { ToolRequest } from '@investflow/shared-mcp';
 import { z } from 'zod';
-import { economicIndex } from '../../../curves/api/curve.schema';
+import { economicIndex } from '../../../index-histories/api/index-history.schema';
 import { forecastStep } from '../../api/index-forecast.schema';
 
 export class CreateIndexForecastRequest extends ToolRequest({

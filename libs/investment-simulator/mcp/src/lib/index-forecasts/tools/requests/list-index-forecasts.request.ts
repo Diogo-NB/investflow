@@ -1,5 +1,5 @@
 import { ToolRequest } from '@investflow/shared-mcp';
-import { economicIndex } from '../../../curves/api/curve.schema';
+import { economicIndex } from '../../../index-histories/api/index-history.schema';
 
 export class ListIndexForecastsRequest extends ToolRequest({
   index: economicIndex

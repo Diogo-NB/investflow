@@ -32,7 +32,6 @@ export function simulationAnswer({
       investment: {
         principal: '10000',
         investmentDate: '2026-12-21',
-        curveId: null,
         forecastId: null,
       },
     },
@@ -50,7 +49,6 @@ export function simulationAnswer({
       scope: 'CATALOG',
       basedOn: null,
     },
-    curve: null,
     forecast: null as ReturnType<typeof forecastAnswer> | null,
     priceIndexUpdate: null,
     custodyFeeRule: null as {

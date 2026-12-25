@@ -76,8 +76,8 @@ export class SimulationTools {
     name: 'get_simulation',
     title: 'Ver simulação',
     description:
-      'Reads one simulation: its investment, offer, index values (what the market expects, a ' +
-      "forecast of the user's, or a curve), revision, and result at " +
+      'Reads one simulation: its investment, offer, index values (what the market expects ' +
+      "or a forecast of the user's), revision, and result at " +
       'maturity, gross and net of IOF, income tax, and the custody fee ' +
       'of the titles that have one. offer.scope is CATALOG when it follows ' +
       'an offer, and SIMULATION when its terms are its own, with offer.basedOn the offer they ' +
@@ -144,7 +144,7 @@ export class SimulationTools {
     title: 'Excluir simulação',
     description:
       'Permanently deletes a simulation, also from the investment plans that include it. ' +
-      'Its offer, curve, and forecast stay. It cannot be undone, so confirm with the user which one ' +
+      'Its offer and forecast stay. It cannot be undone, so confirm with the user which one ' +
       'first.',
     effect: 'change',
     output: z.object({ deletedSimulationId: z.string() }),

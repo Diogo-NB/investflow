@@ -78,7 +78,9 @@ export class IndexForecastTools {
       '9% in July 2028", and returns its forecastId for create_simulation ' +
       '(FORECAST). Use it when the user says what they expect; when they do not, ' +
       'simulate with MARKET and create nothing. Send only the changes: the app fills in the ' +
-      'published values and keeps replacing expected ones as they are published. For a ' +
+      'published values and keeps replacing expected ones as they are published. It cannot ' +
+      'give values to dates before the published ones, so an investment older than them ' +
+      '(get_index_history) cannot be simulated. For a ' +
       "variation of what the market expects, read the market's with get_index_forecast and " +
       'send each startDate and value of valuesUsed.expected with the changes. An IPCA value is one month: ' +
       'for a yearly inflation, send its monthly equivalent and start at the first month not ' +

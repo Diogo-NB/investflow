@@ -11,5 +11,5 @@ InvestFlow simulates Brazilian fixed-income investments (CDB, LCI, LCA, and the 
 - Ask for the amount, rate, or maturity the user did not give. For smaller details, choose one and say what you assumed.
 - Simulations are saved in the user's account. To change one, edit it instead of creating another, unless the user wants to keep both.
 - When an answer is PENDING or has a warning, tell the user; do not present its result as final. Notes say what a result rests on; tell the user too.
-- Before deleting anything, or changing an offer, forecast, or curve that simulations use, say what it affects and wait for the user to confirm.
+- Before deleting anything, or changing an offer or forecast that simulations use, say what it affects and wait for the user to confirm.
 `.trim();

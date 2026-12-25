@@ -18,7 +18,6 @@ const amountAndDate = {
 const investment = { ...amountAndDate, indexValues: null };
 const savedInvestment = {
   ...amountAndDate,
-  curveId: null,
   forecastId: null,
 };
 
@@ -63,7 +62,6 @@ describe('InvestmentSimulatorMcpModule', () => {
   it.each([
     ['MARKET', {}, {}],
     ['FORECAST', { forecastId: PLAN_ID }, { forecastId: PLAN_ID }],
-    ['CURVE', { curveId: PLAN_ID }, { curveId: PLAN_ID }],
   ])('simulates with the index values of %s', async (kind, chosen, sent) => {
     const route = `POST ${BASE}/simulations`;
     await bench({
@@ -378,25 +376,14 @@ describe('InvestmentSimulatorMcpModule', () => {
   });
 
   describe('comparing on a forecast', () => {
-    const curveHeldFrom = (heldFrom: string | null) => ({
-      curve: {
-        id: OFFER_ID,
-        name: 'Curve',
-        deleted: false,
-        lastIntervalEnd: '2026-11-30',
-        heldFrom,
-      },
-    });
     const usedFrom = '2026-12-01';
     const FIXED_RATE = {};
-    const DECLARED = curveHeldFrom(null);
-    const HELD = curveHeldFrom(usedFrom);
     const MARKET = { forecast: forecastAnswer({ usedFrom }) };
     const MARKET_THEN_HELD = {
       forecast: forecastAnswer({ usedFrom, heldFrom: '2031-01-01' }),
     };
     // Before the first survey, the last published value holds.
-    const MARKET_HELD = { forecast: forecastAnswer({ heldFrom: usedFrom }) };
+    const HELD = { forecast: forecastAnswer({ heldFrom: usedFrom }) };
     const own = (name: string, from: string | null) => ({
       forecast: forecastAnswer({ origin: 'OWN', name, usedFrom: from }),
     });
@@ -425,7 +412,6 @@ describe('InvestmentSimulatorMcpModule', () => {
 
     it.each([
       ['a fixed rate', [MARKET, FIXED_RATE]],
-      ['a curve that declares every value', [MARKET, DECLARED]],
       ['a forecast whose last value holds', [MARKET, MARKET_THEN_HELD]],
     ])('says nothing of held values against %s', async (_, compared) => {
       const [warning, ...others] = await warningsOf(...compared);
@@ -436,10 +422,10 @@ describe('InvestmentSimulatorMcpModule', () => {
     });
 
     it('counts only the simulations that hold their last value', async () => {
-      const [warning] = await warningsOf(MARKET, HELD, MARKET_HELD, FIXED_RATE);
+      const [warning] = await warningsOf(MARKET, HELD, FIXED_RATE);
 
       expect(warning).toContain('Among the current results, 1 follow');
-      expect(warning).toContain('2 assume the last value');
+      expect(warning).toContain('1 assume the last value');
     });
 
     it("names the user's forecasts, also with nobody on the market's", async () => {
@@ -533,37 +519,20 @@ describe('InvestmentSimulatorMcpModule', () => {
     ]);
   });
 
-  it('lists curves, dropping an index that was not given', async () => {
-    const curve = {
-      id: OFFER_ID,
+  it('reads the published values of an index', async () => {
+    const history = {
       index: 'CDI',
-      name: 'CDI',
-      description: null,
-      origin: 'SYSTEM',
-      marketForecast: { id: PLAN_ID, survey: null },
-      revision: 1,
-      coverage: { startDate: '2026-01-01', endDate: '2026-12-31' },
+      coverage: { startDate: '2024-01-02', endDate: '2026-12-23' },
+      intervals: [
+        { startDate: '2024-01-02', endDate: '2026-12-23', value: '0.1165' },
+      ],
+      marketForecast: { id: PLAN_ID },
     };
-    await bench({ [`GET ${BASE}/curves`]: { body: [curve] } });
+    await bench({ [`GET ${BASE}/indexes/CDI`]: { body: history } });
 
-    const { answer } = await tools.call('list_curves');
+    const { answer } = await tools.call('get_index_history', { index: 'CDI' });
 
-    expect(answer).toEqual({ items: [curve] });
-  });
-
-  it('keeps the curve intervals when an edit leaves them out', async () => {
-    const route = `PATCH ${BASE}/curves/${OFFER_ID}`;
-    await bench({ [route]: {} });
-
-    await tools.call('edit_curve', {
-      curveId: OFFER_ID,
-      revision: 2,
-      name: 'CDI pessimista',
-    });
-
-    expect(tools.requests).toEqual([
-      { route, body: { revision: 2, name: 'CDI pessimista' } },
-    ]);
+    expect(answer).toEqual(history);
   });
 
   describe('index forecasts', () => {

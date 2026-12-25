@@ -57,8 +57,7 @@ export class PublishedIndexValuesTools {
       'a year, multiply (1 + value) of its 12 months and subtract 1. SELIC_TARGET is what ' +
       'people usually mean by "the Selic". ' +
       'InvestFlow stores only what it imported; never fill in earlier dates from memory. For ' +
-      'CDI and SELIC values before the first one stored, read the SYSTEM curve of that name ' +
-      '(list_curves, get_curve).',
+      'CDI and SELIC values before the first one stored, use get_index_history.',
     effect: 'read',
     output: indexValuesPage.extend({ warning: z.string().nullable() }),
   })
@@ -83,7 +82,7 @@ function missingValuesWarning(
   }
   if (startDate >= firstReferenceDate) return null;
   return index === 'CDI' || index === 'SELIC'
-    ? `This list starts on ${firstReferenceDate}. The SYSTEM curve ${index} (list_curves, ` +
-        `get_curve) may have earlier values. If it does not: ${NO_VALUE_FROM_MEMORY}`
+    ? `This list starts on ${firstReferenceDate}. get_index_history may have earlier values. ` +
+        `If it does not: ${NO_VALUE_FROM_MEMORY}`
     : `InvestFlow has no values of this index before ${firstReferenceDate}. ${NO_VALUE_FROM_MEMORY}`;
 }

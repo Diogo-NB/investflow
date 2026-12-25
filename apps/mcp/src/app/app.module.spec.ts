@@ -227,14 +227,21 @@ describe('AppModule', () => {
     );
   });
 
-  it('names only tools it serves in its instructions', async () => {
+  it('names only tools it serves in its instructions and tools', async () => {
     const client = await connect(await token());
 
-    const names = (await client.listTools()).tools.map(({ name }) => name);
-    const mentioned = client.getInstructions()?.match(/\b[a-z]+(_[a-z]+)+\b/g);
+    const { tools } = await client.listTools();
+    const mentioned = [
+      client.getInstructions(),
+      ...tools.map(({ description, inputSchema }) =>
+        [description, JSON.stringify(inputSchema)].join(' '),
+      ),
+    ].flatMap((text) => text?.match(/\b[a-z]+(_[a-z]+)+\b/g) ?? []);
 
     expect(mentioned).not.toHaveLength(0);
-    expect(names).toEqual(expect.arrayContaining(mentioned ?? []));
+    expect(tools.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(mentioned),
+    );
   });
 
   it('refuses unknown fields in every object a tool takes', async () => {

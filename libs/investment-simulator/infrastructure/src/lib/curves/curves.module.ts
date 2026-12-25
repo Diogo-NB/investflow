@@ -15,11 +15,14 @@ import { PublishedIndexValuesConsumer } from './messaging/published-index-values
 import { PrismaCurveRepository } from './persistence/prisma-curve.repository';
 import { GetCurveQueryHandler } from './queries/get-curve.query-handler';
 import { ListCurvesQueryHandler } from './queries/list-curves.query-handler';
+import { EconomicIndexController } from '../index-histories/http/economic-index.controller';
+import { GetEconomicIndexQueryHandler } from '../index-histories/queries/get-economic-index.query-handler';
+import { ListEconomicIndexesQueryHandler } from '../index-histories/queries/list-economic-indexes.query-handler';
 
 // Needs Clock and PrismaService from the host. Seed and import processes use
 // it without HTTP to write system curves through the use cases.
 @Module({
-  controllers: [CurveController],
+  controllers: [CurveController, EconomicIndexController],
   providers: [
     { provide: CurveRepository, useClass: PrismaCurveRepository },
     {
@@ -35,6 +38,8 @@ import { ListCurvesQueryHandler } from './queries/list-curves.query-handler';
     DeleteCurveUseCase,
     ListCurvesQueryHandler,
     GetCurveQueryHandler,
+    GetEconomicIndexQueryHandler,
+    ListEconomicIndexesQueryHandler,
   ],
   exports: [CurveRepository, CreateCurveUseCase],
 })
