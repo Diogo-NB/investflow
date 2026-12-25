@@ -164,11 +164,14 @@ carries per-type variation and why it is the minimum.
   The one exception is a lookup by criteria, which are stored facts and never a
   domain rule. It returns the ids of the repository's own aggregates for a
   command-side flow (`findIdsByOffer()`), or the aggregates themselves for a
-  background one (`findInUseByIndex()`), and never serves a screen. Screens read
-  through query handlers in infrastructure, never by loading aggregates; a
-  domain concept they show that spans aggregates is built by a read use case
-  from a read port in domain terms (`BuildInvestmentPlanTotalsUseCase`,
-  `docs/architecture/queries.md`).
+  background one (`findInUseByIndex()`), and never serves a screen.
+- Screens read through query handlers in infrastructure, which never load
+  aggregates. A domain concept a screen shows is built by a read use case. It
+  may load aggregates from their repositories when a page shows one whole
+  aggregate and what the domain calculates from it
+  (`BuildIndexForecastValuesUsedUseCase`); otherwise, as for lists and many
+  records, it uses a read port in domain terms
+  (`BuildInvestmentPlanTotalsUseCase`, `docs/architecture/queries.md`).
 - Prefer database constraints for simple uniqueness rules and map their
   failures to stable application errors.
 

@@ -1,3 +1,4 @@
+import type { AppliedSurvey } from '@investflow/investment-simulator-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import {
   EconomicIndex as PersistedEconomicIndex,
@@ -45,7 +46,12 @@ export async function findMarketForecasts(
 export function toSurveyOutput(
   record: Parameters<typeof IndexForecastMapper.surveyToDomain>[0],
 ): ForecastSurveyOutput | null {
-  const survey = IndexForecastMapper.surveyToDomain(record);
+  return toAppliedSurveyOutput(IndexForecastMapper.surveyToDomain(record));
+}
+
+export function toAppliedSurveyOutput(
+  survey: AppliedSurvey | null,
+): ForecastSurveyOutput | null {
   return (
     survey && {
       date: survey.date.toIsoString(),

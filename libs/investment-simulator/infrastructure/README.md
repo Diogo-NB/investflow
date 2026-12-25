@@ -38,7 +38,7 @@ Conventions shared by every route:
 - Edits send the `revision` they were based on and answer 409
   `*_REVISION_CONFLICT` when it is stale.
 - GET routes skip the global command transaction. Read handlers query Prisma
-  directly, without loading aggregates.
+  directly or call a read use case, and never load aggregates themselves.
 
 ### Offers and curves
 

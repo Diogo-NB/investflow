@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
 import {
+  BuildIndexForecastValuesUsedUseCase,
   CreateIndexForecastUseCase,
   DeleteIndexForecastUseCase,
   EditIndexForecastUseCase,
   SimulationRepository,
-  ForecastIndexValuesUsedReader,
   IndexForecastRepository,
 } from '@investflow/investment-simulator-application';
+import { CurvesModule } from '../curves/curves.module';
 import { PrismaSimulationRepository } from '../simulations/persistence/prisma-simulation.repository';
 import { IndexForecastController } from './http/index-forecast.controller';
-import { PrismaForecastIndexValuesUsedReader } from './persistence/prisma-forecast-index-values-used-reader';
 import { PrismaIndexForecastRepository } from './persistence/prisma-index-forecast.repository';
 import { GetIndexForecastQueryHandler } from './queries/get-index-forecast.query-handler';
 import { ListIndexForecastsQueryHandler } from './queries/list-index-forecasts.query-handler';
@@ -17,20 +17,18 @@ import { ListIndexForecastsQueryHandler } from './queries/list-index-forecasts.q
 // Needs Clock and PrismaService from the host. Binds the simulation
 // repository itself: an imported module cannot see its importer's providers.
 @Module({
+  imports: [CurvesModule],
   controllers: [IndexForecastController],
   providers: [
     {
       provide: IndexForecastRepository,
       useClass: PrismaIndexForecastRepository,
     },
-    {
-      provide: ForecastIndexValuesUsedReader,
-      useClass: PrismaForecastIndexValuesUsedReader,
-    },
     { provide: SimulationRepository, useClass: PrismaSimulationRepository },
     CreateIndexForecastUseCase,
     EditIndexForecastUseCase,
     DeleteIndexForecastUseCase,
+    BuildIndexForecastValuesUsedUseCase,
     ListIndexForecastsQueryHandler,
     GetIndexForecastQueryHandler,
   ],

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
-  ForecastIndexValuesUsedReader,
-  IndexForecastNotFoundError,
+  BuildIndexForecastValuesUsedQuery,
+  BuildIndexForecastValuesUsedUseCase,
 } from '@investflow/investment-simulator-application';
 import {
   CurveInterval,
@@ -9,7 +9,6 @@ import {
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import { AppError, CalendarDate, Result } from '@investflow/shared-domain';
-import { PrismaService } from '@investflow/shared-infrastructure';
 import {
   type HeldValueOutput,
   toHeldValue,
@@ -17,10 +16,8 @@ import {
 import {
   type ForecastSurveyOutput,
   type IndexForecastOrigin,
-  toSurveyOutput,
-  visibleForecastWhere,
+  toAppliedSurveyOutput,
 } from './index-forecast-projection';
-import { IndexForecastQueryError } from './index-forecast-query.error';
 
 export interface GetIndexForecastQuery {
   readonly viewerId: string;
@@ -69,62 +66,31 @@ export class GetIndexForecastQueryHandler
   implements QueryHandler<GetIndexForecastQuery, GetIndexForecastOutput>
 {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly valuesUsedReader: ForecastIndexValuesUsedReader,
+    private readonly buildValuesUsed: BuildIndexForecastValuesUsedUseCase,
   ) {}
 
   async execute({
     viewerId,
     forecastId,
   }: GetIndexForecastQuery): Promise<Result<GetIndexForecastOutput, AppError>> {
-    const valuesUsed = await this.valuesUsedReader.findVisible(
-      viewerId,
-      forecastId,
+    const built = await this.buildValuesUsed.execute(
+      BuildIndexForecastValuesUsedQuery.of(viewerId, forecastId),
     );
-    if (valuesUsed.isErr()) return valuesUsed;
-    const forecast = await Result.fromPromise(
-      () =>
-        this.prisma.client.indexForecast.findFirst({
-          where: { id: forecastId, ...visibleForecastWhere(viewerId) },
-          select: {
-            id: true,
-            index: true,
-            name: true,
-            ownerId: true,
-            surveyDate: true,
-            surveyEndDate: true,
-            revision: true,
-            steps: {
-              select: { startDate: true, value: true },
-              orderBy: { startDate: 'asc' },
-            },
-          },
-        }),
-      (cause) => new IndexForecastQueryError(cause),
-    );
-    if (forecast.isErr()) return forecast;
-    const record = forecast.value;
-    if (!record) return Result.err(new IndexForecastNotFoundError(forecastId));
+    if (built.isErr()) return built;
+    const { forecast, valuesUsed } = built.value;
     return Result.ok({
-      id: record.id,
-      index: record.index,
-      name: record.name,
-      origin: record.ownerId ? 'OWN' : 'SYSTEM',
-      revision: record.revision,
-      survey: toSurveyOutput(record),
-      steps: record.steps.map(({ startDate, value }) => ({
-        startDate: CalendarDate.fromUtcDate(startDate).value.toIsoString(),
-        value: value.toFixed(),
+      id: forecast.id,
+      index: forecast.index,
+      name: forecast.name,
+      origin: forecast.ownerId ? 'OWN' : 'SYSTEM',
+      revision: forecast.revision,
+      survey: toAppliedSurveyOutput(forecast.survey),
+      steps: forecast.steps.map(({ startDate, value }) => ({
+        startDate: startDate.toIsoString(),
+        value: value.value.toFixed(),
       })),
-      valuesUsed: toValuesUsed(
-        valuesUsed.value,
-        record.surveyEndDate &&
-          CalendarDate.fromUtcDate(record.surveyEndDate).value,
-      ),
-      heldValue: toHeldValue(
-        valuesUsed.value.index,
-        valuesUsed.value.lastValue,
-      ),
+      valuesUsed: toValuesUsed(valuesUsed, forecast.survey?.endDate ?? null),
+      heldValue: toHeldValue(valuesUsed.index, valuesUsed.lastValue),
     });
   }
 }
