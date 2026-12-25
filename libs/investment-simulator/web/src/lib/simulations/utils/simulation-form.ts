@@ -65,6 +65,8 @@ export function remunerationOption(
   return remunerations.find((option) => option.kind === kind);
 }
 
+export const DELETED_FORECAST_MESSAGE = 'Sem previsão, escolha outra.';
+
 export function simulationFormSchema({
   remunerations,
   titleTypes,
@@ -88,14 +90,20 @@ export function simulationFormSchema({
     })
     .superRefine((values, context) => {
       refineOfferTerms(values, titleTypes, context);
+      const remuneration = remunerationOption(
+        remunerations,
+        values.remunerationKind,
+      );
       if (
-        remunerationOption(remunerations, values.remunerationKind)?.index &&
-        !values.forecastId
+        remuneration?.index &&
+        !remuneration.forecasts.some(({ id }) => id === values.forecastId)
       ) {
         context.addIssue({
           code: 'custom',
           path: ['forecastId'],
-          message: 'Escolha a previsão do índice.',
+          message: values.forecastId
+            ? DELETED_FORECAST_MESSAGE
+            : 'Escolha a previsão do índice.',
         });
       }
       if (

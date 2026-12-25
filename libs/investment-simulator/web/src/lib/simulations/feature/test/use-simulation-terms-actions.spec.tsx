@@ -12,7 +12,10 @@ import {
   selicOffer,
   workspace,
 } from '../../../testing/simulator-fixtures';
-import type { SimulationWorkspace } from '../../models/simulation.types';
+import type {
+  SimulationOptions,
+  SimulationWorkspace,
+} from '../../models/simulation.types';
 import { useSimulationTermsActions } from '../use-simulation-terms-actions';
 
 const API = '/api/investment-simulator';
@@ -20,6 +23,7 @@ const API = '/api/investment-simulator';
 function render(
   api: ReturnType<typeof fakeApi>,
   saved: SimulationWorkspace = ownTermsWorkspace,
+  offers: SimulationOptions['offers'] = options.offers,
 ) {
   const wrapper = harness(api);
   const onDone = vi.fn(async () => undefined);
@@ -27,7 +31,7 @@ function render(
     () =>
       useSimulationTermsActions({
         workspace: saved,
-        options,
+        options: { ...options, offers },
         revision: 3,
         onDone,
       }),
@@ -67,7 +71,7 @@ describe('useSimulationTermsActions', () => {
       ...ownTermsWorkspace,
       offer: {
         ...ownTermsWorkspace.offer,
-        basedOn: { ...workspace.offer, id: selicOffer.id, deleted: false },
+        basedOn: { ...selicOffer, deleted: false },
       },
     });
     expect(systemBase.result.current.base).toBe(selicOffer);
@@ -85,6 +89,63 @@ describe('useSimulationTermsActions', () => {
     const following = render(fakeApi({}), workspace);
     expect(following.result.current.isOwnTerms).toBe(false);
     expect(following.result.current.base).toBeUndefined();
+  });
+
+  describe('when the options and the workspace have the base at other revisions', () => {
+    const fixedRate = { kind: 'PREFIXED', rate: '0.12' } as const;
+    const { basedOn } = ownTermsWorkspace.offer;
+    const CASES = [
+      [
+        'options',
+        [{ ...cdiOffer, revision: 1, remunerationTerms: fixedRate }],
+        basedOn,
+      ],
+      [
+        'workspace',
+        [cdiOffer],
+        basedOn && { ...basedOn, revision: 1, remunerationTerms: fixedRate },
+      ],
+    ] as const;
+
+    it.each(CASES)(
+      'uses the newer one over stale %s',
+      async (_, offers, base) => {
+        const api = fakeApi({
+          [`PATCH ${API}/offers/cdi-offer`]: undefined,
+          [`PATCH ${API}/simulations/sim`]: { revision: 4 },
+        });
+        const saved = onOwnForecast();
+        const { result, onDone } = render(
+          api,
+          { ...saved, offer: { ...saved.offer, basedOn: base } },
+          offers,
+        );
+        const { base: target } = result.current;
+        expect(target).toMatchObject({
+          revision: 2,
+          remunerationTerms: { kind: 'CDI_PERCENTAGE' },
+        });
+        if (!target) return;
+
+        act(() => result.current.returnToOffer.run(target));
+        await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+        act(() => result.current.applyToOffer.run(target));
+        await waitFor(() => expect(onDone).toHaveBeenCalledTimes(2));
+
+        expect(api.bodies(`PATCH ${API}/simulations/sim`)).toMatchObject([
+          { investment: { forecastId: 'cdi-forecast' } },
+          { investment: { forecastId: 'cdi-forecast' } },
+        ]);
+        expect(api.bodies(`PATCH ${API}/offers/cdi-offer`)).toMatchObject([
+          { revision: 2 },
+        ]);
+      },
+    );
+
+    it('offers no base the options stopped listing', () => {
+      const { result } = render(fakeApi({}), ownTermsWorkspace, [selicOffer]);
+      expect(result.current.base).toBeUndefined();
+    });
   });
 
   // Own CDI terms on the user's forecast, over an offer of each kind.

@@ -52,11 +52,14 @@ export function useSimulationTermsActions({
   const toasts = useToasts();
   const { offer, simulation, forecast } = workspace;
   const isOwnTerms = offer.scope === 'SIMULATION';
-  // The base only while it can still be chosen: listed and not deleted.
-  const base: OfferSummary | undefined =
-    isOwnTerms && offer.basedOn && !offer.basedOn.deleted
-      ? options.offers.find((option) => option.id === offer.basedOn?.id)
-      : undefined;
+  // The base only while it can still be chosen: listed and not deleted. The
+  // options and the workspace are read apart, so either may have the newer one.
+  const base = ((): OfferSummary | undefined => {
+    const { basedOn } = offer;
+    if (!isOwnTerms || !basedOn || basedOn.deleted) return undefined;
+    const listed = options.offers.find(({ id }) => id === basedOn.id);
+    return listed && listed.revision < basedOn.revision ? basedOn : listed;
+  })();
 
   const refresh = async () => {
     await Promise.all([

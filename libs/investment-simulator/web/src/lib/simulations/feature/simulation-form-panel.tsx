@@ -54,6 +54,7 @@ import type {
   TaxRules,
   TitleTypeOption,
 } from '../models/simulation.types';
+import { DELETED_FORECAST_MESSAGE } from '../utils/simulation-form';
 import type { useSimulationForm } from './use-simulation-form';
 import type { useSimulationTermsActions } from './use-simulation-terms-actions';
 import { useRateReferenceHint } from '../../published-index-values/feature/use-rate-reference-hint';
@@ -616,7 +617,7 @@ function InvestmentFieldset({
   const deletedMessage =
     values.forecastId &&
     !forecastOptions.some(({ id }) => id === values.forecastId)
-      ? 'Sem previsão, escolha outra.'
+      ? DELETED_FORECAST_MESSAGE
       : undefined;
   const { errors } = form.formState;
   const forecastsOf = (origin: 'OWN' | 'SYSTEM') =>

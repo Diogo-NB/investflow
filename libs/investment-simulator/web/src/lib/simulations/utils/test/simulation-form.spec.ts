@@ -138,6 +138,13 @@ describe('simulation form', () => {
       maturityDate: 'Informe a data.',
       forecastId: 'Escolha a previsão do índice.',
     });
+    expect(errors({ ...valid, forecastId: 'gone' })).toEqual({
+      forecastId: 'Sem previsão, escolha outra.',
+    });
+    // The market's of another index.
+    expect(errors({ ...valid, forecastId: 'selic-market' })).toHaveProperty(
+      'forecastId',
+    );
     expect(errors({ ...valid, maturityDate: '2026-01-02' })).toEqual({
       maturityDate: 'O vencimento deve ser depois da data da aplicação.',
     });
