@@ -13,12 +13,17 @@ import {
 
 const { CDI, IPCA, SELIC } = EEconomicIndex;
 
-const assumptionsOf = (
-  remuneration: SimulationAssumptionsProps['remuneration'],
-  maturityDate: string,
-  published: { index: EEconomicIndex; lastPublishedDate: string } | null,
+const assumptionsOf = ({
+  remuneration,
+  maturityDate,
+  published = null,
   titleType = ETitleType.CDB,
-) =>
+}: {
+  remuneration: SimulationAssumptionsProps['remuneration'];
+  maturityDate: string;
+  published?: { index: EEconomicIndex; lastPublishedDate: string } | null;
+  titleType?: ETitleType;
+}) =>
   SimulationAssumptions.of({
     titleType,
     remuneration,
@@ -32,11 +37,10 @@ const assumptionsOf = (
 
 describe('SimulationAssumptions', () => {
   it('takes nothing for granted with a fixed rate', () => {
-    const { indexation, assumedValues } = assumptionsOf(
-      fixedRate(),
-      '2026-10-19',
-      null,
-    );
+    const { indexation, assumedValues } = assumptionsOf({
+      remuneration: fixedRate(),
+      maturityDate: '2026-10-19',
+    });
     expect(indexation).toBeNull();
     expect(assumedValues).toBeNull();
   });
@@ -45,7 +49,9 @@ describe('SimulationAssumptions', () => {
     const feeOf = (
       titleType: ETitleType,
       remuneration: SimulationAssumptionsProps['remuneration'],
-    ) => assumptionsOf(remuneration, '2029-03-01', null, titleType).custodyFee;
+    ) =>
+      assumptionsOf({ remuneration, maturityDate: '2029-03-01', titleType })
+        .custodyFee;
 
     expect(feeOf(ETitleType.CDB, indexPlus(SELIC))).toBeNull();
     expect(
@@ -62,8 +68,16 @@ describe('SimulationAssumptions', () => {
   it('assumes values only for the dates its contract reads', () => {
     // An anniversary on the 10th applies the IPCA of two months before.
     const published = { index: IPCA, lastPublishedDate: '2026-11-30' };
-    const early = assumptionsOf(indexPlus(IPCA), '2027-01-10', published);
-    const late = assumptionsOf(indexPlus(IPCA), '2027-01-15', published);
+    const early = assumptionsOf({
+      remuneration: indexPlus(IPCA),
+      maturityDate: '2027-01-10',
+      published,
+    });
+    const late = assumptionsOf({
+      remuneration: indexPlus(IPCA),
+      maturityDate: '2027-01-15',
+      published,
+    });
 
     expect(early.indexation).toBeInstanceOf(MonthlyIndexation);
     expect(early.assumedValues?.usedFrom).toBeNull();
@@ -71,14 +85,14 @@ describe('SimulationAssumptions', () => {
   });
 
   it('describes a forecast of another index by what a title of its own would read', () => {
-    const { indexation, assumedValues } = assumptionsOf(
-      indexPlus(IPCA),
-      '2027-01-11',
-      {
+    const { indexation, assumedValues } = assumptionsOf({
+      remuneration: indexPlus(IPCA),
+      maturityDate: '2027-01-11',
+      published: {
         index: CDI,
         lastPublishedDate: '2026-12-31',
       },
-    );
+    });
 
     expect(indexation?.index).toBe(IPCA);
     expect(assumedValues?.usedFrom?.toIsoString()).toBe('2027-01-01');

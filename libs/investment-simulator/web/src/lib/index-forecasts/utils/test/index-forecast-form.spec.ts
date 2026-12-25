@@ -22,11 +22,15 @@ const TODAY = '2026-12-24';
 
 const step = (start: string, value: string): StepRow => ({ start, value });
 
-function problems(
-  index: EconomicIndex,
-  values: IndexForecastFormValues,
-  baseline: IndexForecastDetail | null = null,
-) {
+function problems({
+  index,
+  values,
+  baseline = null,
+}: {
+  index: EconomicIndex;
+  values: IndexForecastFormValues;
+  baseline?: IndexForecastDetail | null;
+}) {
   const parsed = indexForecastFormSchema({
     index,
     baseline,
@@ -65,16 +69,25 @@ const saved: IndexForecastDetail = {
 describe('indexForecastFormSchema', () => {
   it('accepts dates for a daily index and months for the IPCA', () => {
     expect(
-      problems('CDI', { name: 'x', steps: [step('2027-07-01', '11,5')] }),
+      problems({
+        index: 'CDI',
+        values: { name: 'x', steps: [step('2027-07-01', '11,5')] },
+      }),
     ).toEqual({});
     expect(
-      problems('IPCA', { name: 'x', steps: [step('07/2027', '-0,1')] }),
+      problems({
+        index: 'IPCA',
+        values: { name: 'x', steps: [step('07/2027', '-0,1')] },
+      }),
     ).toEqual({});
   });
 
   it('explains what is missing or malformed on its own field', () => {
     expect(
-      problems('CDI', { name: ' ', steps: [step('', ''), step('x', '1')] }),
+      problems({
+        index: 'CDI',
+        values: { name: ' ', steps: [step('', ''), step('x', '1')] },
+      }),
     ).toMatchObject({
       name: 'Informe o nome da previsão.',
       'steps.0.start': 'Informe a data.',
@@ -82,18 +95,24 @@ describe('indexForecastFormSchema', () => {
       'steps.1.start': 'Informe uma data válida no formato DD/MM/AAAA.',
     });
     expect(
-      problems('IPCA', { name: 'x', steps: [step('13/2027', '0,4')] }),
+      problems({
+        index: 'IPCA',
+        values: { name: 'x', steps: [step('13/2027', '0,4')] },
+      }),
     ).toEqual({
       'steps.0.start': 'Informe um mês válido no formato MM/AAAA.',
     });
     expect(
-      problems('CDI', { name: 'x', steps: [step('2200-01-01', '9')] }),
+      problems({
+        index: 'CDI',
+        values: { name: 'x', steps: [step('2200-01-01', '9')] },
+      }),
     ).toHaveProperty(['steps.0.start']);
   });
 
   it('reports a repeated date on the later row', () => {
     const steps = [step('2027-07-01', '11'), step('2027-07-01', '9')];
-    expect(problems('CDI', { name: 'x', steps })).toEqual({
+    expect(problems({ index: 'CDI', values: { name: 'x', steps } })).toEqual({
       'steps.1.start': 'Já há uma mudança nesta data.',
     });
   });
@@ -105,10 +124,12 @@ describe('indexForecastFormSchema', () => {
         '9',
       ),
     );
-    expect(problems('CDI', { name: 'x', steps })).toEqual({
+    expect(problems({ index: 'CDI', values: { name: 'x', steps } })).toEqual({
       steps: 'Uma previsão tem no máximo 120 mudanças.',
     });
-    expect(problems('CDI', { name: 'x', steps: steps.slice(1) })).toEqual({});
+    expect(
+      problems({ index: 'CDI', values: { name: 'x', steps: steps.slice(1) } }),
+    ).toEqual({});
   });
 
   it('lets a longer forecast be renamed, but not changed', () => {
@@ -120,15 +141,17 @@ describe('indexForecastFormSchema', () => {
       })),
     };
     const renamed = { ...indexForecastValues(longer), name: 'Outro nome' };
-    expect(problems('CDI', renamed, longer)).toEqual({});
+    expect(
+      problems({ index: 'CDI', values: renamed, baseline: longer }),
+    ).toEqual({});
 
     const [first, ...others] = renamed.steps;
     expect(
-      problems(
-        'CDI',
-        { ...renamed, steps: [{ ...first, value: '8' }, ...others] },
-        longer,
-      ),
+      problems({
+        index: 'CDI',
+        values: { ...renamed, steps: [{ ...first, value: '8' }, ...others] },
+        baseline: longer,
+      }),
     ).toHaveProperty('steps');
   });
 });

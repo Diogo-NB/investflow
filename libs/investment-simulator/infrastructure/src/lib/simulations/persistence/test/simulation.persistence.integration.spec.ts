@@ -251,11 +251,15 @@ describe('Simulation PostgreSQL persistence', () => {
     return (await simulations.findOwned(id, ownerId)).value;
   }
 
-  function fingerprintOf(
-    simulationRevision: number,
-    offer: Offer,
-    forecast: IndexForecast,
-  ) {
+  function fingerprintOf({
+    simulationRevision,
+    offer,
+    forecast,
+  }: {
+    simulationRevision: number;
+    offer: Offer;
+    forecast: IndexForecast;
+  }) {
     return SimulationResult.inputFingerprintFor(
       {
         revision: simulationRevision,
@@ -344,7 +348,7 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(reloaded.calculation.inputFingerprint).toBeNull();
     expect(
       reloaded.result?.inputFingerprint.equals(
-        fingerprintOf(1, offer, forecast),
+        fingerprintOf({ simulationRevision: 1, offer, forecast }),
       ),
     ).toBe(true);
   });
@@ -474,7 +478,9 @@ describe('Simulation PostgreSQL persistence', () => {
     const loaded = reloaded?.projection;
 
     expect(
-      reloaded?.inputFingerprint.equals(fingerprintOf(1, offer, forecast)),
+      reloaded?.inputFingerprint.equals(
+        fingerprintOf({ simulationRevision: 1, offer, forecast }),
+      ),
     ).toBe(true);
     expect(loaded?.taxes.incomeTax.rate).toBeNull();
     expect(loaded?.taxes.incomeTax.amount.isZero).toBe(true);
@@ -515,7 +521,7 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(reloaded.offerId).toBe(shorter.id);
     expect(
       reloaded.result?.inputFingerprint.equals(
-        fingerprintOf(2, shorter, forecast),
+        fingerprintOf({ simulationRevision: 2, offer: shorter, forecast }),
       ),
     ).toBe(true);
     const { balanceEvolution } = reloaded.result!.projection;
