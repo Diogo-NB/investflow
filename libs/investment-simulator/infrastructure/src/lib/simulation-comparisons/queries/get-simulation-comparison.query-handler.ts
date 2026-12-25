@@ -140,7 +140,12 @@ export class GetSimulationComparisonQueryHandler
   ): ComparedSimulationOutput {
     const standing = comparison.standingOf(simulation.id);
     return {
-      ...toSimulationWorkspace(record, simulation.validity, assumptions, today),
+      ...toSimulationWorkspace({
+        record,
+        validity: simulation.validity,
+        assumptions,
+        today,
+      }),
       standing: standing && {
         position: standing.position,
         isLeader: standing.isLeader,

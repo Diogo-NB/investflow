@@ -165,14 +165,14 @@ describe('rankedOrder', () => {
 describe('comparisonLabels', () => {
   const withIssuer = (id: string, issuerName: string) => {
     const simulation = compared(id);
-    return { ...simulation, offer: { ...simulation.offer, issuerName } };
+    return { ...simulation, terms: { ...simulation.terms, issuerName } };
   };
   const withRate = (id: string, rate: string) => {
     const simulation = compared(id);
     return {
       ...simulation,
-      offer: {
-        ...simulation.offer,
+      terms: {
+        ...simulation.terms,
         remunerationTerms: { kind: 'CDI_PERCENTAGE' as const, rate },
       },
     };
@@ -211,7 +211,7 @@ describe('comparisonLabels', () => {
 describe('custody fee and payment', () => {
   const bond = {
     ...workspace,
-    offer: { ...workspace.offer, ...treasuryOffer, maturityDate: '2026-08-15' },
+    terms: { ...workspace.terms, ...treasuryOffer, maturityDate: '2026-08-15' },
     result: simulationResult({
       custodyFee: '54.59',
       term: {

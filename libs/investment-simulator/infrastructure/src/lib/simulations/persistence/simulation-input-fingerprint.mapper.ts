@@ -4,12 +4,23 @@ import {
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate, InputFingerprint } from '@investflow/shared-domain';
 import { Prisma } from '@prisma/client';
+import {
+  TitleTermsMapper,
+  titleTermsSelect,
+} from '../../offers/persistence/title-terms.mapper';
 
 export const inputFingerprintSelect = {
   revision: true,
   investmentDate: true,
   forecastId: true,
-  offer: { select: { titleType: true, termsRevision: true, deletedAt: true } },
+  offer: {
+    select: {
+      terms: { select: titleTermsSelect },
+      termsRevision: true,
+      deletedAt: true,
+    },
+  },
+  ownTerms: { select: titleTermsSelect },
   forecast: { select: { valuesRevision: true, deletedAt: true } },
 } satisfies Prisma.SimulationSelect;
 
@@ -25,6 +36,7 @@ export class SimulationInputFingerprintMapper {
     investmentDate,
     forecastId,
     offer,
+    ownTerms,
     forecast,
   }: InputFingerprintRecord): InputFingerprint {
     return SimulationResult.inputFingerprintFor(
@@ -34,12 +46,15 @@ export class SimulationInputFingerprintMapper {
         forecastId,
       },
       {
-        offer: offer.deletedAt
-          ? null
-          : {
-              titleType: offer.titleType as ETitleType,
-              termsRevision: offer.termsRevision,
-            },
+        offer:
+          !offer || offer.deletedAt
+            ? null
+            : {
+                titleType: TitleTermsMapper.ofOffer(offer)
+                  .titleType as ETitleType,
+                termsRevision: offer.termsRevision,
+              },
+        ownTerms: ownTerms && { titleType: ownTerms.titleType as ETitleType },
         forecast: forecast?.deletedAt ? null : forecast,
       },
     );

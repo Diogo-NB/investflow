@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type {
   RemunerationKind,
@@ -9,14 +10,18 @@ import {
   termsForTitleType,
   titleTypeOption,
 } from '../../offers/utils/title-type-terms';
-import type { SimulationOptions } from '../models/simulation.types';
+import type {
+  SimulationOptions,
+  SimulationWorkspace,
+} from '../models/simulation.types';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import {
-  changesOfferTerms,
+  haveSameTerms,
   forecastIdFor,
   offerTermValues,
   remunerationOption,
   simulationFormSchema,
+  toSimulationInput,
   type SimulationFormValues,
 } from '../utils/simulation-form';
 
@@ -29,18 +34,57 @@ interface SimulationFormOptions {
     SimulationOptions,
     'offers' | 'remunerations' | 'titleTypes'
   >;
-  // The offer holding the saved simulation's own terms; null otherwise.
-  readonly ownTermsOffer?: OfferSummary | null;
+  readonly workspace?: SimulationWorkspace;
+  readonly basedOnOfferId?: string | null;
 }
 
 export function useSimulationForm({
   initialValues,
   options,
-  ownTermsOffer = null,
+  workspace,
+  basedOnOfferId = null,
 }: SimulationFormOptions) {
   const { offers, remunerations, titleTypes } = options;
+  const [selectedTerms, setSelectedTerms] = useState(initialValues);
+
+  function offerFor(offerId: string): OfferSummary | undefined {
+    const listed = offers.find((option) => option.id === offerId);
+    const saved = workspace?.offer;
+    if (!saved || saved.id !== offerId) return listed;
+    if (saved.deleted) return undefined;
+    return listed && listed.revision < saved.revision
+      ? { ...saved, ...workspace.terms }
+      : listed;
+  }
+
+  function followsOffer(values: SimulationFormValues) {
+    return (
+      values.offerId !== '' &&
+      haveSameTerms(selectedTerms, values) &&
+      offerFor(values.offerId) !== undefined
+    );
+  }
+
+  function currentValues(raw: SimulationFormValues): SimulationFormValues {
+    const offer = offerFor(raw.offerId);
+    if (!offer || !haveSameTerms(selectedTerms, raw)) return raw;
+    const index =
+      remunerationOption(remunerations, raw.remunerationKind)?.index ?? null;
+    return {
+      ...raw,
+      ...offerTermValues(offer),
+      forecastId: forecastIdFor({
+        kind: offer.remunerationTerms.kind,
+        chosen: index && { id: raw.forecastId, index },
+        remunerations,
+      }),
+    };
+  }
+
+  const validate = zodResolver(simulationFormSchema(options));
   const form = useForm<SimulationFormValues>({
-    resolver: zodResolver(simulationFormSchema(options)),
+    resolver: (raw, context, settings) =>
+      validate(currentValues(raw), context, settings),
     defaultValues: initialValues,
     mode: 'onTouched',
   });
@@ -48,18 +92,17 @@ export function useSimulationForm({
   // The editor derives its hints from every value, so it follows each change.
   const watched = useWatch({ control: form.control });
   // Every field is registered with a default, so the watched values are complete.
-  const values: SimulationFormValues = { ...initialValues, ...watched };
+  const raw = { ...initialValues, ...watched };
+  const values = currentValues(raw);
   const remuneration = remunerationOption(
     remunerations,
     values.remunerationKind,
   );
   const index = remuneration?.index ?? null;
   const forecastOptions = remuneration?.forecasts ?? [];
-  const isOwnTerms =
-    ownTermsOffer !== null && values.offerId === ownTermsOffer.id;
-  const offer: OfferSummary | undefined = isOwnTerms
-    ? (ownTermsOffer ?? undefined)
-    : offers.find((option) => option.id === values.offerId);
+  const isOwnTerms = workspace?.offer === null && values.offerId === '';
+  const offer = offerFor(values.offerId);
+  const isFollowing = followsOffer(raw);
 
   function setValues(next: Partial<SimulationFormValues>) {
     for (const [field, value] of Object.entries(next)) {
@@ -76,9 +119,14 @@ export function useSimulationForm({
       remunerations,
     });
 
+  function changeTerms(next: Partial<SimulationFormValues>) {
+    if (isFollowing) setSelectedTerms(values);
+    setValues({ ...values, ...next });
+  }
+
   /** A new kind changes the rate's unit, so the rate starts over. */
   function changeKind(next: RemunerationKind) {
-    setValues({
+    changeTerms({
       remunerationKind: next,
       rate: '',
       forecastId: forecastIdOfKind(next),
@@ -88,7 +136,7 @@ export function useSimulationForm({
   /** Terms the new title is not sold with give way to its own. */
   function changeTitleType(next: TitleType) {
     const terms = termsForTitleType(values, next, titleTypes);
-    setValues({
+    changeTerms({
       ...terms,
       forecastId: forecastIdOfKind(terms.remunerationKind),
     });
@@ -96,11 +144,24 @@ export function useSimulationForm({
 
   /** Follows the offer: its terms replace the typed ones; the investment stays. */
   function chooseOffer(chosen: OfferSummary) {
-    setValues({
+    const next = {
+      ...values,
       offerId: chosen.id,
       ...offerTermValues(chosen),
       forecastId: forecastIdOfKind(chosen.remunerationTerms.kind),
-    });
+    };
+    setSelectedTerms(next);
+    setValues(next);
+  }
+
+  function changeForecast(forecastId: string) {
+    if (isFollowing) setSelectedTerms(values);
+    setValues({ ...values, forecastId });
+  }
+
+  function reset(saved: SimulationFormValues) {
+    setSelectedTerms(saved);
+    form.reset(saved);
   }
 
   function showProblem(problem: SaveProblem) {
@@ -121,13 +182,25 @@ export function useSimulationForm({
     // The terms are the saved simulation's own, edited in place on save.
     isOwnTerms,
     // Saving would store terms that differ from the offer they came from.
-    termsChanged: changesOfferTerms(offer, values),
+    termsChanged: isOwnTerms
+      ? !haveSameTerms(selectedTerms, values)
+      : !isFollowing,
+    toInput: (submitted: SimulationFormValues) =>
+      toSimulationInput({
+        values: submitted,
+        followsOffer: isFollowing,
+        basedOnOfferId:
+          submitted.offerId || workspace?.basedOnOffer?.id || basedOnOfferId,
+      }),
     title: titleTypeOption(titleTypes, values.titleType),
     index,
     forecastOptions,
     // Null for a fixed rate.
     publishedCoverage: remuneration?.publishedCoverage ?? null,
     changeKind,
+    changeTerms,
+    changeForecast,
+    reset,
     changeTitleType,
     chooseOffer,
     showProblem,

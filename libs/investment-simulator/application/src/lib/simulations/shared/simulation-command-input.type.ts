@@ -1,3 +1,7 @@
+import type { CreateOfferCommandInput } from '../../offers/shared/offer-command-input.type';
+
+export type OwnTermsCommandInput = Omit<CreateOfferCommandInput, 'name'>;
+
 export interface InvestmentCommandInput {
   readonly principal: string;
   readonly investmentDate: string;
@@ -6,7 +10,9 @@ export interface InvestmentCommandInput {
 }
 
 export interface CreateSimulationCommandInput {
-  readonly offerId: string;
+  readonly offerId?: string;
+  readonly ownTerms?: OwnTermsCommandInput;
+  readonly basedOnOfferId?: string | null;
   readonly investment: InvestmentCommandInput;
 }
 

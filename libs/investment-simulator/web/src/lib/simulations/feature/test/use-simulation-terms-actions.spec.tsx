@@ -69,45 +69,42 @@ describe('useSimulationTermsActions', () => {
 
     const systemBase = render(fakeApi({}), {
       ...ownTermsWorkspace,
-      offer: {
-        ...ownTermsWorkspace.offer,
-        basedOn: { ...selicOffer, deleted: false },
-      },
+      basedOnOffer: { ...selicOffer, deleted: false },
     });
     expect(systemBase.result.current.base).toBe(selicOffer);
     expect(systemBase.result.current.canApply).toBe(false);
 
     const deletedBase = render(fakeApi({}), {
       ...ownTermsWorkspace,
-      offer: {
-        ...ownTermsWorkspace.offer,
-        basedOn: { ...workspace.offer, deleted: true },
-      },
+      basedOnOffer: { ...cdiOffer, deleted: true },
     });
     expect(deletedBase.result.current.base).toBeUndefined();
 
     const following = render(fakeApi({}), workspace);
-    expect(following.result.current.isOwnTerms).toBe(false);
     expect(following.result.current.base).toBeUndefined();
   });
 
   describe('when the options and the workspace have the base at other revisions', () => {
     const fixedRate = { kind: 'PREFIXED', rate: '0.12' } as const;
-    const { basedOn } = ownTermsWorkspace.offer;
-    const CASES = [
+    const { basedOnOffer } = ownTermsWorkspace;
+    const cases = [
       [
         'options',
         [{ ...cdiOffer, revision: 1, remunerationTerms: fixedRate }],
-        basedOn,
+        basedOnOffer,
       ],
       [
         'workspace',
         [cdiOffer],
-        basedOn && { ...basedOn, revision: 1, remunerationTerms: fixedRate },
+        basedOnOffer && {
+          ...basedOnOffer,
+          revision: 1,
+          remunerationTerms: fixedRate,
+        },
       ],
     ] as const;
 
-    it.each(CASES)(
+    it.each(cases)(
       'uses the newer one over stale %s',
       async (_, offers, base) => {
         const api = fakeApi({
@@ -117,7 +114,7 @@ describe('useSimulationTermsActions', () => {
         const saved = onOwnForecast();
         const { result, onDone } = render(
           api,
-          { ...saved, offer: { ...saved.offer, basedOn: base } },
+          { ...saved, basedOnOffer: base },
           offers,
         );
         const { base: target } = result.current;
@@ -129,11 +126,12 @@ describe('useSimulationTermsActions', () => {
 
         act(() => result.current.returnToOffer.run(target));
         await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-        act(() => result.current.applyToOffer.run(target));
-        await waitFor(() => expect(onDone).toHaveBeenCalledTimes(2));
+        const onApplied = vi.fn();
+        act(() => result.current.applyToOffer.run({ target, onApplied }));
+        await waitFor(() => expect(onApplied).toHaveBeenCalledOnce());
+        expect(onDone).toHaveBeenCalledTimes(1);
 
         expect(api.bodies(`PATCH ${API}/simulations/sim`)).toMatchObject([
-          { investment: { forecastId: 'cdi-forecast' } },
           { investment: { forecastId: 'cdi-forecast' } },
         ]);
         expect(api.bodies(`PATCH ${API}/offers/cdi-offer`)).toMatchObject([
@@ -187,38 +185,31 @@ describe('useSimulationTermsActions', () => {
     },
   );
 
-  it.each(['CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'PREFIXED'] as const)(
-    'applies the own terms to a %s offer, then follows it on the same forecast',
-    async (kind) => {
-      const api = fakeApi({
-        [`PATCH ${API}/offers/cdi-offer`]: undefined,
-        [`PATCH ${API}/simulations/sim`]: { revision: 4 },
-      });
-      const { result, onDone } = render(api, onOwnForecast());
+  it('applies terms without patching the offer’s name or issuer or saving the simulation', async () => {
+    const api = fakeApi({ [`PATCH ${API}/offers/cdi-offer`]: undefined });
+    const { result, onDone } = render(api, onOwnForecast());
+    const onApplied = vi.fn();
 
-      act(() =>
-        result.current.applyToOffer.run({
-          ...cdiOffer,
-          remunerationTerms: { kind, rate: '1.05' },
-        }),
-      );
+    act(() =>
+      result.current.applyToOffer.run({
+        target: { ...cdiOffer, name: 'Editada', issuerName: 'Banco novo' },
+        onApplied,
+      }),
+    );
 
-      await waitFor(() => expect(onDone).toHaveBeenCalled());
-      expect(api.bodies(`PATCH ${API}/offers/cdi-offer`)).toEqual([
-        {
-          revision: 2,
-          remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
-        },
-      ]);
-      expect(api.bodies(`PATCH ${API}/simulations/sim`)).toMatchObject([
-        { offerId: 'cdi-offer', investment: { forecastId: 'cdi-forecast' } },
-      ]);
-      expect(api.calls()).toEqual([
-        `PATCH ${API}/offers/cdi-offer`,
-        `PATCH ${API}/simulations/sim`,
-      ]);
-    },
-  );
+    await waitFor(() => expect(onApplied).toHaveBeenCalledOnce());
+    expect(api.bodies(`PATCH ${API}/offers/cdi-offer`)).toEqual([
+      {
+        revision: 2,
+        titleType: 'CDB',
+        maturityDate: '2026-03-02',
+        redemptionTerms: { kind: 'DAILY' },
+        remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
+      },
+    ]);
+    expect(api.calls()).toEqual([`PATCH ${API}/offers/cdi-offer`]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
 
   it('follows nothing when applying to the offer fails', async () => {
     const api = fakeApi({
@@ -229,7 +220,9 @@ describe('useSimulationTermsActions', () => {
     });
     const { result, onDone } = render(api);
 
-    act(() => result.current.applyToOffer.run(cdiOffer));
+    act(() =>
+      result.current.applyToOffer.run({ target: cdiOffer, onApplied: vi.fn() }),
+    );
 
     await waitFor(() =>
       expect(result.current.applyToOffer.failed).toBe(
@@ -240,24 +233,34 @@ describe('useSimulationTermsActions', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it('saves the own terms as an offer in Ofertas and says where', async () => {
+  it('creates one offer and then follows it on a separate click', async () => {
     const api = fakeApi({
-      [`POST ${API}/offers/own-terms/move-to-catalog`]: undefined,
+      [`POST ${API}/offers`]: { offerId: 'new-offer' },
+      [`PATCH ${API}/simulations/sim`]: { revision: 4 },
     });
     const { result, onDone, added } = render(api);
 
-    act(() => result.current.moveToCatalog.run(undefined));
+    act(() => result.current.saveAsOffer(undefined));
+    act(() => result.current.saveAsOffer(undefined));
 
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(api.bodies(`POST ${API}/offers/own-terms/move-to-catalog`)).toEqual([
-      { revision: 1 },
+    await waitFor(() => expect(result.current.savedOffer).not.toBeNull());
+    expect(api.calls()).toEqual([`POST ${API}/offers`]);
+    expect(api.bodies(`POST ${API}/offers`)).toEqual([
+      { ...ownTermsWorkspace.terms, name: cdiOffer.name },
     ]);
     expect(added).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Oferta CDB 110% do CDI salva em Minhas',
-        data: { link: { to: '/ofertas/own-terms', label: 'Ver oferta' } },
+        data: { link: { to: '/ofertas/new-offer', label: 'Ver oferta' } },
       }),
     );
+    expect(onDone).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    act(() => result.current.savedOffer?.follow(undefined));
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(api.bodies(`PATCH ${API}/simulations/sim`)).toMatchObject([
+      { offerId: 'new-offer', investment: { forecastId: 'cdi-market' } },
+    ]);
   });
 
   it('ignores a second action while one is pending', async () => {

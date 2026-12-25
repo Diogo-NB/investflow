@@ -120,14 +120,20 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
       await prisma.client.simulationResult.deleteMany({
         where: { simulation },
       });
+      await prisma.client.titleTerms.deleteMany({
+        where: { simulation: { is: simulation } },
+      });
       await prisma.client.simulation.deleteMany({ where: simulation });
       const offerIds = (
         await prisma.client.offer.findMany({
-          where: { issuerName },
+          where: { terms: { is: { issuerName } } },
           select: { id: true },
         })
       ).map(({ id }) => id);
-      await prisma.client.offer.deleteMany({ where: { issuerName } });
+      await prisma.client.titleTerms.deleteMany({
+        where: { offerId: { in: offerIds } },
+      });
+      await prisma.client.offer.deleteMany({ where: { id: { in: offerIds } } });
       await prisma.client.outboxEvent.deleteMany({
         where: { aggregateId: { in: [...offerIds, ...simulationIds] } },
       });
@@ -176,19 +182,17 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     owner = ownerId,
     principal = '10000',
   ) {
-    const simulation = Simulation.create(
-      {
-        ownerId: owner,
-        offerId: offer.id,
-        investment: InvestmentInputs.create({
-          principal: Money.of(principal),
-          investmentDate: CalendarDate.of('2026-01-02'),
-          forecastId: null,
-        }),
-      },
-      cause,
-      at('2026-10-01'),
-    );
+    const simulation = Simulation.create({
+      ownerId: owner,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: InvestmentInputs.create({
+        principal: Money.of(principal),
+        investmentDate: CalendarDate.of('2026-01-02'),
+        forecastId: null,
+      }),
+      cause: cause,
+      occurredAt: at('2026-10-01'),
+    });
     expect((await simulations.save(simulation)).isOk()).toBe(true);
     return simulation;
   }

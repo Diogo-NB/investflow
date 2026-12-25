@@ -68,7 +68,7 @@ function SavedSimulationHeading({
 }: {
   readonly workspace: SimulationWorkspace;
 }) {
-  const { offer, simulation } = workspace;
+  const { offer, terms, basedOnOffer, simulation } = workspace;
   return (
     <PageTitle
       id="simulation-title"
@@ -76,22 +76,26 @@ function SavedSimulationHeading({
       subtitle={
         <>
           <span className="block">
-            {issuerAndNameLabel(offer)} ·{' '}
-            {offer.deleted
+            {issuerAndNameLabel({
+              issuerName: terms.issuerName,
+              name: (offer ?? basedOnOffer)?.name ?? null,
+            })}{' '}
+            ·{' '}
+            {offer?.deleted
               ? 'Oferta excluída'
-              : offer.scope === 'SIMULATION'
+              : offer === null
                 ? 'Termos próprios'
                 : ORIGIN_LABELS[offer.origin]}
           </span>
           <span className="block">
             {formatMoney(simulation.investment.principal)} de{' '}
             {formatIsoDate(simulation.investment.investmentDate)} a{' '}
-            {formatIsoDate(offer.maturityDate)}
+            {formatIsoDate(terms.maturityDate)}
           </span>
         </>
       }
     >
-      {offerTermsLabel(offer)}
+      {offerTermsLabel(terms)}
     </PageTitle>
   );
 }
@@ -186,22 +190,18 @@ interface NewSimulationEditorProps {
   readonly initialValues: SimulationFormValues;
   readonly options: SimulationOptions;
   readonly create: Creation;
+  readonly basedOnOfferId: string | null;
 }
 
 export function NewSimulationEditor({
   initialValues,
   options,
   create,
+  basedOnOfferId,
 }: NewSimulationEditorProps) {
-  const form = useSimulationForm({
-    initialValues,
-    options,
-  });
+  const form = useSimulationForm({ initialValues, options, basedOnOfferId });
   const submit = form.form.handleSubmit((values) =>
-    create.run(
-      { values, offer: form.offer, isOwnTerms: false },
-      { onProblem: form.showProblem },
-    ),
+    create.run(form.toInput(values), form.showProblem),
   );
 
   return (
@@ -242,12 +242,7 @@ export function SavedSimulationEditor({
 }: SavedSimulationEditorProps) {
   const { simulation } = workspace;
   const { edit, recalculate, remove } = controls;
-  const form = useSimulationForm({
-    initialValues,
-    options,
-    ownTermsOffer:
-      workspace.offer.scope === 'SIMULATION' ? workspace.offer : null,
-  });
+  const form = useSimulationForm({ initialValues, options, workspace });
   const [searchParams] = useSearchParams();
   const investmentPlans = useSimulationInvestmentPlans(simulation.id);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -262,25 +257,22 @@ export function SavedSimulationEditor({
     onDone: edit.reload,
   });
 
-  const submit = form.form.handleSubmit((values) =>
-    edit.run(
+  const submit = form.form.handleSubmit((values) => {
+    const input = form.toInput(values);
+    return edit.run(
+      { ...input, revision: baseRevision },
       {
-        values,
-        offer: form.offer,
-        isOwnTerms: form.isOwnTerms,
-        revision: baseRevision,
-      },
-      {
-        // The workspace is read again first, so own terms saved now are
-        // already the simulation's offer.
-        onSaved: (savedValues, revision) => {
-          form.form.reset(savedValues);
+        onSaved: (revision) => {
+          form.reset({
+            ...values,
+            offerId: 'offerId' in input ? input.offerId : '',
+          });
           setBaseRevision(revision);
         },
         onProblem: form.showProblem,
       },
-    ),
-  );
+    );
+  });
 
   return (
     <SimulationEditorLayout

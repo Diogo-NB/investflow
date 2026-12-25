@@ -59,28 +59,5 @@ export function offerFixture(spy: Spy) {
   }
 
   // Stores a simulation's own terms without recording the save.
-  function givenSimulationScoped(
-    ownerId: string,
-    basedOnOfferId: string | null,
-  ): Offer {
-    const offer = Offer.createSimulationScoped({
-      ownerId,
-      basedOnOfferId,
-      terms: TitleTerms.create({
-        titleType: ETitleType.CDB,
-        maturityDate: CalendarDate.of('2028-12-29'),
-        redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationCodec.decode({
-          kind: 'CDI_PERCENTAGE',
-          rate: '1.15',
-        }),
-        issuerName: null,
-      }).value,
-      occurredAt: NOW,
-    }).markPersisted();
-    offers.set(offer.id, offer);
-    return offer;
-  }
-
-  return { offers, offerRepository, clock, given, givenSimulationScoped };
+  return { offers, offerRepository, clock, given };
 }

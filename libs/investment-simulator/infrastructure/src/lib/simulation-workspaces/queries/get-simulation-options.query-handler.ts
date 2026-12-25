@@ -20,7 +20,7 @@ import {
   offerSummaryOrder,
   offerSummarySelect,
   toOfferSummary,
-  catalogOfferWhere,
+  visibleOfferWhere,
 } from '../../offers/queries/offer-projection';
 import {
   type ForecastSurveyOutput,
@@ -193,7 +193,7 @@ export class GetSimulationOptionsQueryHandler
             ],
           }),
           this.prisma.client.offer.findMany({
-            where: catalogOfferWhere(query.viewerId),
+            where: visibleOfferWhere(query.viewerId),
             select: offerSummarySelect,
             orderBy: offerSummaryOrder,
           }),

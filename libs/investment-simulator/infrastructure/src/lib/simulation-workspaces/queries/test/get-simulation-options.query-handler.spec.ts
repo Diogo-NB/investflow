@@ -37,15 +37,17 @@ function setup() {
   ];
   const offer = (id: string, titleType: string, remunerationType: string) => ({
     id,
-    titleType,
     name: `Oferta ${id}`,
-    issuerName: 'Banco Local',
-    maturityDate: date('2028-12-31'),
-    redemptionType: 'DAILY',
-    remunerationType,
-    rateValue: new Prisma.Decimal('1.10'),
     ownerId: id === 'lci' ? VIEWER : null,
     revision: 2,
+    terms: {
+      titleType,
+      issuerName: 'Banco Local',
+      maturityDate: date('2028-12-31'),
+      redemptionType: 'DAILY',
+      remunerationType,
+      rateValue: new Prisma.Decimal('1.10'),
+    },
   });
   const offers = [
     offer('cdb', 'CDB', 'CDI_PERCENTAGE'),
@@ -106,7 +108,6 @@ describe('GetSimulationOptionsQueryHandler', () => {
       expect.objectContaining({
         where: {
           deletedAt: null,
-          scope: 'CATALOG',
           OR: [{ ownerId: null }, { ownerId: VIEWER }],
         },
       }),

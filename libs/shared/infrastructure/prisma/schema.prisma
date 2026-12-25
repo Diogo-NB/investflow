@@ -36,60 +36,60 @@ enum InvestmentRemunerationType {
 }
 
 model Offer {
-  id               String                     @id @db.Uuid
-  ownerId          String?                    @map("owner_id")
-  titleType        InvestmentTitleType        @map("title_type")
-  // The user's own label; the terms already identify an offer.
-  name             String?
-  issuerName       String?                    @map("issuer_name")
-  maturityDate     DateTime                   @map("maturity_date") @db.Date
-  redemptionType   InvestmentRedemptionType   @map("redemption_type")
-  remunerationType InvestmentRemunerationType @map("remuneration_type")
-  rateValue        Decimal                    @map("rate_value") @db.Decimal(65, 30)
-  revision         Int
+  id                 String       @id @db.Uuid
+  ownerId            String?      @map("owner_id")
+  name               String?
+  revision           Int
   // Raised only by changes a calculation reads; results record it.
-  termsRevision    Int                        @map("terms_revision")
-  scope            OfferScope                 @default(CATALOG)
-  // The offer a simulation's own terms came from; only in the SIMULATION scope.
-  basedOnOfferId   String?                    @map("based_on_offer_id") @db.Uuid
-  deletedAt        DateTime?                  @map("deleted_at") @db.Timestamptz(3)
-  createdAt        DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  basedOnOffer     Offer?                     @relation("OfferBase", fields: [basedOnOfferId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  offersBasedOnIt  Offer[]                    @relation("OfferBase")
-  simulations      Simulation[]
+  termsRevision      Int          @map("terms_revision")
+  deletedAt          DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  terms              TitleTerms?
+  simulations        Simulation[] @relation("FollowedOffer")
+  simulationsBasedOn Simulation[] @relation("BaseOffer")
 
   @@index([ownerId])
   @@map("offer")
 }
 
-// Where an offer can be used.
-enum OfferScope {
-  // Listed in Ofertas and offer pickers; any number of simulations.
-  CATALOG
-  // A simulation's own terms; listed nowhere, one simulation.
-  SIMULATION
+model TitleTerms {
+  // The database checks that the key identifies the row's only owner.
+  ownerId          String                     @id @map("owner_id") @db.Uuid
+  offerId          String?                    @unique @map("offer_id") @db.Uuid
+  simulationId     String?                    @unique @map("simulation_id") @db.Uuid
+  titleType        InvestmentTitleType        @map("title_type")
+  issuerName       String?                    @map("issuer_name")
+  maturityDate     DateTime                   @map("maturity_date") @db.Date
+  redemptionType   InvestmentRedemptionType   @map("redemption_type")
+  remunerationType InvestmentRemunerationType @map("remuneration_type")
+  rateValue        Decimal                    @map("rate_value") @db.Decimal(65, 30)
+  offer            Offer?                     @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  simulation       Simulation?                @relation(fields: [simulationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@map("offer_scope")
+  @@map("title_terms")
 }
 
 model Simulation {
-  id              String                     @id @db.Uuid
-  ownerId         String                     @map("owner_id")
-  offerId         String                     @map("offer_id") @db.Uuid
+  id               String                     @id @db.Uuid
+  ownerId          String                     @map("owner_id")
+  offerId          String?                    @map("offer_id") @db.Uuid
+  basedOnOfferId   String?                    @map("based_on_offer_id") @db.Uuid
   // Null for fixed rates.
-  forecastId      String?                    @map("forecast_id") @db.Uuid
-  principal       Decimal                    @db.Decimal(65, 30)
-  investmentDate  DateTime                   @map("investment_date") @db.Date
-  revision        Int
-  deletedAt       DateTime?                  @map("deleted_at") @db.Timestamptz(3)
-  createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  offer           Offer                      @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  forecast        IndexForecast?             @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  calculation     SimulationCalculation?
-  result          SimulationResult?
-  investmentPlans InvestmentPlanSimulation[]
+  forecastId       String?                    @map("forecast_id") @db.Uuid
+  principal        Decimal                    @db.Decimal(65, 30)
+  investmentDate   DateTime                   @map("investment_date") @db.Date
+  revision         Int
+  deletedAt        DateTime?                  @map("deleted_at") @db.Timestamptz(3)
+  createdAt        DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  offer            Offer?                     @relation("FollowedOffer", fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ownTerms         TitleTerms?
+  basedOnOffer     Offer?                     @relation("BaseOffer", fields: [basedOnOfferId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  forecast         IndexForecast?             @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  calculation      SimulationCalculation?
+  result           SimulationResult?
+  investmentPlans  InvestmentPlanSimulation[]
 
   @@index([ownerId])
   @@index([offerId])

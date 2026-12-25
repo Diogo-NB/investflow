@@ -32,11 +32,13 @@ import {
 const UNCOVERED_INVESTMENT_DATE = '2025-12-31';
 
 function simulation(chosen: Offer, inputs: InvestmentInputs): Simulation {
-  return Simulation.create(
-    { ownerId: 'owner-id', offerId: chosen.id, investment: inputs },
-    cause(),
-    CALCULATED_AT,
-  );
+  return Simulation.create({
+    ownerId: 'owner-id',
+    termsSource: { offerId: chosen.id, ownTerms: null, basedOnOfferId: null },
+    investment: inputs,
+    cause: cause(),
+    occurredAt: CALCULATED_AT,
+  });
 }
 
 function calculate({

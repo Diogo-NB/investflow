@@ -22,6 +22,7 @@ export interface FoundPremises {
     readonly titleType: ETitleType;
     readonly termsRevision: number;
   } | null;
+  readonly ownTerms?: { readonly titleType: ETitleType } | null;
   readonly forecast: { readonly valuesRevision: number } | null;
 }
 
@@ -49,8 +50,10 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     { revision, investmentDate, forecastId }: SimulationReferences,
     found: FoundPremises,
   ): InputFingerprint {
+    const titleType = found.ownTerms?.titleType ?? found.offer?.titleType;
     const isComplete =
-      found.offer !== null && (found.forecast !== null || forecastId === null);
+      titleType !== undefined &&
+      (found.forecast !== null || forecastId === null);
     const { offer, forecast } = isComplete ? found : NOTHING_FOUND;
     return InputFingerprint.of(1, {
       simulation: revision,
@@ -58,10 +61,8 @@ export class SimulationResult extends ValueObject<SimulationResult> {
       // Also rises when a published value changes what is read on the forecast,
       // so the published values need no entry of their own.
       forecastValues: forecast?.valuesRevision ?? null,
-      methodology: offer
-        ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
-            investmentDate,
-          )
+      methodology: isComplete
+        ? TITLE_TYPE_RULES[titleType].methodologyVersionFor(investmentDate)
         : null,
     });
   }

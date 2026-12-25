@@ -17,20 +17,14 @@ import {
 } from '../api/simulation-api';
 import {
   blankSimulationValues,
-  duplicateValues,
-  toSimulationInput,
+  simulationValues,
   withSavedForecast,
-  type SimulationFormValues,
 } from '../utils/simulation-form';
 import {
   describeSaveProblem,
   type SaveProblem,
 } from '../utils/simulation-save-problem';
-import {
-  useSimulationTermsSaving,
-  type SimulationSaveCallbacks,
-  type SimulationTermsSave,
-} from './use-simulation-terms-saving';
+import type { SimulationInput } from '../models/simulation.types';
 
 export const TEMPLATE_PARAM = 'a-partir-de';
 // The plan the user started from; the new simulation is offered to it.
@@ -44,7 +38,6 @@ export function useSimulationCreation() {
   const templateId = searchParams.get(TEMPLATE_PARAM);
   const investmentPlanId = searchParams.get(INVESTMENT_PLAN_PARAM);
   const toasts = useToasts();
-  const termsSaving = useSimulationTermsSaving();
 
   const options = useQuery(simulationOptionsQuery(fetchFn));
   const template = useQuery({
@@ -59,8 +52,7 @@ export function useSimulationCreation() {
 
   const create = useMutation({
     retry: 0,
-    mutationFn: (values: SimulationFormValues) =>
-      createSimulation(fetchFn, toSimulationInput(values)),
+    mutationFn: (input: SimulationInput) => createSimulation(fetchFn, input),
     // Runs while the mutation is still pending, so the unsaved-changes guard
     // lets the navigation through. Only steps that cannot fail belong here:
     // a failure would report the committed simulation as unsaved and invite
@@ -130,26 +122,23 @@ export function useSimulationCreation() {
   }
 
   async function run(
-    request: SimulationTermsSave,
-    callbacks: SimulationSaveCallbacks,
+    input: SimulationInput,
+    onProblem: (problem: SaveProblem) => void,
   ) {
     if (creating.current) return;
     creating.current = true;
     create.reset();
     try {
-      // The terms go first: the simulation's checks read them.
-      const chosen = await termsSaving.save(request, callbacks);
-      if (!chosen) return;
       // Not mutate's callbacks: React Query drops them once the navigation
       // unmounts this page, and this promise settles after onSuccess.
-      await create.mutateAsync(chosen).then(
+      await create.mutateAsync(input).then(
         ({ simulationId }) => {
           if (investmentPlanId !== null) {
             void offerInvestmentPlan(investmentPlanId, simulationId);
           }
         },
         (error: unknown) => {
-          callbacks.onProblem(describeSaveProblem(error));
+          onProblem(describeSaveProblem(error));
         },
       );
     } finally {
@@ -157,11 +146,10 @@ export function useSimulationCreation() {
     }
   }
 
-  const problem: SaveProblem | null =
-    termsSaving.problem ??
-    (!create.isPending && create.error
+  const problem =
+    !create.isPending && create.error
       ? describeSaveProblem(create.error)
-      : null);
+      : null;
 
   const setup = (() => {
     if (options.isError || template.isError) {
@@ -174,14 +162,18 @@ export function useSimulationCreation() {
     if (!options.data || (templateId !== null && !template.data)) {
       return { status: 'loading' } as const;
     }
-    const initialValues = template.data
-      ? // A duplicate starts from the same offer, forecast and investment.
-        duplicateValues(template.data, options.data.remunerations)
+    const workspace = template.data;
+    const initialValues = workspace
+      ? simulationValues(workspace, options.data.remunerations)
       : blankSimulationValues(todayInSaoPaulo(), options.data);
+    if (workspace?.offer?.deleted) initialValues.offerId = '';
     return {
       status: 'ready',
       templateId,
       initialValues,
+      basedOnOfferId: workspace?.basedOnOffer?.deleted
+        ? null
+        : (workspace?.basedOnOffer?.id ?? null),
       options: withSavedForecast(options.data, template.data?.forecast ?? null),
     } as const;
   })();
@@ -194,9 +186,11 @@ export function useSimulationCreation() {
       }
     },
     create: {
-      run: (request: SimulationTermsSave, callbacks: SimulationSaveCallbacks) =>
-        void run(request, callbacks),
-      pending: termsSaving.pending || create.isPending,
+      run: (
+        input: SimulationInput,
+        onProblem: (problem: SaveProblem) => void,
+      ) => void run(input, onProblem),
+      pending: create.isPending,
       problem,
     },
   };

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   Simulation,
   SimulationCalculationPremises,
+  SimulationCalculationService,
 } from '@investflow/investment-simulator-domain';
 import { AppError, Result } from '@investflow/shared-domain';
 import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
@@ -19,13 +20,22 @@ export class SimulationCalculationPremisesLoader {
   ) {}
 
   async load({
-    offerId,
+    termsSource,
     investment: { forecastId },
   }: Simulation): Promise<Result<SimulationCalculationPremises, AppError>> {
-    const offer = await this.offerRepository.findById(offerId);
+    const offer = termsSource.offerId
+      ? await this.offerRepository.findById(termsSource.offerId)
+      : Result.ok(null);
     if (offer.isErr()) return offer;
+    const terms = SimulationCalculationService.termsOf(
+      termsSource,
+      offer.value,
+    );
+    const resolved = offer.value
+      ? { offer: offer.value }
+      : { offer: null, ownTerms: terms };
     if (!forecastId) {
-      return Result.ok({ offer: offer.value, indexValues: null });
+      return Result.ok({ ...resolved, indexValues: null });
     }
     // Before the published values: they are committed before they raise the
     // forecast's revision, so whoever reads the new revision finds them. A result
@@ -36,7 +46,7 @@ export class SimulationCalculationPremisesLoader {
       forecast.value.index,
     );
     return history.map((value) => ({
-      offer: offer.value,
+      ...resolved,
       indexValues: { history: value, forecast: forecast.value },
     }));
   }

@@ -14,16 +14,6 @@ export interface CreateOfferCommandInput {
   readonly remunerationTerms: EncodedRemuneration;
 }
 
-export interface CreateSimulationScopedOfferCommandInput
-  extends CreateOfferCommandInput {
-  readonly basedOnOfferId?: string | null;
-}
-
-export interface MoveOfferToCatalogCommandInput {
-  readonly revision: number;
-  readonly name?: string | null;
-}
-
 export interface EditOfferCommandInput {
   readonly titleType?: ETitleType;
   readonly revision: number;

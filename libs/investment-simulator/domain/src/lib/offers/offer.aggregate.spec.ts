@@ -5,12 +5,10 @@ import {
 } from '@investflow/shared-domain';
 import { EEconomicIndex } from '../index-histories/economic-index.enum';
 import { Offer } from './offer.aggregate';
-import { EOfferScope } from './offer-scope.enum';
 import {
   OfferCreated,
   OfferDeleted,
   OfferDetailsChanged,
-  OfferMovedToCatalog,
   OfferTermsChanged,
 } from './offer.events';
 import { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
@@ -62,8 +60,6 @@ function restore(offer: Offer): Offer {
     terms: offer.terms,
     revision: offer.revision,
     termsRevision: offer.termsRevision,
-    scope: offer.scope,
-    basedOnOfferId: offer.basedOnOfferId,
     deletedAt: offer.deletedAt,
   });
 }
@@ -365,13 +361,11 @@ describe('Offer', () => {
     });
     expect(offer.termsRevision).toBe(2);
 
-    offer
-      .markPersisted()
-      .edit({
-        actorId: offer.ownerId,
-        terms: { maturityDate: CalendarDate.of('2033-01-02') },
-        occurredAt: LATER,
-      });
+    offer.markPersisted().edit({
+      actorId: offer.ownerId,
+      terms: { maturityDate: CalendarDate.of('2033-01-02') },
+      occurredAt: LATER,
+    });
     expect(offer.termsRevision).toBe(3);
   });
 
@@ -390,83 +384,5 @@ describe('Offer', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toBeInstanceOf(OfferDeleted);
     expect(events[0]).toMatchObject({ aggregateId: offer.id, occurredAt: AT });
-  });
-
-  describe('scope', () => {
-    const simulationScoped = (basedOnOfferId: string | null = 'base-offer') =>
-      Offer.createSimulationScoped({
-        ownerId: 'user-1',
-        terms: create().terms,
-        basedOnOfferId,
-        occurredAt: AT,
-      });
-
-    it('creates catalog offers without a base', () => {
-      const offer = create();
-
-      expect(offer.scope).toBe(EOfferScope.CATALOG);
-      expect(offer.basedOnOfferId).toBeNull();
-    });
-
-    it("creates a simulation's own terms with their base and a creation event", () => {
-      const offer = simulationScoped();
-
-      expect(offer.scope).toBe(EOfferScope.SIMULATION);
-      expect(offer.basedOnOfferId).toBe('base-offer');
-      expect(offer.getDomainEvents()).toEqual([expect.any(OfferCreated)]);
-      expect(simulationScoped(null).basedOnOfferId).toBeNull();
-    });
-
-    it('moves to the catalog once, clearing the base and raising an event', () => {
-      const offer = restore(simulationScoped());
-
-      expect(
-        offer.moveToCatalog({ actorId: offer.ownerId, occurredAt: LATER })
-          .value,
-      ).toBe(offer);
-      offer.moveToCatalog({ actorId: offer.ownerId, occurredAt: LATER });
-
-      expect(offer.scope).toBe(EOfferScope.CATALOG);
-      expect(offer.basedOnOfferId).toBeNull();
-      expect(offer.revision).toBe(2);
-      // Moving changes no term a calculation reads.
-      expect(offer.termsRevision).toBe(1);
-      const events = offer.getDomainEvents();
-      expect(events).toHaveLength(1);
-      expect(events[0]).toBeInstanceOf(OfferMovedToCatalog);
-      expect(events[0]).toMatchObject({
-        aggregateId: offer.id,
-        occurredAt: LATER,
-      });
-    });
-
-    it('leaves a catalog offer unchanged when moved to the catalog', () => {
-      const offer = restore(create());
-
-      offer.moveToCatalog({ actorId: offer.ownerId, occurredAt: LATER });
-
-      expect(offer.revision).toBe(1);
-      expect(offer.getDomainEvents()).toEqual([]);
-    });
-
-    it("duplicates a simulation's own terms as own terms with the same base", () => {
-      const copy = simulationScoped().duplicateFor({
-        ownerId: 'user-1',
-        occurredAt: LATER,
-      });
-
-      expect(copy.scope).toBe(EOfferScope.SIMULATION);
-      expect(copy.basedOnOfferId).toBe('base-offer');
-    });
-
-    it('duplicates catalog offers into the catalog', () => {
-      const copy = create().duplicateFor({
-        ownerId: 'user-1',
-        occurredAt: LATER,
-      });
-
-      expect(copy.scope).toBe(EOfferScope.CATALOG);
-      expect(copy.basedOnOfferId).toBeNull();
-    });
   });
 });

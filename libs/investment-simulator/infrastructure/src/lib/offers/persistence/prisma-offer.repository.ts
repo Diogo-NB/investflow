@@ -14,7 +14,8 @@ import {
   TransactionalPrismaClient,
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
-import { OfferMapper } from './offer.mapper';
+import { OfferMapper, offerInclude } from './offer.mapper';
+import { TitleTermsMapper } from './title-terms.mapper';
 
 @Injectable()
 export class PrismaOfferRepository
@@ -36,6 +37,7 @@ export class PrismaOfferRepository
       async () => {
         const record = await this.prisma.client.offer.findUnique({
           where: { id, deletedAt: null },
+          include: offerInclude,
         });
         return record ? OfferMapper.toDomain(record) : null;
       },
@@ -55,14 +57,24 @@ export class PrismaOfferRepository
     if (stored === offer.revision) return;
 
     const data = OfferMapper.toPersistence(offer);
+    const terms = TitleTermsMapper.toPersistence(offer.terms);
     if (stored === undefined) {
-      await client.offer.create({ data });
+      await client.offer.create({
+        data: {
+          ...data,
+          terms: { create: { ownerId: offer.id, ...terms } },
+        },
+      });
     } else {
       const { count } = await client.offer.updateMany({
         where: { id: offer.id, revision: stored },
         data,
       });
       if (count === 0) throw new OfferRevisionConflictError(offer.id, stored);
+      await client.titleTerms.update({
+        where: { offerId: offer.id },
+        data: terms,
+      });
     }
     this.storedRevisions.set(offer, offer.revision);
   }

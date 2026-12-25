@@ -63,12 +63,16 @@ async function seedSystemContent(): Promise<{ offersCreated: number }> {
       const existing = await prisma.client.offer.findFirst({
         where: {
           ownerId: null,
-          titleType: offer.titleType,
-          issuerName: offer.issuerName,
-          maturityDate: new Date(offer.maturityDate),
-          remunerationType: offer.remunerationTerms.kind,
-          rateValue: offer.remunerationTerms.rate,
           deletedAt: null,
+          terms: {
+            is: {
+              titleType: offer.titleType,
+              issuerName: offer.issuerName,
+              maturityDate: new Date(offer.maturityDate),
+              remunerationType: offer.remunerationTerms.kind,
+              rateValue: offer.remunerationTerms.rate,
+            },
+          },
         },
       });
       if (existing) continue;

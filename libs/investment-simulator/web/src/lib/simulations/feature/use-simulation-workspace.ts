@@ -13,40 +13,26 @@ import {
   simulationWorkspaceQuery,
   WORKSPACE_REFRESH_MS,
 } from '../api/simulation-api';
-import {
-  simulationValues,
-  toSimulationInput,
-  withSavedForecast,
-  type SimulationFormValues,
-} from '../utils/simulation-form';
+import { simulationValues, withSavedForecast } from '../utils/simulation-form';
 import { listSearch } from '../utils/simulation-list-search';
 import {
   describeSaveProblem,
   type SaveProblem,
 } from '../utils/simulation-save-problem';
-import {
-  useSimulationTermsSaving,
-  type SimulationSaveCallbacks,
-  type SimulationTermsSave,
-} from './use-simulation-terms-saving';
+import type { SimulationInput } from '../models/simulation.types';
 
-export interface EditCallbacks extends SimulationSaveCallbacks {
-  // values are the ones saved, with the offer the simulation now uses;
-  // revision is the one the next edit must send.
-  onSaved(values: SimulationFormValues, revision: number): void;
+interface EditCallbacks {
+  onSaved(revision: number): void;
+  onProblem(problem: SaveProblem): void;
 }
 
-export interface SimulationEdit extends SimulationTermsSave {
-  // The revision the form started from.
-  readonly revision: number;
-}
+type SimulationEdit = SimulationInput & { readonly revision: number };
 
 export function useSimulationWorkspace(simulationId: string) {
   const fetchFn = useApiFetch();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const termsSaving = useSimulationTermsSaving();
 
   const options = useQuery(simulationOptionsQuery(fetchFn));
   // Polled whatever the calculation status; TanStack Query pauses the
@@ -64,17 +50,8 @@ export function useSimulationWorkspace(simulationId: string) {
     // A rejected edit saves nothing, so the form keeps its edits. An edit
     // sends the revision its form started from, never a polled one, so a
     // change made elsewhere is reported as a conflict.
-    mutationFn: ({
-      values,
-      revision,
-    }: {
-      values: SimulationFormValues;
-      revision: number;
-    }) =>
-      editSimulation(fetchFn, simulationId, {
-        ...toSimulationInput(values),
-        revision,
-      }),
+    mutationFn: (input: SimulationEdit) =>
+      editSimulation(fetchFn, simulationId, input),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: simulationKeys.lists() }),
@@ -122,29 +99,19 @@ export function useSimulationWorkspace(simulationId: string) {
     if (saving.current) return;
     saving.current = true;
     edit.reset();
-    // The terms go first: the simulation's checks read them.
-    const chosen = await termsSaving.save(request, callbacks);
-    if (!chosen) {
-      saving.current = false;
-      return;
-    }
-    edit.mutate(
-      { values: chosen, revision: request.revision },
-      {
-        onSuccess: (saved) => callbacks.onSaved(chosen, saved.revision),
-        onError: (error) => {
-          callbacks.onProblem(describeSaveProblem(error));
-        },
-        onSettled: () => {
-          saving.current = false;
-        },
+    edit.mutate(request, {
+      onSuccess: (saved) => callbacks.onSaved(saved.revision),
+      onError: (error) => {
+        callbacks.onProblem(describeSaveProblem(error));
       },
-    );
+      onSettled: () => {
+        saving.current = false;
+      },
+    });
   }
 
-  const problem: SaveProblem | null =
-    termsSaving.problem ??
-    (!edit.isPending && edit.error ? describeSaveProblem(edit.error) : null);
+  const problem =
+    !edit.isPending && edit.error ? describeSaveProblem(edit.error) : null;
 
   const setup = (() => {
     if (options.isError || source.isError) {
@@ -176,11 +143,10 @@ export function useSimulationWorkspace(simulationId: string) {
     edit: {
       run: (request: SimulationEdit, callbacks: EditCallbacks) =>
         void run(request, callbacks),
-      pending: termsSaving.pending || edit.isPending,
+      pending: edit.isPending,
       problem,
       // Loads the version saved elsewhere; the editor restarts from it.
       reload: async () => {
-        termsSaving.reset();
         edit.reset();
         await source.refetch();
         setLoadGeneration((generation) => generation + 1);

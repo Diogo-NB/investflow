@@ -9,6 +9,7 @@ import {
   SimulationCalculationStaleError,
   SimulationResult,
   SimulationRevisionConflictError,
+  type TitleTerms,
 } from '@investflow/investment-simulator-domain';
 import { DomainEventRecorder, Result } from '@investflow/shared-domain';
 import {
@@ -19,6 +20,7 @@ import {
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { TitleTermsMapper } from '../../offers/persistence/title-terms.mapper';
 import { BalanceEvolutionMapper } from './balance-evolution.mapper';
 import {
   simulationInclude,
@@ -27,6 +29,7 @@ import {
 } from './simulation.mapper';
 
 interface StoredState {
+  readonly ownTerms: TitleTerms | null;
   readonly revision: number;
   readonly calculation: SimulationCalculation;
   readonly result: SimulationResult | null;
@@ -103,6 +106,15 @@ export class PrismaSimulationRepository
 
     if (stored === undefined) {
       await client.simulation.create({ data: data.simulation });
+      if (simulation.ownTerms) {
+        await client.titleTerms.create({
+          data: {
+            ownerId: simulation.id,
+            simulationId: simulation.id,
+            ...TitleTermsMapper.toPersistence(simulation.ownTerms),
+          },
+        });
+      }
       await client.simulationCalculation.create({ data: data.calculation });
     } else if (
       simulation.calculation !== stored.calculation &&
@@ -119,6 +131,25 @@ export class PrismaSimulationRepository
           simulation.id,
           stored.revision,
         );
+      }
+      if (
+        simulation.ownTerms &&
+        !stored.ownTerms?.equals(simulation.ownTerms)
+      ) {
+        const terms = TitleTermsMapper.toPersistence(simulation.ownTerms);
+        await client.titleTerms.upsert({
+          where: { simulationId: simulation.id },
+          create: {
+            ownerId: simulation.id,
+            simulationId: simulation.id,
+            ...terms,
+          },
+          update: terms,
+        });
+      } else if (!simulation.ownTerms && stored.ownTerms) {
+        await client.titleTerms.deleteMany({
+          where: { simulationId: simulation.id },
+        });
       }
       if (simulation.calculation !== stored.calculation) {
         const { simulationId, ...calculation } = data.calculation;
@@ -227,6 +258,7 @@ export class PrismaSimulationRepository
 
   private remember(simulation: Simulation): void {
     this.storedStates.set(simulation, {
+      ownTerms: simulation.ownTerms,
       revision: simulation.revision,
       calculation: simulation.calculation,
       result: simulation.result,

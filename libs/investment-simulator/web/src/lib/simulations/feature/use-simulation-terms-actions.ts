@@ -1,16 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { ApiError } from '../../http/api-error';
-import {
-  editOffer,
-  moveOfferToCatalog,
-  offerKeys,
-} from '../../offers/api/offer-api';
+import { createOffer, editOffer, offerKeys } from '../../offers/api/offer-api';
 import {
   offerTermsLabel,
   type RemunerationKind,
 } from '../../offers/models/offer-terms';
-import { offerEdit } from '../../offers/utils/offer-form';
 import { useApiFetch, useToasts } from '../../routes/investment-simulator-deps';
 import { editSimulation, simulationKeys } from '../api/simulation-api';
 import type { OfferSummary } from '../../offers/models/offer.types';
@@ -18,11 +13,7 @@ import type {
   SimulationOptions,
   SimulationWorkspace,
 } from '../models/simulation.types';
-import {
-  forecastIdFor,
-  offerFormValues,
-  simulationValues,
-} from '../utils/simulation-form';
+import { forecastIdFor } from '../utils/simulation-form';
 
 interface TermsActionsOptions {
   readonly workspace: SimulationWorkspace;
@@ -50,36 +41,39 @@ export function useSimulationTermsActions({
   const fetchFn = useApiFetch();
   const queryClient = useQueryClient();
   const toasts = useToasts();
-  const { offer, simulation, forecast } = workspace;
-  const isOwnTerms = offer.scope === 'SIMULATION';
-  // The base only while it can still be chosen: listed and not deleted. The
-  // options and the workspace are read apart, so either may have the newer one.
-  const base = ((): OfferSummary | undefined => {
-    const { basedOn } = offer;
-    if (!isOwnTerms || !basedOn || basedOn.deleted) return undefined;
-    const listed = options.offers.find(({ id }) => id === basedOn.id);
-    return listed && listed.revision < basedOn.revision ? basedOn : listed;
-  })();
+  const { offer, terms, basedOnOffer, simulation, forecast } = workspace;
+  const [created, setCreated] = useState<{
+    id: string;
+    terms: typeof terms;
+  } | null>(null);
+  const isOwnTerms = offer === null;
+  const termsMatch =
+    created && JSON.stringify(created.terms) === JSON.stringify(terms);
+  if (created && (!isOwnTerms || !termsMatch)) setCreated(null);
 
-  const refresh = async () => {
-    await Promise.all([
+  // The options and the workspace are read apart, so either may have the newer offer.
+  const listedBase = options.offers.find(({ id }) => id === basedOnOffer?.id);
+  const base =
+    isOwnTerms && basedOnOffer && !basedOnOffer.deleted && listedBase
+      ? listedBase.revision < basedOnOffer.revision
+        ? basedOnOffer
+        : listedBase
+      : undefined;
+
+  const refreshOffers = () =>
+    Promise.all([
       queryClient.invalidateQueries({ queryKey: simulationKeys.all }),
       queryClient.invalidateQueries({ queryKey: offerKeys.all }),
     ]);
-    await onDone();
-  };
 
-  // The base's terms are those of the kind given by the time this runs. No
-  // selector asks for another forecast here, so a deleted one gives way to the
-  // market's.
-  const followBase = (target: OfferSummary, kind: RemunerationKind) =>
+  const follow = (target: { id: string; kind: RemunerationKind }) =>
     editSimulation(fetchFn, simulation.id, {
       offerId: target.id,
       investment: {
         ...simulation.investment,
         forecastId:
           forecastIdFor({
-            kind,
+            kind: target.kind,
             chosen: forecast?.deleted ? null : forecast,
             remunerations: options.remunerations,
           }) || null,
@@ -87,35 +81,39 @@ export function useSimulationTermsActions({
       revision,
     });
 
-  const returnToOffer = useMutation({
+  const followOffer = useMutation({
     retry: 0,
-    mutationFn: (target: OfferSummary) =>
-      followBase(target, target.remunerationTerms.kind),
-    onSuccess: refresh,
+    mutationFn: follow,
+    onSuccess: async () => {
+      await refreshOffers();
+      await onDone();
+    },
   });
 
-  // The base takes the own terms, then the simulation follows it again.
   const applyToOffer = useMutation({
     retry: 0,
-    mutationFn: async (target: OfferSummary) => {
-      const terms = offerFormValues(
-        simulationValues(workspace, options.remunerations),
-      );
-      await editOffer(fetchFn, target.id, offerEdit(target, terms));
-      return followBase(target, terms.remunerationKind);
-    },
-    onSuccess: refresh,
+    mutationFn: ({ id, revision }: OfferSummary) =>
+      editOffer(fetchFn, id, {
+        revision,
+        titleType: terms.titleType,
+        maturityDate: terms.maturityDate,
+        redemptionTerms: terms.redemptionTerms,
+        remunerationTerms: terms.remunerationTerms,
+      }),
+    onSuccess: refreshOffers,
   });
 
-  const moveToCatalog = useMutation({
+  const saveAsOffer = useMutation({
     retry: 0,
-    mutationFn: () => moveOfferToCatalog(fetchFn, offer.id, offer.revision),
-    onSuccess: async () => {
+    mutationFn: () =>
+      createOffer(fetchFn, { ...terms, name: basedOnOffer?.name ?? null }),
+    onSuccess: async ({ offerId }) => {
+      setCreated({ id: offerId, terms });
       toasts.add({
-        title: `Oferta ${offerTermsLabel(offer)} salva em Minhas`,
-        data: { link: { to: `/ofertas/${offer.id}`, label: 'Ver oferta' } },
+        title: `Oferta ${offerTermsLabel(terms)} salva em Minhas`,
+        data: { link: { to: `/ofertas/${offerId}`, label: 'Ver oferta' } },
       });
-      await refresh();
+      await refreshOffers();
     },
     onError: (error) =>
       toasts.add({
@@ -140,29 +138,56 @@ export function useSimulationTermsActions({
     };
 
   const pending =
-    returnToOffer.isPending ||
-    applyToOffer.isPending ||
-    moveToCatalog.isPending;
+    followOffer.isPending || applyToOffer.isPending || saveAsOffer.isPending;
+  const followError = followOffer.error
+    ? failureMessage(followOffer.error)
+    : null;
 
   return {
-    isOwnTerms,
     base,
-    // Applying needs an offer the user owns, of the same title type, since a
-    // title type never changes.
-    canApply: base?.origin === 'OWN' && base.titleType === offer.titleType,
+    canApply: base?.origin === 'OWN' && base.titleType === terms.titleType,
     pending,
     returnToOffer: {
-      run: once((target: OfferSummary) => returnToOffer.mutateAsync(target)),
-      failed: returnToOffer.error ? failureMessage(returnToOffer.error) : null,
-      reset: returnToOffer.reset,
+      run: once((target: OfferSummary) =>
+        followOffer.mutateAsync({
+          id: target.id,
+          kind: target.remunerationTerms.kind,
+        }),
+      ),
+      failed: followError,
+      reset: followOffer.reset,
     },
     applyToOffer: {
-      run: once((target: OfferSummary) => applyToOffer.mutateAsync(target)),
+      run: once(
+        async ({
+          target,
+          onApplied,
+        }: {
+          target: OfferSummary;
+          onApplied: () => void;
+        }) => {
+          await applyToOffer.mutateAsync(target);
+          onApplied();
+        },
+      ),
       failed: applyToOffer.error ? failureMessage(applyToOffer.error) : null,
       reset: applyToOffer.reset,
     },
-    moveToCatalog: {
-      run: once(() => moveToCatalog.mutateAsync()),
-    },
+    savedOffer:
+      isOwnTerms && termsMatch && created
+        ? {
+            follow: once(() => {
+              const listed = options.offers.find(({ id }) => id === created.id);
+              return followOffer.mutateAsync({
+                id: created.id,
+                kind:
+                  listed?.remunerationTerms.kind ??
+                  created.terms.remunerationTerms.kind,
+              });
+            }),
+            failed: followError,
+          }
+        : null,
+    saveAsOffer: once(() => saveAsOffer.mutateAsync()),
   };
 }

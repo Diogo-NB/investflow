@@ -16,10 +16,8 @@ import {
   OfferCreated,
   OfferDeleted,
   OfferDetailsChanged,
-  OfferMovedToCatalog,
   OfferTermsChanged,
 } from './offer.events';
-import { EOfferScope } from './offer-scope.enum';
 import type { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
 import type { RemunerationTerms } from './terms/remuneration/remuneration-terms.vo';
 import { ETitleType } from './title-type.enum';
@@ -29,8 +27,6 @@ interface OfferProps {
   readonly ownerId: string | null;
   name: string | null;
   terms: TitleTerms;
-  scope: EOfferScope;
-  basedOnOfferId: string | null;
   deletedAt: UtcInstant | null;
 }
 
@@ -40,11 +36,6 @@ export interface CreateOfferProps {
   readonly terms: TitleTerms;
   readonly occurredAt: UtcInstant;
 }
-
-export type CreateSimulationScopedOfferProps = CreateOfferProps & {
-  readonly ownerId: string;
-  readonly basedOnOfferId: string | null;
-};
 
 export type ReconstituteOfferProps = OfferProps & {
   readonly id: string;
@@ -72,33 +63,13 @@ export class Offer extends AggregateRoot {
     super(id, revision);
   }
 
-  static create(props: CreateOfferProps): Offer {
-    return Offer.createIn(props, {
-      scope: EOfferScope.CATALOG,
-      basedOnOfferId: null,
-    });
-  }
-
-  static createSimulationScoped(
-    props: CreateSimulationScopedOfferProps,
-  ): Offer {
-    return Offer.createIn(props, {
-      scope: EOfferScope.SIMULATION,
-      basedOnOfferId: props.basedOnOfferId,
-    });
-  }
-
-  private static createIn(
-    { ownerId, name, terms, occurredAt }: CreateOfferProps,
-    placement: Pick<OfferProps, 'scope' | 'basedOnOfferId'>,
-  ): Offer {
+  static create({ ownerId, name, terms, occurredAt }: CreateOfferProps): Offer {
     const offer = new Offer(
       generateUuid(),
       {
         ownerId,
         name: name?.trim() || null,
         terms,
-        ...placement,
         deletedAt: null,
       },
       Revision.initial(),
@@ -153,14 +124,6 @@ export class Offer extends AggregateRoot {
     return this.terms.remunerationTerms;
   }
 
-  get scope(): EOfferScope {
-    return this.props.scope;
-  }
-
-  get basedOnOfferId(): string | null {
-    return this.props.basedOnOfferId;
-  }
-
   get deletedAt(): UtcInstant | null {
     return this.props.deletedAt;
   }
@@ -179,44 +142,16 @@ export class Offer extends AggregateRoot {
       : Result.err(new OfferRevisionConflictError(this.id, expected));
   }
 
-  // A private copy for the actor, including of a system offer. A
-  // simulation's own terms stay simulation-scoped with the same base, so a
-  // duplicated simulation gets its own copy.
   duplicateFor({
     ownerId,
     occurredAt,
   }: Pick<CreateOfferProps, 'ownerId' | 'occurredAt'>): Offer {
-    const scope = ownerId === null ? EOfferScope.CATALOG : this.props.scope;
-    return Offer.createIn(
-      {
-        ownerId,
-        name: this.name && `${this.name} (cópia)`,
-        terms: this.terms,
-        occurredAt,
-      },
-      {
-        scope,
-        basedOnOfferId:
-          scope === EOfferScope.SIMULATION ? this.basedOnOfferId : null,
-      },
-    );
-  }
-
-  /** Lists a simulation's own terms in Ofertas; the simulation keeps using them. */
-  moveToCatalog({
-    actorId,
-    occurredAt,
-  }: Pick<OfferEdit, 'actorId' | 'occurredAt'>): Result<
-    this,
-    OfferReadOnlyError
-  > {
-    if (!this.canBeChangedBy(actorId))
-      return Result.err(new OfferReadOnlyError(this.id));
-    if (this.props.scope === EOfferScope.CATALOG) return Result.ok(this);
-    this.props.scope = EOfferScope.CATALOG;
-    this.props.basedOnOfferId = null;
-    this.revisionTracker.increment();
-    return Result.ok(this.apply(new OfferMovedToCatalog(this.id, occurredAt)));
+    return Offer.create({
+      ownerId,
+      name: this.name && `${this.name} (cópia)`,
+      terms: this.terms,
+      occurredAt,
+    });
   }
 
   edit(edit: OfferEdit): Result<this, DomainError> {

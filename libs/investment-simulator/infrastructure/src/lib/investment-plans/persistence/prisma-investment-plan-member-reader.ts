@@ -3,7 +3,6 @@ import { InvestmentPlanMemberReader } from '@investflow/investment-simulator-app
 import {
   ESimulationCalculationStatus,
   InvestmentPlanMember,
-  RedemptionTerms,
 } from '@investflow/investment-simulator-domain';
 import {
   CalendarDate,
@@ -19,16 +18,12 @@ import {
 } from '../../simulations/persistence/simulation-input-fingerprint.mapper';
 import { InvestmentPlanQueryError } from '../queries/investment-plan-query.error';
 
+import { TitleTermsMapper } from '../../offers/persistence/title-terms.mapper';
+
 const memberSelect = {
   simulation: {
     select: {
       ...inputFingerprintSelect,
-      offer: {
-        select: {
-          ...inputFingerprintSelect.offer.select,
-          redemptionType: true,
-        },
-      },
       calculation: { select: { status: true } },
       result: {
         select: {
@@ -94,7 +89,7 @@ export class PrismaInvestmentPlanMemberReader
   }
 
   private toDomain({ simulation }: MemberRecord): InvestmentPlanMember {
-    const { offer, calculation, result } = simulation;
+    const { calculation, result } = simulation;
     if (!calculation) {
       throw new Error('A plan member without a calculation row');
     }
@@ -102,7 +97,9 @@ export class PrismaInvestmentPlanMemberReader
       calculationStatus: calculation.status as ESimulationCalculationStatus,
       currentInputFingerprint:
         SimulationInputFingerprintMapper.toDomain(simulation),
-      redemptionTerms: RedemptionTerms.create(offer.redemptionType),
+      redemptionTerms: TitleTermsMapper.toDomain(
+        TitleTermsMapper.ofSimulation(simulation),
+      ).redemptionTerms,
       lastResult: result && {
         inputFingerprint: InputFingerprint.restore(result.inputFingerprint),
         principal: Money.of(result.principal.toFixed()),

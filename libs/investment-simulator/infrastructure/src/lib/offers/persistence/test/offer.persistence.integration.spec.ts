@@ -1,6 +1,5 @@
 import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
-  EOfferScope,
   ETitleType,
   Offer,
   TitleTerms,
@@ -17,8 +16,6 @@ import {
   TransactionalDomainEventRecorder,
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
-import { GetOfferQueryHandler } from '../../queries/get-offer.query-handler';
-import { ListOffersQueryHandler } from '../../queries/list-offers.query-handler';
 import { PrismaOfferRepository } from '../prisma-offer.repository';
 
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
@@ -59,10 +56,8 @@ describe('Offer PostgreSQL persistence', () => {
 
   afterAll(async () => {
     try {
-      // A base cannot be removed while an offer points at it.
-      await prisma.client.offer.updateMany({
-        where: { id: { in: offerIds } },
-        data: { basedOnOfferId: null },
+      await prisma.client.titleTerms.deleteMany({
+        where: { offerId: { in: offerIds } },
       });
       await prisma.client.offer.deleteMany({ where: { id: { in: offerIds } } });
       await prisma.client.outboxEvent.deleteMany({
@@ -181,81 +176,25 @@ describe('Offer PostgreSQL persistence', () => {
     );
   });
 
-  it("round trips a simulation's own terms with their base, then moves them to the catalog", async () => {
-    const base = await savedOffer();
-    const own = Offer.createSimulationScoped({
-      ownerId: 'user-id',
-      basedOnOfferId: base.id,
-      terms: TitleTerms.create({
-        titleType: ETitleType.CDB,
-        maturityDate: CalendarDate.of('2030-05-20'),
-        redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationCodec.decode({
-          kind: 'CDI_PERCENTAGE',
-          rate: '1.2',
-        }),
-        issuerName: null,
-      }).value,
-      occurredAt: AT,
-    });
-    offerIds.push(own.id);
+  it('stores a distinct terms row when duplicating an offer', async () => {
+    const original = await savedOffer();
+    const copy = original.duplicateFor({ ownerId: 'user-id', occurredAt: AT });
+    offerIds.push(copy.id);
     const offers = inUnitOfWork(
       unitOfWork,
       new PrismaOfferRepository(prisma, events),
     );
-    expect((await offers.save(own)).isOk()).toBe(true);
+    expect((await offers.save(copy)).isOk()).toBe(true);
 
-    const loaded = (await offers.findById(own.id)).value;
-    expect(loaded.scope).toBe(EOfferScope.SIMULATION);
-    expect(loaded.basedOnOfferId).toBe(base.id);
-
-    expect(
-      (
-        await offers.save(
-          loaded.moveToCatalog({ actorId: loaded.ownerId, occurredAt: AT })
-            .value,
-        )
-      ).isOk(),
-    ).toBe(true);
-    const moved = (await offers.findById(own.id)).value;
-    expect(moved.scope).toBe(EOfferScope.CATALOG);
-    expect(moved.basedOnOfferId).toBeNull();
-    expect(moved.revision).toBe(2);
-  });
-
-  it("keeps a simulation's own terms out of Ofertas", async () => {
-    const own = Offer.createSimulationScoped({
-      ownerId: 'scope-viewer',
-      basedOnOfferId: null,
-      terms: TitleTerms.create({
-        titleType: ETitleType.LCA,
-        maturityDate: CalendarDate.of('2030-05-20'),
-        redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationCodec.decode({
-          kind: 'PREFIXED',
-          rate: '0.1',
-        }),
-        issuerName: null,
-      }).value,
-      occurredAt: AT,
+    const terms = await prisma.client.titleTerms.findMany({
+      where: { offerId: { in: [original.id, copy.id] } },
+      select: { ownerId: true, offerId: true, simulationId: true },
     });
-    offerIds.push(own.id);
-    await inUnitOfWork(
-      unitOfWork,
-      new PrismaOfferRepository(prisma, events),
-    ).save(own);
-
-    const listed = await new ListOffersQueryHandler(prisma).execute({
-      viewerId: 'scope-viewer',
-      page: 1,
-      pageSize: 100,
-      origin: 'OWN',
-    });
-    expect(listed.value.items.map((item) => item.id)).not.toContain(own.id);
-    const read = await new GetOfferQueryHandler(prisma).execute({
-      viewerId: 'scope-viewer',
-      offerId: own.id,
-    });
-    expect(read.error.code).toBe(EAppErrorCode.OFFER_NOT_FOUND);
+    expect(terms).toEqual(
+      expect.arrayContaining([
+        { ownerId: original.id, offerId: original.id, simulationId: null },
+        { ownerId: copy.id, offerId: copy.id, simulationId: null },
+      ]),
+    );
   });
 });

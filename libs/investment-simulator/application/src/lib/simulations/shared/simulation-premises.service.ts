@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
-  EOfferScope,
   IndexForecast,
   Offer,
+  SimulationCalculationService,
+  type SimulationTermsSource,
   SimulationCalculationPremises,
 } from '@investflow/investment-simulator-domain';
 import { AppError, Result } from '@investflow/shared-domain';
@@ -11,7 +12,6 @@ import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
 import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
 import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
-import { SimulationRepository } from '../simulation.repository';
 
 // Finds what a request chose. Premises the owner cannot use are reported as
 // missing, like deleted ones.
@@ -21,35 +21,33 @@ export class SimulationPremisesService {
     private readonly offerRepository: OfferRepository,
     private readonly historyRepository: IndexHistoryRepository,
     private readonly forecastRepository: IndexForecastRepository,
-    private readonly simulationRepository: SimulationRepository,
   ) {}
 
-  /** simulationId is the simulation being edited; null while creating one. */
   async resolve({
     ownerId,
-    offerId,
+    termsSource,
     forecastId,
-    simulationId,
   }: {
     readonly ownerId: string;
-    readonly offerId: string;
-    // Null for the market's, or for a fixed rate.
+    readonly termsSource: SimulationTermsSource;
     readonly forecastId: string | null;
-    readonly simulationId: string | null;
   }): Promise<Result<SimulationCalculationPremises, AppError>> {
-    const offer = await this.offerRepository.findById(offerId);
+    const offer = termsSource.offerId
+      ? await this.findVisibleOffer(ownerId, termsSource.offerId)
+      : Result.ok(null);
     if (offer.isErr()) return offer;
-    if (!offer.value.isVisibleTo(ownerId)) {
-      return Result.err(new OfferNotFoundError(offer.value.id));
-    }
-    const usable = await this.checkOfferUse(offer.value, simulationId);
-    if (usable.isErr()) return usable;
-
-    const { basis } = offer.value.remunerationTerms;
+    const terms = SimulationCalculationService.termsOf(
+      termsSource,
+      offer.value,
+    );
+    const resolved = offer.value
+      ? { offer: offer.value }
+      : { offer: null, ownTerms: terms };
+    const { basis } = terms.remunerationTerms;
     const chosen = forecastId
       ? this.findVisibleForecast(ownerId, forecastId)
       : basis && this.forecastRepository.findMarketForecast(basis.index);
-    if (!chosen) return Result.ok({ offer: offer.value, indexValues: null });
+    if (!chosen) return Result.ok({ ...resolved, indexValues: null });
     const forecast = await chosen;
     if (forecast.isErr()) return forecast;
     // Of the index of the forecast, so that the domain refuses one of another
@@ -58,7 +56,7 @@ export class SimulationPremisesService {
       forecast.value.index,
     );
     return history.map((value) => ({
-      offer: offer.value,
+      ...resolved,
       indexValues: { history: value, forecast: forecast.value },
     }));
   }
@@ -73,18 +71,13 @@ export class SimulationPremisesService {
       : forecast;
   }
 
-  // A simulation's own terms belong to it alone. Two concurrent requests could
-  // both pass; the screen never makes them, and only on the caller's own
-  // offer, so no lock guards it.
-  private async checkOfferUse(
-    offer: Offer,
-    simulationId: string | null,
-  ): Promise<Result<void, AppError>> {
-    if (offer.scope !== EOfferScope.SIMULATION) return Result.ok(undefined);
-    const users = await this.simulationRepository.findIdsByOffer(offer.id);
-    if (users.isErr()) return users;
-    return users.value.some((id) => id !== simulationId)
-      ? Result.err(new OfferNotFoundError(offer.id))
-      : Result.ok(undefined);
+  async findVisibleOffer(
+    ownerId: string,
+    offerId: string,
+  ): Promise<Result<Offer, AppError>> {
+    const offer = await this.offerRepository.findById(offerId);
+    return offer.isOk() && !offer.value.isVisibleTo(ownerId)
+      ? Result.err(new OfferNotFoundError(offerId))
+      : offer;
   }
 }

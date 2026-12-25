@@ -118,7 +118,7 @@ describe('FailSimulationCalculationUseCase', () => {
 
   it('leaves the invalid outcome recorded for a deleted offer', async () => {
     const { simulation, simulations, offers, execute } = setup();
-    const missing = new OfferNotFoundError(simulation.offerId);
+    const missing = new OfferNotFoundError('offer-id');
     offers.findById.mockResolvedValue(Result.err(missing));
     simulation.recordCalculation(
       {

@@ -60,12 +60,12 @@ export class GetSimulationWorkspaceQueryHandler
           select: simulationWorkspaceSelect,
         });
         return record
-          ? toSimulationWorkspace(
+          ? toSimulationWorkspace({
               record,
               validity,
               assumptions,
-              this.clock.today(),
-            )
+              today: this.clock.today(),
+            })
           : null;
       },
       (cause) => new SimulationWorkspaceQueryError(cause),

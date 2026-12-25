@@ -121,19 +121,23 @@ function workspace(
       deletedAt: null,
       ...overrides.forecast,
     },
+    ownTerms: null,
+    basedOnOffer: null,
     offer: {
       id: 'offer-id',
-      titleType: 'CDB',
       name: 'CDB 110% CDI',
-      issuerName: null,
-      maturityDate: date('2026-03-02'),
-      redemptionType: 'AT_MATURITY',
-      remunerationType: 'CDI_PERCENTAGE',
-      rateValue: new Prisma.Decimal('1.10'),
       ownerId: 'owner-id',
       revision: 3,
-      deletedAt: null,
-      ...overrides.offer,
+      deletedAt: overrides.offer?.['deletedAt'] ?? null,
+      terms: {
+        titleType: 'CDB',
+        issuerName: null,
+        maturityDate: date('2026-03-02'),
+        redemptionType: 'AT_MATURITY',
+        remunerationType: 'CDI_PERCENTAGE',
+        rateValue: new Prisma.Decimal('1.10'),
+        ...overrides.offer,
+      },
     },
     calculation: {
       status: 'CALCULATED',
@@ -189,15 +193,18 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
     });
     expect(output.value.offer).toEqual({
       id: 'offer-id',
-      titleType: 'CDB',
       name: 'CDB 110% CDI',
+      origin: 'OWN',
+      revision: 3,
+      deleted: false,
+    });
+    expect(output.value.basedOnOffer).toBeNull();
+    expect(output.value.terms).toEqual({
+      titleType: 'CDB',
       issuerName: null,
       maturityDate: '2026-03-02',
       redemptionTerms: { kind: 'AT_MATURITY' },
       remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
-      origin: 'OWN',
-      revision: 3,
-      deleted: false,
     });
     expect(output.value.forecast).toEqual({
       id: 'forecast-id',
@@ -418,7 +425,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       }),
     )();
 
-    expect(output.value.offer.deleted).toBe(true);
+    expect(output.value.offer?.deleted).toBe(true);
     expect(output.value.forecast?.deleted).toBe(true);
     expect(output.value.result).toBeNull();
   });

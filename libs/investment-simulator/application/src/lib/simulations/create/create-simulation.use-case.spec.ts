@@ -31,7 +31,7 @@ import {
   cdiOffer,
   investmentRequest,
   OWNER_ID,
-  simulationScopedOffer,
+  ownTermsRequest,
 } from '../shared/simulation-fixture';
 import { SimulationPremisesService } from '../shared/simulation-premises.service';
 import { CreateSimulationCommand } from './create-simulation.command';
@@ -43,7 +43,6 @@ function setup() {
   const offer = catalogOffer();
   const simulations = {
     findOwned: vi.fn(),
-    findIdsByOffer: vi.fn().mockResolvedValue(Result.ok([])),
     save: vi.fn().mockResolvedValue(Result.ok(undefined)),
   } as unknown as Mocked<SimulationRepository>;
   const offers = {
@@ -59,7 +58,7 @@ function setup() {
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new CreateSimulationUseCase(
     simulations,
-    new SimulationPremisesService(offers, histories, forecasts, simulations),
+    new SimulationPremisesService(offers, histories, forecasts),
     new SimulationCalculationService(new InvestmentCalculator()),
     clock,
   );
@@ -80,7 +79,7 @@ describe('CreateSimulationCommand', () => {
       investment: investmentRequest({ forecastId: 'forecast-id' }),
     });
 
-    expect(created.offerId).toBe('offer-id');
+    expect(created.termsSource.value.offerId).toBe('offer-id');
     expect(created.investment.principal.equals(Money.of('1000'))).toBe(true);
     expect(created.investment.forecastId).toBe('forecast-id');
   });
@@ -90,10 +89,10 @@ describe('CreateSimulationUseCase', () => {
   it('saves a simulation of a visible offer waiting for its calculation', async () => {
     const { offer, simulations, offers, useCase } = setup();
 
-    const result = await useCase.execute(command());
+    const result = await useCase.execute(command({ offerId: offer.id }));
 
     const simulation = simulations.save.mock.calls[0][0] as Simulation;
-    expect(offers.findById).toHaveBeenCalledWith('offer-id');
+    expect(offers.findById).toHaveBeenCalledWith(offer.id);
     expect(simulation.ownerId).toBe(OWNER_ID);
     expect(simulation.offerId).toBe(offer.id);
     expect(simulation.result).toBeNull();
@@ -111,22 +110,35 @@ describe('CreateSimulationUseCase', () => {
     expect(result.value).toEqual({ simulationId: simulation.id });
   });
 
-  it('saves a simulation with own terms no other simulation uses', async () => {
+  it('stores own terms without creating or loading an offer', async () => {
     const { offers, simulations, useCase } = setup();
-    offers.findById.mockResolvedValue(Result.ok(simulationScopedOffer()));
-
-    const result = await useCase.execute(command());
+    const command = CreateSimulationCommand.fromRequest(OWNER_ID, {
+      ownTerms: ownTermsRequest,
+      investment: investmentRequest(),
+    });
+    const result = await useCase.execute(command);
 
     expect(result.isOk()).toBe(true);
-    expect(simulations.save).toHaveBeenCalled();
+    const [simulation] = simulations.save.mock.calls[0];
+    expect(simulation.offerId).toBeNull();
+    expect(simulation.ownTerms?.maturityDate.toIsoString()).toBe(
+      ownTermsRequest.maturityDate,
+    );
+    expect(offers.findById).not.toHaveBeenCalled();
   });
 
-  it("rejects another simulation's own terms as a missing offer", async () => {
+  it('refuses a missing base offer for new own terms', async () => {
     const { offers, simulations, useCase } = setup();
-    offers.findById.mockResolvedValue(Result.ok(simulationScopedOffer()));
-    simulations.findIdsByOffer.mockResolvedValue(Result.ok(['other-sim']));
-
-    const result = await useCase.execute(command());
+    offers.findById.mockResolvedValue(
+      Result.err(new OfferNotFoundError('missing')),
+    );
+    const result = await useCase.execute(
+      CreateSimulationCommand.fromRequest(OWNER_ID, {
+        ownTerms: ownTermsRequest,
+        basedOnOfferId: 'missing',
+        investment: investmentRequest(),
+      }),
+    );
 
     expect(result.error.code).toBe(EAppErrorCode.OFFER_NOT_FOUND);
     expect(simulations.save).not.toHaveBeenCalled();

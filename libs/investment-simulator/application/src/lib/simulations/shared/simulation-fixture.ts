@@ -43,23 +43,13 @@ export function catalogOffer(ownerId: string | null = null) {
 }
 
 // A simulation's own terms, based on a catalog offer.
-export function simulationScopedOffer() {
-  return Offer.createSimulationScoped({
-    ownerId: OWNER_ID,
-    basedOnOfferId: 'base-offer',
-    terms: TitleTerms.create({
-      titleType: ETitleType.CDB,
-      maturityDate: CalendarDate.of('2030-01-02'),
-      redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-      remunerationTerms: RemunerationCodec.decode({
-        kind: 'PREFIXED',
-        rate: '0.13',
-      }),
-      issuerName: null,
-    }).value,
-    occurredAt: UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  });
-}
+export const ownTermsRequest = {
+  titleType: ETitleType.CDB,
+  issuerName: 'Banco de teste',
+  maturityDate: '2030-01-02',
+  redemptionTerms: { kind: 'DAILY' },
+  remunerationTerms: { kind: 'PREFIXED', rate: '0.12' },
+} as const;
 
 export function cdiOffer() {
   return Offer.create({
@@ -115,7 +105,7 @@ export function ownedSimulation({
   return Simulation.reconstitute({
     id: 'simulation-id',
     ownerId: OWNER_ID,
-    offerId,
+    termsSource: { offerId: offerId, ownTerms: null, basedOnOfferId: null },
     investment: InvestmentInputs.create({
       principal: Money.of('1000'),
       investmentDate: CalendarDate.of('2026-01-02'),

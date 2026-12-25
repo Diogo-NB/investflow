@@ -241,18 +241,19 @@ export const workspace: SimulationWorkspace = {
   },
   offer: {
     id: cdiOffer.id,
-    titleType: cdiOffer.titleType,
     name: cdiOffer.name,
     origin: cdiOffer.origin,
     revision: cdiOffer.revision,
+    deleted: false,
+  },
+  terms: {
+    titleType: cdiOffer.titleType,
     issuerName: cdiOffer.issuerName,
     maturityDate: cdiOffer.maturityDate,
     redemptionTerms: cdiOffer.redemptionTerms,
     remunerationTerms: cdiOffer.remunerationTerms,
-    deleted: false,
-    scope: 'CATALOG',
-    basedOn: null,
   },
+  basedOnOffer: null,
   forecast: {
     id: cdiMarketForecast.id,
     name: cdiMarketForecast.name,
@@ -280,14 +281,12 @@ export const workspace: SimulationWorkspace = {
 // cdiOffer.
 export const ownTermsWorkspace: SimulationWorkspace = {
   ...workspace,
-  offer: {
-    ...workspace.offer,
-    id: 'own-terms',
-    revision: 1,
+  offer: null,
+  terms: {
+    ...workspace.terms,
     remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
-    scope: 'SIMULATION',
-    basedOn: { ...workspace.offer, deleted: false },
   },
+  basedOnOffer: { ...cdiOffer, deleted: false },
 };
 
 export const optionsRoute = {

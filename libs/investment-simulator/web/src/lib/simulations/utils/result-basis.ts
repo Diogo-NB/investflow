@@ -28,13 +28,13 @@ const ANNUAL_RETURN_NOTES: Record<RemunerationKind, string> = {
 // come from others, such as another index, so nothing here applies to it.
 export function describeResultBasis({
   isSettled,
-  offer,
+  terms,
   forecast,
   priceIndexUpdate,
   custodyFeeRule,
 }: Pick<
   SimulationWorkspace,
-  'isSettled' | 'offer' | 'forecast' | 'priceIndexUpdate' | 'custodyFeeRule'
+  'isSettled' | 'terms' | 'forecast' | 'priceIndexUpdate' | 'custodyFeeRule'
 >): {
   readonly notes: readonly string[];
   readonly annualReturnNote: string | null;
@@ -45,12 +45,12 @@ export function describeResultBasis({
       custodyFeeRule && describeCustodyFee(custodyFeeRule),
       priceIndexUpdate &&
         // Each bank writes its own contract; every bond follows this one.
-        (offer.titleType === 'TREASURY_BOND'
+        (terms.titleType === 'TREASURY_BOND'
           ? `${describePriceIndexUpdate(priceIndexUpdate)}.`
           : `${describePriceIndexUpdate(priceIndexUpdate)}, a regra padrão da B3. Confira a do seu título.`),
       forecast && describeForecastValues(forecast),
     ].filter((note) => note !== null),
-    annualReturnNote: ANNUAL_RETURN_NOTES[offer.remunerationTerms.kind],
+    annualReturnNote: ANNUAL_RETURN_NOTES[terms.remunerationTerms.kind],
   };
 }
 

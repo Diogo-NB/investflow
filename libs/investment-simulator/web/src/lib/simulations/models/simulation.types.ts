@@ -9,11 +9,8 @@ import type { ForecastSurvey } from '../../index-forecasts/models/index-forecast
 import type {
   ContentOrigin,
   OfferSummary,
+  OfferTermsInput,
 } from '../../offers/models/offer.types';
-
-// CATALOG offers are listed in Ofertas; a SIMULATION offer holds one
-// simulation's own terms.
-export type OfferScope = 'CATALOG' | 'SIMULATION';
 
 export type CalculationStatus = 'PENDING' | 'CALCULATED' | 'INVALID' | 'FAILED';
 
@@ -38,11 +35,10 @@ export interface SimulationCalculation {
   } | null;
 }
 
-// Terms come from the offer the simulation uses.
 export interface SimulationListItem {
   readonly id: string;
   readonly offerName: string | null;
-  readonly offerScope: OfferScope;
+  readonly hasOwnTerms: boolean;
   readonly principal: string;
   readonly investmentDate: string;
   readonly maturityDate: string;
@@ -219,10 +215,12 @@ export type WorkspaceOffer = OfferSummary & {
   readonly deleted: boolean;
 };
 
-export type SimulationOffer = WorkspaceOffer & {
-  readonly scope: OfferScope;
-  readonly basedOn: WorkspaceOffer | null;
-};
+export type SimulationTitleTerms = Omit<OfferTermsInput, 'name'>;
+
+export type FollowedOffer = Pick<
+  WorkspaceOffer,
+  'id' | 'name' | 'origin' | 'revision' | 'deleted'
+>;
 
 export interface PriceIndexUpdate {
   readonly index: EconomicIndex;
@@ -238,10 +236,9 @@ export interface SimulationWorkspace {
     readonly revision: number;
     readonly investment: Investment;
   };
-  // Also when deleted, so the screen can ask for another one. With the
-  // simulation's own terms, basedOn is the offer they came from (also when
-  // deleted), or null when they were typed from scratch.
-  readonly offer: SimulationOffer;
+  readonly terms: SimulationTitleTerms;
+  readonly offer: FollowedOffer | null;
+  readonly basedOnOffer: WorkspaceOffer | null;
   readonly forecast: {
     readonly id: string;
     readonly name: string;
@@ -320,7 +317,10 @@ export interface MonthlyBalance {
   readonly closingGrossBalance: string;
 }
 
-export interface SimulationInput {
-  readonly offerId: string;
-  readonly investment: Investment;
-}
+export type SimulationInput = { readonly investment: Investment } & (
+  | { readonly offerId: string }
+  | {
+      readonly ownTerms: SimulationTitleTerms;
+      readonly basedOnOfferId: string | null;
+    }
+);

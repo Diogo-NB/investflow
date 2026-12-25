@@ -4,6 +4,7 @@ import {
   cdiMarketForecast,
   cdiOffer,
   options,
+  ownTermsWorkspace,
   remunerations,
   selicOffer,
 } from '../../../testing/simulator-fixtures';
@@ -12,7 +13,6 @@ import { useSimulationForm } from '../use-simulation-form';
 
 const initialValues: SimulationFormValues = {
   offerId: 'cdi-offer',
-  offerName: 'Reserva',
   principal: '10.000',
   investmentDate: '2026-01-02',
   titleType: 'CDB',
@@ -112,7 +112,6 @@ describe('useSimulationForm', () => {
     expect(result.current.offer).toBe(selicOffer);
     expect(result.current.values).toMatchObject({
       offerId: 'offer',
-      offerName: '',
       principal: '10.000',
       issuerName: 'Outro',
       remunerationKind: 'SELIC_PERCENTAGE',
@@ -137,6 +136,33 @@ describe('useSimulationForm', () => {
     expect(result.current.termsChanged).toBe(false);
   });
 
+  it('shows current offer terms after a refresh and keeps the edited amount', () => {
+    const { result, rerender } = renderHook(
+      (currentOptions) =>
+        useSimulationForm({ initialValues, options: currentOptions }),
+      { initialProps: options },
+    );
+    act(() => result.current.form.setValue('principal', '20.000'));
+
+    rerender({
+      ...options,
+      offers: options.offers.map((offer) =>
+        offer.id === cdiOffer.id
+          ? {
+              ...cdiOffer,
+              remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.15' },
+            }
+          : offer,
+      ),
+    });
+
+    expect(result.current.termsChanged).toBe(false);
+    expect(result.current.values).toMatchObject({
+      principal: '20.000',
+      rate: '115',
+    });
+  });
+
   it('treats terms typed without an offer as changed', () => {
     const { result } = render({
       initialValues: { ...initialValues, offerId: '' },
@@ -147,14 +173,13 @@ describe('useSimulationForm', () => {
   });
 
   it("recognizes the simulation's own terms until another offer is chosen", () => {
-    const own = { ...cdiOffer, id: 'own-terms', origin: 'OWN' as const };
     const { result } = render({
-      initialValues: { ...initialValues, offerId: 'own-terms' },
-      ownTermsOffer: own,
+      initialValues: { ...initialValues, offerId: '', rate: '110' },
+      workspace: ownTermsWorkspace,
     });
 
     expect(result.current.isOwnTerms).toBe(true);
-    expect(result.current.offer).toBe(own);
+    expect(result.current.offer).toBeUndefined();
     expect(result.current.termsChanged).toBe(false);
 
     act(() => result.current.chooseOffer(selicOffer));
