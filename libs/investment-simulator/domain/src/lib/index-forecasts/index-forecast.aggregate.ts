@@ -183,13 +183,11 @@ export class IndexForecast extends AggregateRoot {
     }
     const name = edit.name?.trim() ?? this.props.name;
     const steps = edit.steps ? sortSteps(edit.steps) : this.props.steps;
-    const areStepsUnchanged = this.hasSteps(steps);
     const invalid =
       IndexForecast.validateName(name) ??
-      (areStepsUnchanged
-        ? null
-        : IndexForecast.validateSteps(this.props.index, steps));
+      IndexForecast.validateSteps(this.props.index, steps);
     if (invalid) return Result.err(invalid);
+    const areStepsUnchanged = this.hasSteps(steps);
     if (areStepsUnchanged && name === this.props.name) return Result.ok(this);
 
     this.props.name = name;

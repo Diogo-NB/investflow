@@ -198,32 +198,6 @@ describe('IndexForecast.edit', () => {
       }).error.code,
     ).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
   });
-
-  it('renames a stored forecast that has more steps than the limit', () => {
-    const forecast = IndexForecast.reconstitute({
-      id: 'forecast-1',
-      ownerId: 'user-1',
-      index: IPCA,
-      name: 'Longa',
-      steps: months(IndexForecast.STEP_LIMIT + 1),
-      revision: 1,
-      valuesRevision: 1,
-      valuesRevisionPublishedThrough: PUBLISHED_THROUGH,
-      survey: null,
-      deletedAt: null,
-    });
-
-    expect(
-      forecast
-        .edit({
-          actorId: 'user-1',
-          name: 'Mais longa',
-          publishedThrough: PUBLISHED_THROUGH,
-          occurredAt: AT,
-        })
-        .isOk(),
-    ).toBe(true);
-  });
 });
 
 describe('IndexForecast', () => {

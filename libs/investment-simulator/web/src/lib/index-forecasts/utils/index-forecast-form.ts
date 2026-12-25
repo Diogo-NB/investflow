@@ -65,16 +65,7 @@ function dateProblem({
     : outsideAcceptedYearsMessage(today);
 }
 
-export function indexForecastFormSchema({
-  index,
-  baseline,
-  today,
-}: {
-  readonly index: EconomicIndex;
-  // Null for a new forecast.
-  readonly baseline: IndexForecastDetail | null;
-  readonly today: string;
-}) {
+export function indexForecastFormSchema(index: EconomicIndex, today: string) {
   return z
     .object({
       name: z
@@ -83,15 +74,10 @@ export function indexForecastFormSchema({
         .refine((value) => value.length <= 100, 'Use até 100 caracteres.'),
       steps: z.array(z.object({ start: z.string(), value: z.string() })),
     })
-    .superRefine((values, ctx) => {
-      const { steps } = values;
+    .superRefine(({ steps }, ctx) => {
       const report = (path: (string | number)[], message: string) =>
         ctx.addIssue({ code: 'custom', path, message });
-      // One from before the limit keeps its changes, and can be renamed.
-      if (
-        steps.length > STEP_LIMIT &&
-        (baseline === null || changesSteps(baseline, values))
-      ) {
+      if (steps.length > STEP_LIMIT) {
         report(['steps'], `Uma previsão tem no máximo ${STEP_LIMIT} mudanças.`);
       }
       const seen = new Set<string>();

@@ -403,13 +403,7 @@ function EditorForm({
   const { index, forecast, initialValues } = start;
   const { save } = editor;
   const form = useForm<IndexForecastFormValues>({
-    resolver: zodResolver(
-      indexForecastFormSchema({
-        index,
-        baseline: forecast,
-        today: todayInSaoPaulo(),
-      }),
-    ),
+    resolver: zodResolver(indexForecastFormSchema(index, todayInSaoPaulo())),
     defaultValues: initialValues,
     mode: 'onTouched',
   });
