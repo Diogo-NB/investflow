@@ -1,10 +1,11 @@
 import { lazy, Suspense, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import {
   formatCurveValue,
   formatIndexDate,
   INDEX_LABELS,
   isMonthly,
+  monthInput,
 } from '../../curves/models/curve-terms';
 import { lastDayOfMonth } from '../../dates/calendar-date';
 import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
@@ -23,11 +24,7 @@ import {
   surface,
 } from '../../ui/styles';
 import type { IndexForecastDetail } from '../models/index-forecast.types';
-import {
-  repeatedMonths,
-  repeatedMonthsText,
-  stepRows,
-} from '../utils/index-forecast-form';
+import { repeatedMonthsText } from '../utils/index-forecast-form';
 import { IndexPageLabel } from './index-page-label';
 import { useIndexForecastDetails } from './use-index-forecast-details';
 
@@ -68,7 +65,9 @@ function ForecastValues({
       ? [
           {
             ...repeated,
-            note: 'último valor publicado, até a primeira mudança',
+            note: monthly
+              ? 'último valor publicado, até a primeira mudança'
+              : 'taxa publicada, até a próxima mudança',
           },
         ]
       : []),
@@ -147,22 +146,23 @@ function ForecastValues({
 
 // One unusual month would count for all the months it is repeated for.
 function RepeatedMonthsWarning({
-  forecast: { index, steps, valuesUsed },
+  forecast: {
+    index,
+    valuesUsed: { published, repeated },
+  },
 }: {
   readonly forecast: IndexForecastDetail;
 }) {
-  const last = valuesUsed.published.at(-1);
-  const repeated = repeatedMonths(
-    index,
-    stepRows(index, steps),
-    valuesUsed.publishedThrough,
-  );
-  if (!repeated || !last) return null;
+  const last = published.at(-1);
+  if (!isMonthly(index) || !repeated || !last) return null;
   return (
     <p className="m-0 flex items-start gap-2 rounded-control border border-warning/40 bg-warning-soft p-3 text-sm text-warning">
       <AlertTriangleIcon className="size-5 shrink-0" />
       {repeatedMonthsText(
-        repeated,
+        {
+          first: monthInput(repeated.startDate),
+          last: monthInput(repeated.endDate),
+        },
         `${formatCurveValue(index, last.value)} em ${formatIndexDate(index, last.endDate)}`,
       )}
     </p>
@@ -171,12 +171,20 @@ function RepeatedMonthsWarning({
 
 export function IndexForecastDetailsPage() {
   const { forecastId = '' } = useParams();
-  const { state, retry, simulations, remove } =
+  const { state, indexPath, retry, simulations, remove } =
     useIndexForecastDetails(forecastId);
   const [deleting, setDeleting] = useState(false);
   const inUse =
     simulations.state.status === 'ready' ? simulations.state.total : 0;
 
+  // The market's is shown with the published values, on its index's page.
+  if (
+    state.status === 'ready' &&
+    state.forecast.origin === 'SYSTEM' &&
+    indexPath
+  ) {
+    return <Navigate replace to={indexPath} />;
+  }
   return (
     <section aria-labelledby="forecast-title" className="grid gap-6">
       <title>
@@ -224,7 +232,7 @@ export function IndexForecastDetailsPage() {
           </button>
         </div>
       )}
-      {state.status === 'ready' && (
+      {state.status === 'ready' && state.forecast.origin === 'OWN' && (
         <>
           <header className="flex flex-wrap items-start justify-between gap-4">
             <PageTitle

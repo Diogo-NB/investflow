@@ -2,11 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import {
   cdiCurve,
   cdiForecast,
+  cdiMarketForecast,
   cdiOffer,
   options,
-  selicCurve,
   selicOffer,
 } from '../../../testing/simulator-fixtures';
+import type { CurveOption } from '../../models/simulation.types';
 import type { SimulationFormValues } from '../../utils/simulation-form';
 import { useSimulationForm } from '../use-simulation-form';
 
@@ -21,8 +22,8 @@ const initialValues: SimulationFormValues = {
   rate: '105',
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
-  curveId: 'cdi',
-  forecastId: '',
+  curveId: '',
+  forecastId: 'cdi-market',
 };
 
 function render(
@@ -37,8 +38,15 @@ function render(
   );
 }
 
+const ownCurve: CurveOption = {
+  ...cdiCurve,
+  id: 'own',
+  origin: 'OWN',
+  marketForecast: null,
+};
+
 describe('useSimulationForm', () => {
-  it('moves the terms and the curve to the title chosen', () => {
+  it('moves the terms and the forecast to the title chosen', () => {
     const { result } = render();
 
     act(() => result.current.changeTitleType('TREASURY_BOND'));
@@ -49,14 +57,27 @@ describe('useSimulationForm', () => {
       remunerationKind: 'PREFIXED',
       rate: '',
       redemptionKind: 'DAILY',
-      curveId: '',
+      forecastId: '',
       principal: '10.000',
     });
   });
 
-  it('takes a forecast in place of the curve, following the published values', () => {
-    const { result } = render();
-    expect(result.current.forecastOptions).toEqual([cdiForecast]);
+  it('takes any forecast of the index, or a curve in its place', () => {
+    const { result } = render({
+      options: {
+        ...options,
+        remunerations: options.remunerations.map((option) =>
+          option.kind === 'CDI_PERCENTAGE'
+            ? { ...option, curves: [cdiCurve, ownCurve] }
+            : option,
+        ),
+      },
+    });
+    expect(result.current.forecastOptions).toEqual([
+      cdiMarketForecast,
+      cdiForecast,
+    ]);
+    expect(result.current.curveOptions).toEqual([ownCurve]);
 
     act(() => result.current.chooseIndexValues('cdi-forecast'));
     expect(result.current.values).toMatchObject({
@@ -65,17 +86,25 @@ describe('useSimulationForm', () => {
     });
     expect(result.current.curve).toBe(cdiCurve);
 
+    act(() => result.current.chooseIndexValues('own'));
+    expect(result.current.values).toMatchObject({
+      curveId: 'own',
+      forecastId: '',
+    });
+    expect(result.current.curve).toBe(ownCurve);
+    act(() => result.current.chooseIndexValues('cdi-forecast'));
+
     // Another CDI offer keeps it; another index cannot use it.
     act(() => result.current.chooseOffer(cdiOffer));
     expect(result.current.values.forecastId).toBe('cdi-forecast');
     act(() => result.current.changeKind('SELIC_PERCENTAGE'));
     expect(result.current.values).toMatchObject({
-      curveId: 'selic',
-      forecastId: '',
+      curveId: '',
+      forecastId: 'selic-market',
     });
   });
 
-  it('restarts the rate and curve when the remuneration kind changes', () => {
+  it('restarts the rate and the forecast when the remuneration kind changes', () => {
     const { result } = render();
     // React Hook Form tracks dirtiness once it is read, as the editor does.
     expect(result.current.form.formState.isDirty).toBe(false);
@@ -85,15 +114,14 @@ describe('useSimulationForm', () => {
     expect(result.current.values).toMatchObject({
       remunerationKind: 'SELIC_PERCENTAGE',
       rate: '',
-      curveId: 'selic',
+      forecastId: 'selic-market',
     });
-    expect(result.current.curveOptions).toEqual([selicCurve]);
     expect(result.current.index).toBe('SELIC');
     expect(result.current.form.formState.isDirty).toBe(true);
 
     act(() => result.current.changeKind('PREFIXED'));
-    expect(result.current.values.curveId).toBe('');
-    expect(result.current.curveOptions).toEqual([]);
+    expect(result.current.values.forecastId).toBe('');
+    expect(result.current.forecastOptions).toEqual([]);
     expect(result.current.index).toBeNull();
   });
 
@@ -113,7 +141,7 @@ describe('useSimulationForm', () => {
       rate: '100',
       maturityDate: '2028-12-29',
       redemptionKind: 'AT_MATURITY',
-      curveId: 'selic',
+      forecastId: 'selic-market',
     });
   });
 

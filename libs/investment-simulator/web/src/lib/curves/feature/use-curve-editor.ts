@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../http/api-error';
+import { indexForecastDetailQuery } from '../../index-forecasts/api/index-forecast-api';
+import { surveyedIntervals } from '../../index-forecasts/utils/index-forecast-form';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
 import { simulationKeys } from '../../simulations/api/simulation-api';
 import { useLinkedSimulations } from '../../simulations/feature/use-linked-simulations';
@@ -71,7 +73,10 @@ function useBaseCurves(enabled: boolean) {
     state,
     copy,
     retry: () => void list.refetch(),
-    /** The chosen curve's content; null when it failed or a newer choice won. */
+    /**
+     * The chosen curve with what the market expects after it; null when it
+     * failed or a newer choice won.
+     */
     read: async (id: string): Promise<CurveDetail | null> => {
       const request = ++latest.current;
       setCopy('loading');
@@ -79,9 +84,19 @@ function useBaseCurves(enabled: boolean) {
         const curve = await queryClient.fetchQuery(
           curveDetailQuery(fetchFn, id),
         );
+        const forecast =
+          curve.marketForecast &&
+          (await queryClient.fetchQuery(
+            indexForecastDetailQuery(fetchFn, curve.marketForecast.id),
+          ));
         if (request !== latest.current) return null;
         setCopy('idle');
-        return curve;
+        return forecast
+          ? {
+              ...curve,
+              intervals: [...curve.intervals, ...surveyedIntervals(forecast)],
+            }
+          : curve;
       } catch {
         if (request === latest.current) setCopy('failed');
         return null;

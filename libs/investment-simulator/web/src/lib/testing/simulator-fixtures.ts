@@ -15,20 +15,32 @@ export const cdiCurve: CurveOption = {
   name: 'CDI Local',
   description: null,
   origin: 'SYSTEM',
-  followsMarket: true,
+  marketForecast: { id: 'cdi-market', survey: null },
   coverage: { startDate: '2026-01-01', endDate: '2028-12-31' },
-  forecast: null,
 };
 
 export const selicCurve: CurveOption = {
   ...cdiCurve,
   id: 'selic',
   name: 'SELIC Local',
+  marketForecast: { id: 'selic-market', survey: null },
+};
+
+export const cdiMarketForecast: ForecastOption = {
+  id: 'cdi-market',
+  name: 'Do mercado',
+  origin: 'SYSTEM',
+};
+
+const selicMarketForecast: ForecastOption = {
+  ...cdiMarketForecast,
+  id: 'selic-market',
 };
 
 export const cdiForecast: ForecastOption = {
   id: 'cdi-forecast',
   name: 'Queda lenta',
+  origin: 'OWN',
 };
 
 export const remunerations: RemunerationOption[] = [
@@ -37,13 +49,13 @@ export const remunerations: RemunerationOption[] = [
     kind: 'CDI_PERCENTAGE',
     index: 'CDI',
     curves: [cdiCurve],
-    forecasts: [cdiForecast],
+    forecasts: [cdiMarketForecast, cdiForecast],
   },
   {
     kind: 'SELIC_PERCENTAGE',
     index: 'SELIC',
     curves: [selicCurve],
-    forecasts: [],
+    forecasts: [selicMarketForecast],
   },
   {
     kind: 'IPCA_PLUS',
@@ -237,8 +249,8 @@ export const workspace: SimulationWorkspace = {
     investment: {
       principal: '10000',
       investmentDate: '2026-01-02',
-      curveId: 'cdi',
-      forecastId: null,
+      curveId: null,
+      forecastId: 'cdi-market',
     },
   },
   offer: {
@@ -255,15 +267,14 @@ export const workspace: SimulationWorkspace = {
     scope: 'CATALOG',
     basedOn: null,
   },
-  curve: {
-    id: 'cdi',
-    name: 'CDI Local',
+  curve: null,
+  forecast: {
+    ...cdiMarketForecast,
     deleted: false,
-    followsMarket: true,
-    lastIntervalEnd: '2028-12-31',
-    assumedValues: { forecast: null, heldFrom: null },
+    surveyDate: null,
+    usedFrom: null,
+    heldFrom: null,
   },
-  forecast: null,
   priceIndexUpdate: null,
   custodyFeeRule: null,
   calculation: {

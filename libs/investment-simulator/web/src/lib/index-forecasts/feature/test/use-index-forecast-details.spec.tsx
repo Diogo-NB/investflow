@@ -41,7 +41,7 @@ describe('useIndexForecastDetails', () => {
     const { result } = render(api);
     await waitFor(() => expect(result.current.hook.state.status).toBe('ready'));
     await waitFor(() =>
-      expect(api.calls().some((call) => call.includes('/curves?'))).toBe(true),
+      expect(result.current.hook.indexPath).toBe('/curvas/market'),
     );
 
     act(() => {
@@ -49,7 +49,7 @@ describe('useIndexForecastDetails', () => {
     });
 
     await waitFor(() =>
-      expect(result.current.location.pathname).toMatch(/^\/curvas/),
+      expect(result.current.location.pathname).toBe('/curvas/market'),
     );
     expect(
       api.calls().filter((call) => call.startsWith('DELETE')),

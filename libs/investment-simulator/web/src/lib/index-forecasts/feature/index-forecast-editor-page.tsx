@@ -43,7 +43,7 @@ import { useUnsavedChangesGuard } from '../../ui/use-unsaved-changes-guard';
 import {
   blankSteps,
   changesSteps,
-  passedSteps,
+  hasPassed,
   repeatedMonths,
   repeatedMonthsText,
   STEP_LIMIT,
@@ -131,11 +131,6 @@ function focusOnMount(element: HTMLElement | null) {
   element?.focus();
 }
 
-const PASSED_LABELS = {
-  IN_FORCE: 'em vigor',
-  NO_EFFECT: 'já passou, sem efeito',
-} as const;
-
 function StepsEditor({
   form,
   start,
@@ -157,7 +152,6 @@ function StepsEditor({
   const [startedBlank, setStartedBlank] = useState(false);
   const errors = form.formState.errors.steps;
   const listError = errors?.message ?? errors?.root?.message;
-  const passed = passedSteps(index, rows, publishedThrough);
   const repeated = repeatedMonths(index, rows, publishedThrough);
   const accepted = acceptedDates(todayInSaoPaulo());
   const labels = {
@@ -229,14 +223,18 @@ function StepsEditor({
       </div>
       <ol className="m-0 grid list-none gap-3 p-0">
         {steps.fields.map((field, i) => {
-          const effect = passed[i];
+          const row = rows[i];
           const valueField = form.register(`steps.${i}.value`);
           return (
             <li key={field.id} className={ROW_GRID}>
               <StepField
                 label={`${labels.start}, mudança ${i + 1}`}
                 error={errors?.[i]?.start}
-                hint={effect ? PASSED_LABELS[effect] : undefined}
+                hint={
+                  row && hasPassed(index, row, publishedThrough)
+                    ? 'já passou'
+                    : undefined
+                }
               >
                 {(control) => (
                   <Controller
@@ -383,10 +381,13 @@ function StepsEditor({
         )}
       </div>
       <p className="m-0 text-sm text-muted">
-        Até a primeira mudança vale o último valor publicado
+        {monthly
+          ? 'Até a primeira mudança vale o último valor publicado'
+          : 'A taxa publicada'}
         {lastPublishedValue &&
           ` (${formatCurveValue(index, lastPublishedValue)})`}
-        . A última vale em diante.
+        {monthly ? '. ' : ' vale até a próxima mudança. '}A última vale em
+        diante.
       </p>
     </fieldset>
   );
@@ -533,6 +534,9 @@ export function IndexForecastEditorPage() {
 
   if (setup.status === 'index-missing') {
     return <Navigate replace to="/curvas" />;
+  }
+  if (setup.status === 'read-only') {
+    return <Navigate replace to={`/previsoes/${forecastId}`} />;
   }
 
   const start = setup.status === 'ready' ? setup.start : null;

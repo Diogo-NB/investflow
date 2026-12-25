@@ -55,7 +55,6 @@ function indexForecastLabel({
     return forecast.deleted ? 'Previsão excluída' : forecast.name;
   }
   if (!curve) return null;
-  if (curve.followsMarket) return 'Do mercado';
   return curve.deleted ? 'Curva excluída' : curve.name;
 }
 

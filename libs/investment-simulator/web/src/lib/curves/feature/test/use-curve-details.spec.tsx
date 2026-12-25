@@ -5,6 +5,7 @@ import {
   harness,
   withLocation,
 } from '../../../testing/simulator-harness';
+import { marketForecast } from '../../../index-forecasts/feature/test/fixtures';
 import type { CurveDetail } from '../../models/curve.types';
 import { useCurveDetails } from '../use-curve-details';
 
@@ -18,12 +19,11 @@ const curve: CurveDetail = {
   name: 'SELIC base',
   description: null,
   origin: 'OWN',
-  followsMarket: false,
+  marketForecast: null,
   revision: 1,
   intervals: [
     { startDate: '2026-10-01', endDate: '2026-12-31', value: '0.12' },
   ],
-  forecast: null,
   heldValue: { value: '0.12', annualEquivalent: '0.12' },
 };
 
@@ -49,7 +49,11 @@ describe('useCurveDetails', () => {
     const { result } = render(fakeApi(routes), `/curvas/${CURVE_ID}`);
 
     await waitFor(() =>
-      expect(result.current.hook.state).toEqual({ status: 'ready', curve }),
+      expect(result.current.hook.state).toEqual({
+        status: 'ready',
+        curve,
+        marketForecast: null,
+      }),
     );
     await waitFor(() =>
       expect(result.current.hook.simulations.state).toEqual({
@@ -57,6 +61,45 @@ describe('useCurveDetails', () => {
         items: [{ id: 'sim' }],
         total: 21,
       }),
+    );
+  });
+
+  it("reads the market's forecast after an index's published values, and its simulations", async () => {
+    const forecastUrl = `GET ${API}/index-forecasts/market-forecast`;
+    let attempts = 0;
+    const api = fakeApi({
+      [`GET ${API}/curves/${CURVE_ID}`]: {
+        ...curve,
+        origin: 'SYSTEM',
+        marketForecast: { id: 'market-forecast', survey: null },
+        heldValue: null,
+      },
+      [forecastUrl]: () =>
+        ++attempts === 1
+          ? apiFailure(500, 'INDEX_FORECAST_QUERY_FAILED')()
+          : marketForecast,
+      [`GET ${API}/simulations?page=1&pageSize=20&forecastId=market-forecast`]:
+        {
+          items: [],
+          total: 7,
+          page: 1,
+          pageSize: 20,
+        },
+    });
+    const { result } = render(api, `/curvas/${CURVE_ID}`);
+
+    // Half an answer would show the index as if nothing were expected.
+    await waitFor(() => expect(result.current.hook.state.status).toBe('error'));
+    act(() => result.current.hook.retry());
+    await waitFor(() =>
+      expect(result.current.hook.state).toMatchObject({
+        status: 'ready',
+        marketForecast,
+      }),
+    );
+    expect(result.current.hook.simulations.state).toMatchObject({ total: 7 });
+    expect(result.current.hook.simulationsSearch).toBe(
+      'forecastId=market-forecast',
     );
   });
 

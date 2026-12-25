@@ -1,5 +1,18 @@
 import type { EconomicIndex } from '../../offers/models/offer-terms';
+import type { ForecastSurvey } from '../../index-forecasts/models/index-forecast.types';
 import type { ContentOrigin } from '../../offers/models/offer.types';
+
+// What the market expects of an index after its published values.
+export interface MarketForecast {
+  readonly id: string;
+  // Null before the first survey.
+  readonly survey: ForecastSurvey | null;
+}
+
+export interface HeldValue {
+  readonly value: string;
+  readonly annualEquivalent: string;
+}
 
 export interface CurveSummary {
   readonly id: string;
@@ -7,16 +20,11 @@ export interface CurveSummary {
   readonly name: string;
   readonly description: string | null;
   readonly origin: ContentOrigin;
-  // The index's published values and, after them, what the market expects.
-  readonly followsMarket: boolean;
+  // Null unless the curve has the published values of its index.
+  readonly marketForecast: MarketForecast | null;
   readonly revision: number;
   // First and last covered dates; nothing is missing between them.
   readonly coverage: { readonly startDate: string; readonly endDate: string };
-  // What the market expects after the coverage, for the curves that have it.
-  readonly forecast: {
-    readonly surveyDate: string;
-    readonly endDate: string;
-  } | null;
 }
 
 export interface CurveInterval {
@@ -34,20 +42,13 @@ export interface CurveDetail {
   readonly name: string;
   readonly description: string | null;
   readonly origin: ContentOrigin;
-  readonly followsMarket: boolean;
+  readonly marketForecast: MarketForecast | null;
   readonly revision: number;
   // Ordered by start date.
   readonly intervals: readonly CurveInterval[];
-  // What the market expects after them, for the curves that have it.
-  readonly forecast: {
-    readonly surveyDate: string;
-    readonly intervals: readonly CurveInterval[];
-  } | null;
-  // The value of every later date, and what it amounts to in a year.
-  readonly heldValue: {
-    readonly value: string;
-    readonly annualEquivalent: string;
-  };
+  // The value of every later date, and what it amounts to in a year; null when
+  // the market's forecast says it instead.
+  readonly heldValue: HeldValue | null;
 }
 
 export interface CurveInput {

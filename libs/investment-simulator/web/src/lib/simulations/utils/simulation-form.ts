@@ -174,10 +174,10 @@ export function defaultIndexValues(
   kind: RemunerationKind,
   remunerations: readonly RemunerationOption[],
 ): IndexValuesChoice {
-  const curves = remunerationOption(remunerations, kind)?.curves ?? [];
+  const forecasts = remunerationOption(remunerations, kind)?.forecasts ?? [];
   return {
-    curveId: curves.find((curve) => curve.followsMarket)?.id ?? '',
-    forecastId: '',
+    curveId: '',
+    forecastId: forecasts.find(({ origin }) => origin === 'SYSTEM')?.id ?? '',
   };
 }
 

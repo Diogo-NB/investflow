@@ -12,7 +12,7 @@ import {
   parseIndexPercent,
   parseMonthInput,
 } from '../../curves/models/curve-terms';
-import type { CurveDetail } from '../../curves/models/curve.types';
+import type { CurveInterval } from '../../curves/models/curve.types';
 import { isIsoDate, nextDay, previousDay } from '../../dates/calendar-date';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import type {
@@ -124,21 +124,24 @@ export function stepRows(
   }));
 }
 
-/**
- * What the market expects, as rows to change. Its first stretch for the CDI
- * and the SELIC is the current rate, not a change: as a step it would override
- * a rate published differently the next day.
- */
-export function marketSteps({
+/** What a forecast still expects after the published values, as rows to change. */
+export function expectedStepRows({
   index,
-  intervals,
-  forecast,
-}: CurveDetail): StepRow[] {
-  const [first, ...rest] = forecast?.intervals ?? [];
-  if (!first) return [];
-  const repeatsPublished =
-    !isMonthly(index) && first.value === intervals.at(-1)?.value;
-  return stepRows(index, repeatsPublished ? rest : [first, ...rest]);
+  valuesUsed,
+}: IndexForecastDetail): StepRow[] {
+  return stepRows(index, valuesUsed.expected);
+}
+
+/** What the market expects after the published values, until its survey's end. */
+export function surveyedIntervals({
+  valuesUsed: { repeated, expected },
+}: IndexForecastDetail): CurveInterval[] {
+  return [
+    ...(repeated ? [repeated] : []),
+    ...expected.flatMap(({ endDate, ...interval }) =>
+      endDate === null ? [] : { ...interval, endDate },
+    ),
+  ];
 }
 
 export function indexForecastValues({
@@ -234,28 +237,14 @@ export function repeatedMonthsText(
   return `${months} a previsão repete o último IPCA publicado, ${lastPublished}.`;
 }
 
-/**
- * For each row, whether its date passed: the latest one still gives the value
- * after the published ones, unless another starts right there.
- */
-export function passedSteps(
+/** Whether the index already has published values for the row's date. */
+export function hasPassed(
   index: EconomicIndex,
-  rows: readonly StepRow[],
+  row: StepRow,
   publishedThrough: string,
-): readonly ('IN_FORCE' | 'NO_EFFECT' | null)[] {
-  const dates = rows.map((row) => rowDate(index, row));
-  const known = dates.filter((date) => date !== null);
-  const inForce = known
-    .filter((date) => date <= nextDay(publishedThrough))
-    .sort()
-    .at(-1);
-  return dates.map((date) =>
-    date === null || date > publishedThrough
-      ? null
-      : date === inForce
-        ? 'IN_FORCE'
-        : 'NO_EFFECT',
-  );
+): boolean {
+  const date = rowDate(index, row);
+  return date !== null && date <= publishedThrough;
 }
 
 export function stepCountText(count: number): string {

@@ -554,8 +554,11 @@ function IndexForecastHint({
 }) {
   if (!index || !curve) return null;
   const { startDate, endDate } = curve.coverage;
-  const isOwnForecast = values.forecastId !== '';
-  const isPublished = curve.followsMarket;
+  const isPublished = curve.marketForecast !== null;
+  const isOwnForecast = forecastOptions.some(
+    ({ id, origin }) => id === values.forecastId && origin === 'OWN',
+  );
+  const survey = curve.marketForecast?.survey;
   const text = (() => {
     if (startsBeforeCurve) {
       return isPublished
@@ -568,8 +571,8 @@ function IndexForecastHint({
     if (!isPublished) {
       return `Cobertura de ${formatIsoDate(startDate)} a ${formatIsoDate(endDate)}; o último valor vale em diante.`;
     }
-    return curve.forecast
-      ? `Publicados até ${formatIsoDate(endDate)}; depois, o Focus até ${formatIsoDate(curve.forecast.endDate)}.`
+    return survey
+      ? `Publicados até ${formatIsoDate(endDate)}; depois, o Focus até ${formatIsoDate(survey.endDate)}.`
       : `Publicados até ${formatIsoDate(endDate)}; depois, o último valor é mantido.`;
   })();
   // In another tab, so what was typed here stays.
@@ -586,7 +589,7 @@ function IndexForecastHint({
           <span className="sr-only"> (abre em outra aba)</span>
         </Link>
       ) : (
-        forecastOptions.length === 0 && (
+        !forecastOptions.some(({ origin }) => origin === 'OWN') && (
           <Link
             to={`/previsoes/nova?indice=${index}`}
             target="_blank"
@@ -610,7 +613,8 @@ function InvestmentFieldset({
   readonly saved: SimulationWorkspace | null;
   readonly pending: boolean;
 }) {
-  const { form, values, index, curveOptions, forecastOptions } = simulation;
+  const { form, values, index, curveOptions, forecastOptions, surveyDate } =
+    simulation;
   const chosenId = values.forecastId || values.curveId;
   const deletedMessage =
     saved?.forecast?.deleted && chosenId === saved.forecast.id
@@ -621,29 +625,22 @@ function InvestmentFieldset({
   const { errors } = form.formState;
   const curvesOf = (origin: 'OWN' | 'SYSTEM') =>
     curveOptions
-      .filter((option) => option.origin === origin && !option.followsMarket)
+      .filter((option) => option.origin === origin)
       .map(({ id, name, description }) => ({
         value: id,
         label: name,
         ...(description ? { detail: description } : {}),
       }));
-  const marketOptions = curveOptions
-    .filter((option) => option.followsMarket)
-    .map(({ id, forecast }) => ({
-      value: id,
-      label: 'Do mercado',
-      ...(forecast
-        ? { detail: `Focus de ${formatIsoDate(forecast.surveyDate)}` }
-        : {}),
-    }));
+  const forecastsOf = (origin: 'OWN' | 'SYSTEM') =>
+    forecastOptions
+      .filter((option) => option.origin === origin)
+      .map(({ id, name }) => ({ value: id, label: name }));
+  const marketOptions = forecastsOf('SYSTEM').map((option) => ({
+    ...option,
+    ...(surveyDate ? { detail: `Focus de ${formatIsoDate(surveyDate)}` } : {}),
+  }));
   const groups = [
-    {
-      label: 'Minhas previsões',
-      options: forecastOptions.map(({ id, name }) => ({
-        value: id,
-        label: name,
-      })),
-    },
+    { label: 'Minhas previsões', options: forecastsOf('OWN') },
     { label: 'Minhas curvas', options: curvesOf('OWN') },
     { label: 'Outras curvas', options: curvesOf('SYSTEM') },
   ].filter((group) => group.options.length > 0);

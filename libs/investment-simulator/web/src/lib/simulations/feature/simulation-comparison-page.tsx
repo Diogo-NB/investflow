@@ -74,7 +74,7 @@ function Verdict({
   const onForecast = assuming('FORECAST');
   const onHeldValue = assuming('HELD_VALUE');
   const labels = comparisonLabels(comparison.simulations);
-  // Holding the last value alone is what a curve always does.
+  // Holding the last value is all that a result without a forecast can do.
   const assumptions =
     onMarketForecast.length + onForecast.length === 0
       ? []
@@ -84,7 +84,7 @@ function Verdict({
           onForecast.length > 0 &&
             `${names(onForecast, labels)} ${onForecast.length === 1 ? 'usa' : 'usam'} uma previsão sua`,
           onHeldValue.length > 0 &&
-            `${names(onHeldValue, labels)} ${onHeldValue.length === 1 ? 'mantém' : 'mantêm'} o último valor da curva`,
+            `${names(onHeldValue, labels)} ${onHeldValue.length === 1 ? 'mantém' : 'mantêm'} o último valor conhecido`,
         ].filter((text) => text !== false);
   const name = ({ simulation }: ComparedSimulation) =>
     labels.get(simulation.id)?.name;

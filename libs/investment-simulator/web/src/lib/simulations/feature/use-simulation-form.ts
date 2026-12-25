@@ -54,10 +54,14 @@ export function useSimulationForm({
     remunerations,
     values.remunerationKind,
   );
-  const curveOptions = remuneration?.curves ?? [];
   const forecastOptions = remuneration?.forecasts ?? [];
-  // A forecast of the user's follows the values the market's curve has.
-  const publishedCurve = curveOptions.find((option) => option.followsMarket);
+  // The published values are read through a forecast, so their curve is not a
+  // choice of its own.
+  const curveOptions =
+    remuneration?.curves.filter((option) => !option.marketForecast) ?? [];
+  const publishedCurve = remuneration?.curves.find(
+    (option) => option.marketForecast,
+  );
   const curve = values.forecastId
     ? publishedCurve
     : curveOptions.find((option) => option.id === values.curveId);
@@ -141,6 +145,8 @@ export function useSimulationForm({
     index: remuneration?.index ?? null,
     curveOptions,
     forecastOptions,
+    // Of the market's forecast; null before the first survey.
+    surveyDate: publishedCurve?.marketForecast?.survey?.date ?? null,
     // The curve chosen, or the one whose published values a forecast follows.
     curve,
     // Curve dates that may not cover the period; the API has the final word.

@@ -130,16 +130,17 @@ function indexForecastGroups({
   const others = new Map<string, SelectOption>();
   for (const { index, curves, forecasts } of remunerations) {
     if (!index) continue;
-    for (const { id, name } of forecasts) {
-      ownForecasts.set(id, { value: id, label: name, detail: index });
-    }
-    for (const { id, name, origin, followsMarket } of curves) {
-      if (followsMarket) {
-        market.set(id, { value: id, label: `Do mercado, ${index}` });
+    for (const { id, name, origin } of forecasts) {
+      if (origin === 'SYSTEM') {
+        market.set(id, { value: id, label: `${name}, ${index}` });
       } else {
-        const group = origin === 'OWN' ? own : others;
-        group.set(id, { value: id, label: name });
+        ownForecasts.set(id, { value: id, label: name, detail: index });
       }
+    }
+    for (const { id, name, origin, marketForecast } of curves) {
+      if (marketForecast) continue;
+      const group = origin === 'OWN' ? own : others;
+      group.set(id, { value: id, label: name });
     }
   }
   return [

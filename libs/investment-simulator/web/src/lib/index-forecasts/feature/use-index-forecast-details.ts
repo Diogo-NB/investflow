@@ -25,6 +25,7 @@ export function useIndexForecastDetails(forecastId: string) {
   const query = useQuery(indexForecastDetailQuery(fetchFn, forecastId));
   const simulations = useLinkedSimulations({ forecastId });
   const indexCurveId = useMarketCurveId(query.data?.index);
+  const indexPath = indexCurveId && `/curvas/${indexCurveId}`;
 
   const remove = useMutation({
     retry: 0,
@@ -38,7 +39,7 @@ export function useIndexForecastDetails(forecastId: string) {
       ]);
       // Dropped only once the next page has replaced this one, which would
       // refetch it while still mounted.
-      await navigate(indexCurveId ? `/curvas/${indexCurveId}` : '/curvas');
+      await navigate(indexPath ?? '/curvas');
       queryClient.removeQueries({
         queryKey: indexForecastKeys.detail(forecastId),
       });
@@ -58,6 +59,8 @@ export function useIndexForecastDetails(forecastId: string) {
 
   return {
     state,
+    // The page of its index, once known.
+    indexPath,
     retry: () => void query.refetch(),
     simulations,
     remove: {

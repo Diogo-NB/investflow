@@ -26,8 +26,8 @@ const values: SimulationFormValues = {
   rate: '105',
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
-  curveId: 'cdi',
-  forecastId: '',
+  curveId: '',
+  forecastId: 'cdi-market',
 };
 
 // The offer's terms with the rate changed from 105% to 110%.
@@ -76,7 +76,7 @@ describe('useSimulationWorkspace', () => {
       offerId: 'cdi-offer',
       principal: '10000',
       rate: '105',
-      curveId: 'cdi',
+      forecastId: 'cdi-market',
     });
     expect(api.calls().sort()).toEqual([
       `GET ${API}/simulation-options`,
@@ -108,8 +108,8 @@ describe('useSimulationWorkspace', () => {
         investment: {
           principal: '10000',
           investmentDate: '2026-01-02',
-          curveId: 'cdi',
-          forecastId: null,
+          curveId: null,
+          forecastId: 'cdi-market',
         },
       },
     ]);

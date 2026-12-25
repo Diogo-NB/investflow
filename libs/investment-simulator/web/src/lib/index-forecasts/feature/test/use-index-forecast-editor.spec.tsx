@@ -8,12 +8,12 @@ import {
 import { indexForecastValues } from '../../utils/index-forecast-form';
 import { useIndexForecastEditor } from '../use-index-forecast-editor';
 import {
-  API,
   FORECASTS,
   forecast,
   forecastRoutes,
-  marketCurve,
+  marketForecast,
   marketRoutes,
+  simulationsOnForecast,
 } from './fixtures';
 
 function render(
@@ -42,7 +42,10 @@ describe('useIndexForecastEditor', () => {
       forecast: null,
       initialValues: {
         name: '',
-        steps: [{ start: '2027-01-28', value: '12' }],
+        steps: [
+          { start: '2027-01-28', value: '14,9' },
+          { start: '2027-03-18', value: '12' },
+        ],
       },
       surveyDate: '2026-12-18',
       publishedThrough: '2026-12-23',
@@ -54,7 +57,16 @@ describe('useIndexForecastEditor', () => {
     const { result } = render(
       fakeApi({
         ...marketRoutes,
-        [`GET ${API}/curves/market`]: { ...marketCurve, forecast: null },
+        [`GET ${FORECASTS}/market-forecast`]: {
+          ...marketForecast,
+          survey: null,
+          steps: [],
+          valuesUsed: {
+            ...marketForecast.valuesUsed,
+            repeated: null,
+            expected: [],
+          },
+        },
       }),
       undefined,
       NEW,
@@ -65,6 +77,21 @@ describe('useIndexForecastEditor', () => {
       initialValues: { name: '', steps: [{ start: '', value: '' }] },
       surveyDate: null,
     });
+  });
+
+  it("does not edit the market's forecast", async () => {
+    const { result } = render(
+      fakeApi({
+        ...marketRoutes,
+        ...simulationsOnForecast(0),
+        [`GET ${FORECASTS}/forecast`]: { ...forecast, origin: 'SYSTEM' },
+      }),
+      'forecast',
+      EDIT,
+    );
+    await waitFor(() =>
+      expect(result.current.hook.setup.status).toBe('read-only'),
+    );
   });
 
   it('asks for the index of a new forecast', () => {

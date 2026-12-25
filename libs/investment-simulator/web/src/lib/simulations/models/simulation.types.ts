@@ -5,6 +5,7 @@ import type {
   RemunerationTerms,
   TitleType,
 } from '../../offers/models/offer-terms';
+import type { MarketForecast } from '../../curves/models/curve.types';
 import type {
   ContentOrigin,
   OfferSummary,
@@ -52,10 +53,10 @@ export interface SimulationListItem {
   readonly curve: {
     readonly name: string;
     readonly deleted: boolean;
-    readonly followsMarket: boolean;
   } | null;
   readonly forecast: {
     readonly name: string;
+    readonly origin: ContentOrigin;
     readonly deleted: boolean;
   } | null;
   readonly calculationStatus: CalculationStatus;
@@ -75,18 +76,16 @@ export interface CurveOption {
   readonly name: string;
   readonly description: string | null;
   readonly origin: ContentOrigin;
-  readonly followsMarket: boolean;
+  // Null unless the curve has the published values of its index.
+  readonly marketForecast: MarketForecast | null;
   readonly coverage: { readonly startDate: string; readonly endDate: string };
-  // What the market expects after the coverage.
-  readonly forecast: {
-    readonly surveyDate: string;
-    readonly endDate: string;
-  } | null;
 }
 
 export interface ForecastOption {
   readonly id: string;
   readonly name: string;
+  // SYSTEM for the market's.
+  readonly origin: ContentOrigin;
 }
 
 export interface RemunerationOption {
@@ -94,7 +93,7 @@ export interface RemunerationOption {
   readonly index: EconomicIndex | null;
   // Visible curves of this kind's index.
   readonly curves: readonly CurveOption[];
-  // The user's forecasts of it.
+  // The forecasts of it, the market's first.
   readonly forecasts: readonly ForecastOption[];
 }
 
@@ -257,27 +256,24 @@ export interface SimulationWorkspace {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;
-    readonly followsMarket: boolean;
     // The curve's last declared date.
     readonly lastIntervalEnd: string;
-    // What the calculation reads after it, until the current maturity.
-    readonly assumedValues: {
-      readonly forecast: {
-        readonly surveyDate: string;
-        readonly startDate: string;
-        readonly endDate: string;
-      } | null;
-      // The first date that holds the last value known.
-      readonly heldFrom: string | null;
-    };
+    // The first date read, until the current maturity, that only holds its last
+    // value; null when none does.
+    readonly heldFrom: string | null;
   } | null;
   readonly forecast: {
     readonly id: string;
     readonly name: string;
+    readonly origin: ContentOrigin;
     readonly deleted: boolean;
+    // Null on a user's, and on the market's before the first survey.
+    readonly surveyDate: string | null;
     // The day after the last published value; null when the current terms
-    // read only published values.
+    // read nothing from it.
     readonly usedFrom: string | null;
+    // As a curve's.
+    readonly heldFrom: string | null;
   } | null;
   // When a price index corrects the balance; null for other remunerations.
   readonly priceIndexUpdate: PriceIndexUpdate | null;

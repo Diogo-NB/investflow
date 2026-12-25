@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useMarketCurve } from '../../curves/feature/use-market-curve';
 import { ApiError } from '../../http/api-error';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
@@ -16,13 +15,14 @@ import {
 import type { IndexForecastDetail } from '../models/index-forecast.types';
 import {
   blankSteps,
-  marketSteps,
+  expectedStepRows,
   parseForecastIndex,
   toIndexForecastInput,
   indexForecastEdit,
   indexForecastValues,
   type IndexForecastFormValues,
 } from '../utils/index-forecast-form';
+import { useMarketForecast } from './use-market-forecast';
 
 export interface IndexForecastSaveProblem {
   readonly message: string;
@@ -61,6 +61,8 @@ export type IndexForecastEditorSetup =
   // A new forecast is always of an index chosen before.
   | { readonly status: 'index-missing' }
   | { readonly status: 'missing' }
+  // The market's, which nobody can change.
+  | { readonly status: 'read-only' }
   | { readonly status: 'error'; readonly retrying: boolean }
   | {
       readonly status: 'ready';
@@ -79,7 +81,7 @@ export function useIndexForecastEditor(forecastId: string | undefined) {
     ...indexForecastDetailQuery(fetchFn, forecastId ?? ''),
     enabled: forecastId !== undefined,
   });
-  const market = useMarketCurve(newIndex ?? undefined);
+  const market = useMarketForecast(newIndex);
   const simulations = useLinkedSimulations({ forecastId });
   // Bumped after a reload so the editor restarts from the version read.
   const [loadGeneration, setLoadGeneration] = useState(0);
@@ -144,11 +146,9 @@ export function useIndexForecastEditor(forecastId: string | undefined) {
     if (forecastId === undefined) {
       if (newIndex === null) return { status: 'index-missing' };
       if (market.state.status !== 'ready') return market.state;
-      const { curve } = market.state;
-      const last = curve.intervals.at(-1);
-      if (!last) return { status: 'error', retrying: false };
-      const fromMarket = marketSteps(curve);
-      const startsFromMarket = fromMarket.length > 0;
+      const { survey, valuesUsed } = market.state.forecast;
+      const { publishedThrough } = valuesUsed;
+      const fromMarket = expectedStepRows(market.state.forecast);
       return {
         status: 'ready',
         start: {
@@ -156,21 +156,18 @@ export function useIndexForecastEditor(forecastId: string | undefined) {
           forecast: null,
           initialValues: {
             name: '',
-            steps: startsFromMarket
-              ? fromMarket
-              : blankSteps(newIndex, last.endDate),
+            steps: survey ? fromMarket : blankSteps(newIndex, publishedThrough),
           },
-          surveyDate: startsFromMarket
-            ? (curve.forecast?.surveyDate ?? null)
-            : null,
-          publishedThrough: last.endDate,
-          lastPublishedValue: last.value,
+          surveyDate: survey?.date ?? null,
+          publishedThrough,
+          lastPublishedValue: valuesUsed.published.at(-1)?.value ?? null,
         },
         loadGeneration,
       };
     }
     if (detail.data) {
-      const { index, valuesUsed } = detail.data;
+      const { index, origin, valuesUsed } = detail.data;
+      if (origin === 'SYSTEM') return { status: 'read-only' };
       return {
         status: 'ready',
         start: {

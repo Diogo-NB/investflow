@@ -22,6 +22,7 @@ export function IndexUserForecasts({
 }) {
   const fetchFn = useApiFetch();
   const list = useQuery(indexForecastListQuery(fetchFn, index));
+  const forecasts = list.data?.filter(({ origin }) => origin === 'OWN');
   return (
     <section aria-labelledby="forecasts-title" className="grid gap-3">
       <h2
@@ -32,8 +33,8 @@ export function IndexUserForecasts({
         Minhas previsões
       </h2>
       <div className={surface}>
-        {list.data ? (
-          list.data.length === 0 ? (
+        {forecasts ? (
+          forecasts.length === 0 ? (
             <EmptyState icon={CurveIcon}>
               <p className="m-0 text-muted">
                 Espera algo diferente do Focus? Escreva sua previsão e simule
@@ -49,7 +50,7 @@ export function IndexUserForecasts({
             </EmptyState>
           ) : (
             <ul className="m-0 grid list-none p-0 motion-safe:animate-fade-in">
-              {list.data.map(({ id, name, lastStep, stepCount }) => (
+              {forecasts.map(({ id, name, lastStep, stepCount }) => (
                 <li key={id} className="border-b border-border last:border-b-0">
                   <Link
                     to={`/previsoes/${id}`}
@@ -59,8 +60,8 @@ export function IndexUserForecasts({
                       {name}
                     </span>
                     <span className="text-sm text-muted tabular-nums">
-                      {formatCurveValue(index, lastStep.value)}{' '}
-                      {stepStartText(index, lastStep.startDate)} ·{' '}
+                      {lastStep &&
+                        `${formatCurveValue(index, lastStep.value)} ${stepStartText(index, lastStep.startDate)} · `}
                       {stepCountText(stepCount)}
                     </span>
                   </Link>

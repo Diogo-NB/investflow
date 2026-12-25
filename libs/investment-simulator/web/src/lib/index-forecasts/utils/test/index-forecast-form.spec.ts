@@ -1,12 +1,12 @@
-import type { CurveDetail } from '../../../curves/models/curve.types';
 import type { EconomicIndex } from '../../../offers/models/offer-terms';
 import type { IndexForecastDetail } from '../../models/index-forecast.types';
 import {
   blankSteps,
   changesSteps,
-  marketSteps,
+  expectedStepRows,
   parseForecastIndex,
-  passedSteps,
+  hasPassed,
+  surveyedIntervals,
   repeatedMonths,
   repeatedMonthsText,
   STEP_LIMIT,
@@ -34,39 +34,13 @@ function problems(index: EconomicIndex, values: IndexForecastFormValues) {
       );
 }
 
-const curve = (
-  index: EconomicIndex,
-  lastPublished: string,
-  forecast: CurveDetail['forecast'],
-): CurveDetail => ({
-  id: 'market',
-  index,
-  name: index,
-  description: null,
-  origin: 'SYSTEM',
-  followsMarket: true,
-  revision: 1,
-  intervals: [
-    { startDate: '2026-11-01', endDate: '2026-11-30', value: lastPublished },
-  ],
-  forecast,
-  heldValue: { value: lastPublished, annualEquivalent: lastPublished },
-});
-
-const survey = (...values: string[]): CurveDetail['forecast'] => ({
-  surveyDate: '2026-12-18',
-  intervals: values.map((value, i) => ({
-    startDate: `2027-0${i + 1}-01`,
-    endDate: `2027-0${i + 1}-28`,
-    value,
-  })),
-});
-
 const saved: IndexForecastDetail = {
   id: 'forecast',
   index: 'CDI',
   name: 'Queda lenta',
+  origin: 'OWN',
   revision: 3,
+  survey: null,
   steps: [
     { startDate: '2027-07-01', value: '0.115' },
     { startDate: '2028-07-01', value: '0.09' },
@@ -77,6 +51,7 @@ const saved: IndexForecastDetail = {
     repeated: null,
     expected: [],
   },
+  heldValue: { value: '0.09', annualEquivalent: '0.09' },
 };
 
 describe('indexForecastFormSchema', () => {
@@ -135,20 +110,49 @@ describe('first rows', () => {
     expect(blankSteps('CDI', '2026-12-23')).toEqual([step('', '')]);
   });
 
-  it("starts from the market's changes, leaving out the current rate", () => {
-    expect(marketSteps(curve('CDI', '0.149', survey('0.149', '0.12')))).toEqual(
-      [step('2027-02-01', '12')],
-    );
-    // A survey that moves at once is a change.
-    expect(
-      marketSteps(curve('CDI', '0.149', survey('0.14', '0.12'))),
-    ).toHaveLength(2);
-    // Every month of the IPCA is a value of its own.
-    expect(
-      marketSteps(curve('IPCA', '0.004', survey('0.004', '0.003'))),
-    ).toEqual([step('01/2027', '0,4'), step('02/2027', '0,3')]);
-    expect(marketSteps(curve('CDI', '0.149', null))).toEqual([]);
+  it('starts from what the market still expects, past changes left out', () => {
+    const surveyed: IndexForecastDetail = {
+      ...saved,
+      steps: [{ startDate: '2026-12-10', value: '0.13' }, ...saved.steps],
+      valuesUsed: {
+        ...saved.valuesUsed,
+        expected: [
+          { startDate: '2027-07-01', endDate: '2028-06-30', value: '0.115' },
+          { startDate: '2028-07-01', endDate: null, value: '0.09' },
+        ],
+      },
+    };
+    expect(expectedStepRows(surveyed)).toEqual([
+      step('2027-07-01', '11,5'),
+      step('2028-07-01', '9'),
+    ]);
+    expect(expectedStepRows(saved)).toEqual([]);
   });
+});
+
+it("ends the market's values with its survey", () => {
+  const repeated = {
+    startDate: '2026-12-24',
+    endDate: '2027-06-30',
+    value: '0.1365',
+  };
+  const last = { startDate: '2027-07-01', value: '0.115' };
+  const intervals = (endDate: string | null) =>
+    surveyedIntervals({
+      ...saved,
+      valuesUsed: {
+        ...saved.valuesUsed,
+        repeated,
+        expected: [{ ...last, endDate }],
+      },
+    });
+
+  expect(intervals('2031-12-31')).toEqual([
+    repeated,
+    { ...last, endDate: '2031-12-31' },
+  ]);
+  // The survey ended before the published values did.
+  expect(intervals(null)).toEqual([repeated]);
 });
 
 describe('saving', () => {
@@ -225,27 +229,15 @@ describe('the published values and the first change', () => {
     ).toMatch(/^Em 12\/2026 a previsão/);
   });
 
-  it('marks the passed change still in force and those without effect', () => {
-    const rows = [
-      step('2026-06-01', '14'),
-      step('2026-12-01', '13'),
-      step('2027-07-01', '11'),
-      step('', ''),
-    ];
-    expect(passedSteps('CDI', rows, '2026-12-23')).toEqual([
-      'NO_EFFECT',
-      'IN_FORCE',
-      null,
-      null,
-    ]);
-    // Another starts right after the published values.
-    expect(
-      passedSteps(
-        'CDI',
-        [step('2026-12-01', '13'), step('2026-12-24', '12')],
-        '2026-12-23',
-      ),
-    ).toEqual(['NO_EFFECT', null]);
+  it('tells which changes already have published values', () => {
+    const passed = (index: EconomicIndex, start: string) =>
+      hasPassed(index, step(start, '12'), '2026-11-30');
+
+    expect(passed('CDI', '2026-11-30')).toBe(true);
+    expect(passed('CDI', '2026-12-01')).toBe(false);
+    expect(passed('IPCA', '11/2026')).toBe(true);
+    expect(passed('IPCA', '12/2026')).toBe(false);
+    expect(passed('CDI', '')).toBe(false);
   });
 });
 

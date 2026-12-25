@@ -80,8 +80,8 @@ describe('useSimulationTermsActions', () => {
         investment: {
           principal: '10000',
           investmentDate: '2026-01-02',
-          curveId: 'cdi',
-          forecastId: null,
+          curveId: null,
+          forecastId: 'cdi-market',
         },
         revision: 3,
       },

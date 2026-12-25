@@ -1,5 +1,6 @@
-import type { CurveInterval } from '../../curves/models/curve.types';
+import type { CurveInterval, HeldValue } from '../../curves/models/curve.types';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
+import type { ContentOrigin } from '../../offers/models/offer.types';
 
 // From its date on, until the next one, the index is expected to have a value.
 export interface ForecastStep {
@@ -9,14 +10,24 @@ export interface ForecastStep {
   readonly value: string;
 }
 
+export interface ForecastSurvey {
+  readonly date: string;
+  // The last date surveyed.
+  readonly endDate: string;
+}
+
 export interface IndexForecastSummary {
   readonly id: string;
   readonly index: EconomicIndex;
   readonly name: string;
+  // SYSTEM for the market's, which nobody can change.
+  readonly origin: ContentOrigin;
   readonly revision: number;
   readonly stepCount: number;
-  // The value of every later date.
-  readonly lastStep: ForecastStep;
+  // Null on a user's, and on the market's before the first one.
+  readonly survey: ForecastSurvey | null;
+  // The value of every later date; null without steps.
+  readonly lastStep: ForecastStep | null;
 }
 
 export interface ExpectedInterval {
@@ -30,17 +41,23 @@ export interface IndexForecastDetail {
   readonly id: string;
   readonly index: EconomicIndex;
   readonly name: string;
+  readonly origin: ContentOrigin;
   readonly revision: number;
+  readonly survey: ForecastSurvey | null;
   // Ordered by start date.
   readonly steps: readonly ForecastStep[];
   // What a calculation on this forecast reads now.
   readonly valuesUsed: {
     readonly publishedThrough: string;
     readonly published: readonly CurveInterval[];
-    // The last published value, over the dates until the first step.
+    // The last published value, over the dates until the next step.
     readonly repeated: CurveInterval | null;
+    // Empty when nothing is expected; the last published value holds then. The
+    // last one ends with the market's survey, and has no end on a user's.
     readonly expected: readonly ExpectedInterval[];
   };
+  // The value of every later date, and what it amounts to in a year.
+  readonly heldValue: HeldValue;
 }
 
 export interface IndexForecastInput {
