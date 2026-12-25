@@ -44,12 +44,14 @@ export class AssumedIndexValues extends ValueObject<AssumedIndexValues> {
     const { ownerId, surveyEndDate } = forecast;
     // A user means the last value to go on.
     if (ownerId !== null) return new AssumedIndexValues(firstAssumed, null);
-    if (!surveyEndDate?.isAfter(lastDeclaredDate)) {
-      return new AssumedIndexValues(null, firstAssumed);
-    }
+    if (!surveyEndDate) return new AssumedIndexValues(null, firstAssumed);
+    // Past the last date surveyed, what is held is the survey's last value.
+    const firstHeld = surveyEndDate.isAfter(lastDeclaredDate)
+      ? surveyEndDate.addDays(1)
+      : firstAssumed;
     return new AssumedIndexValues(
       firstAssumed,
-      lastDateRead.isAfter(surveyEndDate) ? surveyEndDate.addDays(1) : null,
+      lastDateRead.isBefore(firstHeld) ? null : firstHeld,
     );
   }
 

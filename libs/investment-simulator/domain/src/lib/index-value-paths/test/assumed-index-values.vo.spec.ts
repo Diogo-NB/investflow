@@ -37,7 +37,6 @@ describe('AssumedIndexValues', () => {
   it.each([
     ['without a forecast', null],
     ['before the first survey', market(null)],
-    ['after the last date surveyed', market('2026-10-16')],
   ])('holds the last published value %s', (_case, forecast) => {
     expect(assumed('2026-10-19', '2026-10-16', forecast)).toEqual([
       null,
@@ -55,6 +54,13 @@ describe('AssumedIndexValues', () => {
     expect(assumed('2033-05-31', '2026-11-30', forecast)).toEqual([
       '2026-12-01',
       '2031-01-01',
+    ]);
+  });
+
+  it("holds the survey's last value once every date of it is published", () => {
+    expect(assumed('2026-10-19', '2026-10-16', market('2026-10-16'))).toEqual([
+      '2026-10-17',
+      '2026-10-17',
     ]);
   });
 

@@ -15,7 +15,7 @@ export interface IndexValuePathProps {
   // published.
   readonly published: readonly CurveInterval[];
   // The last published value, over the dates until the first expected one; null
-  // when none is left without one.
+  // when no date is left between them, or nothing is expected.
   readonly repeated: CurveInterval | null;
   // After the dates above; empty when nothing is expected.
   readonly expected: readonly CurveInterval[];

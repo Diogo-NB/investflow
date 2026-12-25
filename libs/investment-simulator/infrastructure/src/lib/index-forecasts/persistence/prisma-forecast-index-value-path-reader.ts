@@ -45,10 +45,7 @@ export class PrismaForecastIndexValuePathReader
     const forecast = await this.prisma.client.indexForecast.findFirst({
       where: { id, ...visibleForecastWhere(viewerId) },
       select: {
-        ownerId: true,
         index: true,
-        surveyDate: true,
-        surveyEndDate: true,
         steps: {
           select: { startDate: true, value: true },
           orderBy: { startDate: 'asc' },
@@ -69,9 +66,7 @@ export class PrismaForecastIndexValuePathReader
     return IndexValuePathBuilder.build(
       { index, intervals: intervals.map(CurveMapper.intervalToDomain) },
       {
-        ownerId: forecast.ownerId,
         index,
-        survey: IndexForecastMapper.surveyToDomain(forecast),
         steps: forecast.steps.map(IndexForecastMapper.stepToDomain),
       },
     );

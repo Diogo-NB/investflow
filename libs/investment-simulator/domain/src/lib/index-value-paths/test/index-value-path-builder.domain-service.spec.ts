@@ -26,9 +26,7 @@ const follow = (
   IndexValuePathBuilder.build(
     { index, intervals },
     {
-      ownerId: 'user-1',
       index,
-      survey: null,
       steps: steps.map(([start, value]) =>
         ForecastStep.of(CalendarDate.of(start), IndexValue.of(value)),
       ),
@@ -48,7 +46,7 @@ const PUBLISHED = [
   interval('2025-06-19', '2026-12-23', '0.1365'),
 ];
 
-describe('IndexValuePathBuilder, on the forecast of a user', () => {
+describe('IndexValuePathBuilder', () => {
   it('repeats the last published value until the first step, then follows the steps', () => {
     const path = follow(CDI, PUBLISHED, [
       ['2027-07-01', '0.12'],
@@ -65,25 +63,27 @@ describe('IndexValuePathBuilder, on the forecast of a user', () => {
     expect(valueOn(path, '2050-01-03')).toBe('0.09');
   });
 
-  it('keeps the opinion after published values that contradict it', () => {
+  it('holds the published rate over a step that passed while another is to come', () => {
     const path = follow(CDI, PUBLISHED, [
       ['2026-12-01', '0.12'],
       ['2027-07-01', '0.09'],
     ]);
 
-    expect(path.repeated).toBeNull();
-    expect(valueOn(path, '2026-12-23')).toBe('0.1365');
-    expect(valueOn(path, '2026-12-24')).toBe('0.12');
+    expect(path.repeated).toEqual(
+      interval('2026-12-24', '2027-06-30', '0.1365'),
+    );
+    expect(valueOn(path, '2026-12-24')).toBe('0.1365');
     expect(valueOn(path, '2027-07-01')).toBe('0.09');
   });
 
-  it('follows only the last of the steps that passed', () => {
+  it('follows the last step once every one passed, whatever rate was published', () => {
     const path = follow(CDI, PUBLISHED, [
       ['2025-01-02', '0.2'],
       ['2026-06-01', '0.11'],
     ]);
 
-    expect(valueOn(path, '2026-06-01')).toBe('0.1365');
+    expect(path.repeated).toBeNull();
+    expect(valueOn(path, '2026-12-23')).toBe('0.1365');
     expect(valueOn(path, '2026-12-24')).toBe('0.11');
     expect(valueOn(path, '2040-01-02')).toBe('0.11');
   });
@@ -122,14 +122,29 @@ describe('IndexValuePathBuilder, on the forecast of a user', () => {
     expect(valueOn(onTime, '2027-01-01')).toBe('-0.001');
   });
 
+  it('follows the step in force after a month of the IPCA published with another value', () => {
+    const path = follow(
+      IPCA,
+      [interval('2026-11-01', '2026-11-30', '0.0018')],
+      [
+        ['2026-10-01', '0.004'],
+        ['2027-03-01', '0.0045'],
+      ],
+    );
+
+    expect(path.repeated).toBeNull();
+    expect(valueOn(path, '2026-11-01')).toBe('0.0018');
+    expect(valueOn(path, '2026-12-01')).toBe('0.004');
+    expect(valueOn(path, '2027-02-01')).toBe('0.004');
+    expect(valueOn(path, '2027-03-01')).toBe('0.0045');
+  });
+
   it('refuses the published values of another index', () => {
     expect(() =>
       IndexValuePathBuilder.build(
         { index: SELIC, intervals: PUBLISHED },
         {
-          ownerId: 'user-1',
           index: CDI,
-          survey: null,
           steps: [
             ForecastStep.of(CalendarDate.of('2027-01-04'), IndexValue.of('1')),
           ],
@@ -168,6 +183,36 @@ describe('IndexValuePathBuilder, on the forecast of the market', () => {
     expect(valueOn(path, '2027-06-16')).toBe('0.1365');
     expect(valueOn(path, '2027-06-17')).toBe('0.1315');
     expect(valueOn(path, '2045-06-12')).toBe('0.099');
+  });
+
+  it('keeps a change surveyed for a later date when Copom moves the rate before', () => {
+    const path = IndexValuePathBuilder.build(
+      {
+        index: CDI,
+        intervals: [
+          ...PUBLISHED,
+          interval('2027-05-04', '2027-06-10', '0.129'),
+        ],
+      },
+      focusForecast(CDI, '2026-12-18'),
+    );
+
+    expect(valueOn(path, '2027-06-11')).toBe('0.129');
+    expect(valueOn(path, '2027-08-04')).toBe('0.129');
+    expect(valueOn(path, '2027-08-05')).toBe('0.134');
+  });
+
+  it('holds the last value surveyed once no change is left', () => {
+    const path = IndexValuePathBuilder.build(
+      {
+        index: CDI,
+        intervals: [interval('2030-12-05', '2032-01-02', '0.095')],
+      },
+      focusForecast(CDI, '2026-12-18'),
+    );
+
+    expect(valueOn(path, '2032-01-02')).toBe('0.095');
+    expect(valueOn(path, '2032-01-05')).toBe('0.099');
   });
 
   it('gives the values until the last date surveyed, for a copy', () => {

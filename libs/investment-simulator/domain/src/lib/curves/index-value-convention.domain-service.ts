@@ -70,6 +70,13 @@ export abstract class IndexValueConvention {
     medians: readonly SurveyedIndexMedian[],
   ): SurveyedForecast | null;
 
+  // The steps of a forecast, sorted by date, that say the values after the last
+  // published date. Until the first of them, the last published value holds.
+  abstract expectedAfter(
+    lastPublishedDate: CalendarDate,
+    steps: readonly ForecastStep[],
+  ): readonly ForecastStep[];
+
   // What a value amounts to if it lasts a whole year.
   abstract annualEquivalentOf(value: IndexValue): Decimal;
 }
@@ -151,6 +158,22 @@ export class AnnualRateConvention extends IndexValueConvention {
         ({ value }, i, all) => i === 0 || !value.equals(all[i - 1].value),
       );
     return { steps, endDate: last.period.end };
+  }
+
+  // A published rate stays in force until a change, so a step that already
+  // started decides nothing while another is still to come. With none to come,
+  // the last one is what the forecast expects from then on.
+  expectedAfter(
+    lastPublishedDate: CalendarDate,
+    steps: readonly ForecastStep[],
+  ): readonly ForecastStep[] {
+    const toCome = steps.filter(({ startDate }) =>
+      startDate.isAfter(lastPublishedDate),
+    );
+    const last = steps.at(-1);
+    return toCome.length || !last
+      ? toCome
+      : [ForecastStep.of(lastPublishedDate.addDays(1), last.value)];
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {
@@ -274,6 +297,22 @@ export class MonthlyVariationConvention extends IndexValueConvention {
       ],
       endDate: (yearsAfter.at(-1) ?? lastMonth).period.end,
     };
+  }
+
+  // A published variation is only of its own month, so the step in force goes on
+  // after it.
+  expectedAfter(
+    lastPublishedDate: CalendarDate,
+    steps: readonly ForecastStep[],
+  ): readonly ForecastStep[] {
+    const firstDate = lastPublishedDate.addDays(1);
+    const inForce = steps.findLast(({ startDate }) =>
+      startDate.isOnOrBefore(firstDate),
+    );
+    return [
+      ...(inForce ? [ForecastStep.of(firstDate, inForce.value)] : []),
+      ...steps.filter(({ startDate }) => startDate.isAfter(firstDate)),
+    ];
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {
