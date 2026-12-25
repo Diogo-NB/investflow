@@ -4,14 +4,18 @@ import { SimulationRepository } from '../../simulations/simulation.repository';
 import {
   indexForecast,
   indexForecastFixture,
+  marketForecast,
 } from '../shared/index-forecast-fixture';
 import { DeleteIndexForecastCommand } from './delete-index-forecast.command';
 import { DeleteIndexForecastUseCase } from './delete-index-forecast.use-case';
 
 const NOW = UtcInstant.ofIso('2026-12-24T12:00:00Z');
 
-async function deleteForecast(ownerId: string, simulationIds: string[]) {
-  const forecast = indexForecast('user-1');
+async function deleteForecast(
+  ownerId: string,
+  simulationIds: string[],
+  forecast = indexForecast('user-1'),
+) {
   const { forecastRepository } = indexForecastFixture(vi.fn, forecast);
   const result = await new DeleteIndexForecastUseCase(
     forecastRepository,
@@ -47,5 +51,16 @@ describe('DeleteIndexForecastUseCase', () => {
     const { result } = await deleteForecast('user-2', []);
 
     expect(result.error.code).toBe(EAppErrorCode.INDEX_FORECAST_NOT_FOUND);
+  });
+
+  it("refuses the market's, which nobody can change", async () => {
+    const { result, forecast } = await deleteForecast(
+      'user-1',
+      [],
+      marketForecast(),
+    );
+
+    expect(result.error.code).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
+    expect(forecast.deletedAt).toBeNull();
   });
 });

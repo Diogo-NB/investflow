@@ -7,6 +7,7 @@ import { Clock } from '@investflow/shared-application';
 import { CalendarDate, EAppErrorCode } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
+import { PrismaSimulationInputFingerprintReader } from '../../simulations/persistence/prisma-simulation-input-fingerprint-reader';
 import { PrismaComparedSimulationReader } from '../persistence/prisma-compared-simulation-reader';
 import { PrismaSimulationAssumptionsReader } from '../../simulations/persistence/prisma-simulation-assumptions-reader';
 import { GetSimulationComparisonQueryHandler } from './get-simulation-comparison.query-handler';
@@ -104,7 +105,10 @@ function setup(records: unknown[]) {
     prisma,
     { today } as unknown as Clock,
     new BuildSimulationComparisonUseCase(
-      new PrismaComparedSimulationReader(prisma),
+      new PrismaComparedSimulationReader(
+        prisma,
+        new PrismaSimulationInputFingerprintReader(prisma),
+      ),
     ),
     new PrismaSimulationAssumptionsReader({
       client: { simulation: { findMany: async () => records } },

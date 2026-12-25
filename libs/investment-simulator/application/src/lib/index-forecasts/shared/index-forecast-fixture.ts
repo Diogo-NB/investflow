@@ -5,7 +5,7 @@ import {
   IndexValue,
   IndexForecast,
 } from '@investflow/investment-simulator-domain';
-import { CalendarDate, Result } from '@investflow/shared-domain';
+import { CalendarDate, generateUuid, Result } from '@investflow/shared-domain';
 import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 
@@ -26,6 +26,21 @@ export function indexForecast(
   }).value.markPersisted();
 }
 
+export function marketForecast(
+  index: EEconomicIndex = EEconomicIndex.CDI,
+): IndexForecast {
+  return IndexForecast.reconstitute({
+    id: generateUuid(),
+    ownerId: null,
+    index,
+    name: 'Do mercado',
+    steps: [],
+    survey: null,
+    revision: 1,
+    deletedAt: null,
+  });
+}
+
 export function indexForecastFixture(
   spy: Spy,
   ...stored: readonly IndexForecast[]
@@ -43,11 +58,13 @@ export function indexForecastFixture(
         ? Result.ok(forecast)
         : Result.err(new IndexForecastNotFoundError(id));
     }),
-    findOwned: spy(async (id: string, ownerId: string) => {
-      const forecast = live(id);
-      return forecast?.ownerId === ownerId
+    findMarketForecast: spy(async (index: EEconomicIndex) => {
+      const forecast = [...forecasts.values()].find(
+        (stored) => stored.ownerId === null && stored.index === index,
+      );
+      return forecast
         ? Result.ok(forecast)
-        : Result.err(new IndexForecastNotFoundError(id));
+        : Result.err(new IndexForecastNotFoundError(index));
     }),
     save: spy(async (forecast: IndexForecast) => {
       forecasts.set(forecast.id, forecast);

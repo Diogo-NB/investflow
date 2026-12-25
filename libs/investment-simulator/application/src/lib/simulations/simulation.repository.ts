@@ -19,8 +19,8 @@ export abstract class SimulationRepository extends Repository<Simulation> {
   ): Promise<Result<Simulation, AppError>>;
 
   // The live simulations whose calculation changes with the offer, the curve, or
-  // the user's forecast. Those on a forecast are found by it, never by the curve
-  // that gives them the published values.
+  // the forecast. Those on a forecast do not refer to the curve that gives them
+  // the published values.
   abstract findIdsByOffer(offerId: string): Promise<Result<string[], AppError>>;
 
   abstract findIdsByCurve(curveId: string): Promise<Result<string[], AppError>>;
@@ -29,7 +29,7 @@ export abstract class SimulationRepository extends Repository<Simulation> {
     forecastId: string,
   ): Promise<Result<string[], AppError>>;
 
-  // Those on any user's forecast of the index.
+  // Those on any forecast of the index.
   abstract findIdsByForecastIndex(
     index: EEconomicIndex,
     maturingAfter: CalendarDate,

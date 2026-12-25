@@ -1,4 +1,5 @@
 import {
+  AppliedSurvey,
   EEconomicIndex,
   ForecastStep,
   IndexValue,
@@ -27,12 +28,27 @@ export class IndexForecastMapper {
       index: record.index as EEconomicIndex,
       name: record.name,
       revision: record.revision,
-      valuesRevision: record.valuesRevision,
       deletedAt: record.deletedAt
         ? UtcInstant.fromDate(record.deletedAt).value
         : null,
       steps: record.steps.map(IndexForecastMapper.stepToDomain),
+      survey: IndexForecastMapper.surveyToDomain(record),
     });
+  }
+
+  static surveyToDomain({
+    surveyDate,
+    surveyEndDate,
+  }: Pick<
+    IndexForecastRecord,
+    'surveyDate' | 'surveyEndDate'
+  >): AppliedSurvey | null {
+    return surveyDate && surveyEndDate
+      ? {
+          date: CalendarDate.fromUtcDate(surveyDate).value,
+          endDate: CalendarDate.fromUtcDate(surveyEndDate).value,
+        }
+      : null;
   }
 
   static stepToDomain({
@@ -56,8 +72,9 @@ export class IndexForecastMapper {
       ownerId: forecast.ownerId,
       index: forecast.index as PersistedEconomicIndex,
       name: forecast.name,
+      surveyDate: forecast.survey?.date.toUtcDate() ?? null,
+      surveyEndDate: forecast.survey?.endDate.toUtcDate() ?? null,
       revision: forecast.revision,
-      valuesRevision: forecast.valuesRevision,
       deletedAt: forecast.deletedAt?.date ?? null,
     };
   }

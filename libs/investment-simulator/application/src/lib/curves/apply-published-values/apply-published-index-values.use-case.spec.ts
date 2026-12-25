@@ -27,7 +27,6 @@ const curve = () =>
     description: null,
     revision: 1,
     valuesRevision: 1,
-    forecast: null,
     deletedAt: null,
     intervals: [
       CurveInterval.create(

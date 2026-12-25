@@ -40,6 +40,7 @@ import { ListSimulationMonthlyBalancesQueryHandler } from '../../queries/list-si
 import { ListSimulationsQueryHandler } from '../../queries/list-simulations.query-handler';
 import { PrismaIndexForecastRepository } from '../../../index-forecasts/persistence/prisma-index-forecast.repository';
 import { PrismaSimulationRepository } from '../prisma-simulation.repository';
+import { PrismaSimulationInputFingerprintReader } from '../prisma-simulation-input-fingerprint-reader';
 import { PrismaSimulationResultValidityReader } from '../prisma-simulation-result-validity-reader';
 import { PrismaSimulationAssumptionsReader } from '../prisma-simulation-assumptions-reader';
 
@@ -138,9 +139,6 @@ describe('Simulation PostgreSQL persistence', () => {
       await prisma.client.curveInterval.deleteMany({
         where: { curveId: { in: curveIds } },
       });
-      await prisma.client.curveForecastInterval.deleteMany({
-        where: { curveId: { in: curveIds } },
-      });
       await prisma.client.curve.deleteMany({
         where: { id: { in: curveIds } },
       });
@@ -228,17 +226,37 @@ describe('Simulation PostgreSQL persistence', () => {
     return simulation;
   }
 
-  function investmentOf(
-    curve: Curve,
-    principal = '10000.123456789',
-    forecastId: string | null = null,
-  ) {
+  function investmentOf(curve: Curve, principal = '10000.123456789') {
     return InvestmentInputs.create({
       principal: Money.of(principal),
       investmentDate: CalendarDate.of('2026-01-02'),
       curveId: curve.id,
-      forecastId,
+      forecastId: null,
     });
+  }
+
+  // The curve that publishes the CDI, which every forecast of it reads.
+  async function publishedCdi() {
+    const curve = Curve.create(
+      {
+        ownerId: null,
+        index: EEconomicIndex.CDI,
+        name: 'CDI',
+        intervals: [
+          CurveInterval.create(
+            CalendarDateRange.of(
+              CalendarDate.of('2026-01-01'),
+              CalendarDate.of('2026-12-31'),
+            ),
+            IndexValue.of('0.1415'),
+          ),
+        ],
+      },
+      at('2026-10-09'),
+    ).value;
+    curveIds.push(curve.id);
+    expect((await curves.save(curve)).isOk()).toBe(true);
+    return curve;
   }
 
   async function load(id: string) {
@@ -531,7 +549,10 @@ describe('Simulation PostgreSQL persistence', () => {
 
   it('reads the result as unsettled after its offer changes until it is calculated again', async () => {
     const { simulation, offer, curve } = await savedSimulation();
-    const validities = new PrismaSimulationResultValidityReader(prisma);
+    const validities = new PrismaSimulationResultValidityReader(
+      prisma,
+      new PrismaSimulationInputFingerprintReader(prisma),
+    );
     const workspace = new GetSimulationWorkspaceQueryHandler(
       prisma,
       { today: () => CalendarDate.of('2026-10-16') } as Clock,
@@ -651,10 +672,10 @@ describe('Simulation PostgreSQL persistence', () => {
       expect(saved.isOk()).toBe(true);
 
       const validity = (
-        await new PrismaSimulationResultValidityReader(prisma).findOwned(
-          ownerId,
-          [simulation.id],
-        )
+        await new PrismaSimulationResultValidityReader(
+          prisma,
+          new PrismaSimulationInputFingerprintReader(prisma),
+        ).findOwned(ownerId, [simulation.id])
       ).value.get(simulation.id);
 
       expect(validity).toMatchObject({
@@ -679,7 +700,10 @@ describe('Simulation PostgreSQL persistence', () => {
         )
       ).isOk(),
     ).toBe(true);
-    const reader = new PrismaSimulationResultValidityReader(prisma);
+    const reader = new PrismaSimulationResultValidityReader(
+      prisma,
+      new PrismaSimulationInputFingerprintReader(prisma),
+    );
     const ids = [simulation.id, deleted.id, generateUuid()];
 
     const found = (await reader.findOwned(ownerId, ids)).value;
@@ -764,6 +788,7 @@ describe('Simulation PostgreSQL persistence', () => {
 
   it('keeps a result on a forecast until a value is published or a step changes', async () => {
     const { simulation: onCurve, offer, curve } = await savedSimulation();
+    const published = await publishedCdi();
     const forecast = IndexForecast.create({
       ownerId,
       index: EEconomicIndex.CDI,
@@ -784,14 +809,22 @@ describe('Simulation PostgreSQL persistence', () => {
       {
         ownerId,
         offerId: offer.id,
-        investment: investmentOf(curve, '1000', forecast.id),
+        investment: InvestmentInputs.create({
+          principal: Money.of('1000'),
+          investmentDate: CalendarDate.of('2026-01-02'),
+          curveId: null,
+          forecastId: forecast.id,
+        }),
       },
       cause(),
       at('2026-10-09'),
     );
     expect((await simulations.save(created)).isOk()).toBe(true);
-    await calculated(created.id, longer, curve, '2026-10-09', forecast);
-    const validities = new PrismaSimulationResultValidityReader(prisma);
+    await calculated(created.id, longer, published, '2026-10-09', forecast);
+    const validities = new PrismaSimulationResultValidityReader(
+      prisma,
+      new PrismaSimulationInputFingerprintReader(prisma),
+    );
     const isSettled = async () =>
       (await validities.findOwned(ownerId, [created.id])).value.get(created.id)
         ?.isSettled;
@@ -808,9 +841,15 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(onForecast).toMatchObject({
       id: created.id,
       curve: null,
-      forecast: { name: 'Queda lenta', deleted: false },
+      forecast: { name: 'Queda lenta', origin: 'OWN', deleted: false },
     });
-    // Each live simulation is recalculated for the market or for a forecast.
+    // Each live simulation is recalculated for its curve or for its forecast.
+    expect((await simulations.findIdsByCurve(curve.id)).value).toEqual([
+      onCurve.id,
+    ]);
+    expect((await simulations.findIdsByForecast(forecast.id)).value).toEqual([
+      created.id,
+    ]);
     const maturingAfter = async (date: string) => {
       const ids = await simulations.findIdsByForecastIndex(
         EEconomicIndex.CDI,
@@ -818,37 +857,8 @@ describe('Simulation PostgreSQL persistence', () => {
       );
       return ids.value.filter((id) => [onCurve.id, created.id].includes(id));
     };
-    expect((await simulations.findIdsByCurve(curve.id)).value).toEqual([
-      onCurve.id,
-    ]);
-    expect((await simulations.findIdsByForecast(forecast.id)).value).toEqual([
-      created.id,
-    ]);
     expect(await maturingAfter('2030-01-02')).toEqual([created.id]);
     expect(await maturingAfter('2030-01-03')).toEqual([]);
-
-    const surveyed = (await curves.findById(curve.id)).value;
-    const survey = surveyed.applyForecastSurvey(
-      CalendarDate.of('2026-10-09'),
-      [
-        {
-          period: CalendarDateRange.of(
-            CalendarDate.of('2026-10-01'),
-            CalendarDate.of('2027-12-31'),
-          ),
-          value: IndexValue.of('0.1'),
-        },
-      ],
-      at('2026-10-10'),
-    );
-    expect(survey.isOk()).toBe(true);
-    expect((await curves.save(surveyed)).isOk()).toBe(true);
-    expect(await isSettled()).toBe(true);
-
-    const renamed = (await forecasts.findById(forecast.id)).value;
-    renamed.edit({ name: 'Queda rápida' }, at('2026-10-10'));
-    expect((await forecasts.save(renamed)).isOk()).toBe(true);
-    expect(await isSettled()).toBe(true);
 
     const edited = (await forecasts.findById(forecast.id)).value;
     edited.edit(
@@ -861,11 +871,11 @@ describe('Simulation PostgreSQL persistence', () => {
     );
     expect((await forecasts.save(edited)).isOk()).toBe(true);
     expect(await isSettled()).toBe(false);
-    await calculated(created.id, longer, surveyed, '2026-10-11', edited);
+    await calculated(created.id, longer, published, '2026-10-11', edited);
     expect(await isSettled()).toBe(true);
 
-    const published = (await curves.findById(curve.id)).value;
-    const applied = published.applyPublishedValues(
+    const current = (await curves.findById(published.id)).value;
+    const applied = current.applyPublishedValues(
       [
         {
           referenceDate: CalendarDate.of('2027-01-04'),
@@ -875,7 +885,7 @@ describe('Simulation PostgreSQL persistence', () => {
       at('2026-10-12'),
     );
     expect(applied.isOk()).toBe(true);
-    expect((await curves.save(published)).isOk()).toBe(true);
+    expect((await curves.save(current)).isOk()).toBe(true);
     expect(await isSettled()).toBe(false);
   });
 
@@ -894,7 +904,10 @@ describe('Simulation PostgreSQL persistence', () => {
     const { simulation } = await savedSimulation();
     const list = new ListSimulationsQueryHandler(
       prisma,
-      new PrismaSimulationResultValidityReader(prisma),
+      new PrismaSimulationResultValidityReader(
+        prisma,
+        new PrismaSimulationInputFingerprintReader(prisma),
+      ),
     );
     const ids = async (q: string) =>
       (
@@ -929,7 +942,10 @@ describe('Simulation PostgreSQL persistence', () => {
     expect((await simulations.save(uncalculated)).isOk()).toBe(true);
     const list = new ListSimulationsQueryHandler(
       prisma,
-      new PrismaSimulationResultValidityReader(prisma),
+      new PrismaSimulationResultValidityReader(
+        prisma,
+        new PrismaSimulationInputFingerprintReader(prisma),
+      ),
     );
 
     const { items, total } = (

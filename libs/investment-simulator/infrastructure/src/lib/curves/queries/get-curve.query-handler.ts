@@ -2,17 +2,22 @@ import { Injectable } from '@nestjs/common';
 import { CurveNotFoundError } from '@investflow/investment-simulator-application';
 import {
   EEconomicIndex,
-  INDEX_VALUE_CONVENTIONS,
   IndexValue,
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import { CalendarDate, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
+import {
+  findMarketForecasts,
+  type MarketForecastSummary,
+} from '../../index-forecasts/queries/index-forecast-projection';
 import { CurveQueryError } from './curve-query.error';
 import {
   CurveOrigin,
-  followsMarket,
+  HeldValueOutput,
+  isPublishedCurve,
+  toHeldValue,
   visibleCurveWhere,
 } from './curve-projection';
 
@@ -33,27 +38,16 @@ export interface GetCurveOutput {
   readonly name: string;
   readonly description: string | null;
   readonly origin: CurveOrigin;
-  // Whether it is the one a user's forecasts of its index continue.
-  readonly followsMarket: boolean;
+  // What the market expects after its values. Null unless it is the curve with
+  // the published values of its index, which every forecast continues.
+  readonly marketForecast: MarketForecastSummary | null;
   readonly revision: number;
   // Published by the Banco Central or entered by the owner.
   readonly intervals: readonly CurveIntervalItem[];
-  // What the market expects after them, for the curves that have it.
-  readonly forecast: {
-    readonly surveyDate: string;
-    readonly intervals: readonly CurveIntervalItem[];
-  } | null;
-  // The value of every later date, and what it amounts to in a year.
-  readonly heldValue: {
-    readonly value: string;
-    readonly annualEquivalent: string;
-  };
+  // The value of every later date, and what it amounts to in a year. Null when a
+  // forecast says it instead.
+  readonly heldValue: HeldValueOutput | null;
 }
-
-const intervalsSelect = {
-  select: { startDate: true, endDate: true, value: true },
-  orderBy: { startDate: 'asc' },
-} satisfies Prisma.Curve$intervalsArgs;
 
 const curveSelect = {
   id: true,
@@ -62,9 +56,10 @@ const curveSelect = {
   description: true,
   ownerId: true,
   revision: true,
-  intervals: intervalsSelect,
-  forecastSurveyDate: true,
-  forecastIntervals: intervalsSelect,
+  intervals: {
+    select: { startDate: true, endDate: true, value: true },
+    orderBy: { startDate: 'asc' },
+  },
 } satisfies Prisma.CurveSelect;
 
 type CurveRecord = Prisma.CurveGetPayload<{ select: typeof curveSelect }>;
@@ -84,7 +79,14 @@ export class GetCurveQueryHandler
           where: { id: query.curveId, ...visibleCurveWhere(query.viewerId) },
           select: curveSelect,
         });
-        return record ? this.toOutput(record) : null;
+        if (!record) return null;
+        const marketForecasts = await findMarketForecasts(this.prisma);
+        return this.toOutput(
+          record,
+          isPublishedCurve(record)
+            ? (marketForecasts.get(record.index) ?? null)
+            : null,
+        );
       },
       (cause) => new CurveQueryError(cause),
     );
@@ -94,34 +96,26 @@ export class GetCurveQueryHandler
       : Result.err(new CurveNotFoundError(query.curveId));
   }
 
-  private toOutput(record: CurveRecord): GetCurveOutput {
-    const { value: heldValue } = [
-      ...record.intervals,
-      ...record.forecastIntervals,
-    ].slice(-1)[0];
+  private toOutput(
+    record: CurveRecord,
+    marketForecast: MarketForecastSummary | null,
+  ): GetCurveOutput {
+    const { value: lastValue } = record.intervals[record.intervals.length - 1];
     return {
       id: record.id,
       index: record.index,
       name: record.name,
       description: record.description,
       origin: record.ownerId ? 'OWN' : 'SYSTEM',
-      followsMarket: followsMarket(record),
+      marketForecast,
       revision: record.revision,
       intervals: record.intervals.map(toIntervalItem),
-      forecast: record.forecastSurveyDate
-        ? {
-            surveyDate: CalendarDate.fromUtcDate(
-              record.forecastSurveyDate,
-            ).value.toIsoString(),
-            intervals: record.forecastIntervals.map(toIntervalItem),
-          }
-        : null,
-      heldValue: {
-        value: heldValue.toFixed(),
-        annualEquivalent: INDEX_VALUE_CONVENTIONS[EEconomicIndex[record.index]]
-          .annualEquivalentOf(IndexValue.of(heldValue.toString()))
-          .toFixed(),
-      },
+      heldValue: marketForecast
+        ? null
+        : toHeldValue(
+            EEconomicIndex[record.index],
+            IndexValue.of(lastValue.toString()),
+          ),
     };
   }
 }

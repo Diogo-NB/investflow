@@ -79,7 +79,7 @@ export class PrismaSimulationRepository
   findIdsByCurve(
     curveId: string,
   ): Promise<Result<string[], RepositoryFindError>> {
-    return this.findIdsWhere({ curveId, forecastId: null }, curveId);
+    return this.findIdsWhere({ curveId }, curveId);
   }
 
   findIdsByForecast(

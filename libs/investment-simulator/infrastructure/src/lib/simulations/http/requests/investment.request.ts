@@ -21,7 +21,7 @@ class IsWithoutCurve implements ValidatorConstraintInterface {
   }
 }
 
-// With neither a curve nor a forecast, an index follows the market.
+// With neither a forecast nor a curve, an index follows the market's forecast.
 export class InvestmentRequest implements InvestmentCommandInput {
   @IsNumberString({ no_symbols: false })
   principal!: string;

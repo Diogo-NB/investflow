@@ -10,9 +10,9 @@ import { CurveRepository } from '../../curves/curve.repository';
 import { SimulationRepository } from '../simulation.repository';
 import { RecalculateIndexUserForecastSimulationsCommand } from './recalculate-index-user-forecast-simulations.command';
 
-// Runs when values of an index were published. They replace what every user's
-// forecast of it expected, so it requests one calculation per simulation on one
-// that may read them. Whether a title matured is judged by where the curve
+// Runs when values of an index were published. They replace what every forecast
+// of it expected, so it requests one calculation per simulation on one that may
+// read them. Whether a title matured is judged by where the curve
 // ended, not by today: the last value of a title is published once it matured.
 // Returns how many calculations it requested.
 @Injectable()

@@ -10,10 +10,20 @@ import {
 import { QueryHandler } from '@investflow/shared-application';
 import { AppError, CalendarDate, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
+import {
+  type HeldValueOutput,
+  toHeldValue,
+} from '../../curves/queries/curve-projection';
+import {
+  type ForecastSurveyOutput,
+  type IndexForecastOrigin,
+  toSurveyOutput,
+  visibleForecastWhere,
+} from './index-forecast-projection';
 import { IndexForecastQueryError } from './index-forecast-query.error';
 
 export interface GetIndexForecastQuery {
-  readonly ownerId: string;
+  readonly viewerId: string;
   readonly forecastId: string;
 }
 
@@ -27,7 +37,11 @@ export interface GetIndexForecastOutput {
   readonly id: string;
   readonly index: 'CDI' | 'SELIC' | 'IPCA';
   readonly name: string;
+  // SYSTEM for the market's, which nobody can change.
+  readonly origin: IndexForecastOrigin;
   readonly revision: number;
+  // The market survey it came from; null on a user's, and before the first one.
+  readonly survey: ForecastSurveyOutput | null;
   readonly steps: readonly {
     readonly startDate: string;
     readonly value: string;
@@ -45,6 +59,8 @@ export interface GetIndexForecastOutput {
       readonly value: string;
     }[];
   };
+  // The value of every later date, and what it amounts to in a year.
+  readonly heldValue: HeldValueOutput;
 }
 
 @Injectable()
@@ -57,19 +73,22 @@ export class GetIndexForecastQueryHandler
   ) {}
 
   async execute({
-    ownerId,
+    viewerId,
     forecastId,
   }: GetIndexForecastQuery): Promise<Result<GetIndexForecastOutput, AppError>> {
-    const path = await this.valuePaths.findOwned(ownerId, forecastId);
+    const path = await this.valuePaths.findVisible(viewerId, forecastId);
     if (path.isErr()) return path;
     const forecast = await Result.fromPromise(
       () =>
-        this.prisma.client.indexForecast.findUnique({
-          where: { id: forecastId, ownerId, deletedAt: null },
+        this.prisma.client.indexForecast.findFirst({
+          where: { id: forecastId, ...visibleForecastWhere(viewerId) },
           select: {
             id: true,
             index: true,
             name: true,
+            ownerId: true,
+            surveyDate: true,
+            surveyEndDate: true,
             revision: true,
             steps: {
               select: { startDate: true, value: true },
@@ -80,16 +99,21 @@ export class GetIndexForecastQueryHandler
       (cause) => new IndexForecastQueryError(cause),
     );
     if (forecast.isErr()) return forecast;
-    if (!forecast.value) {
-      return Result.err(new IndexForecastNotFoundError(forecastId));
-    }
+    const record = forecast.value;
+    if (!record) return Result.err(new IndexForecastNotFoundError(forecastId));
     return Result.ok({
-      ...forecast.value,
-      steps: forecast.value.steps.map(({ startDate, value }) => ({
+      id: record.id,
+      index: record.index,
+      name: record.name,
+      origin: record.ownerId ? 'OWN' : 'SYSTEM',
+      revision: record.revision,
+      survey: toSurveyOutput(record),
+      steps: record.steps.map(({ startDate, value }) => ({
         startDate: CalendarDate.fromUtcDate(startDate).value.toIsoString(),
         value: value.toFixed(),
       })),
       valuesUsed: toValuesUsed(path.value),
+      heldValue: toHeldValue(path.value.index, path.value.lastValue),
     });
   }
 }

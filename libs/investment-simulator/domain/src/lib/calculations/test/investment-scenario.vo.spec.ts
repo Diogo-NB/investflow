@@ -55,7 +55,7 @@ function create(
     maturityDate: CalendarDate.of(dates.end ?? '2026-01-06'),
     titleType,
     remuneration,
-    indexValues: curve && IndexValuePathBuilder.followingMarket(curve),
+    indexValues: curve && IndexValuePathBuilder.build(curve, null),
   });
 }
 

@@ -1,5 +1,4 @@
 import {
-  type AssumedCurveValues,
   type EEconomicIndex,
   IOF_EXEMPT_FROM_CALENDAR_DAYS,
   LCI_LCA_TAXED_FROM,
@@ -10,7 +9,7 @@ import {
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate } from '@investflow/shared-domain';
 import { Prisma } from '@prisma/client';
-import { followsMarket } from '../../curves/queries/curve-projection';
+import type { IndexForecastOrigin } from '../../index-forecasts/queries/index-forecast-projection';
 import {
   OfferSummary,
   offerSummarySelect,
@@ -23,9 +22,9 @@ import {
 export interface InvestmentOutput {
   readonly principal: string;
   readonly investmentDate: string;
-  // Null for fixed rates and on a user's forecast.
-  readonly curveId: string | null;
+  // One of them, or neither for fixed rates.
   readonly forecastId: string | null;
+  readonly curveId: string | null;
 }
 
 // Decimal fractions: 0.1028 is 10.28%.
@@ -116,34 +115,31 @@ export interface SimulationWorkspaceProjection {
     readonly scope: 'CATALOG' | 'SIMULATION';
     readonly basedOn: (OfferSummary & { readonly deleted: boolean }) | null;
   };
-  // Null on a user's forecast.
+  // What the title's index is expected to be after its published values: the
+  // market's forecast, or one of the user's. Null on a curve and for fixed rates.
+  readonly forecast: {
+    readonly id: string;
+    readonly name: string;
+    readonly origin: IndexForecastOrigin;
+    readonly deleted: boolean;
+    // The date of the market survey it came from; null on a user's.
+    readonly surveyDate: string | null;
+    // The first date the calculation reads from it, until the current maturity;
+    // null when it reads none.
+    readonly usedFrom: string | null;
+    // The first date that only holds the last value known; null when none does.
+    readonly heldFrom: string | null;
+  } | null;
+  // A curve whose own values are read instead. Null on a forecast and for fixed
+  // rates.
   readonly curve: {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;
-    readonly followsMarket: boolean;
     // The curve's last declared date.
     readonly lastIntervalEnd: string;
-    // What the calculation reads after it, until the current maturity.
-    readonly assumedValues: {
-      // Dates that follow the market forecast; null when none does.
-      readonly forecast: {
-        readonly surveyDate: string;
-        readonly startDate: string;
-        readonly endDate: string;
-      } | null;
-      // The first date that holds the last value known; null when none does.
-      readonly heldFrom: string | null;
-    };
-  } | null;
-  // Null unless the simulation is on one.
-  readonly forecast: {
-    readonly id: string;
-    readonly name: string;
-    readonly deleted: boolean;
-    // The first date whose value comes from it, until the current maturity;
-    // null when every value read is already published.
-    readonly usedFrom: string | null;
+    // As a forecast's.
+    readonly heldFrom: string | null;
   } | null;
   // When a price index corrects the balance, by the market's usual contract:
   // every month on this day, or on the last one of a shorter month, by the
@@ -162,8 +158,8 @@ export interface SimulationWorkspaceProjection {
   } | null;
   readonly calculation: SimulationCalculationOutput;
   // Calculated from the current premises with nothing queued, so the result
-  // shown is final. The premises are the simulation, its offer's terms, its
-  // curve's values, and the rules of its calculation.
+  // shown is final. The premises are the simulation, its offer's terms, the
+  // values of its index, and the rules of its calculation.
   readonly isSettled: boolean;
   // From today's UTC date and the current investment and maturity dates, in
   // any status; null without an offer or when maturity precedes investment.
@@ -236,6 +232,7 @@ export const simulationWorkspaceSelect = {
   principal: true,
   investmentDate: true,
   curveId: true,
+  forecastId: true,
   offer: {
     select: {
       ...offerSummarySelect,
@@ -244,12 +241,18 @@ export const simulationWorkspaceSelect = {
       basedOnOffer: { select: { ...offerSummarySelect, deletedAt: true } },
     },
   },
-  forecast: { select: { id: true, name: true, deletedAt: true } },
-  curve: {
+  forecast: {
     select: {
       id: true,
       ownerId: true,
-      index: true,
+      name: true,
+      surveyDate: true,
+      deletedAt: true,
+    },
+  },
+  curve: {
+    select: {
+      id: true,
       name: true,
       deletedAt: true,
       intervals: {
@@ -280,12 +283,7 @@ type ResultRecord = NonNullable<SimulationWorkspaceRecord['result']>;
 export function toSimulationWorkspace(
   record: SimulationWorkspaceRecord,
   validity: SimulationResultValidity,
-  {
-    indexation,
-    assumedValues,
-    forecastUsedFrom,
-    custodyFee,
-  }: SimulationAssumptions,
+  { indexation, assumedValues, custodyFee }: SimulationAssumptions,
   today: CalendarDate,
 ): SimulationWorkspaceProjection {
   const { offer, curve, forecast, calculation } = record;
@@ -304,8 +302,8 @@ export function toSimulationWorkspace(
       investment: {
         principal: record.principal.toFixed(),
         investmentDate: investmentDate.toIsoString(),
-        curveId: forecast ? null : record.curveId,
-        forecastId: forecast?.id ?? null,
+        forecastId: record.forecastId,
+        curveId: record.curveId,
       },
     },
     offer: {
@@ -317,17 +315,25 @@ export function toSimulationWorkspace(
         deleted: offer.basedOnOffer.deletedAt !== null,
       },
     },
-    // Also null when the curve was chosen between the two reads; the screen asks
-    // again while that change is calculated.
-    curve:
-      curve && assumedValues && !forecast
-        ? toWorkspaceCurve(curve, assumedValues)
-        : null,
     forecast: forecast && {
       id: forecast.id,
       name: forecast.name,
+      origin: forecast.ownerId ? 'OWN' : 'SYSTEM',
       deleted: forecast.deletedAt !== null,
-      usedFrom: forecastUsedFrom?.toIsoString() ?? null,
+      surveyDate:
+        forecast.surveyDate &&
+        CalendarDate.fromUtcDate(forecast.surveyDate).value.toIsoString(),
+      usedFrom: assumedValues?.usedFrom?.toIsoString() ?? null,
+      heldFrom: assumedValues?.heldFrom?.toIsoString() ?? null,
+    },
+    curve: curve && {
+      id: curve.id,
+      name: curve.name,
+      deleted: curve.deletedAt !== null,
+      lastIntervalEnd: CalendarDate.fromUtcDate(
+        curve.intervals[0].endDate,
+      ).value.toIsoString(),
+      heldFrom: assumedValues?.heldFrom?.toIsoString() ?? null,
     },
     priceIndexUpdate:
       indexation instanceof MonthlyIndexation
@@ -364,29 +370,6 @@ export function toSimulationWorkspace(
       days: remainingTerm.days,
     },
     result: record.result && toResultOutput(record.result),
-  };
-}
-
-function toWorkspaceCurve(
-  curve: NonNullable<SimulationWorkspaceRecord['curve']>,
-  { forecast, heldFrom }: AssumedCurveValues,
-): NonNullable<SimulationWorkspaceProjection['curve']> {
-  return {
-    id: curve.id,
-    name: curve.name,
-    deleted: curve.deletedAt !== null,
-    followsMarket: followsMarket(curve),
-    lastIntervalEnd: CalendarDate.fromUtcDate(
-      curve.intervals[0].endDate,
-    ).value.toIsoString(),
-    assumedValues: {
-      forecast: forecast && {
-        surveyDate: forecast.surveyDate.toIsoString(),
-        startDate: forecast.range.start.toIsoString(),
-        endDate: forecast.range.end.toIsoString(),
-      },
-      heldFrom: heldFrom?.toIsoString() ?? null,
-    },
   };
 }
 

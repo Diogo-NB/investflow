@@ -190,7 +190,7 @@ describe('SimulationCalculationService', () => {
       const forecast = cdiForecast();
       const outcome = calculate(
         offer(cdi),
-        investment({ curveId: curve.id, forecastId: forecast.id }),
+        investment({ forecastId: forecast.id }),
         curve,
         forecast,
       );
@@ -211,7 +211,7 @@ describe('SimulationCalculationService', () => {
             },
             indexValues: {
               kind: 'FORECAST',
-              valuesRevision: 1,
+              revision: 1,
               index: EEconomicIndex.CDI,
               publishedThrough: CalendarDate.of('2026-01-02'),
             },
@@ -227,7 +227,7 @@ describe('SimulationCalculationService', () => {
 
       const outcome = calculate(
         offer(percentageOf(EEconomicIndex.SELIC)),
-        investment({ curveId: curve.id, forecastId: forecast.id }),
+        investment({ forecastId: forecast.id }),
         curve,
         forecast,
       );

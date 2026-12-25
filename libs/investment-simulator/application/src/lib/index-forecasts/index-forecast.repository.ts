@@ -1,12 +1,13 @@
-import { IndexForecast } from '@investflow/investment-simulator-domain';
+import {
+  EEconomicIndex,
+  IndexForecast,
+} from '@investflow/investment-simulator-domain';
 import { AppError, Repository, Result } from '@investflow/shared-domain';
 
-// A deleted forecast is reported as missing. findById is for the calculation
-// worker, which acts for no user.
+// A deleted forecast is reported as missing.
 export abstract class IndexForecastRepository extends Repository<IndexForecast> {
-  // Another owner's forecast is reported as missing too.
-  abstract findOwned(
-    id: string,
-    ownerId: string,
+  // Every index has one, from the database's first migration on.
+  abstract findMarketForecast(
+    index: EEconomicIndex,
   ): Promise<Result<IndexForecast, AppError>>;
 }

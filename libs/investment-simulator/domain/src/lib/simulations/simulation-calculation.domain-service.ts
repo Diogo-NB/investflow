@@ -12,7 +12,10 @@ import type { Curve } from '../curves/curve.aggregate';
 import { IndexValuePathBuilder } from '../index-value-paths/index-value-path-builder.domain-service';
 import type { Offer } from '../offers/offer.aggregate';
 import type { IndexForecast } from '../index-forecasts/index-forecast.aggregate';
-import type { InvestmentInputs } from './investment-inputs.vo';
+import type {
+  IndexValuesSource,
+  InvestmentInputs,
+} from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
 import {
   type IndexValuesVersion,
@@ -24,9 +27,10 @@ import type { Simulation } from './simulation.aggregate';
 // deleted.
 export interface SimulationCalculationPremises {
   readonly offer: Offer;
+  // With a forecast, the system curve with the published values of its index.
   // Null for a fixed rate.
   readonly curve: Curve | null;
-  // Null when the simulation follows the curve.
+  // Null for a fixed rate, and when the curve is read alone.
   readonly forecast: IndexForecast | null;
 }
 
@@ -45,12 +49,18 @@ export class SimulationCalculationService {
       maturityDate: offer.maturityDate,
       titleType: offer.titleType,
       remuneration: offer.remunerationTerms,
-      indexValues:
-        curve &&
-        (forecast
-          ? IndexValuePathBuilder.followingForecast(curve, forecast)
-          : IndexValuePathBuilder.followingMarket(curve)),
+      indexValues: curve && IndexValuePathBuilder.build(curve, forecast),
     });
+  }
+
+  // What an investment on these premises refers to.
+  static indexValuesSourceOf({
+    curve,
+    forecast,
+  }: SimulationCalculationPremises): IndexValuesSource {
+    return forecast
+      ? { forecastId: forecast.id, curveId: null }
+      : { forecastId: null, curveId: curve?.id ?? null };
   }
 
   // Whether the recorded outcome already applies to the current premises, so
@@ -73,8 +83,8 @@ export class SimulationCalculationService {
     at: UtcInstant,
   ): SimulationCalculationOutcome {
     const { investment } = simulation;
-    const curveId = premises.curve?.id ?? null;
-    const forecastId = premises.forecast?.id ?? null;
+    const { curveId, forecastId } =
+      SimulationCalculationService.indexValuesSourceOf(premises);
     if (
       curveId !== investment.curveId ||
       forecastId !== investment.forecastId
@@ -150,7 +160,7 @@ export class SimulationCalculationService {
     return forecast
       ? {
           kind: 'FORECAST',
-          valuesRevision: forecast.valuesRevision,
+          revision: forecast.revision,
           index: forecast.index,
           publishedThrough: curve.lastInterval.range.end,
         }

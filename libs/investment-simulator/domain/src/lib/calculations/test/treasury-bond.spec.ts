@@ -83,7 +83,7 @@ function calculate(
     maturityDate: CalendarDate.of(maturityDate),
     titleType,
     remuneration,
-    indexValues: curve && IndexValuePathBuilder.followingMarket(curve),
+    indexValues: curve && IndexValuePathBuilder.build(curve, null),
   });
   return new InvestmentCalculator().calculate(scenario.value).value;
 }

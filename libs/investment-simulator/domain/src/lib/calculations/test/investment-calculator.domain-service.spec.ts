@@ -47,7 +47,7 @@ function scenario(
     titleType: options.titleType ?? ETitleType.CDB,
     remuneration: options.remuneration ?? fixedRate(),
     indexValues: options.curve
-      ? IndexValuePathBuilder.followingMarket(options.curve)
+      ? IndexValuePathBuilder.build(options.curve, null)
       : null,
   }).value;
 }

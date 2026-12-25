@@ -1,5 +1,4 @@
 import {
-  PUBLISHED_CURVE_NAMES,
   ForecastIndexValuePathReader,
   IndexForecastNotFoundError,
 } from '@investflow/investment-simulator-application';
@@ -13,6 +12,7 @@ import { PrismaService } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
 import { CurveMapper } from '../../curves/persistence/curve.mapper';
 import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
+import { visibleForecastWhere } from '../queries/index-forecast-projection';
 import { IndexForecastQueryError } from '../queries/index-forecast-query.error';
 import { IndexForecastMapper } from './index-forecast.mapper';
 
@@ -22,14 +22,14 @@ export class PrismaForecastIndexValuePathReader
 {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findOwned(
-    ownerId: string,
+  async findVisible(
+    viewerId: string,
     forecastId: string,
   ): Promise<
     Result<IndexValuePath, IndexForecastNotFoundError | IndexForecastQueryError>
   > {
     const path = await Result.fromPromise(
-      () => this.read(ownerId, forecastId),
+      () => this.read(viewerId, forecastId),
       (cause) => new IndexForecastQueryError(cause),
     );
     if (path.isErr()) return path;
@@ -39,13 +39,16 @@ export class PrismaForecastIndexValuePathReader
   }
 
   private async read(
-    ownerId: string,
+    viewerId: string,
     id: string,
   ): Promise<IndexValuePath | null> {
-    const forecast = await this.prisma.client.indexForecast.findUnique({
-      where: { id, ownerId, deletedAt: null },
+    const forecast = await this.prisma.client.indexForecast.findFirst({
+      where: { id, ...visibleForecastWhere(viewerId) },
       select: {
+        ownerId: true,
         index: true,
+        surveyDate: true,
+        surveyEndDate: true,
         steps: {
           select: { startDate: true, value: true },
           orderBy: { startDate: 'asc' },
@@ -55,10 +58,7 @@ export class PrismaForecastIndexValuePathReader
     if (!forecast) return null;
     const index = forecast.index as EEconomicIndex;
     const { intervals } = await this.prisma.client.curve.findFirstOrThrow({
-      where: PrismaCurveRepository.systemCurveWhere(
-        index,
-        PUBLISHED_CURVE_NAMES[index],
-      ),
+      where: PrismaCurveRepository.publishedCurvesWhere([forecast.index]),
       select: {
         intervals: {
           select: { startDate: true, endDate: true, value: true },
@@ -66,10 +66,12 @@ export class PrismaForecastIndexValuePathReader
         },
       },
     });
-    return IndexValuePathBuilder.followingForecast(
+    return IndexValuePathBuilder.build(
       { index, intervals: intervals.map(CurveMapper.intervalToDomain) },
       {
+        ownerId: forecast.ownerId,
         index,
+        survey: IndexForecastMapper.surveyToDomain(forecast),
         steps: forecast.steps.map(IndexForecastMapper.stepToDomain),
       },
     );

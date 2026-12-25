@@ -55,6 +55,20 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
     return this.props.expected;
   }
 
+  // The value of every date after the last one that has its own.
+  get lastValue(): IndexValue {
+    return this.intervals[this.intervals.length - 1].value;
+  }
+
+  // The values up to a date, as intervals; the last one holds until it.
+  intervalsUntil(date: CalendarDate): readonly CurveInterval[] {
+    const intervals = this.intervals.filter(
+      ({ range }) => !range.start.isAfter(date),
+    );
+    const last = intervals.at(-1);
+    return last ? [...intervals.slice(0, -1), last.endingOn(date)] : [];
+  }
+
   // What the index was worth over one of its periods: a day of a rate, or a
   // month of a variation.
   valueOver(

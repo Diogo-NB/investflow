@@ -12,7 +12,7 @@ import type { PaginatedResult } from '@investflow/shared-types';
 import { AppError, CalendarDate, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
-import { followsMarket } from '../../curves/queries/curve-projection';
+import type { IndexForecastOrigin } from '../../index-forecasts/queries/index-forecast-projection';
 import { SimulationQueryError } from './simulation-query.error';
 
 export interface ListSimulationsQuery {
@@ -20,7 +20,6 @@ export interface ListSimulationsQuery {
   readonly page: number;
   readonly pageSize: number;
   readonly offerId?: string;
-  // Those that follow the curve, so none on a user's forecast.
   readonly curveId?: string;
   readonly forecastId?: string;
   // Part of the offer's name or issuer, ignoring case.
@@ -54,10 +53,11 @@ export interface SimulationListItem {
   readonly curve: {
     readonly name: string;
     readonly deleted: boolean;
-    readonly followsMarket: boolean;
   } | null;
   readonly forecast: {
     readonly name: string;
+    // SYSTEM for the market's.
+    readonly origin: IndexForecastOrigin;
     readonly deleted: boolean;
   } | null;
   readonly calculationStatus: 'PENDING' | 'CALCULATED' | 'INVALID' | 'FAILED';
@@ -90,10 +90,8 @@ const simulationSelect = {
       rateValue: true,
     },
   },
-  curve: {
-    select: { name: true, deletedAt: true, ownerId: true, index: true },
-  },
-  forecast: { select: { name: true, deletedAt: true } },
+  curve: { select: { name: true, deletedAt: true } },
+  forecast: { select: { name: true, ownerId: true, deletedAt: true } },
   calculation: { select: { status: true } },
   result: {
     select: {
@@ -136,7 +134,7 @@ export class ListSimulationsQueryHandler
           AND: [
             { ownerId: query.ownerId, deletedAt: null },
             query.offerId ? { offerId: query.offerId } : {},
-            query.curveId ? { curveId: query.curveId, forecastId: null } : {},
+            query.curveId ? { curveId: query.curveId } : {},
             query.forecastId ? { forecastId: query.forecastId } : {},
             query.q
               ? {
@@ -267,16 +265,13 @@ export class ListSimulationsQueryHandler
         kind: offer.remunerationType,
         rate: offer.rateValue.toFixed(),
       },
-      curve:
-        curve && !forecast
-          ? {
-              name: curve.name,
-              deleted: curve.deletedAt !== null,
-              followsMarket: followsMarket(curve),
-            }
-          : null,
+      curve: curve && {
+        name: curve.name,
+        deleted: curve.deletedAt !== null,
+      },
       forecast: forecast && {
         name: forecast.name,
+        origin: forecast.ownerId ? 'OWN' : 'SYSTEM',
         deleted: forecast.deletedAt !== null,
       },
       calculationStatus: calculation.status,

@@ -4,14 +4,18 @@ import { EditIndexForecastCommandInput } from '../shared/index-forecast-command-
 import {
   indexForecast,
   indexForecastFixture,
+  marketForecast,
 } from '../shared/index-forecast-fixture';
 import { EditIndexForecastCommand } from './edit-index-forecast.command';
 import { EditIndexForecastUseCase } from './edit-index-forecast.use-case';
 
 const NOW = UtcInstant.ofIso('2026-12-24T12:00:00Z');
 
-async function edit(actorId: string, request: EditIndexForecastCommandInput) {
-  const forecast = indexForecast('user-1');
+async function edit(
+  actorId: string,
+  request: EditIndexForecastCommandInput,
+  forecast = indexForecast('user-1'),
+) {
   const { forecastRepository } = indexForecastFixture(vi.fn, forecast);
   const result = await new EditIndexForecastUseCase(forecastRepository, {
     now: () => NOW,
@@ -57,6 +61,17 @@ describe('EditIndexForecastUseCase', () => {
     });
 
     expect(result.error.code).toBe(code);
+    expect(forecastRepository.save).not.toHaveBeenCalled();
+  });
+
+  it("refuses the market's, which nobody can change", async () => {
+    const { result, forecastRepository } = await edit(
+      'user-1',
+      { revision: 1, name: 'Outra' },
+      marketForecast(),
+    );
+
+    expect(result.error.code).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
     expect(forecastRepository.save).not.toHaveBeenCalled();
   });
 });

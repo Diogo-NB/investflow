@@ -1,6 +1,7 @@
 import {
   CurveNotFoundError,
   CurveRepository,
+  PUBLISHED_CURVE_NAMES,
 } from '@investflow/investment-simulator-application';
 import {
   Curve,
@@ -73,6 +74,20 @@ export class PrismaCurveRepository
     };
   }
 
+  // The curves with the values the Banco Central published for the indexes.
+  static publishedCurvesWhere(
+    indexes: readonly PersistedEconomicIndex[],
+  ): Prisma.CurveWhereInput {
+    return {
+      OR: indexes.map((index) =>
+        PrismaCurveRepository.systemCurveWhere(
+          index as EEconomicIndex,
+          PUBLISHED_CURVE_NAMES[index],
+        ),
+      ),
+    };
+  }
+
   private async findOne(
     find: () => Promise<CurveRecord | null>,
     identity: string,
@@ -98,14 +113,7 @@ export class PrismaCurveRepository
     if (stored === curve.revision) return;
 
     // Mapping first rejects an unrepresentable value before any write.
-    const intervals = CurveMapper.intervalsToPersistence(
-      curve.id,
-      curve.intervals,
-    );
-    const forecastIntervals = CurveMapper.intervalsToPersistence(
-      curve.id,
-      curve.forecast?.intervals ?? [],
-    );
+    const intervals = CurveMapper.intervalsToPersistence(curve);
     const data = CurveMapper.toPersistence(curve);
     if (stored === undefined) {
       await client.curve.create({ data });
@@ -116,12 +124,8 @@ export class PrismaCurveRepository
       });
       if (count === 0) throw new CurveRevisionConflictError(curve.id, stored);
       await client.curveInterval.deleteMany({ where: { curveId: curve.id } });
-      await client.curveForecastInterval.deleteMany({
-        where: { curveId: curve.id },
-      });
     }
     await client.curveInterval.createMany({ data: intervals });
-    await client.curveForecastInterval.createMany({ data: forecastIntervals });
     this.storedRevisions.set(curve, curve.revision);
   }
 }

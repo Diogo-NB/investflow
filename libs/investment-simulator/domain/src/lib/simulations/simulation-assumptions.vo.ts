@@ -1,10 +1,10 @@
 import { CalendarDate, ValueObject } from '@investflow/shared-domain';
-import {
-  AssumedCurveValues,
-  SurveyedForecast,
-} from '../curves/assumed-curve-values.vo';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
 import type { CustodyFeePolicy } from '../custody/custody-fee-policy.domain-service';
+import {
+  type AssumedForecast,
+  AssumedIndexValues,
+} from '../index-value-paths/assumed-index-values.vo';
 import { Indexation } from '../offers/terms/indexation/indexation.vo';
 import type { RemunerationTerms } from '../offers/terms/remuneration/remuneration-terms.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
@@ -14,32 +14,24 @@ export interface SimulationAssumptionsProps {
   readonly titleType: ETitleType;
   readonly remuneration: RemunerationTerms;
   readonly maturityDate: CalendarDate;
-  // Null for a fixed rate, and when a user's forecast is followed instead.
-  readonly curve: {
+  // Null for a fixed rate.
+  readonly indexValues: {
     readonly index: EEconomicIndex;
     readonly lastDeclaredDate: CalendarDate;
-    readonly forecast: SurveyedForecast | null;
-  } | null;
-  // Null when none is followed.
-  readonly forecast: {
-    readonly index: EEconomicIndex;
-    readonly publishedThrough: CalendarDate;
+    readonly forecast: AssumedForecast | null;
   } | null;
 }
 
 // What calculating a simulation on its current terms takes for granted: the
-// contract that ties the title to its index, the values its curve does not
-// declare, and the fee for keeping the title, as if the investor had no other. The last result may rest on others until it is calculated again.
+// contract that ties the title to its index, the values of it that are not
+// published, and the fee for keeping the title, as if the investor had no other.
+// The last result may rest on others until it is calculated again.
 export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
   private constructor(
     // Null for a fixed rate.
     readonly indexation: Indexation | null,
-    // Null without a curve.
-    readonly assumedValues: AssumedCurveValues | null,
-    // The first date read whose value comes from the user's forecast, which
-    // repeats the last published one until its first step. Null without a
-    // forecast, and when every value read is published.
-    readonly forecastUsedFrom: CalendarDate | null,
+    // Null for a fixed rate.
+    readonly assumedValues: AssumedIndexValues | null,
     // Null when keeping the title costs nothing.
     readonly custodyFee: CustodyFeePolicy | null,
   ) {
@@ -50,23 +42,16 @@ export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
     titleType,
     remuneration,
     maturityDate,
-    curve,
-    forecast,
+    indexValues,
   }: SimulationAssumptionsProps): SimulationAssumptions {
     return new SimulationAssumptions(
       remuneration.indexationUntil(maturityDate),
-      curve &&
-        AssumedCurveValues.of({
-          lastDeclaredDate: curve.lastDeclaredDate,
-          forecast: curve.forecast,
-          lastDateRead: lastDateRead(curve.index, maturityDate),
+      indexValues &&
+        AssumedIndexValues.of({
+          lastDeclaredDate: indexValues.lastDeclaredDate,
+          forecast: indexValues.forecast,
+          lastDateRead: lastDateRead(indexValues.index, maturityDate),
         }),
-      forecast &&
-      lastDateRead(forecast.index, maturityDate).isAfter(
-        forecast.publishedThrough,
-      )
-        ? forecast.publishedThrough.addDays(1)
-        : null,
       TITLE_TYPE_RULES[titleType].remunerations.ruleFor(remuneration)
         ?.custodyFee ?? null,
     );
@@ -76,7 +61,6 @@ export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
     return (
       ValueObject.areEqual(this.indexation, other.indexation) &&
       ValueObject.areEqual(this.assumedValues, other.assumedValues) &&
-      ValueObject.areEqual(this.forecastUsedFrom, other.forecastUsedFrom) &&
       this.custodyFee === other.custodyFee
     );
   }

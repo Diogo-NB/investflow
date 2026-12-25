@@ -105,7 +105,7 @@ export class InvestflowMessagingStack extends Stack {
         detailType: [
           'PublishedIndexValuesImported',
           'IndexForecastSurveyImported',
-          'CurveForecastSurveyApplied',
+          'IndexForecastSurveyApplied',
         ],
       },
     );

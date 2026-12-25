@@ -7,11 +7,14 @@ import {
   EEconomicIndex,
   ETitleType,
   SimulationAssumptions,
-  SimulationAssumptionsProps,
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
-import { Prisma } from '@prisma/client';
+import {
+  EconomicIndex as PersistedEconomicIndex,
+  Prisma,
+} from '@prisma/client';
+import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
 import { SimulationQueryError } from '../queries/simulation-query.error';
 
 const lastDate = {
@@ -30,20 +33,15 @@ const assumptionsSelect = {
       rateValue: true,
     },
   },
-  curve: {
-    select: {
-      index: true,
-      intervals: lastDate,
-      forecastSurveyDate: true,
-      forecastIntervals: lastDate,
-    },
-  },
-  forecastId: true,
+  curve: { select: { index: true, intervals: lastDate } },
+  forecast: { select: { index: true, ownerId: true, surveyEndDate: true } },
 } satisfies Prisma.SimulationSelect;
 
 type SimulationAssumptionsRecord = Prisma.SimulationGetPayload<{
   select: typeof assumptionsSelect;
 }>;
+
+type CurveRecord = NonNullable<SimulationAssumptionsRecord['curve']>;
 
 // Reads at most the ids asked for: one workspace, or one comparison.
 @Injectable()
@@ -64,19 +62,34 @@ export class PrismaSimulationAssumptionsReader
           where: { id: { in: [...simulationIds] }, ownerId, deletedAt: null },
           select: assumptionsSelect,
         });
+        const indexes = new Set(
+          records.flatMap(({ forecast }) => (forecast ? [forecast.index] : [])),
+        );
+        const published = indexes.size
+          ? await this.prisma.client.curve.findMany({
+              where: PrismaCurveRepository.publishedCurvesWhere([...indexes]),
+              select: assumptionsSelect.curve.select,
+            })
+          : [];
+        const publishedCurves = new Map(
+          published.map((curve) => [curve.index, curve]),
+        );
         return new Map(
-          records.map((record) => [record.id, this.toDomain(record)]),
+          records.map((record) => [
+            record.id,
+            this.toDomain(record, publishedCurves),
+          ]),
         );
       },
       (cause) => new SimulationQueryError(cause),
     );
   }
 
-  private toDomain({
-    offer,
-    curve,
-    forecastId,
-  }: SimulationAssumptionsRecord): SimulationAssumptions {
+  private toDomain(
+    { offer, curve, forecast }: SimulationAssumptionsRecord,
+    publishedCurves: ReadonlyMap<PersistedEconomicIndex, CurveRecord>,
+  ): SimulationAssumptions {
+    const declared = forecast ? publishedCurves.get(forecast.index) : curve;
     return SimulationAssumptions.of({
       titleType: offer.titleType as ETitleType,
       remuneration: RemunerationCodec.decode({
@@ -84,37 +97,20 @@ export class PrismaSimulationAssumptionsReader
         rate: offer.rateValue.toString(),
       }),
       maturityDate: CalendarDate.fromUtcDate(offer.maturityDate).value,
-      curve: curve && !forecastId ? this.curveToDomain(curve) : null,
-      forecast:
-        curve && forecastId
-          ? {
-              index: curve.index as EEconomicIndex,
-              publishedThrough: CalendarDate.fromUtcDate(
-                curve.intervals[0].endDate,
-              ).value,
-            }
-          : null,
+      indexValues: declared
+        ? {
+            index: declared.index as EEconomicIndex,
+            lastDeclaredDate: CalendarDate.fromUtcDate(
+              declared.intervals[0].endDate,
+            ).value,
+            forecast: forecast && {
+              ownerId: forecast.ownerId,
+              surveyEndDate:
+                forecast.surveyEndDate &&
+                CalendarDate.fromUtcDate(forecast.surveyEndDate).value,
+            },
+          }
+        : null,
     });
-  }
-
-  private curveToDomain({
-    index,
-    intervals: [lastInterval],
-    forecastSurveyDate,
-    forecastIntervals: [lastForecast],
-  }: NonNullable<
-    SimulationAssumptionsRecord['curve']
-  >): SimulationAssumptionsProps['curve'] {
-    return {
-      index: index as EEconomicIndex,
-      lastDeclaredDate: CalendarDate.fromUtcDate(lastInterval.endDate).value,
-      forecast:
-        forecastSurveyDate && lastForecast
-          ? {
-              surveyDate: CalendarDate.fromUtcDate(forecastSurveyDate).value,
-              end: CalendarDate.fromUtcDate(lastForecast.endDate).value,
-            }
-          : null,
-    };
   }
 }

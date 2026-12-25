@@ -7,7 +7,9 @@ import {
   DeleteCurveUseCase,
   DuplicateCurveUseCase,
   EditCurveUseCase,
+  IndexForecastRepository,
 } from '@investflow/investment-simulator-application';
+import { PrismaIndexForecastRepository } from '../index-forecasts/persistence/prisma-index-forecast.repository';
 import { CurveController } from './http/curve.controller';
 import { PublishedIndexValuesConsumer } from './messaging/published-index-values.consumer';
 import { PrismaCurveRepository } from './persistence/prisma-curve.repository';
@@ -20,6 +22,10 @@ import { ListCurvesQueryHandler } from './queries/list-curves.query-handler';
   controllers: [CurveController],
   providers: [
     { provide: CurveRepository, useClass: PrismaCurveRepository },
+    {
+      provide: IndexForecastRepository,
+      useClass: PrismaIndexForecastRepository,
+    },
     ApplyPublishedIndexValuesUseCase,
     ApplyIndexForecastSurveyUseCase,
     PublishedIndexValuesConsumer,

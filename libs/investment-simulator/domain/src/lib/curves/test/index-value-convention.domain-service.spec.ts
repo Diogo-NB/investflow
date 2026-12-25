@@ -2,11 +2,18 @@ import {
   CalendarDate,
   CalendarDateRange,
   Money,
-  UtcInstant,
 } from '@investflow/shared-domain';
 import { InvestmentCalculator } from '../../calculations/investment-calculator.domain-service';
 import { InvestmentScenario } from '../../calculations/investment-scenario.vo';
-import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
+import type { IndexForecast } from '../../index-forecasts/index-forecast.aggregate';
+import {
+  focusForecast,
+  unsurveyedMarketForecast,
+} from '../../index-forecasts/test/market-forecast-fixture';
+import {
+  IndexValuePathBuilder,
+  type PublishedIndexValues,
+} from '../../index-value-paths/index-value-path-builder.domain-service';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import {
   indexPlus,
@@ -14,91 +21,52 @@ import {
 } from '../../offers/terms/remuneration/test/remuneration-fixture';
 import { ETitleType } from '../../offers/title-type.enum';
 import { CurveInterval } from '../curve-interval.vo';
-import { Curve } from '../curve.aggregate';
-import {
-  CurveForecastSurveyApplied,
-  CurvePublishedValuesApplied,
-  CurveValuesChanged,
-} from '../curve.events';
 import { EEconomicIndex } from '../economic-index.enum';
+import {
+  INDEX_VALUE_CONVENTIONS,
+  type SurveyedForecast,
+} from '../index-value-convention.domain-service';
 import { IndexValue } from '../index-value.vo';
 import {
   targetSelicMedians,
   TargetSelicSurveyDate,
 } from './target-selic-survey-fixture';
 
-const AT = UtcInstant.ofIso('2026-12-24T12:00:00Z');
 const day = (iso: string) => CalendarDate.of(iso);
 
-function interval(start: string, end: string, value: string) {
-  return CurveInterval.create(
-    CalendarDateRange.of(day(start), day(end)),
-    IndexValue.of(value),
-  );
-}
-
-// A system curve whose last published value is of the date given.
-function publishedUntil(
+// The published values of an index, up to the date given.
+const publishedUntil = (
   date: string,
   value: string,
   index = EEconomicIndex.CDI,
-) {
-  return Curve.reconstitute({
-    id: 'curve-1',
-    index,
-    ownerId: null,
-    name: index,
-    description: null,
-    revision: 1,
-    valuesRevision: 1,
-    forecast: null,
-    deletedAt: null,
-    intervals: [interval('2026-01-02', date, value)],
-  });
-}
-
-function surveyed(curve: Curve, surveyDate: TargetSelicSurveyDate) {
-  const applied = curve.applyForecastSurvey(
-    day(surveyDate),
-    targetSelicMedians(surveyDate),
-    AT,
-  );
-  if (applied.isErr()) throw applied.error;
-  return curve.markPersisted();
-}
-
-function publish(curve: Curve, date: string, value: string) {
-  const applied = curve.applyPublishedValues(
-    [{ referenceDate: day(date), value: IndexValue.of(value) }],
-    AT,
-  );
-  if (applied.isErr()) throw applied.error;
-}
+) => ({
+  index,
+  intervals: [
+    CurveInterval.create(
+      CalendarDateRange.of(day('2026-01-02'), day(date)),
+      IndexValue.of(value),
+    ),
+  ],
+});
 
 // Each rate with the first date it is in force, in points.
-const ratesOf = (curve: Curve) =>
-  (curve.forecast?.intervals ?? []).map(({ range, value }) => [
-    range.start.toIsoString(),
+const ratesOf = (forecast: SurveyedForecast | null) =>
+  forecast?.steps.map(({ startDate, value }) => [
+    startDate.toIsoString(),
     value.value.times(100).toNumber(),
   ]);
 
-const valueOn = (curve: Curve, date: string) =>
-  IndexValuePathBuilder.followingMarket(curve)
-    .valueOver(CalendarDateRange.of(day(date), day(date)))
-    .value.value.times(100)
-    .toNumber();
+const forecastOf = (index: EEconomicIndex, surveyDate: TargetSelicSurveyDate) =>
+  INDEX_VALUE_CONVENTIONS[index].forecastFrom(targetSelicMedians(surveyDate));
 
 describe('AnnualRateConvention, over a survey of the target SELIC', () => {
   it.each([EEconomicIndex.CDI, EEconomicIndex.SELIC])(
     'keeps the %s 0.10 points below it, in 8 equal steps a year after the last meeting',
     (index) => {
-      const curve = surveyed(
-        publishedUntil('2026-12-23', '0.1365', index),
-        '2026-12-18',
-      );
+      const forecast = forecastOf(index, '2026-12-18');
 
-      expect(ratesOf(curve)).toEqual([
-        ['2026-12-24', 13.65],
+      expect(ratesOf(forecast)).toEqual([
+        ['2027-01-28', 13.65],
         ['2027-08-05', 13.4],
         ['2027-09-23', 13.15],
         ['2027-10-28', 12.9],
@@ -127,21 +95,14 @@ describe('AnnualRateConvention, over a survey of the target SELIC', () => {
         ['2030-10-21', 9.9625],
         ['2030-12-05', 9.9],
       ]);
-      expect(curve.forecast?.lastInterval.range.end.toIsoString()).toBe(
-        '2031-12-31',
-      );
-      expect(valueOn(curve, '2045-06-12')).toBe(9.9);
+      expect(forecast?.endDate.toIsoString()).toBe('2031-12-31');
     },
   );
 
   it('takes one step for each meeting left in the year the survey stops in', () => {
-    const curve = surveyed(
-      publishedUntil('2026-07-14', '0.1415'),
-      '2026-07-10',
-    );
+    const forecast = forecastOf(EEconomicIndex.CDI, '2026-07-10');
 
-    expect(ratesOf(curve)).toEqual([
-      ['2026-07-15', 14.15],
+    expect(ratesOf(forecast)).toEqual([
       ['2026-08-06', 13.9],
       ['2027-01-28', 13.65],
       ['2027-03-18', 13.4],
@@ -166,176 +127,69 @@ describe('AnnualRateConvention, over a survey of the target SELIC', () => {
       ['2029-10-22', 9.9625],
       ['2029-12-06', 9.9],
     ]);
-    expect(curve.forecast?.lastInterval.range.end.toIsoString()).toBe(
-      '2030-12-31',
-    );
+    expect(forecast?.endDate.toIsoString()).toBe('2030-12-31');
   });
 
   it('reads the medians in any order', () => {
-    const curve = publishedUntil('2026-12-23', '0.1365');
-    curve.applyForecastSurvey(
-      day('2026-12-18'),
-      [...targetSelicMedians('2026-12-18')].reverse(),
-      AT,
-    );
+    const reversed = [...targetSelicMedians('2026-12-18')].reverse();
 
-    expect(ratesOf(curve)).toEqual(
-      ratesOf(surveyed(publishedUntil('2026-12-23', '0.1365'), '2026-12-18')),
-    );
+    expect(
+      ratesOf(
+        INDEX_VALUE_CONVENTIONS[EEconomicIndex.CDI].forecastFrom(reversed),
+      ),
+    ).toEqual(ratesOf(forecastOf(EEconomicIndex.CDI, '2026-12-18')));
   });
 
   it.each([
     ['0.02', 1.9],
     ['0.0005', 0],
   ])('never goes below zero, with a target of %s', (target, expected) => {
-    const curve = publishedUntil('2026-12-23', '0.1365');
-    curve.applyForecastSurvey(
-      day('2026-12-18'),
-      [
-        {
-          period: CalendarDateRange.of(day('2027-01-28'), day('2027-03-17')),
-          value: IndexValue.of(target),
-        },
-      ],
-      AT,
-    );
+    const forecast = INDEX_VALUE_CONVENTIONS[EEconomicIndex.CDI].forecastFrom([
+      {
+        period: CalendarDateRange.of(day('2027-01-28'), day('2027-03-17')),
+        value: IndexValue.of(target),
+      },
+    ]);
 
-    expect(valueOn(curve, '2027-01-28')).toBe(expected);
+    expect(ratesOf(forecast)).toEqual([['2027-01-28', expected]]);
   });
 });
 
-describe('AnnualRateConvention, over a value published after a survey', () => {
-  it('leaves results current on a day that keeps the rate', () => {
-    const curve = surveyed(
-      publishedUntil('2026-12-23', '0.1365'),
-      '2026-12-18',
-    );
-    const [, ...changes] = ratesOf(curve);
-
-    publish(curve, '2026-12-24', '0.1365');
-
-    expect(ratesOf(curve)).toEqual([['2026-12-25', 13.65], ...changes]);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-  });
-
-  it('leaves results current when Copom decides as surveyed', () => {
-    const curve = surveyed(
-      publishedUntil('2026-08-05', '0.1415'),
-      '2026-07-31',
-    );
-
-    publish(curve, '2026-08-06', '0.139');
-
-    expect(curve.lastInterval.range.start.toIsoString()).toBe('2026-08-06');
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-  });
-
-  it('holds a surprise until the next change surveyed, and recalculates once', () => {
-    const curve = surveyed(
-      publishedUntil('2026-11-04', '0.1365'),
-      '2026-10-30',
-    );
-    expect(valueOn(curve, '2026-11-05')).toBe(13.4);
-
-    publish(curve, '2026-11-05', '0.1365');
-
-    expect(ratesOf(curve).slice(0, 2)).toEqual([
-      ['2026-11-06', 13.65],
-      ['2027-06-17', 13.15],
-    ]);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurveValuesChanged),
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-    curve.markPersisted();
-
-    publish(curve, '2026-11-06', '0.1365');
-
-    expect(valueOn(curve, '2027-06-16')).toBe(13.65);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-  });
-
-  it('holds a change between meetings over the meetings expected to change nothing', () => {
-    const curve = surveyed(
-      publishedUntil('2026-12-23', '0.1365'),
-      '2026-12-18',
-    );
-
-    publish(curve, '2027-01-05', '0.1315');
-
-    expect(valueOn(curve, '2027-08-04')).toBe(13.15);
-    expect(valueOn(curve, '2027-08-05')).toBe(13.4);
-  });
-
-  it('keeps the forecast to its end when no change is left in it', () => {
-    const curve = surveyed(
-      publishedUntil('2026-12-23', '0.1365'),
-      '2026-12-18',
-    );
-
-    publish(curve, '2030-12-05', '0.095');
-
-    expect(ratesOf(curve)).toEqual([['2030-12-06', 9.5]]);
-    expect(curve.forecast?.lastInterval.range.end.toIsoString()).toBe(
-      '2031-12-31',
-    );
-
-    publish(curve, '2032-01-02', '0.095');
-
-    expect(curve.forecast).toBeNull();
-  });
-
-  it('restores a stored forecast unchanged', () => {
-    const curve = surveyed(
-      publishedUntil('2026-12-23', '0.1365'),
-      '2026-12-18',
-    );
-
-    const restored = Curve.reconstitute({
-      id: curve.id,
-      index: curve.index,
-      ownerId: null,
-      name: curve.name,
-      description: null,
-      intervals: curve.intervals,
-      revision: curve.revision,
-      valuesRevision: curve.valuesRevision,
-      forecast: curve.forecast,
-      deletedAt: null,
+describe('MonthlyVariationConvention, over a survey of the IPCA', () => {
+  it('follows the surveyed months, then spreads each year over its other months', () => {
+    const median = (start: string, end: string, value: string) => ({
+      period: CalendarDateRange.of(day(start), day(end)),
+      value: IndexValue.of(value),
     });
 
-    expect(ratesOf(restored)).toEqual(ratesOf(curve));
-  });
-
-  it('recalculates nothing for the medians already in force', () => {
-    const curve = surveyed(
-      publishedUntil('2026-12-23', '0.1365'),
-      '2026-12-18',
-    );
-
-    curve.applyForecastSurvey(
-      day('2026-12-24'),
-      targetSelicMedians('2026-12-18'),
-      AT,
-    );
-
-    expect(curve.forecast?.surveyDate.toIsoString()).toBe('2026-12-24');
-    expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurveForecastSurveyApplied),
+    const forecast = INDEX_VALUE_CONVENTIONS[EEconomicIndex.IPCA].forecastFrom([
+      median('2026-01-01', '2026-12-31', '0.052028'),
+      median('2027-01-01', '2027-12-31', '0.053765'),
+      median('2028-01-01', '2028-12-31', '0.04'),
+      median('2026-12-01', '2026-12-31', '0.0041'),
+      median('2027-01-01', '2027-01-31', '0.005'),
     ]);
+
+    // 1.053765 ^ (1/12) - 1 = 0.00437366, to four places of a percentage.
+    expect(
+      forecast?.steps.map(({ startDate, value }) => [
+        startDate.toIsoString(),
+        value.value.toFixed(),
+      ]),
+    ).toEqual([
+      ['2026-12-01', '0.0041'],
+      ['2027-01-01', '0.005'],
+      ['2027-02-01', '0.004374'],
+      ['2028-01-01', '0.003274'],
+    ]);
+    expect(forecast?.endDate.toIsoString()).toBe('2028-12-31');
   });
 });
 
 describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
   function balances(
-    curve: Curve,
+    curve: PublishedIndexValues,
+    forecast: IndexForecast,
     titleType: ETitleType,
     remuneration: RemunerationTerms,
     [start, end]: readonly [string, string],
@@ -346,7 +200,7 @@ describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
       maturityDate: day(end),
       titleType,
       remuneration,
-      indexValues: IndexValuePathBuilder.followingMarket(curve),
+      indexValues: IndexValuePathBuilder.build(curve, forecast),
     }).value;
     const { gross, net } = new InvestmentCalculator().calculate(scenario).value;
     return [gross, net].map(({ finalBalance }) =>
@@ -413,22 +267,43 @@ describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
       const curve = publishedUntil('2026-12-23', '0.1365', index);
       const term = ['2026-12-28', maturity] as const;
 
-      expect(balances(curve, titleType, remuneration, term)).toEqual(held);
-      surveyed(curve, '2026-12-18');
-      expect(balances(curve, titleType, remuneration, term)).toEqual(forecast);
+      const balancesOn = (market: IndexForecast) =>
+        balances(curve, market, titleType, remuneration, term);
+
+      expect(balancesOn(unsurveyedMarketForecast(index))).toEqual(held);
+      expect(balancesOn(focusForecast(index, '2026-12-18'))).toEqual(forecast);
     },
   );
 
   it('follows the steps of the year the survey stops in', () => {
     const curve = publishedUntil('2026-07-14', '0.1415');
-    const cdb = () =>
-      balances(curve, ETitleType.CDB, percentageOf(CDI, '1'), [
+    const cdb = (market: IndexForecast) =>
+      balances(curve, market, ETitleType.CDB, percentageOf(CDI, '1'), [
         '2026-07-15',
         '2028-12-28',
       ]);
 
-    expect(cdb()).toEqual(['13805.13', '13234.36']);
-    surveyed(curve, '2026-07-10');
-    expect(cdb()).toEqual(['13312.52', '12815.64']);
+    expect(cdb(unsurveyedMarketForecast(CDI))).toEqual([
+      '13805.13',
+      '13234.36',
+    ]);
+    expect(cdb(focusForecast(CDI, '2026-07-10'))).toEqual([
+      '13312.52',
+      '12815.64',
+    ]);
+  });
+});
+
+describe('IndexValueConvention.annualEquivalentOf', () => {
+  it('compounds a monthly variation over a year and keeps an annual rate', () => {
+    const annual = (index: EEconomicIndex, value: string) =>
+      INDEX_VALUE_CONVENTIONS[index]
+        .annualEquivalentOf(IndexValue.of(value))
+        .toDecimalPlaces(6)
+        .toFixed();
+
+    expect(annual(EEconomicIndex.IPCA, '0.0036')).toBe('0.044066');
+    expect(annual(EEconomicIndex.IPCA, '-0.0032')).toBe('-0.037731');
+    expect(annual(EEconomicIndex.CDI, '0.1365')).toBe('0.1365');
   });
 });

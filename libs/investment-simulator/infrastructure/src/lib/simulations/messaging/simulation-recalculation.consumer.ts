@@ -20,8 +20,8 @@ const curvePublishedValuesApplied = z.object({
   Pick<CurvePublishedValuesApplied, 'previousPublishedThrough'>
 >;
 
-// Every change a calculation reads, to an offer, a curve, or a user's forecast. Throwing leaves the message
-// in the queue, which retries it and finally dead-letters it; no consumer
+// Every change a calculation reads, to an offer, a curve, or a forecast.
+// Throwing leaves the message in the queue, which retries it and finally dead-letters it; no consumer
 // reads that dead-letter queue, since a failed fan-out wrote nothing.
 @Injectable()
 export class SimulationRecalculationConsumer {
@@ -54,9 +54,6 @@ export class SimulationRecalculationConsumer {
     return this.recalculateCurve(payload);
   }
 
-  // Raised together with CurveValuesChanged when the values were not the ones
-  // assumed. That one recalculates the simulations on the curve, and this one
-  // those on the forecasts of its index.
   @OnEvent('CurvePublishedValuesApplied')
   async onCurvePublishedValuesApplied(
     payload: Record<string, unknown>,
@@ -72,7 +69,7 @@ export class SimulationRecalculationConsumer {
     );
     if (result.isErr()) throw result.error;
     this.logger.log(
-      `Requested ${result.value} calculation(s) on user forecasts for CurvePublishedValuesApplied curveId=${curveId}`,
+      `Requested ${result.value} calculation(s) on forecasts for CurvePublishedValuesApplied curveId=${curveId}`,
     );
   }
 

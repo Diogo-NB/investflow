@@ -1,16 +1,21 @@
 import {
   CalendarDate,
+  CalendarDateRange,
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
 import { ForecastStep } from '../forecast-step.vo';
-import { IndexForecastStepsChanged } from '../index-forecast.events';
+import {
+  IndexForecastStepsChanged,
+  IndexForecastSurveyApplied,
+} from '../index-forecast.events';
 import {
   CreateIndexForecastProps,
   IndexForecast,
 } from '../index-forecast.aggregate';
+import { unsurveyedMarketForecast } from './market-forecast-fixture';
 
 const { CDI, SELIC, IPCA } = EEconomicIndex;
 
@@ -46,7 +51,6 @@ describe('IndexForecast.create', () => {
     expect(forecast.name).toBe('Queda lenta');
     expect(forecast.steps).toEqual([earlier, later]);
     expect(forecast.revision).toBe(1);
-    expect(forecast.valuesRevision).toBe(1);
   });
 
   it('accepts dates that already passed', () => {
@@ -95,25 +99,23 @@ describe('IndexForecast.create', () => {
 describe('IndexForecast.edit', () => {
   const saved = () => create().value.markPersisted();
 
-  it('keeps results current when only the name changes', () => {
+  it('raises nothing when only the name changes', () => {
     const forecast = saved();
 
     forecast.edit({ name: 'Queda rápida' }, AT);
 
     expect(forecast.name).toBe('Queda rápida');
     expect(forecast.revision).toBe(2);
-    expect(forecast.valuesRevision).toBe(1);
     expect(forecast.getDomainEvents()).toEqual([]);
   });
 
-  it('raises the values revision when a step changes', () => {
+  it('raises the change of a step', () => {
     const forecast = saved();
 
     forecast.edit({ steps: [step('2027-07-01', '0.11')] }, AT);
 
     expect(forecast.steps).toEqual([step('2027-07-01', '0.11')]);
     expect(forecast.revision).toBe(2);
-    expect(forecast.valuesRevision).toBe(2);
     expect(forecast.getDomainEvents()).toEqual([
       expect.any(IndexForecastStepsChanged),
     ]);
@@ -149,7 +151,7 @@ describe('IndexForecast.edit', () => {
       name: 'Longa',
       steps: months(IndexForecast.STEP_LIMIT + 1),
       revision: 1,
-      valuesRevision: 1,
+      survey: null,
       deletedAt: null,
     });
 
@@ -171,5 +173,122 @@ describe('IndexForecast', () => {
 
     expect(forecast.deletedAt).toEqual(AT);
     expect(forecast.revision).toBe(2);
+  });
+
+  it('of the market is seen by everyone and changed by nobody', () => {
+    const market = unsurveyedMarketForecast(CDI);
+    const own = create().value;
+
+    expect(market.isVisibleTo('user-1')).toBe(true);
+    expect(market.canBeChangedBy('user-1')).toBe(false);
+    expect(own.isVisibleTo('user-1')).toBe(true);
+    expect(own.canBeChangedBy('user-1')).toBe(true);
+    expect(own.isVisibleTo('user-2')).toBe(false);
+  });
+});
+
+describe('IndexForecast.applySurvey', () => {
+  const median = (start: string, end: string, value: string) => ({
+    period: CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
+    value: IndexValue.of(value),
+  });
+  const SURVEY = [
+    median('2026-12-01', '2026-12-31', '0.0041'),
+    median('2027-01-01', '2027-12-31', '0.053765'),
+  ];
+
+  const surveyed = () => {
+    const forecast = unsurveyedMarketForecast(IPCA);
+    forecast.applySurvey(CalendarDate.of('2026-12-18'), SURVEY, AT);
+    return forecast;
+  };
+
+  it('replaces the steps and raises them with the medians as surveyed', () => {
+    const forecast = surveyed();
+
+    // 1.053765 ^ (1/12) - 1 = 0.00437366, to four places of a percentage.
+    expect(forecast.steps).toEqual([
+      step('2026-12-01', '0.0041'),
+      step('2027-01-01', '0.004374'),
+    ]);
+    expect(forecast.survey?.date.toIsoString()).toBe('2026-12-18');
+    expect(forecast.survey?.endDate.toIsoString()).toBe('2027-12-31');
+    expect(forecast.revision).toBe(2);
+    expect(forecast.getDomainEvents()).toEqual([
+      expect.any(IndexForecastStepsChanged),
+      expect.objectContaining({
+        eventType: 'IndexForecastSurveyApplied',
+        aggregateId: forecast.id,
+        index: 'IPCA',
+        surveyDate: '2026-12-18',
+        medians: [
+          { startDate: '2026-12-01', endDate: '2026-12-31', value: '0.0041' },
+          { startDate: '2027-01-01', endDate: '2027-12-31', value: '0.053765' },
+        ],
+      }),
+    ]);
+  });
+
+  it.each(['2026-12-18', '2026-12-17'])(
+    'ignores the survey of %s once it has a later or equal one',
+    (surveyDate) => {
+      const forecast = surveyed().markPersisted();
+
+      const result = forecast.applySurvey(
+        CalendarDate.of(surveyDate),
+        [median('2026-12-01', '2026-12-31', '0.09')],
+        AT,
+      );
+
+      expect(result.isOk()).toBe(true);
+      expect(forecast.revision).toBe(2);
+      expect(forecast.steps[0]).toEqual(step('2026-12-01', '0.0041'));
+      expect(forecast.getDomainEvents()).toEqual([]);
+    },
+  );
+
+  it('takes a newer survey that expects the same without changing a step', () => {
+    const forecast = surveyed().markPersisted();
+
+    forecast.applySurvey(CalendarDate.of('2026-12-21'), SURVEY, AT);
+
+    expect(forecast.survey?.date.toIsoString()).toBe('2026-12-21');
+    expect(forecast.revision).toBe(3);
+    // The CDI's forecast still has to take the newer survey of the SELIC's.
+    expect(forecast.getDomainEvents()).toEqual([
+      expect.any(IndexForecastSurveyApplied),
+    ]);
+  });
+
+  it("refuses a survey on a user's forecast, changing nothing", () => {
+    const forecast = create({
+      index: IPCA,
+      steps: [step('2027-07-01', '0.004')],
+    }).value.markPersisted();
+
+    const result = forecast.applySurvey(
+      CalendarDate.of('2026-12-18'),
+      SURVEY,
+      AT,
+    );
+
+    expect(result.error.code).toBe(EAppErrorCode.INVALID_INDEX_FORECAST);
+    expect(forecast.revision).toBe(1);
+    expect(forecast.survey).toBeNull();
+  });
+
+  it('refuses a survey that says nothing about the index', () => {
+    const refusal = (index: EEconomicIndex, medians: typeof SURVEY) =>
+      unsurveyedMarketForecast(index).applySurvey(
+        CalendarDate.of('2026-12-18'),
+        medians,
+        AT,
+      ).error.code;
+
+    expect(refusal(CDI, [])).toBe(EAppErrorCode.INVALID_INDEX_FORECAST);
+    // The IPCA needs a month surveyed on its own.
+    expect(refusal(IPCA, [SURVEY[1]])).toBe(
+      EAppErrorCode.INVALID_INDEX_FORECAST,
+    );
   });
 });

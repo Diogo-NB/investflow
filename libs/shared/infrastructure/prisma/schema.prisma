@@ -77,11 +77,11 @@ model Simulation {
   id              String                     @id @db.Uuid
   ownerId         String                     @map("owner_id")
   offerId         String                     @map("offer_id") @db.Uuid
-  // Null for fixed rates.
+  // Null when a curve is read alone, and for fixed rates.
+  forecastId      String?                    @map("forecast_id") @db.Uuid
+  // Null on a forecast, whose published values are those of the system curve of
+  // its index, and for fixed rates.
   curveId         String?                    @map("curve_id") @db.Uuid
-  // Null when the simulation follows its curve. With one, the curve is the one
-  // that gives the published values.
-  forecastId  String?                    @map("forecast_id") @db.Uuid
   principal       Decimal                    @db.Decimal(65, 30)
   investmentDate  DateTime                   @map("investment_date") @db.Date
   revision        Int
@@ -90,7 +90,7 @@ model Simulation {
   updatedAt       DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
   offer           Offer                      @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   curve           Curve?                     @relation(fields: [curveId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  forecast    IndexForecast?         @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  forecast        IndexForecast?             @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   calculation     SimulationCalculation?
   result          SimulationResult?
   investmentPlans InvestmentPlanSimulation[]
@@ -150,62 +150,62 @@ enum SimulationCalculationCauseKind {
 
 // The current calculation state of a simulation; no history is kept.
 model SimulationCalculation {
-  simulationId        String                         @id @map("simulation_id") @db.Uuid
-  status              SimulationCalculationStatus
-  changedAt           DateTime                       @map("changed_at") @db.Timestamptz(3)
-  causeKind           SimulationCalculationCauseKind @map("cause_kind")
+  simulationId       String                         @id @map("simulation_id") @db.Uuid
+  status             SimulationCalculationStatus
+  changedAt          DateTime                       @map("changed_at") @db.Timestamptz(3)
+  causeKind          SimulationCalculationCauseKind @map("cause_kind")
   // Null for system processes.
-  causeActorId        String?                        @map("cause_actor_id")
+  causeActorId       String?                        @map("cause_actor_id")
   // The simulation revision the status was written for; outcomes are written
   // only while it still matches.
-  simulationRevision  Int                            @map("simulation_revision")
+  simulationRevision Int                            @map("simulation_revision")
   // Only for CALCULATED and INVALID: what the outcome was calculated from
   // (InputFingerprint); compared, never parsed.
-  inputFingerprint    String?                        @map("input_fingerprint")
+  inputFingerprint   String?                        @map("input_fingerprint")
   // Only for INVALID.
-  reasonCode          String?                        @map("reason_code")
-  reasonMetadata      Json?                          @map("reason_metadata")
-  simulation          Simulation                     @relation(fields: [simulationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reasonCode         String?                        @map("reason_code")
+  reasonMetadata     Json?                          @map("reason_metadata")
+  simulation         Simulation                     @relation(fields: [simulationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("simulation_calculation")
 }
 
 model SimulationResult {
-  simulationId              String                    @id @map("simulation_id") @db.Uuid
+  simulationId              String                           @id @map("simulation_id") @db.Uuid
   // What the result was calculated from (InputFingerprint); compared, never
   // parsed.
-  inputFingerprint          String                    @map("input_fingerprint")
-  calculatedAt              DateTime                  @map("calculated_at") @db.Timestamptz(3)
-  investmentDate            DateTime                  @map("investment_date") @db.Date
-  maturityDate              DateTime                  @map("maturity_date") @db.Date
-  principal                 Decimal                   @db.Decimal(65, 30)
-  grossBalance              Decimal                   @map("gross_balance") @db.Decimal(65, 30)
-  grossEarnings             Decimal                   @map("gross_earnings") @db.Decimal(65, 30)
-  iof                       Decimal                   @db.Decimal(65, 30)
-  incomeTax                 Decimal                   @map("income_tax") @db.Decimal(65, 30)
-  totalTaxes                Decimal                   @map("total_taxes") @db.Decimal(65, 30)
+  inputFingerprint          String                           @map("input_fingerprint")
+  calculatedAt              DateTime                         @map("calculated_at") @db.Timestamptz(3)
+  investmentDate            DateTime                         @map("investment_date") @db.Date
+  maturityDate              DateTime                         @map("maturity_date") @db.Date
+  principal                 Decimal                          @db.Decimal(65, 30)
+  grossBalance              Decimal                          @map("gross_balance") @db.Decimal(65, 30)
+  grossEarnings             Decimal                          @map("gross_earnings") @db.Decimal(65, 30)
+  iof                       Decimal                          @db.Decimal(65, 30)
+  incomeTax                 Decimal                          @map("income_tax") @db.Decimal(65, 30)
+  totalTaxes                Decimal                          @map("total_taxes") @db.Decimal(65, 30)
   // B3's charge for keeping the title; zero for the titles that pay none.
-  custodyFee                Decimal                   @default(0) @map("custody_fee") @db.Decimal(65, 30)
-  netBalance                Decimal                   @map("net_balance") @db.Decimal(65, 30)
+  custodyFee                Decimal                          @default(0) @map("custody_fee") @db.Decimal(65, 30)
+  netBalance                Decimal                          @map("net_balance") @db.Decimal(65, 30)
   // What IOF and income tax were derived from; a null rate means exempt. The
   // holding period runs to the payment date.
-  holdingPeriodCalendarDays Int                       @map("holding_period_calendar_days")
-  taxableEarnings           Decimal                   @map("taxable_earnings") @db.Decimal(65, 30)
-  incomeTaxBase             Decimal                   @map("income_tax_base") @db.Decimal(65, 30)
-  iofRate                   Decimal?                  @map("iof_rate") @db.Decimal(65, 30)
-  incomeTaxRate             Decimal?                  @map("income_tax_rate") @db.Decimal(65, 30)
+  holdingPeriodCalendarDays Int                              @map("holding_period_calendar_days")
+  taxableEarnings           Decimal                          @map("taxable_earnings") @db.Decimal(65, 30)
+  incomeTaxBase             Decimal                          @map("income_tax_base") @db.Decimal(65, 30)
+  iofRate                   Decimal?                         @map("iof_rate") @db.Decimal(65, 30)
+  incomeTaxRate             Decimal?                         @map("income_tax_rate") @db.Decimal(65, 30)
   // Business days from the investment date (excluded) to payment (included),
   // which annualize the returns.
-  businessDays              Int                       @map("business_days")
+  businessDays              Int                              @map("business_days")
   // Read model for sorting and aggregation: written from the domain, which
   // derives the rates from the amounts and term and never reads them back.
-  netAnnualReturn           Decimal                   @map("net_annual_return") @db.Decimal(65, 30)
-  netMonthlyReturn          Decimal                   @map("net_monthly_return") @db.Decimal(65, 30)
-  netPeriodReturn           Decimal                   @map("net_period_return") @db.Decimal(65, 30)
-  grossAnnualReturn         Decimal                   @map("gross_annual_return") @db.Decimal(65, 30)
-  grossMonthlyReturn        Decimal                   @map("gross_monthly_return") @db.Decimal(65, 30)
-  grossPeriodReturn         Decimal                   @map("gross_period_return") @db.Decimal(65, 30)
-  simulation                Simulation                @relation(fields: [simulationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  netAnnualReturn           Decimal                          @map("net_annual_return") @db.Decimal(65, 30)
+  netMonthlyReturn          Decimal                          @map("net_monthly_return") @db.Decimal(65, 30)
+  netPeriodReturn           Decimal                          @map("net_period_return") @db.Decimal(65, 30)
+  grossAnnualReturn         Decimal                          @map("gross_annual_return") @db.Decimal(65, 30)
+  grossMonthlyReturn        Decimal                          @map("gross_monthly_return") @db.Decimal(65, 30)
+  grossPeriodReturn         Decimal                          @map("gross_period_return") @db.Decimal(65, 30)
+  simulation                Simulation                       @relation(fields: [simulationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   monthlyBalances           SimulationResultMonthlyBalance[]
 
   @@index([netAnnualReturn])
@@ -246,9 +246,6 @@ model Curve {
   deletedAt      DateTime?       @map("deleted_at") @db.Timestamptz(3)
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
-  // The date of the market survey its forecast came from.
-  forecastSurveyDate DateTime? @map("forecast_survey_date") @db.Date
-  forecastIntervals CurveForecastInterval[]
   intervals      CurveInterval[]
   simulations    Simulation[]
 
@@ -267,42 +264,36 @@ model CurveInterval {
   @@map("curve_interval")
 }
 
-// Values the market expects after the curve's last interval.
-model CurveForecastInterval {
-  curveId   String   @map("curve_id") @db.Uuid
-  startDate DateTime @map("start_date") @db.Date
-  endDate   DateTime @map("end_date") @db.Date
-  value     Decimal  @db.Decimal(65, 30)
-  curve     Curve    @relation(fields: [curveId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@id([curveId, startDate])
-  @@map("curve_forecast_interval")
-}
-
-// What a user expects of an index, after its published values.
+// What the market or a user expects of an index, after its published values.
+// The first migration creates the market's of each index.
 model IndexForecast {
-  id             String                  @id @db.Uuid
-  ownerId        String                  @map("owner_id")
-  index          EconomicIndex
-  name           String
-  revision       Int
-  // Raised only by changes to the steps; results record it.
-  valuesRevision Int                     @map("values_revision")
-  deletedAt      DateTime?               @map("deleted_at") @db.Timestamptz(3)
-  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
-  steps          IndexForecastStep[]
-  simulations    Simulation[]
+  id            String              @id @db.Uuid
+  // Null for the market's.
+  ownerId       String?             @map("owner_id")
+  index         EconomicIndex
+  name          String
+  // The market survey its steps came from; null on a user's, and on the
+  // market's before the first one.
+  surveyDate    DateTime?           @map("survey_date") @db.Date
+  // The last date surveyed.
+  surveyEndDate DateTime?           @map("survey_end_date") @db.Date
+  revision      Int
+  deletedAt     DateTime?           @map("deleted_at") @db.Timestamptz(3)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  steps         IndexForecastStep[]
+  simulations   Simulation[]
 
+  @@unique([index], map: "index_forecast_market_key", where: { ownerId: null })
   @@index([ownerId])
   @@map("index_forecast")
 }
 
 // From its start date on, the index is expected to have the value.
 model IndexForecastStep {
-  forecastId String            @map("forecast_id") @db.Uuid
-  startDate      DateTime          @map("start_date") @db.Date
-  value          Decimal           @db.Decimal(65, 30)
+  forecastId String        @map("forecast_id") @db.Uuid
+  startDate  DateTime      @map("start_date") @db.Date
+  value      Decimal       @db.Decimal(65, 30)
   forecast   IndexForecast @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([forecastId, startDate])

@@ -1,5 +1,6 @@
 import type { Mocked } from 'vitest';
 import {
+  EEconomicIndex,
   ESimulationCalculationCauseKind,
   ESimulationCalculationStatus,
   InvestmentCalculator,
@@ -31,6 +32,7 @@ import {
   ownedSimulation,
   cdiOffer,
 } from '../shared/simulation-fixture';
+import { marketForecast } from '../../index-forecasts/shared/index-forecast-fixture';
 import { CalculateSimulationCommand } from './calculate-simulation.command';
 import { CalculateSimulationUseCase } from './calculate-simulation.use-case';
 
@@ -58,6 +60,7 @@ function setup(
   } as unknown as Mocked<OfferRepository>;
   const curves = {
     findById: vi.fn(),
+    findSystemCurve: vi.fn(),
   } as unknown as Mocked<CurveRepository>;
   const forecasts = {
     findById: vi.fn(),
@@ -105,6 +108,27 @@ describe('CalculateSimulationUseCase', () => {
     expect(simulation.result?.calculatedAt).toBe(NOW);
   });
 
+  it('reads the published values of the index of a forecast', async () => {
+    const forecast = marketForecast();
+    const { simulation, offers, curves, forecasts, execute } = setup(
+      null,
+      forecast.id,
+    );
+    offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
+    forecasts.findById.mockResolvedValue(Result.ok(forecast));
+    curves.findSystemCurve.mockResolvedValue(Result.ok(cdiCurve()));
+
+    expect((await execute()).isOk()).toBe(true);
+
+    expect(curves.findSystemCurve).toHaveBeenCalledWith(
+      EEconomicIndex.CDI,
+      'CDI',
+    );
+    expect(simulation.calculation.status).toBe(
+      ESimulationCalculationStatus.CALCULATED,
+    );
+  });
+
   it('records an uncovered period as invalid without retrying', async () => {
     const curve = cdiCurve(null, '2026-01-05');
     const { simulation, simulations, offers, curves, execute } = setup(
@@ -135,6 +159,7 @@ describe('CalculateSimulationUseCase', () => {
   it.each([
     [
       'offer',
+      null,
       (deps: ReturnType<typeof setup>) =>
         deps.offers.findById.mockResolvedValue(
           Result.err(new OfferNotFoundError('offer-id')),
@@ -143,6 +168,7 @@ describe('CalculateSimulationUseCase', () => {
     ],
     [
       'curve',
+      null,
       (deps: ReturnType<typeof setup>) =>
         deps.curves.findById.mockResolvedValue(
           Result.err(new CurveNotFoundError('curve-id')),
@@ -151,33 +177,35 @@ describe('CalculateSimulationUseCase', () => {
     ],
     [
       'forecast',
-      (deps: ReturnType<typeof setup>) => {
-        deps.curves.findById.mockResolvedValue(Result.ok(cdiCurve()));
+      'forecast-id',
+      (deps: ReturnType<typeof setup>) =>
         deps.forecasts.findById.mockResolvedValue(
           Result.err(new IndexForecastNotFoundError('forecast-id')),
-        );
-      },
+        ),
       EAppErrorCode.INDEX_FORECAST_NOT_FOUND,
     ],
-  ])('records a deleted %s as invalid', async (_, arrange, code) => {
-    const deps = setup('curve-id', 'forecast-id');
-    arrange(deps);
+  ])(
+    'records a deleted %s as invalid',
+    async (_, forecastId, arrange, code) => {
+      const deps = setup(forecastId ? null : 'curve-id', forecastId);
+      arrange(deps);
 
-    expect((await deps.execute()).isOk()).toBe(true);
+      expect((await deps.execute()).isOk()).toBe(true);
 
-    expect(deps.simulation.calculation.status).toBe(
-      ESimulationCalculationStatus.INVALID,
-    );
-    expect(deps.simulation.calculation.reason?.code).toBe(code);
-    expect(deps.simulation.calculation.inputFingerprint?.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer: null,
-        indexValues: null,
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
-    );
-  });
+      expect(deps.simulation.calculation.status).toBe(
+        ESimulationCalculationStatus.INVALID,
+      );
+      expect(deps.simulation.calculation.reason?.code).toBe(code);
+      expect(deps.simulation.calculation.inputFingerprint?.toString()).toBe(
+        recordedFrom({
+          simulationRevision: 1,
+          offer: null,
+          indexValues: null,
+          investmentDate: CalendarDate.of('2026-01-02'),
+        }),
+      );
+    },
+  );
 
   it.each([
     ['a replayed message', () => undefined],

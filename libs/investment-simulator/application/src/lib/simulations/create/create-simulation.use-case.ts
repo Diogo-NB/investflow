@@ -36,8 +36,8 @@ export class CreateSimulationUseCase
       null,
     );
     if (premises.isErr()) return premises;
-    const investment = command.investment.readingCurve(
-      premises.value.curve?.id ?? null,
+    const investment = command.investment.withIndexValuesFrom(
+      SimulationCalculationService.indexValuesSourceOf(premises.value),
     );
     const valid = this.calculation.validate(investment, premises.value);
     if (valid.isErr()) return valid;

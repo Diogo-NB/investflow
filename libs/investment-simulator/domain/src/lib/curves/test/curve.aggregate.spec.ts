@@ -4,7 +4,6 @@ import {
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import { CurveInterval } from '../curve-interval.vo';
 import { CreateCurveProps, Curve } from '../curve.aggregate';
 import { InvalidCurveError } from '../curve.error';
@@ -12,12 +11,9 @@ import {
   CurveCreated,
   CurveDeleted,
   CurveDetailsChanged,
-  CurveForecastSurveyApplied,
-  CurvePublishedValuesApplied,
   CurveValuesChanged,
 } from '../curve.events';
 import { EEconomicIndex } from '../economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../index-value-convention.domain-service';
 import { IndexValue } from '../index-value.vo';
 
 const AT = UtcInstant.ofIso('2026-10-04T12:00:00Z');
@@ -55,13 +51,9 @@ function restore(curve: Curve): Curve {
     intervals: curve.intervals,
     revision: curve.revision,
     valuesRevision: curve.valuesRevision,
-    forecast: curve.forecast,
     deletedAt: curve.deletedAt,
   });
 }
-
-const dayOf = (iso: string) =>
-  CalendarDateRange.of(CalendarDate.of(iso), CalendarDate.of(iso));
 
 describe('Curve', () => {
   it('creates distinct identities at revision 1, normalizes metadata and raises a creation event', () => {
@@ -112,7 +104,7 @@ describe('Curve', () => {
 
   it("duplicates into the actor's private copy with the same content", () => {
     const source = create({ ownerId: null }).value;
-    const copy = source.duplicateFor('user-2', LATER).value;
+    const copy = source.duplicateFor('user-2', source.intervals, LATER).value;
     expect(copy.id).not.toBe(source.id);
     expect(copy.ownerId).toBe('user-2');
     expect(copy.index).toBe(source.index);
@@ -437,7 +429,6 @@ describe('Curve.applyPublishedValues', () => {
       description: null,
       revision: 1,
       valuesRevision: 1,
-      forecast: null,
       deletedAt: null,
       intervals: [interval('2026-09-17', '2026-10-30')],
     });
@@ -527,11 +518,11 @@ describe('Curve.applyPublishedValues', () => {
     expect(rangesOf(curve)[1]).toEqual(['2026-11-03', '2026-11-03', '0.13']);
   });
 
-  it('raises only the revision and where it ended when unchanged values just move the end', () => {
+  it('raises where it ended, which nothing says afterwards', () => {
     const curve = systemCurve();
 
     curve.applyPublishedValues(
-      [published('2026-11-03'), published('2026-11-04')],
+      [published('2026-11-03'), published('2026-11-04', '0.13')],
       LATER,
     );
 
@@ -545,22 +536,6 @@ describe('Curve.applyPublishedValues', () => {
     expect(others).toEqual([]);
   });
 
-  it('raises values changed once when a call opens an interval', () => {
-    const curve = systemCurve();
-
-    curve.applyPublishedValues(
-      [published('2026-11-03'), published('2026-11-04', '0.13')],
-      LATER,
-    );
-
-    expect(curve.revision).toBe(2);
-    expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurveValuesChanged),
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-  });
-
   describe('of a monthly curve', () => {
     function ipcaCurve() {
       return Curve.reconstitute({
@@ -571,7 +546,6 @@ describe('Curve.applyPublishedValues', () => {
         description: null,
         revision: 1,
         valuesRevision: 1,
-        forecast: null,
         deletedAt: null,
         intervals: [interval('2026-07-01', '2026-07-31', '0.0007')],
       });
@@ -591,22 +565,14 @@ describe('Curve.applyPublishedValues', () => {
         ['2026-08-01', '2026-08-31', '-0.0032'],
         ['2026-09-01', '2026-09-30', '0.0082'],
       ]);
-      expect(curve.getDomainEvents()).toEqual([
-        expect.any(CurveValuesChanged),
-        expect.any(CurvePublishedValuesApplied),
-      ]);
     });
 
-    it('moves the end a whole month for an unchanged value, leaving results current', () => {
+    it('moves the end a whole month for an unchanged value', () => {
       const curve = ipcaCurve();
 
       curve.applyPublishedValues([published('2026-08-01', '0.0007')], LATER);
 
       expect(rangesOf(curve)).toEqual([['2026-07-01', '2026-08-31', '0.0007']]);
-      expect(curve.valuesRevision).toBe(1);
-      expect(curve.getDomainEvents()).toEqual([
-        expect.any(CurvePublishedValuesApplied),
-      ]);
     });
 
     it('takes any day of a month as that month', () => {
@@ -649,301 +615,5 @@ describe('Curve.applyPublishedValues', () => {
         ]);
       },
     );
-  });
-});
-
-describe('Curve.applyForecastSurvey', () => {
-  const day = (iso: string) => CalendarDate.of(iso);
-  const median = (start: string, end: string, value: string) => ({
-    period: CalendarDateRange.of(day(start), day(end)),
-    value: IndexValue.of(value),
-  });
-  const published = (date: string, value: string) => ({
-    referenceDate: day(date),
-    value: IndexValue.of(value),
-  });
-  const SURVEY = [
-    median('2026-01-01', '2026-12-31', '0.052028'),
-    median('2027-01-01', '2027-12-31', '0.053765'),
-    median('2026-12-01', '2026-12-31', '0.0041'),
-    median('2027-01-01', '2027-01-31', '0.005'),
-  ];
-
-  function ipcaCurve() {
-    return Curve.reconstitute({
-      id: 'curve-1',
-      index: EEconomicIndex.IPCA,
-      ownerId: null,
-      name: 'IPCA',
-      description: null,
-      revision: 1,
-      valuesRevision: 1,
-      forecast: null,
-      deletedAt: null,
-      intervals: [interval('2026-11-01', '2026-11-30', '0.0036')],
-    });
-  }
-
-  function surveyedCurve() {
-    const curve = ipcaCurve();
-    curve.applyForecastSurvey(day('2026-12-18'), SURVEY, AT);
-    return curve.markPersisted();
-  }
-
-  const valueOn = (curve: Curve, date: string) =>
-    IndexValuePathBuilder.followingMarket(curve)
-      .valueOver(dayOf(date))
-      .value.value.toFixed();
-
-  it('follows the surveyed months, then spreads each year over its other months', () => {
-    const curve = surveyedCurve();
-
-    expect(valueOn(curve, '2026-11-30')).toBe('0.0036');
-    expect(valueOn(curve, '2026-12-01')).toBe('0.0041');
-    expect(valueOn(curve, '2027-01-31')).toBe('0.005');
-    // 1.053765 ^ (1/12) - 1 = 0.00437366, to four places of a percentage.
-    expect(valueOn(curve, '2027-02-01')).toBe('0.004374');
-  });
-
-  it('holds the last forecast value onwards', () => {
-    const curve = surveyedCurve();
-
-    expect(valueOn(curve, '2045-06-10')).toBe(curve.heldValue.value.toFixed());
-    expect(curve.heldValue.equals(curve.lastInterval.value)).toBe(false);
-  });
-
-  it('raises values changed, so simulations are recalculated', () => {
-    const curve = ipcaCurve();
-
-    curve.applyForecastSurvey(day('2026-12-18'), SURVEY, LATER);
-
-    expect(curve.forecast?.surveyDate.toIsoString()).toBe('2026-12-18');
-    expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurveValuesChanged),
-      expect.any(CurveForecastSurveyApplied),
-    ]);
-  });
-
-  it('raises the survey it applied, with the medians as surveyed', () => {
-    const curve = ipcaCurve();
-
-    curve.applyForecastSurvey(
-      day('2026-12-18'),
-      [
-        median('2026-12-01', '2026-12-31', '0.0041'),
-        median('2027-01-01', '2027-12-31', '0.053765'),
-      ],
-      LATER,
-    );
-
-    expect(curve.getDomainEvents()[1]).toMatchObject({
-      eventType: 'CurveForecastSurveyApplied',
-      aggregateId: curve.id,
-      index: 'IPCA',
-      surveyDate: '2026-12-18',
-      medians: [
-        { startDate: '2026-12-01', endDate: '2026-12-31', value: '0.0041' },
-        { startDate: '2027-01-01', endDate: '2027-12-31', value: '0.053765' },
-      ],
-    });
-  });
-
-  it("refuses a survey on a user's curve, changing nothing", () => {
-    const curve = create().value.markPersisted();
-
-    const result = curve.applyForecastSurvey(
-      day('2026-12-18'),
-      [median('2026-12-10', '2027-01-27', '0.1375')],
-      LATER,
-    );
-
-    expect(result.error.code).toBe(EAppErrorCode.INVALID_CURVE);
-    expect(curve.revision).toBe(1);
-    expect(curve.forecast).toBeNull();
-    expect(curve.getDomainEvents()).toEqual([]);
-  });
-
-  it.each(['2026-12-18', '2026-12-17'])(
-    'ignores the survey of %s once it has a later or equal one',
-    (surveyDate) => {
-      const curve = surveyedCurve();
-
-      const result = curve.applyForecastSurvey(
-        day(surveyDate),
-        [median('2026-12-01', '2026-12-31', '0.09')],
-        LATER,
-      );
-
-      expect(result.isOk()).toBe(true);
-      expect(curve.revision).toBe(2);
-      expect(valueOn(curve, '2026-12-01')).toBe('0.0041');
-      expect(curve.getDomainEvents()).toEqual([]);
-    },
-  );
-
-  it('keeps results current when a newer survey expects the same', () => {
-    const curve = surveyedCurve();
-
-    curve.applyForecastSurvey(day('2026-12-21'), SURVEY, LATER);
-
-    expect(curve.forecast?.surveyDate.toIsoString()).toBe('2026-12-21');
-    expect(curve.revision).toBe(3);
-    expect(curve.valuesRevision).toBe(2);
-    // A curve that follows this one still has to take the newer survey.
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurveForecastSurveyApplied),
-    ]);
-  });
-
-  it('keeps the published value of a month the survey still covers', () => {
-    const curve = ipcaCurve();
-
-    curve.applyForecastSurvey(
-      day('2026-12-18'),
-      [median('2026-11-01', '2026-11-30', '0.09'), ...SURVEY],
-      LATER,
-    );
-
-    expect(valueOn(curve, '2026-11-15')).toBe('0.0036');
-    expect(curve.forecast?.firstInterval.range.start.toIsoString()).toBe(
-      '2026-12-01',
-    );
-  });
-
-  it('rejects a survey that skips a month not published yet, changing nothing', () => {
-    const curve = ipcaCurve();
-
-    const result = curve.applyForecastSurvey(
-      day('2027-01-12'),
-      [median('2027-01-01', '2027-01-31', '0.005')],
-      LATER,
-    );
-
-    expect(result.error.code).toBe(EAppErrorCode.CURVE_INTERVAL_GAP);
-    expect(result.error.metadata).toEqual({
-      start: '2026-12-01',
-      end: '2026-12-31',
-    });
-    expect(curve.revision).toBe(1);
-    expect(curve.forecast).toBeNull();
-  });
-
-  it('rejects a survey that says nothing about the curve', () => {
-    const cdi = create({ ownerId: null }).value;
-
-    expect(
-      cdi.applyForecastSurvey(day('2026-12-18'), [], LATER).error.code,
-    ).toBe(EAppErrorCode.INVALID_CURVE);
-    expect(
-      ipcaCurve().applyForecastSurvey(day('2026-12-18'), [SURVEY[0]], LATER)
-        .error.code,
-    ).toBe(EAppErrorCode.INVALID_CURVE);
-  });
-
-  it('replaces a forecast month with its published value', () => {
-    const curve = surveyedCurve();
-
-    curve.applyPublishedValues([published('2026-12-01', '0.0052')], LATER);
-
-    expect(valueOn(curve, '2026-12-15')).toBe('0.0052');
-    expect(valueOn(curve, '2027-01-15')).toBe('0.005');
-    expect(curve.forecast?.firstInterval.range.start.toIsoString()).toBe(
-      '2027-01-01',
-    );
-    expect(curve.valuesRevision).toBe(3);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurveValuesChanged),
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-  });
-
-  it('recalculates for a month equal to the last one but not to its forecast', () => {
-    const curve = surveyedCurve();
-
-    curve.applyPublishedValues([published('2026-12-01', '0.0036')], LATER);
-
-    expect(curve.intervals).toHaveLength(1);
-    expect(valueOn(curve, '2026-12-15')).toBe('0.0036');
-    expect(curve.valuesRevision).toBe(3);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurveValuesChanged),
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-  });
-
-  it('leaves results current when a month is published as forecast', () => {
-    const curve = surveyedCurve();
-
-    curve.applyPublishedValues([published('2026-12-01', '0.0041')], LATER);
-
-    expect(curve.lastInterval.range.end.toIsoString()).toBe('2026-12-31');
-    expect(curve.revision).toBe(3);
-    expect(curve.valuesRevision).toBe(2);
-    expect(curve.getDomainEvents()).toEqual([
-      expect.any(CurvePublishedValuesApplied),
-    ]);
-  });
-
-  it('has no forecast left once every month of it is published', () => {
-    const curve = ipcaCurve();
-    curve.applyForecastSurvey(
-      day('2026-12-18'),
-      [median('2026-12-01', '2026-12-31', '0.0041')],
-      AT,
-    );
-
-    curve.applyPublishedValues([published('2026-12-01', '0.0052')], LATER);
-
-    expect(curve.forecast).toBeNull();
-    expect(valueOn(curve, '2027-01-15')).toBe('0.0052');
-  });
-
-  it('drops the forecast of months stored as intervals', () => {
-    const curve = surveyedCurve();
-
-    const restored = Curve.reconstitute({
-      id: curve.id,
-      index: curve.index,
-      ownerId: null,
-      name: curve.name,
-      description: null,
-      revision: 3,
-      valuesRevision: 3,
-      deletedAt: null,
-      forecast: curve.forecast,
-      intervals: [
-        ...curve.intervals,
-        interval('2026-12-01', '2026-12-31', '0.0052'),
-      ],
-    });
-
-    expect(restored.forecast?.firstInterval.range.start.toIsoString()).toBe(
-      '2027-01-01',
-    );
-  });
-
-  it('duplicates the forecast as intervals of the copy', () => {
-    const curve = surveyedCurve();
-
-    const copy = curve.duplicateFor('user-1', LATER).value;
-
-    expect(copy.forecast).toBeNull();
-    expect(copy.lastInterval.range.end.toIsoString()).toBe('2027-12-31');
-    expect(valueOn(copy, '2030-01-01')).toBe(valueOn(curve, '2030-01-01'));
-  });
-});
-
-describe('IndexValueConvention.annualEquivalentOf', () => {
-  it('compounds a monthly variation over a year and keeps an annual rate', () => {
-    const annual = (index: EEconomicIndex, value: string) =>
-      INDEX_VALUE_CONVENTIONS[index]
-        .annualEquivalentOf(IndexValue.of(value))
-        .toDecimalPlaces(6)
-        .toFixed();
-
-    expect(annual(EEconomicIndex.IPCA, '0.0036')).toBe('0.044066');
-    expect(annual(EEconomicIndex.IPCA, '-0.0032')).toBe('-0.037731');
-    expect(annual(EEconomicIndex.CDI, '0.1365')).toBe('0.1365');
   });
 });

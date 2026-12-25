@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
   Curve,
+  EEconomicIndex,
   EOfferScope,
-  InvestmentInputs,
+  IndexForecast,
+  IndexValuesSource,
   Offer,
   SimulationCalculationPremises,
 } from '@investflow/investment-simulator-domain';
@@ -12,6 +14,7 @@ import { CurveRepository } from '../../curves/curve.repository';
 import { PUBLISHED_CURVE_NAMES } from '../../curves/shared/published-curve-names';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
+import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
 import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 import { SimulationRepository } from '../simulation.repository';
 
@@ -30,7 +33,7 @@ export class SimulationPremisesService {
   async resolve(
     ownerId: string,
     offerId: string,
-    investment: InvestmentInputs,
+    { forecastId, curveId }: IndexValuesSource,
     simulationId: string | null,
   ): Promise<Result<SimulationCalculationPremises, AppError>> {
     const offer = await this.offerRepository.findById(offerId);
@@ -41,42 +44,57 @@ export class SimulationPremisesService {
     const usable = await this.checkOfferUse(offer.value, simulationId);
     if (usable.isErr()) return usable;
 
-    const { curveId, forecastId } = investment;
     if (forecastId) {
-      return this.onForecast(ownerId, offer.value, forecastId);
+      const forecast = await this.findVisibleForecast(ownerId, forecastId);
+      return forecast.isErr()
+        ? forecast
+        : this.onForecast(offer.value, forecast.value);
     }
-    const curve = curveId
-      ? await this.findVisibleCurve(ownerId, curveId)
-      : await this.findMarketCurve(offer.value);
-    return curve.map((value) => ({
-      offer: offer.value,
-      curve: value,
-      forecast: null,
-    }));
+    if (curveId) {
+      const curve = await this.findVisibleCurve(ownerId, curveId);
+      if (curve.isErr()) return curve;
+      const { index, name, ownerId: curveOwnerId } = curve.value;
+      // Clients that know no forecasts choose the market by its curve.
+      return curveOwnerId === null && name === PUBLISHED_CURVE_NAMES[index]
+        ? this.onMarket(offer.value, index)
+        : Result.ok({ offer: offer.value, curve: curve.value, forecast: null });
+    }
+    const { basis } = offer.value.remunerationTerms;
+    return basis
+      ? this.onMarket(offer.value, basis.index)
+      : Result.ok({ offer: offer.value, curve: null, forecast: null });
   }
 
-  // Of the index of the forecast, so that one of another index is refused by
-  // the rule that refuses a curve of another index.
-  private async onForecast(
-    ownerId: string,
+  private async onMarket(
     offer: Offer,
-    forecastId: string,
+    index: EEconomicIndex,
   ): Promise<Result<SimulationCalculationPremises, AppError>> {
-    const forecast = await this.forecastRepository.findOwned(
-      forecastId,
-      ownerId,
-    );
-    if (forecast.isErr()) return forecast;
-    const { index } = forecast.value;
+    const forecast = await this.forecastRepository.findMarketForecast(index);
+    return forecast.isErr() ? forecast : this.onForecast(offer, forecast.value);
+  }
+
+  // The published values are of the index of the forecast, so that one of
+  // another index is refused by the rule that refuses a curve of another index.
+  private async onForecast(
+    offer: Offer,
+    forecast: IndexForecast,
+  ): Promise<Result<SimulationCalculationPremises, AppError>> {
+    const { index } = forecast;
     const curve = await this.curveRepository.findSystemCurve(
       index,
       PUBLISHED_CURVE_NAMES[index],
     );
-    return curve.map((value) => ({
-      offer,
-      curve: value,
-      forecast: forecast.value,
-    }));
+    return curve.map((value) => ({ offer, curve: value, forecast }));
+  }
+
+  private async findVisibleForecast(
+    ownerId: string,
+    forecastId: string,
+  ): Promise<Result<IndexForecast, AppError>> {
+    const forecast = await this.forecastRepository.findById(forecastId);
+    return forecast.isOk() && !forecast.value.isVisibleTo(ownerId)
+      ? Result.err(new IndexForecastNotFoundError(forecastId))
+      : forecast;
   }
 
   private async findVisibleCurve(
@@ -87,18 +105,6 @@ export class SimulationPremisesService {
     return curve.isOk() && !curve.value.isVisibleTo(ownerId)
       ? Result.err(new CurveNotFoundError(curveId))
       : curve;
-  }
-
-  // Null for a fixed rate, which reads no index.
-  private async findMarketCurve({
-    remunerationTerms: { basis },
-  }: Offer): Promise<Result<Curve | null, AppError>> {
-    return basis
-      ? this.curveRepository.findSystemCurve(
-          basis.index,
-          PUBLISHED_CURVE_NAMES[basis.index],
-        )
-      : Result.ok(null);
   }
 
   // A simulation's own terms belong to it alone. Two concurrent requests could

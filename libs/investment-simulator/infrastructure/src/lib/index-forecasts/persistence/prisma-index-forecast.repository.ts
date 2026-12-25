@@ -3,6 +3,7 @@ import {
   IndexForecastRepository,
 } from '@investflow/investment-simulator-application';
 import {
+  EEconomicIndex,
   IndexForecast,
   IndexForecastRevisionConflictError,
 } from '@investflow/investment-simulator-domain';
@@ -14,7 +15,10 @@ import {
   TransactionalPrismaClient,
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  EconomicIndex as PersistedEconomicIndex,
+  Prisma,
+} from '@prisma/client';
 import {
   IndexForecastMapper,
   indexForecastInclude,
@@ -38,36 +42,39 @@ export class PrismaIndexForecastRepository
   ): Promise<
     Result<IndexForecast, IndexForecastNotFoundError | RepositoryFindError>
   > {
-    return this.findOne({ id });
+    return this.findOne({ id }, id);
   }
 
-  findOwned(
-    id: string,
-    ownerId: string,
+  findMarketForecast(
+    index: EEconomicIndex,
   ): Promise<
     Result<IndexForecast, IndexForecastNotFoundError | RepositoryFindError>
   > {
-    return this.findOne({ id, ownerId });
+    return this.findOne(
+      { ownerId: null, index: index as PersistedEconomicIndex },
+      index,
+    );
   }
 
   private async findOne(
-    where: Prisma.IndexForecastWhereUniqueInput & { readonly id: string },
+    where: Prisma.IndexForecastWhereInput,
+    identity: string,
   ): Promise<
     Result<IndexForecast, IndexForecastNotFoundError | RepositoryFindError>
   > {
     const result = await Result.fromPromise(
       async () => {
-        const record = await this.prisma.client.indexForecast.findUnique({
+        const record = await this.prisma.client.indexForecast.findFirst({
           where: { ...where, deletedAt: null },
           include: indexForecastInclude,
         });
         return record ? IndexForecastMapper.toDomain(record) : null;
       },
-      (error) => new RepositoryFindError('IndexForecast', where.id, error),
+      (error) => new RepositoryFindError('IndexForecast', identity, error),
     );
     if (result.isErr()) return result;
     if (!result.value) {
-      return Result.err(new IndexForecastNotFoundError(where.id));
+      return Result.err(new IndexForecastNotFoundError(identity));
     }
     this.storedRevisions.set(result.value, result.value.revision);
     return Result.ok(result.value);

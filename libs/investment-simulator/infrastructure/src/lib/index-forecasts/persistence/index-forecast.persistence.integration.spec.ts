@@ -18,6 +18,7 @@ import {
   TransactionalDomainEventRecorder,
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
+import type { Prisma } from '@prisma/client';
 import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
 import { GetIndexForecastQueryHandler } from '../queries/get-index-forecast.query-handler';
 import { ListIndexForecastsQueryHandler } from '../queries/list-index-forecasts.query-handler';
@@ -37,7 +38,7 @@ const PRECISE = '0.123456789012345678901234567891';
 const step = (startDate: string, value: string) =>
   ForecastStep.of(CalendarDate.of(startDate), IndexValue.of(value));
 
-describe('User index forecast PostgreSQL persistence', () => {
+describe('Index forecast PostgreSQL persistence', () => {
   let prisma: PrismaService;
   let unitOfWork: UnitOfWork;
   const events = new TransactionalDomainEventRecorder({
@@ -46,6 +47,10 @@ describe('User index forecast PostgreSQL persistence', () => {
   });
   const ownerId = generateUuid();
   const createdCurveIds: string[] = [];
+  // The market's forecasts come with the migrations, so this gives it back.
+  let marketBefore: Prisma.IndexForecastGetPayload<{
+    include: { steps: true };
+  }> | null = null;
 
   beforeAll(async () => {
     prisma = new PrismaService({ url: connectionString });
@@ -80,6 +85,17 @@ describe('User index forecast PostgreSQL persistence', () => {
   afterAll(async () => {
     try {
       const curveId = { in: createdCurveIds };
+      if (marketBefore) {
+        const { id, steps, ...data } = marketBefore;
+        await prisma.client.indexForecastStep.deleteMany({
+          where: { forecastId: id },
+        });
+        await prisma.client.indexForecast.update({ where: { id }, data });
+        await prisma.client.indexForecastStep.createMany({ data: steps });
+        await prisma.client.outboxEvent.deleteMany({
+          where: { aggregateId: id },
+        });
+      }
       await prisma.client.indexForecastStep.deleteMany({
         where: { forecast: { ownerId } },
       });
@@ -111,7 +127,7 @@ describe('User index forecast PostgreSQL persistence', () => {
   it('keeps every date and digit, and replaces the steps edited', async () => {
     const { id } = await savedForecast();
 
-    const loaded = (await repository().findOwned(id, ownerId)).value;
+    const loaded = (await repository().findById(id)).value;
     expect(loaded.steps).toEqual([
       step('2090-07-03', PRECISE),
       step('2091-07-02', '0.09'),
@@ -125,7 +141,6 @@ describe('User index forecast PostgreSQL persistence', () => {
     const reloaded = (await repository().findById(id)).value;
     expect(reloaded.steps).toEqual([step('2092-01-02', '0.08')]);
     expect(reloaded.revision).toBe(2);
-    expect(reloaded.valuesRevision).toBe(2);
   });
 
   it('refuses the second of two concurrent edits', async () => {
@@ -150,7 +165,8 @@ describe('User index forecast PostgreSQL persistence', () => {
     const { id } = await savedForecast();
     const forecasts = repository();
     const missing = EAppErrorCode.INDEX_FORECAST_NOT_FOUND;
-    expect((await forecasts.findOwned(id, 'someone')).error.code).toBe(missing);
+    const paths = new PrismaForecastIndexValuePathReader(prisma);
+    expect((await paths.findVisible('someone', id)).error.code).toBe(missing);
 
     const forecast = (await forecasts.findById(id)).value;
     await unitOfWork.run(() => forecasts.save(forecast.delete(AT)));
@@ -166,7 +182,7 @@ describe('User index forecast PostgreSQL persistence', () => {
     );
 
     const { valuesUsed, steps } = (
-      await handler.execute({ ownerId, forecastId: id })
+      await handler.execute({ viewerId: ownerId, forecastId: id })
     ).value;
     expect(steps).toEqual([
       { startDate: '2090-07-03', value: PRECISE },
@@ -179,13 +195,62 @@ describe('User index forecast PostgreSQL persistence', () => {
     ]);
 
     const listed = await new ListIndexForecastsQueryHandler(prisma).execute({
-      ownerId,
+      viewerId: ownerId,
       index: 'SELIC',
     });
+    expect(listed.value[0]).toMatchObject({ origin: 'SYSTEM' });
     expect(listed.value.find((item) => item.id === id)).toMatchObject({
       name: 'Queda lenta',
+      origin: 'OWN',
+      survey: null,
       stepCount: 2,
       lastStep: { startDate: '2091-07-02', value: '0.09' },
     });
+  });
+
+  it('replaces the steps of the market with those of a survey', async () => {
+    const forecasts = repository();
+    const market = (await forecasts.findMarketForecast(EEconomicIndex.IPCA))
+      .value;
+    marketBefore = await prisma.client.indexForecast.findUniqueOrThrow({
+      where: { id: market.id },
+      include: { steps: true },
+    });
+    expect(market.ownerId).toBeNull();
+    market.applySurvey(
+      CalendarDate.of('2099-12-18'),
+      [
+        {
+          period: CalendarDateRange.of(
+            CalendarDate.of('2099-12-01'),
+            CalendarDate.of('2099-12-31'),
+          ),
+          value: IndexValue.of('0.0041'),
+        },
+      ],
+      AT,
+    );
+    const saved = await unitOfWork.run(() => forecasts.save(market));
+    expect(saved.isOk()).toBe(true);
+
+    const stored = (await repository().findMarketForecast(EEconomicIndex.IPCA))
+      .value;
+    expect(stored.steps).toEqual([step('2099-12-01', '0.0041')]);
+    expect(stored.survey?.date.toIsoString()).toBe('2099-12-18');
+    expect(stored.survey?.endDate.toIsoString()).toBe('2099-12-31');
+  });
+
+  it('keeps one live forecast of the market for each index', async () => {
+    await expect(
+      prisma.client.indexForecast.create({
+        data: {
+          id: generateUuid(),
+          index: 'IPCA',
+          ownerId: null,
+          name: 'Outra',
+          revision: 1,
+        },
+      }),
+    ).rejects.toThrow();
   });
 });

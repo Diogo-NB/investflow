@@ -1,0 +1,43 @@
+import { CalendarDate, UtcInstant } from '@investflow/shared-domain';
+import type { EEconomicIndex } from '../../curves/economic-index.enum';
+import type { SurveyedIndexMedian } from '../../curves/index-value-convention.domain-service';
+import {
+  targetSelicMedians,
+  type TargetSelicSurveyDate,
+} from '../../curves/test/target-selic-survey-fixture';
+import { IndexForecast } from '../index-forecast.aggregate';
+
+const AT = UtcInstant.ofIso('2026-12-24T12:00:00Z');
+
+// As the first migration creates it.
+export function unsurveyedMarketForecast(index: EEconomicIndex): IndexForecast {
+  return IndexForecast.reconstitute({
+    id: `market-${index}`,
+    ownerId: null,
+    index,
+    name: 'Do mercado',
+    steps: [],
+    survey: null,
+    revision: 1,
+    deletedAt: null,
+  });
+}
+
+export function surveyedMarketForecast(
+  index: EEconomicIndex,
+  surveyDate: string,
+  medians: readonly SurveyedIndexMedian[],
+): IndexForecast {
+  const applied = unsurveyedMarketForecast(index).applySurvey(
+    CalendarDate.of(surveyDate),
+    medians,
+    AT,
+  );
+  if (applied.isErr()) throw applied.error;
+  return applied.value.markPersisted();
+}
+
+export const focusForecast = (
+  index: EEconomicIndex,
+  surveyDate: TargetSelicSurveyDate,
+) => surveyedMarketForecast(index, surveyDate, targetSelicMedians(surveyDate));

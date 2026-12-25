@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { IndexForecastReadOnlyError } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { SimulationRepository } from '../../simulations/simulation.repository';
 import { IndexForecastInUseError } from '../index-forecast-in-use.error';
+import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { DeleteIndexForecastCommand } from './delete-index-forecast.command';
 
@@ -22,11 +24,15 @@ export class DeleteIndexForecastUseCase
   async execute(
     command: DeleteIndexForecastCommand,
   ): Promise<Result<void, AppError>> {
-    const forecast = await this.forecastRepository.findOwned(
-      command.forecastId,
-      command.ownerId,
-    );
-    if (forecast.isErr()) return forecast;
+    const found = await this.forecastRepository.findById(command.forecastId);
+    if (found.isErr()) return found;
+    const forecast = found.value;
+    if (!forecast.isVisibleTo(command.ownerId)) {
+      return Result.err(new IndexForecastNotFoundError(forecast.id));
+    }
+    if (!forecast.canBeChangedBy(command.ownerId)) {
+      return Result.err(new IndexForecastReadOnlyError(forecast.id));
+    }
     const simulationIds = await this.simulationRepository.findIdsByForecast(
       command.forecastId,
     );
@@ -36,8 +42,6 @@ export class DeleteIndexForecastUseCase
         new IndexForecastInUseError(simulationIds.value.length),
       );
     }
-    return this.forecastRepository.save(
-      forecast.value.delete(this.clock.now()),
-    );
+    return this.forecastRepository.save(forecast.delete(this.clock.now()));
   }
 }

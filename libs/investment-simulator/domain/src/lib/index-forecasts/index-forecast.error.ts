@@ -14,6 +14,19 @@ export class InvalidIndexForecastError extends DomainError {
   }
 }
 
+export class IndexForecastReadOnlyError extends DomainError {
+  constructor(id: string) {
+    super(
+      'A previsão do mercado não pode ser alterada. Crie a sua para usar outros valores.',
+      {
+        code: EAppErrorCode.INDEX_FORECAST_READ_ONLY,
+        kind: 'forbidden',
+        metadata: { id },
+      },
+    );
+  }
+}
+
 export class IndexForecastRevisionConflictError extends ConflictError {
   constructor(id: string, expectedRevision: number) {
     super(

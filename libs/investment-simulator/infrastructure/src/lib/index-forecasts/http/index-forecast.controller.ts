@@ -48,7 +48,7 @@ export class IndexForecastController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ListIndexForecastsRequest,
   ) {
-    return this.listForecasts.execute({ ...query, ownerId: user.userId });
+    return this.listForecasts.execute({ ...query, viewerId: user.userId });
   }
 
   @Get(':forecastId')
@@ -57,7 +57,7 @@ export class IndexForecastController {
     @CurrentUser() user: AuthenticatedUser,
     @Param() params: IndexForecastIdRequest,
   ) {
-    return this.getForecast.execute({ ...params, ownerId: user.userId });
+    return this.getForecast.execute({ ...params, viewerId: user.userId });
   }
 
   @Post()

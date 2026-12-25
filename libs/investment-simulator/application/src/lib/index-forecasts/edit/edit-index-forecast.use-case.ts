@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { IndexForecastReadOnlyError } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
+import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { EditIndexForecastCommand } from './edit-index-forecast.command';
 
@@ -16,12 +18,16 @@ export class EditIndexForecastUseCase
   async execute(
     command: EditIndexForecastCommand,
   ): Promise<Result<void, AppError>> {
-    const found = await this.forecasts.findOwned(
-      command.forecastId,
-      command.ownerId,
-    );
+    const found = await this.forecasts.findById(command.forecastId);
     if (found.isErr()) return found;
-    const current = found.value.assertRevision(command.revision);
+    const forecast = found.value;
+    if (!forecast.isVisibleTo(command.ownerId)) {
+      return Result.err(new IndexForecastNotFoundError(forecast.id));
+    }
+    if (!forecast.canBeChangedBy(command.ownerId)) {
+      return Result.err(new IndexForecastReadOnlyError(forecast.id));
+    }
+    const current = forecast.assertRevision(command.revision);
     if (current.isErr()) return current;
 
     const edited = current.value.edit(

@@ -32,6 +32,7 @@ import { Prisma } from '@prisma/client';
 import Decimal from 'decimal.js';
 import { PrismaOfferRepository } from '../../../offers/persistence/prisma-offer.repository';
 import { PrismaSimulationRepository } from '../../../simulations/persistence/prisma-simulation.repository';
+import { PrismaSimulationInputFingerprintReader } from '../../../simulations/persistence/prisma-simulation-input-fingerprint-reader';
 import { PrismaSimulationResultValidityReader } from '../../../simulations/persistence/prisma-simulation-result-validity-reader';
 import { ListSimulationsQueryHandler } from '../../../simulations/queries/list-simulations.query-handler';
 import { GetInvestmentPlanQueryHandler } from '../../queries/get-investment-plan.query-handler';
@@ -223,14 +224,20 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
   // The handlers as the module composes them.
   const statusesUseCase = () =>
     new BuildInvestmentPlanStatusesUseCase(
-      new PrismaInvestmentPlanMemberReader(prisma),
+      new PrismaInvestmentPlanMemberReader(
+        prisma,
+        new PrismaSimulationInputFingerprintReader(prisma),
+      ),
     );
   const detailsHandler = () =>
     new GetInvestmentPlanQueryHandler(
       prisma,
       statusesUseCase(),
       new BuildInvestmentPlanTotalsUseCase(
-        new PrismaInvestmentPlanMemberReader(prisma),
+        new PrismaInvestmentPlanMemberReader(
+          prisma,
+          new PrismaSimulationInputFingerprintReader(prisma),
+        ),
         new InvestmentPlanTotalsCalculator(),
         clock,
       ),
@@ -502,7 +509,10 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     await deleted(b);
     const list = new ListSimulationsQueryHandler(
       prisma,
-      new PrismaSimulationResultValidityReader(prisma),
+      new PrismaSimulationResultValidityReader(
+        prisma,
+        new PrismaSimulationInputFingerprintReader(prisma),
+      ),
     );
     const members = async () =>
       (
@@ -679,11 +689,10 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     await deleted(gone);
 
     const byPlan = (
-      await new PrismaInvestmentPlanMemberReader(prisma).findByPlans(ownerId, [
-        plan.id,
-        removed.id,
-        otherPlan.id,
-      ])
+      await new PrismaInvestmentPlanMemberReader(
+        prisma,
+        new PrismaSimulationInputFingerprintReader(prisma),
+      ).findByPlans(ownerId, [plan.id, removed.id, otherPlan.id])
     ).value;
 
     expect([...byPlan.keys()]).toEqual([plan.id]);

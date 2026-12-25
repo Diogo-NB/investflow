@@ -3,6 +3,10 @@ import { CurveInterval } from '../../curves/curve-interval.vo';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
 import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
+import {
+  focusForecast,
+  unsurveyedMarketForecast,
+} from '../../index-forecasts/test/market-forecast-fixture';
 import { IndexValuePathBuilder } from '../index-value-path-builder.domain-service';
 import type { IndexValuePath } from '../index-value-path.vo';
 
@@ -19,10 +23,12 @@ const follow = (
   intervals: readonly CurveInterval[],
   steps: readonly (readonly [string, string])[],
 ) =>
-  IndexValuePathBuilder.followingForecast(
+  IndexValuePathBuilder.build(
     { index, intervals },
     {
+      ownerId: 'user-1',
       index,
+      survey: null,
       steps: steps.map(([start, value]) =>
         ForecastStep.of(CalendarDate.of(start), IndexValue.of(value)),
       ),
@@ -42,7 +48,7 @@ const PUBLISHED = [
   interval('2025-06-19', '2026-12-23', '0.1365'),
 ];
 
-describe('IndexValuePathBuilder.followingForecast', () => {
+describe('IndexValuePathBuilder, on the forecast of a user', () => {
   it('repeats the last published value until the first step, then follows the steps', () => {
     const path = follow(CDI, PUBLISHED, [
       ['2027-07-01', '0.12'],
@@ -118,15 +124,61 @@ describe('IndexValuePathBuilder.followingForecast', () => {
 
   it('refuses the published values of another index', () => {
     expect(() =>
-      IndexValuePathBuilder.followingForecast(
+      IndexValuePathBuilder.build(
         { index: SELIC, intervals: PUBLISHED },
         {
+          ownerId: 'user-1',
           index: CDI,
+          survey: null,
           steps: [
             ForecastStep.of(CalendarDate.of('2027-01-04'), IndexValue.of('1')),
           ],
         },
       ),
     ).toThrow();
+  });
+});
+
+describe('IndexValuePathBuilder, on the forecast of the market', () => {
+  const PUBLISHED_CDI = { index: CDI, intervals: PUBLISHED };
+
+  it('holds the last published value before the first survey', () => {
+    const path = IndexValuePathBuilder.build(
+      PUBLISHED_CDI,
+      unsurveyedMarketForecast(CDI),
+    );
+
+    expect(valueOn(path, '2026-12-23')).toBe('0.1365');
+    expect(valueOn(path, '2045-06-12')).toBe('0.1365');
+  });
+
+  it('holds the published rate until the next change surveyed', () => {
+    const curve = {
+      index: CDI,
+      intervals: [interval('2026-09-17', '2026-11-05', '0.1365')],
+    };
+
+    const path = IndexValuePathBuilder.build(
+      curve,
+      focusForecast(CDI, '2026-10-30'),
+    );
+
+    // Copom kept the rate on 5 November, when the survey expected 13.40%.
+    expect(valueOn(path, '2026-11-06')).toBe('0.1365');
+    expect(valueOn(path, '2027-06-16')).toBe('0.1365');
+    expect(valueOn(path, '2027-06-17')).toBe('0.1315');
+    expect(valueOn(path, '2045-06-12')).toBe('0.099');
+  });
+
+  it('gives the values until the last date surveyed, for a copy', () => {
+    const intervals = IndexValuePathBuilder.build(
+      PUBLISHED_CDI,
+      focusForecast(CDI, '2026-12-18'),
+    ).intervalsUntil(CalendarDate.of('2031-12-31'));
+
+    expect(intervals.slice(0, 2)).toEqual(PUBLISHED);
+    expect(intervals.at(-1)).toEqual(
+      interval('2030-12-05', '2031-12-31', '0.099'),
+    );
   });
 });

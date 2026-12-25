@@ -5,9 +5,8 @@ import {
   CalendarMonth,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
-import type { ForecastStep } from '../index-forecasts/forecast-step.vo';
+import { ForecastStep } from '../index-forecasts/forecast-step.vo';
 import { InvalidIndexForecastError } from '../index-forecasts/index-forecast.error';
-import { CurveForecast } from './curve-forecast.vo';
 import { CurveInterval } from './curve-interval.vo';
 import { InvalidCurveError } from './curve.error';
 import { EEconomicIndex } from './economic-index.enum';
@@ -36,6 +35,13 @@ export interface SurveyedIndexMedian {
   readonly value: IndexValue;
 }
 
+// What a survey says of an index: its steps, sorted by date, and the last date
+// it covers.
+export interface SurveyedForecast {
+  readonly steps: readonly ForecastStep[];
+  readonly endDate: CalendarDate;
+}
+
 // What a value of an index means, and so which period it covers. Everything a
 // curve does differently from one index to another is here.
 export abstract class IndexValueConvention {
@@ -59,18 +65,10 @@ export abstract class IndexValueConvention {
     published: PublishedCurveValue,
   ): readonly CurveInterval[];
 
-  // The curve's values that a survey's medians stand for; empty when they say
-  // nothing about them.
-  abstract forecastIntervals(
+  // What a survey's medians say of the index; null when they say nothing.
+  abstract forecastFrom(
     medians: readonly SurveyedIndexMedian[],
-  ): readonly CurveInterval[];
-
-  // What is left of a forecast after the curve's last interval; null when
-  // nothing is.
-  abstract forecastAfter(
-    last: CurveInterval,
-    forecast: CurveForecast,
-  ): CurveForecast | null;
+  ): SurveyedForecast | null;
 
   // What a value amounts to if it lasts a whole year.
   abstract annualEquivalentOf(value: IndexValue): Decimal;
@@ -133,61 +131,26 @@ export class AnnualRateConvention extends IndexValueConvention {
   }
 
   // Each rate lasts until the next one that differs.
-  forecastIntervals(
+  forecastFrom(
     medians: readonly SurveyedIndexMedian[],
-  ): readonly CurveInterval[] {
+  ): SurveyedForecast | null {
     const sorted = [...medians].sort((a, b) =>
       b.period.start.daysUntil(a.period.start),
     );
     const last = sorted.at(-1);
-    if (!last) return [];
+    if (!last) return null;
 
-    const changes = sorted
+    const steps = sorted
       .flatMap((median, i) =>
         i === 0
           ? [{ start: median.period.start, target: median.value.value }]
           : this.stepsBetween(sorted[i - 1], median),
       )
-      .map(({ start, target }) => ({ start, value: this.rateAt(target) }))
+      .map(({ start, target }) => ForecastStep.of(start, this.rateAt(target)))
       .filter(
         ({ value }, i, all) => i === 0 || !value.equals(all[i - 1].value),
       );
-    return changes.map(({ start, value }, i) =>
-      CurveInterval.create(
-        CalendarDateRange.of(
-          start,
-          changes[i + 1]?.start.addDays(-1) ?? last.period.end,
-        ),
-        value,
-      ),
-    );
-  }
-
-  // The last published rate stays in force until the next change expected, even
-  // when another was expected by now. Otherwise every day published after a
-  // Copom surprise would change the curve again.
-  forecastAfter(
-    last: CurveInterval,
-    forecast: CurveForecast,
-  ): CurveForecast | null {
-    const nextChange = forecast.intervals.findIndex(
-      ({ range, value }) =>
-        range.start.isAfter(last.range.end) && !value.equals(last.value),
-    );
-    const changes =
-      nextChange === -1 ? [] : forecast.intervals.slice(nextChange);
-    const firstDay = last.range.end.addDays(1);
-    const lastDay =
-      changes[0]?.range.start.addDays(-1) ?? forecast.lastInterval.range.end;
-    if (lastDay.isBefore(firstDay)) {
-      return changes.length > 0
-        ? CurveForecast.of(forecast.surveyDate, changes)
-        : null;
-    }
-    return CurveForecast.of(forecast.surveyDate, [
-      CurveInterval.create(CalendarDateRange.of(firstDay, lastDay), last.value),
-      ...changes,
-    ]);
+    return { steps, endDate: last.period.end };
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {
@@ -271,9 +234,9 @@ export class MonthlyVariationConvention extends IndexValueConvention {
 
   // Each month surveyed on its own, then the years, whose median is spread
   // evenly over their remaining months.
-  forecastIntervals(
+  forecastFrom(
     medians: readonly SurveyedIndexMedian[],
-  ): readonly CurveInterval[] {
+  ): SurveyedForecast | null {
     const sorted = [...medians].sort((a, b) =>
       b.period.start.daysUntil(a.period.start),
     );
@@ -281,39 +244,36 @@ export class MonthlyVariationConvention extends IndexValueConvention {
       CalendarMonth.containing(period.start).days.equals(period),
     );
     const lastMonth = months.at(-1);
-    if (!lastMonth) return [];
+    if (!lastMonth) return null;
 
     const yearsAfter = sorted.filter(
       (median) =>
         !months.includes(median) &&
         median.period.end.isAfter(lastMonth.period.end),
     );
-    return [
-      ...months.map(({ period, value }) => CurveInterval.create(period, value)),
-      ...yearsAfter.map(({ period, value }) => {
-        const year = CurveInterval.create(
-          period,
-          IndexValue.of(
-            value.value
-              .plus(1)
-              .pow(ONE_TWELFTH)
-              .minus(1)
-              .toDecimalPlaces(FORECAST_DECIMALS),
+    const firstDayAfterMonths = lastMonth.period.end.addDays(1);
+    return {
+      steps: [
+        ...months.map(({ period, value }) =>
+          ForecastStep.of(period.start, value),
+        ),
+        ...yearsAfter.map(({ period, value }) =>
+          ForecastStep.of(
+            period.start.isBefore(firstDayAfterMonths)
+              ? firstDayAfterMonths
+              : period.start,
+            IndexValue.of(
+              value.value
+                .plus(1)
+                .pow(ONE_TWELFTH)
+                .minus(1)
+                .toDecimalPlaces(FORECAST_DECIMALS),
+            ),
           ),
-        );
-        return year.contains(lastMonth.period.end)
-          ? year.startingOn(lastMonth.period.end.addDays(1))
-          : year;
-      }),
-    ];
-  }
-
-  // Each month published replaces only itself.
-  forecastAfter(
-    last: CurveInterval,
-    forecast: CurveForecast,
-  ): CurveForecast | null {
-    return forecast.startingAfter(last.range.end);
+        ),
+      ],
+      endDate: (yearsAfter.at(-1) ?? lastMonth).period.end,
+    };
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {

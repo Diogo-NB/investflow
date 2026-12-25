@@ -25,13 +25,13 @@ export interface SimulationPremiseVersions {
   readonly investmentDate: CalendarDate;
 }
 
-// A curve's revision covers its published values. A user's forecast does not
-// have them, so their last date tells one version from another.
+// A curve's revision covers all its values. A forecast does not have the
+// published ones, so their last date tells one version from another.
 export type IndexValuesVersion =
   | { readonly kind: 'CURVE'; readonly valuesRevision: number }
   | {
       readonly kind: 'FORECAST';
-      readonly valuesRevision: number;
+      readonly revision: number;
       readonly index: EEconomicIndex;
       readonly publishedThrough: CalendarDate;
     };
@@ -62,7 +62,7 @@ export class SimulationResult extends ValueObject<SimulationResult> {
       offerTerms: offer?.termsRevision ?? null,
       ...(indexValues?.kind === 'FORECAST'
         ? {
-            forecastValues: indexValues.valuesRevision,
+            forecast: indexValues.revision,
             publishedThrough: SimulationResult.lastPublishedDateRead(
               indexValues,
               offer,

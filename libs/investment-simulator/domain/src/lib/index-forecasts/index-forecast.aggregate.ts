@@ -1,40 +1,58 @@
 import {
   AggregateRoot,
+  CalendarDate,
   generateUuid,
   Result,
   Revision,
   UtcInstant,
 } from '@investflow/shared-domain';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../curves/index-value-convention.domain-service';
+import {
+  INDEX_VALUE_CONVENTIONS,
+  type SurveyedIndexMedian,
+} from '../curves/index-value-convention.domain-service';
 import type { ForecastStep } from './forecast-step.vo';
 import {
   InvalidIndexForecastError,
   IndexForecastRevisionConflictError,
 } from './index-forecast.error';
-import { IndexForecastStepsChanged } from './index-forecast.events';
+import {
+  IndexForecastStepsChanged,
+  IndexForecastSurveyApplied,
+} from './index-forecast.events';
+
+// The market survey a forecast's steps came from.
+export interface AppliedSurvey {
+  readonly date: CalendarDate;
+  // The last date surveyed. The last step's value goes on after it only because
+  // nothing says otherwise.
+  readonly endDate: CalendarDate;
+}
 
 // Changed only by behavior methods; readonly fields never change.
 interface IndexForecastProps {
-  readonly ownerId: string;
+  // Null for the market's, one for each index.
+  readonly ownerId: string | null;
   // Fixes the value convention.
   readonly index: EEconomicIndex;
   name: string;
-  // Sorted by date, never two on the same one. Published values win over them
-  // when a calculation reads both, so a date that passed stays valid.
+  // Sorted by date, never two on the same one, and kept as surveyed or typed:
+  // published values win over them when a calculation reads both. Only the
+  // market's may have none, before its first survey.
   steps: readonly ForecastStep[];
+  // Null on a user's, and on the market's before the first one.
+  survey: AppliedSurvey | null;
   deletedAt: UtcInstant | null;
 }
 
 export type CreateIndexForecastProps = Pick<
   IndexForecastProps,
-  'ownerId' | 'index' | 'name' | 'steps'
->;
+  'index' | 'name' | 'steps'
+> & { readonly ownerId: string };
 
 export type ReconstituteIndexForecastProps = IndexForecastProps & {
   readonly id: string;
   readonly revision: number;
-  readonly valuesRevision: number;
 };
 
 export interface IndexForecastEdit {
@@ -42,8 +60,9 @@ export interface IndexForecastEdit {
   readonly steps?: readonly ForecastStep[];
 }
 
-// What a user expects of an index. It says nothing about the past, which the
-// published values tell.
+// What the market or a user expects of an index. It says nothing about the past,
+// which the published values tell. The database starts with the market's of each
+// index, so no operation creates one.
 export class IndexForecast extends AggregateRoot {
   // Ten years of months.
   static readonly STEP_LIMIT = 120;
@@ -52,9 +71,6 @@ export class IndexForecast extends AggregateRoot {
     id: string,
     private readonly props: IndexForecastProps,
     revision: Revision,
-    // Raised only by changes to the steps, so results stay current across
-    // renames.
-    private readonly valuesRevisionTracker: Revision,
   ) {
     super(id, revision);
   }
@@ -77,29 +93,24 @@ export class IndexForecast extends AggregateRoot {
           index: props.index,
           name,
           steps,
+          survey: null,
           deletedAt: null,
         },
-        Revision.initial(),
         Revision.initial(),
       ),
     );
   }
 
   static reconstitute(props: ReconstituteIndexForecastProps): IndexForecast {
-    const { id, revision, valuesRevision, ...state } = props;
+    const { id, revision, ...state } = props;
     return new IndexForecast(
       id,
       { ...state, steps: sortSteps(state.steps) },
       Revision.restore(revision),
-      Revision.restore(valuesRevision),
     );
   }
 
-  get valuesRevision(): number {
-    return this.valuesRevisionTracker.value;
-  }
-
-  get ownerId(): string {
+  get ownerId(): string | null {
     return this.props.ownerId;
   }
 
@@ -115,8 +126,20 @@ export class IndexForecast extends AggregateRoot {
     return [...this.props.steps];
   }
 
+  get survey(): AppliedSurvey | null {
+    return this.props.survey;
+  }
+
   get deletedAt(): UtcInstant | null {
     return this.props.deletedAt;
+  }
+
+  isVisibleTo(actorId: string): boolean {
+    return this.props.ownerId === null || this.props.ownerId === actorId;
+  }
+
+  canBeChangedBy(actorId: string): boolean {
+    return this.props.ownerId === actorId;
   }
 
   assertRevision(
@@ -146,10 +169,55 @@ export class IndexForecast extends AggregateRoot {
     this.revisionTracker.increment();
     if (!areStepsUnchanged) {
       this.props.steps = steps;
-      this.valuesRevisionTracker.increment();
       this.apply(new IndexForecastStepsChanged(this.id, occurredAt));
     }
     return Result.ok(this);
+  }
+
+  // A survey no newer than the last one is ignored, so a redelivered or late
+  // one changes nothing.
+  applySurvey(
+    surveyDate: CalendarDate,
+    medians: readonly SurveyedIndexMedian[],
+    occurredAt: UtcInstant,
+  ): Result<this, InvalidIndexForecastError> {
+    const { ownerId, index, survey } = this.props;
+    if (ownerId !== null) {
+      return Result.err(
+        new InvalidIndexForecastError(
+          'Só a previsão do mercado segue as pesquisas do Banco Central.',
+        ),
+      );
+    }
+    if (survey?.date.isOnOrAfter(surveyDate)) return Result.ok(this);
+
+    const surveyed = INDEX_VALUE_CONVENTIONS[index].forecastFrom(medians);
+    if (!surveyed) {
+      return Result.err(
+        new InvalidIndexForecastError(
+          'A pesquisa não tem previsões para este índice.',
+          { surveyDate: surveyDate.toIsoString() },
+        ),
+      );
+    }
+    const areStepsUnchanged = this.hasSteps(surveyed.steps);
+    this.props.steps = surveyed.steps;
+    this.props.survey = { date: surveyDate, endDate: surveyed.endDate };
+    this.revisionTracker.increment();
+    if (!areStepsUnchanged) {
+      this.apply(new IndexForecastStepsChanged(this.id, occurredAt));
+    }
+    return Result.ok(
+      this.apply(
+        new IndexForecastSurveyApplied(
+          this.id,
+          index,
+          surveyDate,
+          medians,
+          occurredAt,
+        ),
+      ),
+    );
   }
 
   delete(at: UtcInstant): this {
@@ -157,11 +225,6 @@ export class IndexForecast extends AggregateRoot {
     this.props.deletedAt = at;
     this.revisionTracker.increment();
     return this;
-  }
-
-  override markPersisted(): this {
-    this.valuesRevisionTracker.markPersisted();
-    return super.markPersisted();
   }
 
   private hasSteps(other: readonly ForecastStep[]): boolean {

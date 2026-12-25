@@ -29,6 +29,11 @@ import {
   toOfferSummary,
   catalogOfferWhere,
 } from '../../offers/queries/offer-projection';
+import {
+  findMarketForecasts,
+  type IndexForecastOrigin,
+  visibleForecastWhere,
+} from '../../index-forecasts/queries/index-forecast-projection';
 import { SimulationWorkspaceQueryError } from './simulation-workspace-query.error';
 
 export interface GetSimulationOptionsQuery {
@@ -73,13 +78,14 @@ export interface GetSimulationOptionsOutput {
   readonly remunerations: readonly {
     readonly kind: RemunerationKind;
     readonly index: EEconomicIndex | null;
-    // Visible curves of this kind's index.
-    readonly curves: readonly CurveSummary[];
-    // The viewer's own, of the same index.
+    // Of this kind's index, the market's first; empty without an index.
     readonly forecasts: readonly {
       readonly id: string;
       readonly name: string;
+      readonly origin: IndexForecastOrigin;
     }[];
+    // Visible curves of the same index.
+    readonly curves: readonly CurveSummary[];
   }[];
   readonly taxRules: {
     readonly iof: {
@@ -161,17 +167,22 @@ export class GetSimulationOptionsQueryHandler
   > {
     return Result.fromPromise(
       async () => {
-        const [curves, forecasts, offers] = await Promise.all([
+        const [curves, forecasts, marketForecasts, offers] = await Promise.all([
           this.prisma.client.curve.findMany({
             where: visibleCurveWhere(query.viewerId),
             select: curveSummarySelect,
             orderBy: curveSummaryOrder,
           }),
           this.prisma.client.indexForecast.findMany({
-            where: { ownerId: query.viewerId, deletedAt: null },
-            select: { id: true, index: true, name: true },
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            where: visibleForecastWhere(query.viewerId),
+            select: { id: true, index: true, name: true, ownerId: true },
+            orderBy: [
+              { ownerId: { sort: 'asc', nulls: 'first' } },
+              { name: 'asc' },
+              { id: 'asc' },
+            ],
           }),
+          findMarketForecasts(this.prisma),
           this.prisma.client.offer.findMany({
             where: catalogOfferWhere(query.viewerId),
             select: offerSummarySelect,
@@ -188,11 +199,15 @@ export class GetSimulationOptionsQueryHandler
               curves: index
                 ? curves
                     .filter((curve) => curve.index === index)
-                    .map((curve) => toCurveSummary(curve))
+                    .map((curve) => toCurveSummary(curve, marketForecasts))
                 : [],
               forecasts: forecasts
                 .filter((forecast) => forecast.index === index)
-                .map(({ id, name }) => ({ id, name })),
+                .map(({ id, name, ownerId }) => ({
+                  id,
+                  name,
+                  origin: ownerId ? ('OWN' as const) : ('SYSTEM' as const),
+                })),
             };
           }),
           offers: offers.map((record) => toOfferSummary(record)),

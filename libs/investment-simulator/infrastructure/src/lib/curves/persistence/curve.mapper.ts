@@ -1,6 +1,5 @@
 import {
   Curve,
-  CurveForecast,
   CurveInterval,
   EEconomicIndex,
   IndexValue,
@@ -18,7 +17,6 @@ import { IndexValueMapper } from './index-value.mapper';
 
 export const curveInclude = {
   intervals: { orderBy: { startDate: 'asc' } },
-  forecastIntervals: { orderBy: { startDate: 'asc' } },
 } satisfies Prisma.CurveInclude;
 
 export type CurveRecord = Prisma.CurveGetPayload<{
@@ -39,21 +37,12 @@ export class CurveMapper {
         ? UtcInstant.fromDate(record.deletedAt).value
         : null,
       intervals: record.intervals.map(CurveMapper.intervalToDomain),
-      forecast: record.forecastSurveyDate
-        ? CurveForecast.of(
-            CalendarDate.fromUtcDate(record.forecastSurveyDate).value,
-            record.forecastIntervals.map(CurveMapper.intervalToDomain),
-          )
-        : null,
     });
   }
 
   static toPersistence(
     curve: Curve,
-  ): Omit<
-    Prisma.CurveUncheckedCreateInput,
-    'intervals' | 'forecastIntervals' | 'simulations'
-  > {
+  ): Omit<Prisma.CurveUncheckedCreateInput, 'intervals' | 'simulations'> {
     return {
       id: curve.id,
       ownerId: curve.ownerId,
@@ -62,7 +51,6 @@ export class CurveMapper {
       description: curve.description,
       revision: curve.revision,
       valuesRevision: curve.valuesRevision,
-      forecastSurveyDate: curve.forecast?.surveyDate.toUtcDate() ?? null,
       deletedAt: curve.deletedAt?.date ?? null,
     };
   }
@@ -82,13 +70,12 @@ export class CurveMapper {
     );
   }
 
-  // A curve's own intervals or its forecast's, whose rows have the same shape.
-  static intervalsToPersistence(
-    curveId: string,
-    intervals: readonly CurveInterval[],
-  ): Prisma.CurveIntervalCreateManyInput[] {
+  static intervalsToPersistence({
+    id,
+    intervals,
+  }: Curve): Prisma.CurveIntervalCreateManyInput[] {
     return intervals.map((interval) => ({
-      curveId,
+      curveId: id,
       startDate: interval.range.start.toUtcDate(),
       endDate: interval.range.end.toUtcDate(),
       value: IndexValueMapper.toPersistence(interval.value),
