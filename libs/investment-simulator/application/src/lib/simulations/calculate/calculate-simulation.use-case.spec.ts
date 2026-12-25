@@ -17,7 +17,6 @@ import {
   EAppErrorCode,
   Result,
   UtcInstant,
-  CalendarDate,
 } from '@investflow/shared-domain';
 import { CurveNotFoundError } from '../../curves/curve-not-found.error';
 import { CurveRepository } from '../../curves/curve.repository';
