@@ -10,7 +10,7 @@ import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { IndexValue } from '../../curves/index-value.vo';
-import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
+import { IndexValuesUsedBuilder } from '../../index-values-used/index-values-used-builder.domain-service';
 import {
   fixedRate,
   indexPlus,
@@ -47,7 +47,7 @@ function scenario(
     titleType: options.titleType ?? ETitleType.CDB,
     remuneration: options.remuneration ?? fixedRate(),
     indexValues: options.curve
-      ? IndexValuePathBuilder.build(options.curve, null)
+      ? IndexValuesUsedBuilder.build(options.curve, null)
       : null,
   }).value;
 }

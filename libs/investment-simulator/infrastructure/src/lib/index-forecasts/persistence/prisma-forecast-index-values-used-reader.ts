@@ -1,11 +1,11 @@
 import {
-  ForecastIndexValuePathReader,
+  ForecastIndexValuesUsedReader,
   IndexForecastNotFoundError,
 } from '@investflow/investment-simulator-application';
 import {
   EEconomicIndex,
-  IndexValuePath,
-  IndexValuePathBuilder,
+  IndexValuesUsed,
+  IndexValuesUsedBuilder,
 } from '@investflow/investment-simulator-domain';
 import { Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
@@ -17,8 +17,8 @@ import { IndexForecastQueryError } from '../queries/index-forecast-query.error';
 import { IndexForecastMapper } from './index-forecast.mapper';
 
 @Injectable()
-export class PrismaForecastIndexValuePathReader
-  implements ForecastIndexValuePathReader
+export class PrismaForecastIndexValuesUsedReader
+  implements ForecastIndexValuesUsedReader
 {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -26,22 +26,25 @@ export class PrismaForecastIndexValuePathReader
     viewerId: string,
     forecastId: string,
   ): Promise<
-    Result<IndexValuePath, IndexForecastNotFoundError | IndexForecastQueryError>
+    Result<
+      IndexValuesUsed,
+      IndexForecastNotFoundError | IndexForecastQueryError
+    >
   > {
-    const path = await Result.fromPromise(
+    const valuesUsed = await Result.fromPromise(
       () => this.read(viewerId, forecastId),
       (cause) => new IndexForecastQueryError(cause),
     );
-    if (path.isErr()) return path;
-    return path.value
-      ? Result.ok(path.value)
+    if (valuesUsed.isErr()) return valuesUsed;
+    return valuesUsed.value
+      ? Result.ok(valuesUsed.value)
       : Result.err(new IndexForecastNotFoundError(forecastId));
   }
 
   private async read(
     viewerId: string,
     id: string,
-  ): Promise<IndexValuePath | null> {
+  ): Promise<IndexValuesUsed | null> {
     const forecast = await this.prisma.client.indexForecast.findFirst({
       where: { id, ...visibleForecastWhere(viewerId) },
       select: {
@@ -63,7 +66,7 @@ export class PrismaForecastIndexValuePathReader
         },
       },
     });
-    return IndexValuePathBuilder.build(
+    return IndexValuesUsedBuilder.build(
       { index, intervals: intervals.map(CurveMapper.intervalToDomain) },
       {
         index,

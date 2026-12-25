@@ -22,7 +22,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
 import { GetIndexForecastQueryHandler } from '../queries/get-index-forecast.query-handler';
 import { ListIndexForecastsQueryHandler } from '../queries/list-index-forecasts.query-handler';
-import { PrismaForecastIndexValuePathReader } from './prisma-forecast-index-value-path-reader';
+import { PrismaForecastIndexValuesUsedReader } from './prisma-forecast-index-values-used-reader';
 import { PrismaIndexForecastRepository } from './prisma-index-forecast.repository';
 
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
@@ -165,8 +165,8 @@ describe('Index forecast PostgreSQL persistence', () => {
     const { id } = await savedForecast();
     const forecasts = repository();
     const missing = EAppErrorCode.INDEX_FORECAST_NOT_FOUND;
-    const paths = new PrismaForecastIndexValuePathReader(prisma);
-    expect((await paths.findVisible('someone', id)).error.code).toBe(missing);
+    const reader = new PrismaForecastIndexValuesUsedReader(prisma);
+    expect((await reader.findVisible('someone', id)).error.code).toBe(missing);
 
     const forecast = (await forecasts.findById(id)).value;
     await unitOfWork.run(() => forecasts.save(forecast.delete(AT)));
@@ -178,7 +178,7 @@ describe('Index forecast PostgreSQL persistence', () => {
     const { id } = await savedForecast();
     const handler = new GetIndexForecastQueryHandler(
       prisma,
-      new PrismaForecastIndexValuePathReader(prisma),
+      new PrismaForecastIndexValuesUsedReader(prisma),
     );
 
     const { valuesUsed, steps } = (

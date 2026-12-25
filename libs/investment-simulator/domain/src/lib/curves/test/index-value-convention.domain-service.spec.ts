@@ -11,9 +11,9 @@ import {
   unsurveyedMarketForecast,
 } from '../../index-forecasts/test/market-forecast-fixture';
 import {
-  IndexValuePathBuilder,
+  IndexValuesUsedBuilder,
   type PublishedIndexValues,
-} from '../../index-value-paths/index-value-path-builder.domain-service';
+} from '../../index-values-used/index-values-used-builder.domain-service';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import {
   indexPlus,
@@ -200,7 +200,7 @@ describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
       maturityDate: day(end),
       titleType,
       remuneration,
-      indexValues: IndexValuePathBuilder.build(curve, forecast),
+      indexValues: IndexValuesUsedBuilder.build(curve, forecast),
     }).value;
     const { gross, net } = new InvestmentCalculator().calculate(scenario).value;
     return [gross, net].map(({ finalBalance }) =>

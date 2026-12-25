@@ -35,9 +35,9 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   the curve: its owner, its index (fixed), an editable name, and steps, each a start date and
   the value from then on. It holds no published value. The rules are in "Previsão do Usuário" in
   [the curve specification](../product/index-value-curves.md).
-  - `IndexValuePath` is the values a calculation reads: published ones, then expected ones, the last
+  - `IndexValuesUsed` is the values a calculation reads: published ones, then expected ones, the last
     held onwards. It is built for each calculation and never stored.
-    `IndexValuePathBuilder`, a domain service because it reads two aggregates, follows the
+    `IndexValuesUsedBuilder`, a domain service because it reads two aggregates, follows the
     market (the curve and its Focus forecast) or a user's forecast (what the curve publishes,
     then the steps). The scenario and the calculator read the path and know neither aggregate.
   - _Rejected:_ a forecast that copies the published values, which is the user's curve again; and a kind
@@ -252,7 +252,7 @@ state is kept; there is no transition history.
   calculated inside the request, so calculation cost is not bounded by
   request timeouts.
 - **Calculation is a domain service.** `SimulationCalculationService`
-  combines the simulation, its offer, the `IndexValuePath` it follows, and `InvestmentCalculator`,
+  combines the simulation, its offer, the `IndexValuesUsed` it follows, and `InvestmentCalculator`,
   and returns an outcome: `CALCULATED` with a `SimulationResult`, or
   `INVALID` with the reason. Technical failures are thrown, never recorded.
   `Simulation.recordCalculation()` accepts an outcome only for the

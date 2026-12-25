@@ -2,9 +2,9 @@ import { CalendarDate, ValueObject } from '@investflow/shared-domain';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
 import {
   type ExpectedIndexSteps,
-  IndexValuePathBuilder,
+  IndexValuesUsedBuilder,
   type PublishedIndexValues,
-} from './index-value-path-builder.domain-service';
+} from './index-values-used-builder.domain-service';
 
 // The values of an index published after a date, and what they changed for those
 // who expected others.
@@ -46,11 +46,11 @@ export class IndexValuePublication extends ValueObject<IndexValuePublication> {
 
   changesValuesOn(forecast: ExpectedIndexSteps): boolean {
     const firstDate = this.previousPublishedThrough.addDays(1);
-    const before = IndexValuePathBuilder.build(
+    const before = IndexValuesUsedBuilder.build(
       this.previous,
       forecast,
     ).changesBetween(firstDate);
-    const after = IndexValuePathBuilder.build(
+    const after = IndexValuesUsedBuilder.build(
       this.current,
       forecast,
     ).changesBetween(firstDate);
@@ -66,8 +66,8 @@ export class IndexValuePublication extends ValueObject<IndexValuePublication> {
   equals(other: IndexValuePublication): boolean {
     return (
       this.previousPublishedThrough.equals(other.previousPublishedThrough) &&
-      IndexValuePathBuilder.build(this.current, null).equals(
-        IndexValuePathBuilder.build(other.current, null),
+      IndexValuesUsedBuilder.build(this.current, null).equals(
+        IndexValuesUsedBuilder.build(other.current, null),
       )
     );
   }

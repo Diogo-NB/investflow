@@ -116,10 +116,10 @@ it with a newer survey, only on a system curve, and raises
 `STEP_LIMIT` `ForecastStep`s, each a start date and the value from then on, never two on the same date. It says
 nothing about the past. `valuesRevision` rises, and `IndexForecastValuesChanged` is raised, only when the steps change.
 
-`IndexValuePath` is the values of one index that a calculation reads: the `published` ones, the last of them
+`IndexValuesUsed` is the values of one index that a calculation reads: the `published` ones, the last of them
 `repeated` until something else is expected, and the `expected` ones. The last value holds onwards.
 `valueOver(period)` and `checkCoverage(periods)` answer from it. It is built for each
-calculation by `IndexValuePathBuilder`:
+calculation by `IndexValuesUsedBuilder`:
 
 - `followingMarket(curve)`: the curve's intervals, then its market forecast.
 - `followingForecast(curve, forecast)`: the curve's intervals, then the steps. The step in force on the day after the
@@ -173,7 +173,7 @@ offer the simulation references.
 `src/lib/calculations/investment-calculator.domain-service.ts`. It calculates an
 `InvestmentScenario`: principal, investment and maturity dates, title type,
 and what the investment earns (`InvestmentAccrual`): a fixed rate, or an indexed
-remuneration with its indexation and `IndexValuePath`. It does not know aggregates, persistence, or clocks.
+remuneration with its indexation and `IndexValuesUsed`. It does not know aggregates, persistence, or clocks.
 
 ```typescript
 const calculator = new InvestmentCalculator();
@@ -190,7 +190,7 @@ deleted, and both dates are business days (only the investment date for a title 
 can mature on another day). The calculator then runs a linear pipeline:
 
 1. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
-   and `IndexValuePath.checkCoverage()` reports every one it lacks at once; gaps are never
+   and `IndexValuesUsed.checkCoverage()` reports every one it lacks at once; gaps are never
    filled. `IndexedRemuneration.dailyGrowth()` applies the rate to each, calculated once
    per distinct value. A fixed rate has a single growth and reads no index.
 2. Balances compound the growth of each business day, which shows on the next one.

@@ -4,7 +4,7 @@ import {
   DomainError,
   EAppErrorCode,
 } from '@investflow/shared-domain';
-import type { IndexValueCoverageError } from '../index-value-paths/index-value-path.error';
+import type { IndexValueCoverageError } from '../index-values-used/index-values-used.error';
 
 export type InvestmentCalculationErrorCode =
   | EAppErrorCode.INVESTMENT_PERIOD_INVALID

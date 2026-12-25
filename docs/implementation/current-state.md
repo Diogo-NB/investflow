@@ -61,7 +61,7 @@ this file in the same change that ships or changes a built behavior.
   expects of the CDI, the SELIC, or the IPCA, as up to 120 dated steps, private to them. The API under
   `investment-simulator/user-index-forecasts` lists, reads, creates, edits (revision check, `409` on mismatch), and
   deletes them, and refuses to delete one in use. A simulation on one reads the values the system curve publishes, then the
-  steps (`IndexValuePath`). It is recalculated when the steps change and when a value of the index is published, never by a
+  steps (`IndexValuesUsed`). It is recalculated when the steps change and when a value of the index is published, never by a
   Focus survey. The system curve's page lists the user's forecasts of its index, and `/previsoes` creates, shows, and edits
   them, starting from the Focus values
   ([screens/user-index-forecasts.md](../product/screens/user-index-forecasts.md)). Users' curves still work beside

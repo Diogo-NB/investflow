@@ -77,8 +77,8 @@ to the screen itself and serializes the result.
   index and the values that are not published, from the market's forecast or the user's, is
   `SimulationAssumptions`. The workspace
   and the comparison read it through `SimulationAssumptionsReader`.
-- What a user's forecast amounts to with today's published values is the same `IndexValuePath` a calculation
-  reads. Its page gets it through `UserForecastIndexValuePathReader`, so the chart cannot disagree
+- What a user's forecast amounts to with today's published values is the same `IndexValuesUsed` a calculation
+  reads. Its page gets it through `ForecastIndexValuesUsedReader`, so the chart cannot disagree
   with a result (decided 2026-12-24).
 - A read use case exists when it adds a step: a check across the records
   read, today from `Clock`, or a domain service. When the read port already

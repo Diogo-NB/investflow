@@ -17,9 +17,9 @@ import {
 } from '../../index-forecasts/test/market-forecast-fixture';
 import {
   type ExpectedIndexSteps,
-  IndexValuePathBuilder,
+  IndexValuesUsedBuilder,
   type PublishedIndexValues,
-} from '../index-value-path-builder.domain-service';
+} from '../index-values-used-builder.domain-service';
 import { IndexValuePublication } from '../index-value-publication.vo';
 
 const { CDI, IPCA } = EEconomicIndex;
@@ -66,7 +66,7 @@ const expectedOver = (
   curve: PublishedIndexValues,
   forecast: ExpectedIndexSteps,
   period: CalendarDateRange,
-) => IndexValuePathBuilder.build(curve, forecast).valueOver(period).value;
+) => IndexValuesUsedBuilder.build(curve, forecast).valueOver(period).value;
 
 const steps = (
   ...all: readonly (readonly [string, string])[]

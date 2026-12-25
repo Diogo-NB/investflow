@@ -4,12 +4,12 @@ import {
   DeleteIndexForecastUseCase,
   EditIndexForecastUseCase,
   SimulationRepository,
-  ForecastIndexValuePathReader,
+  ForecastIndexValuesUsedReader,
   IndexForecastRepository,
 } from '@investflow/investment-simulator-application';
 import { PrismaSimulationRepository } from '../simulations/persistence/prisma-simulation.repository';
 import { IndexForecastController } from './http/index-forecast.controller';
-import { PrismaForecastIndexValuePathReader } from './persistence/prisma-forecast-index-value-path-reader';
+import { PrismaForecastIndexValuesUsedReader } from './persistence/prisma-forecast-index-values-used-reader';
 import { PrismaIndexForecastRepository } from './persistence/prisma-index-forecast.repository';
 import { GetIndexForecastQueryHandler } from './queries/get-index-forecast.query-handler';
 import { ListIndexForecastsQueryHandler } from './queries/list-index-forecasts.query-handler';
@@ -24,8 +24,8 @@ import { ListIndexForecastsQueryHandler } from './queries/list-index-forecasts.q
       useClass: PrismaIndexForecastRepository,
     },
     {
-      provide: ForecastIndexValuePathReader,
-      useClass: PrismaForecastIndexValuePathReader,
+      provide: ForecastIndexValuesUsedReader,
+      useClass: PrismaForecastIndexValuesUsedReader,
     },
     { provide: SimulationRepository, useClass: PrismaSimulationRepository },
     CreateIndexForecastUseCase,

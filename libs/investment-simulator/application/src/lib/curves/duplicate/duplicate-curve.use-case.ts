@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   Curve,
   CurveInterval,
-  IndexValuePathBuilder,
+  IndexValuesUsedBuilder,
 } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
@@ -58,8 +58,10 @@ export class DuplicateCurveUseCase
     }
     const forecast = await this.forecastRepository.findMarketForecast(index);
     if (forecast.isErr()) return forecast;
-    const path = IndexValuePathBuilder.build(curve, forecast.value);
-    const end = path.expectedThrough(forecast.value.survey?.endDate ?? null);
-    return Result.ok(end ? path.intervalsUntil(end) : intervals);
+    const valuesUsed = IndexValuesUsedBuilder.build(curve, forecast.value);
+    const end = valuesUsed.expectedThrough(
+      forecast.value.survey?.endDate ?? null,
+    );
+    return Result.ok(end ? valuesUsed.intervalsUntil(end) : intervals);
   }
 }

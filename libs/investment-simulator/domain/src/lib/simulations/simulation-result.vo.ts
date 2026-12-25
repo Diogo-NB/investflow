@@ -7,10 +7,10 @@ import {
 import { InvestmentProjection } from '../calculations/investment-projection.vo';
 import {
   type ExpectedIndexSteps,
-  IndexValuePathBuilder,
+  IndexValuesUsedBuilder,
   type PublishedIndexValues,
-} from '../index-value-paths/index-value-path-builder.domain-service';
-import type { IndexValuePath } from '../index-value-paths/index-value-path.vo';
+} from '../index-values-used/index-values-used-builder.domain-service';
+import type { IndexValuesUsed } from '../index-values-used/index-values-used.vo';
 import { Indexation } from '../offers/terms/indexation/indexation.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { ETitleType } from '../offers/title-type.enum';
@@ -81,7 +81,7 @@ export class SimulationResult extends ValueObject<SimulationResult> {
       ...(offer && curve && forecast
         ? {
             indexValues: SimulationResult.valuesRead(
-              IndexValuePathBuilder.build(curve, forecast),
+              IndexValuesUsedBuilder.build(curve, forecast),
               investmentDate,
               offer.maturityDate,
             ),
@@ -98,12 +98,15 @@ export class SimulationResult extends ValueObject<SimulationResult> {
   // The values from the first to the last date the title reads, so a result
   // stays current while they are the same, whatever was published or edited.
   private static valuesRead(
-    path: IndexValuePath,
+    valuesUsed: IndexValuesUsed,
     investmentDate: CalendarDate,
     maturityDate: CalendarDate,
   ): string {
-    const indexation = Indexation.underB3Default(path.index, maturityDate);
-    return path
+    const indexation = Indexation.underB3Default(
+      valuesUsed.index,
+      maturityDate,
+    );
+    return valuesUsed
       .changesBetween(
         indexation.firstValuePeriodFrom(investmentDate).start,
         indexation.lastValuePeriod.end,

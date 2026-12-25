@@ -7,7 +7,7 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
-import type { IndexValuePath } from '../index-value-paths/index-value-path.vo';
+import type { IndexValuesUsed } from '../index-values-used/index-values-used.vo';
 import type { Indexation } from '../offers/terms/indexation/indexation.vo';
 import {
   FixedRateRemuneration,
@@ -24,7 +24,7 @@ export interface InvestmentScenarioProps {
   readonly maturityDate: CalendarDate;
   readonly titleType: ETitleType;
   readonly remuneration: RemunerationTerms;
-  readonly indexValues: IndexValuePath | null;
+  readonly indexValues: IndexValuesUsed | null;
 }
 
 // What the investment earns, with the values its index takes.
@@ -38,7 +38,7 @@ export type InvestmentAccrual =
       readonly remuneration: IndexedRemuneration;
       readonly indexation: Indexation;
       // Of the index of the remuneration.
-      readonly indexValues: IndexValuePath;
+      readonly indexValues: IndexValuesUsed;
     };
 
 interface InvestmentScenarioState
@@ -137,7 +137,7 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
     );
   }
 
-  private get indexValues(): IndexValuePath | null {
+  private get indexValues(): IndexValuesUsed | null {
     return this.accrual.kind === 'INDEXED' ? this.accrual.indexValues : null;
   }
 
@@ -220,7 +220,7 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
   }
 
   private static incompatibleIndex(
-    indexValues: IndexValuePath,
+    indexValues: IndexValuesUsed,
     expectedIndex: EEconomicIndex | null,
   ): InvestmentCalculationError {
     return new InvestmentCalculationError(

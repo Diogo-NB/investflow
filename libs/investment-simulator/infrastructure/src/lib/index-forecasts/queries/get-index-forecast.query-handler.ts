@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import {
-  ForecastIndexValuePathReader,
+  ForecastIndexValuesUsedReader,
   IndexForecastNotFoundError,
 } from '@investflow/investment-simulator-application';
 import {
   CurveInterval,
-  IndexValuePath,
+  IndexValuesUsed,
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import { AppError, CalendarDate, Result } from '@investflow/shared-domain';
@@ -70,15 +70,18 @@ export class GetIndexForecastQueryHandler
 {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly valuePaths: ForecastIndexValuePathReader,
+    private readonly valuesUsedReader: ForecastIndexValuesUsedReader,
   ) {}
 
   async execute({
     viewerId,
     forecastId,
   }: GetIndexForecastQuery): Promise<Result<GetIndexForecastOutput, AppError>> {
-    const path = await this.valuePaths.findVisible(viewerId, forecastId);
-    if (path.isErr()) return path;
+    const valuesUsed = await this.valuesUsedReader.findVisible(
+      viewerId,
+      forecastId,
+    );
+    if (valuesUsed.isErr()) return valuesUsed;
     const forecast = await Result.fromPromise(
       () =>
         this.prisma.client.indexForecast.findFirst({
@@ -114,21 +117,24 @@ export class GetIndexForecastQueryHandler
         value: value.toFixed(),
       })),
       valuesUsed: toValuesUsed(
-        path.value,
+        valuesUsed.value,
         record.surveyEndDate &&
           CalendarDate.fromUtcDate(record.surveyEndDate).value,
       ),
-      heldValue: toHeldValue(path.value.index, path.value.lastValue),
+      heldValue: toHeldValue(
+        valuesUsed.value.index,
+        valuesUsed.value.lastValue,
+      ),
     });
   }
 }
 
 function toValuesUsed(
-  path: IndexValuePath,
+  valuesUsed: IndexValuesUsed,
   surveyEndDate: CalendarDate | null,
 ): GetIndexForecastOutput['valuesUsed'] {
-  const { published, repeated, expected } = path;
-  const expectedThrough = path.expectedThrough(surveyEndDate);
+  const { published, repeated, expected } = valuesUsed;
+  const expectedThrough = valuesUsed.expectedThrough(surveyEndDate);
   return {
     publishedThrough: published[published.length - 1].range.end.toIsoString(),
     published: published.map(toIntervalItem),

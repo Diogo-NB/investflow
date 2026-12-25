@@ -15,7 +15,7 @@ export * from './lib/curves/delete/delete-curve.command';
 export * from './lib/curves/delete/delete-curve.use-case';
 export * from './lib/index-forecasts/index-forecast.repository';
 export * from './lib/index-forecasts/index-forecast-not-found.error';
-export * from './lib/index-forecasts/forecast-index-value-path-reader.port';
+export * from './lib/index-forecasts/forecast-index-values-used-reader.port';
 export * from './lib/index-forecasts/index-forecasts-in-use-reader.port';
 export * from './lib/index-forecasts/report-changed-by-publication/report-forecasts-changed-by-publication.command';
 export * from './lib/index-forecasts/report-changed-by-publication/report-forecasts-changed-by-publication.use-case';

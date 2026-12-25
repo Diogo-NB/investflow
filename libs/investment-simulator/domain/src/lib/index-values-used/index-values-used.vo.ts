@@ -8,9 +8,9 @@ import type { CurveInterval } from '../curves/curve-interval.vo';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
 import { INDEX_VALUE_CONVENTIONS } from '../curves/index-value-convention.domain-service';
 import type { IndexValue } from '../curves/index-value.vo';
-import { IndexValueCoverageError } from './index-value-path.error';
+import { IndexValueCoverageError } from './index-values-used.error';
 
-export interface IndexValuePathProps {
+export interface IndexValuesUsedProps {
   readonly index: EEconomicIndex;
   // Both sorted, with no overlaps. What a user's own curve declares counts as
   // published.
@@ -30,10 +30,10 @@ export interface IndexValueChange {
 
 // The values of one index that a calculation reads: the published ones, then
 // those expected after them. The last one holds onwards.
-export class IndexValuePath extends ValueObject<IndexValuePath> {
+export class IndexValuesUsed extends ValueObject<IndexValuesUsed> {
   private readonly intervals: readonly CurveInterval[];
 
-  private constructor(private readonly props: IndexValuePathProps) {
+  private constructor(private readonly props: IndexValuesUsedProps) {
     super();
     this.intervals = [
       ...props.published,
@@ -42,8 +42,8 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
     ];
   }
 
-  static of(props: IndexValuePathProps): IndexValuePath {
-    return new IndexValuePath({ ...props });
+  static of(props: IndexValuesUsedProps): IndexValuesUsed {
+    return new IndexValuesUsed({ ...props });
   }
 
   get index(): EEconomicIndex {
@@ -87,7 +87,7 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
   }
 
   // The value first read from a date on, and each one that differs from the one
-  // before it, so two paths give the same list exactly when every value read is
+  // before it, so two of them give the same list exactly when every value read is
   // the same. Without a last date, it goes on to the last value.
   changesBetween(
     from: CalendarDate,
@@ -141,7 +141,7 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
       : Result.ok(undefined);
   }
 
-  equals(other: IndexValuePath): boolean {
+  equals(other: IndexValuesUsed): boolean {
     return (
       this.index === other.index &&
       this.intervals.length === other.intervals.length &&

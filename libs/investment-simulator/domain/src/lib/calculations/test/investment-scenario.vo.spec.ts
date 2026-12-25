@@ -9,7 +9,7 @@ import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { IndexValue } from '../../curves/index-value.vo';
-import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
+import { IndexValuesUsedBuilder } from '../../index-values-used/index-values-used-builder.domain-service';
 import {
   fixedRate,
   indexPlus,
@@ -55,7 +55,7 @@ function create(
     maturityDate: CalendarDate.of(dates.end ?? '2026-01-06'),
     titleType,
     remuneration,
-    indexValues: curve && IndexValuePathBuilder.build(curve, null),
+    indexValues: curve && IndexValuesUsedBuilder.build(curve, null),
   });
 }
 

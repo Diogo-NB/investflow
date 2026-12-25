@@ -4,7 +4,7 @@ import type { CustodyFeePolicy } from '../custody/custody-fee-policy.domain-serv
 import {
   type AssumedForecast,
   AssumedIndexValues,
-} from '../index-value-paths/assumed-index-values.vo';
+} from '../index-values-used/assumed-index-values.vo';
 import { Indexation } from '../offers/terms/indexation/indexation.vo';
 import type { RemunerationTerms } from '../offers/terms/remuneration/remuneration-terms.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';

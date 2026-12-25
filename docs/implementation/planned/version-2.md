@@ -20,7 +20,7 @@ expect it to be. That removes the curves users have today, so it is a breaking c
    without holding the others.
 
 The order avoids building on what the version removes: 4, 6, and 7 read index values through
-`IndexValuePath`, which 2 introduced, and 5 changes the same lists and tools as 2 and 3. Tesouro Direto and the market
+`IndexValuesUsed`, which 2 introduced, and 5 changes the same lists and tools as 2 and 3. Tesouro Direto and the market
 forecast of the CDI and SELIC curves are already on `main` and unreleased.
 
 **Dropped:** saved comparisons, a named set of alternatives. It needs an aggregate, screens, and
