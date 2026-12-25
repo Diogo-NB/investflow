@@ -8,7 +8,7 @@ import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
 import { ForecastStep } from '../forecast-step.vo';
 import {
-  IndexForecastStepsChanged,
+  IndexForecastValuesChanged,
   IndexForecastSurveyApplied,
 } from '../index-forecast.events';
 import {
@@ -117,7 +117,7 @@ describe('IndexForecast.edit', () => {
     expect(forecast.steps).toEqual([step('2027-07-01', '0.11')]);
     expect(forecast.revision).toBe(2);
     expect(forecast.getDomainEvents()).toEqual([
-      expect.any(IndexForecastStepsChanged),
+      expect.any(IndexForecastValuesChanged),
     ]);
   });
 
@@ -215,7 +215,7 @@ describe('IndexForecast.applySurvey', () => {
     expect(forecast.survey?.endDate.toIsoString()).toBe('2027-12-31');
     expect(forecast.revision).toBe(2);
     expect(forecast.getDomainEvents()).toEqual([
-      expect.any(IndexForecastStepsChanged),
+      expect.any(IndexForecastValuesChanged),
       expect.objectContaining({
         eventType: 'IndexForecastSurveyApplied',
         aggregateId: forecast.id,

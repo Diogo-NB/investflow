@@ -1,11 +1,11 @@
 import { CalendarDate } from '@investflow/shared-domain';
 
-export interface RecalculateIndexUserForecastSimulationsCommandInput {
+export interface ReportForecastsChangedByPublicationCommandInput {
   readonly curveId: string;
   readonly previousPublishedThrough: string;
 }
 
-export class RecalculateIndexUserForecastSimulationsCommand {
+export class ReportForecastsChangedByPublicationCommand {
   private constructor(
     readonly curveId: string,
     readonly previousPublishedThrough: CalendarDate,
@@ -14,8 +14,8 @@ export class RecalculateIndexUserForecastSimulationsCommand {
   static fromRequest({
     curveId,
     previousPublishedThrough,
-  }: RecalculateIndexUserForecastSimulationsCommandInput): RecalculateIndexUserForecastSimulationsCommand {
-    return new RecalculateIndexUserForecastSimulationsCommand(
+  }: ReportForecastsChangedByPublicationCommandInput): ReportForecastsChangedByPublicationCommand {
+    return new ReportForecastsChangedByPublicationCommand(
       curveId,
       CalendarDate.of(previousPublishedThrough),
     );

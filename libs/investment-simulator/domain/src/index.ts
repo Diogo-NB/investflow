@@ -15,6 +15,7 @@ export * from './lib/index-value-paths/index-value-path.error';
 export * from './lib/index-value-paths/assumed-index-values.vo';
 export * from './lib/index-value-paths/index-value-path.vo';
 export * from './lib/index-value-paths/index-value-path-builder.domain-service';
+export * from './lib/index-value-paths/index-value-publication.vo';
 export * from './lib/offers/offer.error';
 export * from './lib/offers/offer.events';
 export * from './lib/offers/offer.aggregate';

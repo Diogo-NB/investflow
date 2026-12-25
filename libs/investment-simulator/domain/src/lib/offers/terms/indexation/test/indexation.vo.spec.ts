@@ -105,6 +105,32 @@ describe('Indexation under the B3 default contract', () => {
     expect(period.valuePeriod.equals(indexation.lastValuePeriod)).toBe(true);
   });
 
+  it.each([
+    // A Saturday.
+    [EEconomicIndex.CDI, '2026-10-19', '2026-10-03', '2026-10-05'],
+    [EEconomicIndex.IPCA, '2027-01-10', '2026-10-09', '2026-08-01'],
+    [EEconomicIndex.IPCA, '2027-01-10', '2026-10-13', '2026-09-01'],
+    // The Saturday before an anniversary on Sunday reads what Monday does.
+    [EEconomicIndex.IPCA, '2027-01-11', '2026-10-10', '2026-09-01'],
+    [EEconomicIndex.IPCA, '2027-01-15', '2027-01-14', '2026-12-01'],
+  ])(
+    'reads the %s of a maturity on %s, bought on %s, from %s',
+    (index, maturity, investment, first) => {
+      const indexation = under(index, maturity);
+      const investmentDate = CalendarDate.of(investment);
+      const [period] = indexation.periodsFrom(investmentDate);
+
+      expect(
+        indexation.firstValuePeriodFrom(investmentDate).start.toIsoString(),
+      ).toBe(first);
+      expect(
+        period.valuePeriod.equals(
+          indexation.firstValuePeriodFrom(investmentDate),
+        ),
+      ).toBe(true);
+    },
+  );
+
   it('pairs a day only with a rate, and a month only with a variation', () => {
     const maturityDate = CalendarDate.of('2026-02-15');
     const invariant = expect.objectContaining({

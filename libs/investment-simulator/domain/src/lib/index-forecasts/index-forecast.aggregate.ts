@@ -17,7 +17,7 @@ import {
   IndexForecastRevisionConflictError,
 } from './index-forecast.error';
 import {
-  IndexForecastStepsChanged,
+  IndexForecastValuesChanged,
   IndexForecastSurveyApplied,
 } from './index-forecast.events';
 
@@ -169,7 +169,7 @@ export class IndexForecast extends AggregateRoot {
     this.revisionTracker.increment();
     if (!areStepsUnchanged) {
       this.props.steps = steps;
-      this.apply(new IndexForecastStepsChanged(this.id, occurredAt));
+      this.apply(new IndexForecastValuesChanged(this.id, occurredAt));
     }
     return Result.ok(this);
   }
@@ -205,7 +205,7 @@ export class IndexForecast extends AggregateRoot {
     this.props.survey = { date: surveyDate, endDate: surveyed.endDate };
     this.revisionTracker.increment();
     if (!areStepsUnchanged) {
-      this.apply(new IndexForecastStepsChanged(this.id, occurredAt));
+      this.apply(new IndexForecastValuesChanged(this.id, occurredAt));
     }
     return Result.ok(
       this.apply(

@@ -39,6 +39,7 @@ import { GetSimulationWorkspaceQueryHandler } from '../../../simulation-workspac
 import { ListSimulationMonthlyBalancesQueryHandler } from '../../queries/list-simulation-monthly-balances.query-handler';
 import { ListSimulationsQueryHandler } from '../../queries/list-simulations.query-handler';
 import { PrismaIndexForecastRepository } from '../../../index-forecasts/persistence/prisma-index-forecast.repository';
+import { PrismaIndexForecastsInUseReader } from '../../../index-forecasts/persistence/prisma-index-forecasts-in-use-reader';
 import { PrismaSimulationRepository } from '../prisma-simulation.repository';
 import { PrismaSimulationInputFingerprintReader } from '../prisma-simulation-input-fingerprint-reader';
 import { PrismaSimulationResultValidityReader } from '../prisma-simulation-result-validity-reader';
@@ -786,7 +787,66 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(byOffer).not.toContain(other.simulation.id);
   });
 
-  it('keeps a result on a forecast until a value is published or a step changes', async () => {
+  it('reads the forecasts of an index that a live simulation refers to', async () => {
+    const { offer } = await savedSimulation();
+    const savedForecast = async (index: EEconomicIndex) => {
+      const forecast = IndexForecast.create({
+        ownerId,
+        index,
+        name: 'Queda lenta',
+        steps: [
+          ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.12')),
+          ForecastStep.of(CalendarDate.of('2028-07-01'), IndexValue.of('0.1')),
+        ],
+      }).value;
+      expect((await forecasts.save(forecast)).isOk()).toBe(true);
+      return forecast;
+    };
+    const inUse = await savedForecast(EEconomicIndex.CDI);
+    const unused = await savedForecast(EEconomicIndex.CDI);
+    const simulation = Simulation.create(
+      {
+        ownerId,
+        offerId: offer.id,
+        investment: InvestmentInputs.create({
+          principal: Money.of('1000'),
+          investmentDate: CalendarDate.of('2026-01-02'),
+          curveId: null,
+          forecastId: inUse.id,
+        }),
+      },
+      cause(),
+      at('2026-10-09'),
+    );
+    expect((await simulations.save(simulation)).isOk()).toBe(true);
+    const reader = new PrismaIndexForecastsInUseReader(prisma);
+    const found = async (index: EEconomicIndex) =>
+      (await reader.findByIndex(index)).value.filter(({ id }) =>
+        [inUse.id, unused.id].includes(id),
+      );
+
+    const [forecast, ...others] = await found(EEconomicIndex.CDI);
+    expect(others).toEqual([]);
+    expect(forecast.id).toBe(inUse.id);
+    expect(
+      forecast.steps.map(({ startDate, value }) => [
+        startDate.toIsoString(),
+        value.value.toNumber(),
+      ]),
+    ).toEqual([
+      ['2027-07-01', 0.12],
+      ['2028-07-01', 0.1],
+    ]);
+    expect(await found(EEconomicIndex.SELIC)).toEqual([]);
+
+    const saved = (await simulations.findById(simulation.id)).value;
+    expect(
+      (await simulations.save(saved.delete(at('2026-10-10')))).isOk(),
+    ).toBe(true);
+    expect(await found(EEconomicIndex.CDI)).toEqual([]);
+  });
+
+  it('keeps a result on a forecast until a value it read changes', async () => {
     const { simulation: onCurve, offer, curve } = await savedSimulation();
     const published = await publishedCdi();
     const forecast = IndexForecast.create({
@@ -794,7 +854,7 @@ describe('Simulation PostgreSQL persistence', () => {
       index: EEconomicIndex.CDI,
       name: 'Queda lenta',
       steps: [
-        ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.12')),
+        ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.12')),
       ],
     }).value;
     expect((await forecasts.save(forecast)).isOk()).toBe(true);
@@ -850,21 +910,17 @@ describe('Simulation PostgreSQL persistence', () => {
     expect((await simulations.findIdsByForecast(forecast.id)).value).toEqual([
       created.id,
     ]);
-    const maturingAfter = async (date: string) => {
-      const ids = await simulations.findIdsByForecastIndex(
-        EEconomicIndex.CDI,
-        CalendarDate.of(date),
-      );
-      return ids.value.filter((id) => [onCurve.id, created.id].includes(id));
-    };
-    expect(await maturingAfter('2030-01-02')).toEqual([created.id]);
-    expect(await maturingAfter('2030-01-03')).toEqual([]);
+
+    const renamed = (await forecasts.findById(forecast.id)).value;
+    renamed.edit({ name: 'Queda rápida' }, at('2026-10-10'));
+    expect((await forecasts.save(renamed)).isOk()).toBe(true);
+    expect(await isSettled()).toBe(true);
 
     const edited = (await forecasts.findById(forecast.id)).value;
     edited.edit(
       {
         steps: [
-          ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.11')),
+          ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.11')),
         ],
       },
       at('2026-10-10'),
@@ -874,18 +930,23 @@ describe('Simulation PostgreSQL persistence', () => {
     await calculated(created.id, longer, published, '2026-10-11', edited);
     expect(await isSettled()).toBe(true);
 
-    const current = (await curves.findById(published.id)).value;
-    const applied = current.applyPublishedValues(
-      [
-        {
-          referenceDate: CalendarDate.of('2027-01-04'),
-          value: IndexValue.of('0.1415'),
-        },
-      ],
-      at('2026-10-12'),
-    );
-    expect(applied.isOk()).toBe(true);
-    expect((await curves.save(current)).isOk()).toBe(true);
+    const publish = async (date: string, value: string) => {
+      const current = (await curves.findById(published.id)).value;
+      const applied = current.applyPublishedValues(
+        [
+          {
+            referenceDate: CalendarDate.of(date),
+            value: IndexValue.of(value),
+          },
+        ],
+        at('2026-10-12'),
+      );
+      expect(applied.isOk()).toBe(true);
+      expect((await curves.save(current)).isOk()).toBe(true);
+    };
+    await publish('2027-01-04', '0.1415');
+    expect(await isSettled()).toBe(true);
+    await publish('2027-01-05', '0.139');
     expect(await isSettled()).toBe(false);
   });
 

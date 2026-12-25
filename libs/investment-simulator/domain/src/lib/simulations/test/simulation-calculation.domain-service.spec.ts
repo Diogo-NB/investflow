@@ -12,6 +12,7 @@ import {
 import { Curve } from '../../curves/curve.aggregate';
 import { Offer } from '../../offers/offer.aggregate';
 import { ETitleType } from '../../offers/title-type.enum';
+import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import type { IndexForecast } from '../../index-forecasts/index-forecast.aggregate';
 import { InvestmentInputs } from '../investment-inputs.vo';
 import { SimulationCalculationService } from '../simulation-calculation.domain-service';
@@ -211,9 +212,7 @@ describe('SimulationCalculationService', () => {
             },
             indexValues: {
               kind: 'FORECAST',
-              revision: 1,
-              index: EEconomicIndex.CDI,
-              publishedThrough: CalendarDate.of('2026-01-02'),
+              path: IndexValuePathBuilder.build(curve, forecast),
             },
             investmentDate: CalendarDate.of('2026-01-02'),
           }),

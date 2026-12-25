@@ -1,13 +1,5 @@
-import {
-  EEconomicIndex,
-  Simulation,
-} from '@investflow/investment-simulator-domain';
-import {
-  AppError,
-  CalendarDate,
-  Repository,
-  Result,
-} from '@investflow/shared-domain';
+import { Simulation } from '@investflow/investment-simulator-domain';
+import { AppError, Repository, Result } from '@investflow/shared-domain';
 
 // A deleted simulation is reported as missing. findById is for the
 // calculation worker, which acts for no user.
@@ -27,12 +19,6 @@ export abstract class SimulationRepository extends Repository<Simulation> {
 
   abstract findIdsByForecast(
     forecastId: string,
-  ): Promise<Result<string[], AppError>>;
-
-  // Those on any forecast of the index.
-  abstract findIdsByForecastIndex(
-    index: EEconomicIndex,
-    maturingAfter: CalendarDate,
   ): Promise<Result<string[], AppError>>;
 
   // The live simulations among ids that the owner has.

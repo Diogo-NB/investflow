@@ -3,8 +3,10 @@ import type { EEconomicIndex } from '../curves/economic-index.enum';
 import type { SurveyedIndexMedian } from '../curves/index-value-convention.domain-service';
 import { InvestmentSimulatorEvent } from '../investment-simulator.event';
 
-export class IndexForecastStepsChanged extends InvestmentSimulatorEvent {
-  readonly eventType = 'IndexForecastStepsChanged';
+// The values a calculation reads on the forecast changed: its steps did, or values
+// published are not the ones it expected, which changes nothing in it.
+export class IndexForecastValuesChanged extends InvestmentSimulatorEvent {
+  readonly eventType = 'IndexForecastValuesChanged';
   readonly aggregateType = 'IndexForecast';
 
   constructor(forecastId: string, occurredAt: UtcInstant) {

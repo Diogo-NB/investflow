@@ -160,9 +160,7 @@ export class SimulationCalculationService {
     return forecast
       ? {
           kind: 'FORECAST',
-          revision: forecast.revision,
-          index: forecast.index,
-          publishedThrough: curve.lastInterval.range.end,
+          path: IndexValuePathBuilder.build(curve, forecast),
         }
       : { kind: 'CURVE', valuesRevision: curve.valuesRevision };
   }

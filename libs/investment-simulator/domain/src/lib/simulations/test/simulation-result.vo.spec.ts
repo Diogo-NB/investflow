@@ -1,5 +1,9 @@
-import { CalendarDate } from '@investflow/shared-domain';
+import { CalendarDate, CalendarDateRange } from '@investflow/shared-domain';
+import { CurveInterval } from '../../curves/curve-interval.vo';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
+import { IndexValue } from '../../curves/index-value.vo';
+import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
+import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import { ETitleType } from '../../offers/title-type.enum';
 import {
   SimulationPremiseVersions,
@@ -58,12 +62,20 @@ describe('SimulationResult', () => {
     ).toBe(false);
   });
 
+  // The CDI at 13.65% since 2 January 2026, or a month of the IPCA at 0.18%.
+  const PUBLISHED = {
+    [EEconomicIndex.CDI]: ['2026-01-02', '0.1365'],
+    [EEconomicIndex.IPCA]: ['2025-10-01', '0.0018'],
+  } as const;
+
   const onForecast = (
-    index: EEconomicIndex,
+    index: keyof typeof PUBLISHED,
     maturityDate: string,
     publishedThrough: string,
-  ) =>
-    SimulationResult.inputFingerprintFor({
+    ...steps: readonly (readonly [string, string])[]
+  ) => {
+    const [start, value] = PUBLISHED[index];
+    return SimulationResult.inputFingerprintFor({
       ...premises,
       offer: {
         titleType: ETitleType.CDB,
@@ -72,11 +84,32 @@ describe('SimulationResult', () => {
       },
       indexValues: {
         kind: 'FORECAST',
-        revision: 5,
-        index,
-        publishedThrough: CalendarDate.of(publishedThrough),
+        path: IndexValuePathBuilder.build(
+          {
+            index,
+            intervals: [
+              CurveInterval.create(
+                CalendarDateRange.of(
+                  CalendarDate.of(start),
+                  CalendarDate.of(publishedThrough),
+                ),
+                IndexValue.of(value),
+              ),
+            ],
+          },
+          {
+            index,
+            steps: steps.map(([startDate, expected]) =>
+              ForecastStep.of(
+                CalendarDate.of(startDate),
+                IndexValue.of(expected),
+              ),
+            ),
+          },
+        ),
       },
     }).toString();
+  };
 
   // Stored results compare against these texts, so changing one makes every
   // result outdated.
@@ -92,26 +125,57 @@ describe('SimulationResult', () => {
     ).toBe(
       'v1|simulation:2|offerTerms:3|curveValues:null|methodology:"cdb-252-v1"',
     );
-    expect(onForecast(EEconomicIndex.CDI, '2030-01-02', '2026-12-23')).toBe(
-      'v1|simulation:2|offerTerms:3|forecast:5|publishedThrough:"2026-12-23"|methodology:"cdb-252-v1"',
+    // 1 August 2027 is a Sunday.
+    expect(
+      onForecast(
+        EEconomicIndex.CDI,
+        '2030-01-02',
+        '2026-12-23',
+        ['2027-08-01', '0.134'],
+        ['2028-01-03', '0.12'],
+      ),
+    ).toBe(
+      'v1|simulation:2|offerTerms:3|indexValues:"2026-01-02=0.1365,2027-08-02=0.134,2028-01-03=0.12"|methodology:"cdb-252-v1"',
     );
   });
 
   it.each([
-    // The last business day before a Monday is the Friday.
-    [EEconomicIndex.CDI, '2026-12-21', '2026-12-18'],
+    [EEconomicIndex.CDI, '2027-08-03', '2027-08-02=0.134'],
+    [EEconomicIndex.CDI, '2027-08-02', null],
     // The variation of the month before, and of two months before.
-    [EEconomicIndex.IPCA, '2026-12-15', '2026-11-30'],
-    [EEconomicIndex.IPCA, '2026-12-10', '2026-10-31'],
-  ])(
-    'on a forecast, ignores the %s published after the last value a title maturing on %s reads',
-    (index, maturityDate, lastDateRead) => {
-      const published = onForecast(index, maturityDate, lastDateRead);
+    [EEconomicIndex.IPCA, '2027-09-15', '2027-08-01=0.134'],
+    [EEconomicIndex.IPCA, '2027-09-10', null],
+  ] as const)(
+    'on a forecast of the %s, a title maturing on %s reads a change on 1 August as %s',
+    (index, maturityDate, change) => {
+      const text = onForecast(index, maturityDate, '2026-12-31', [
+        '2027-08-01',
+        '0.134',
+      ]);
 
-      expect(published).toContain(`publishedThrough:"${lastDateRead}"`);
-      expect(onForecast(index, maturityDate, '2027-06-30')).toBe(published);
+      expect(/,([^"]*)"/.exec(text)?.[1] ?? null).toBe(change);
     },
   );
+
+  it('on a forecast, stays the same on a day that is published as expected', () => {
+    const before = onForecast(EEconomicIndex.CDI, '2030-01-02', '2026-12-23', [
+      '2027-08-05',
+      '0.134',
+    ]);
+
+    expect(
+      onForecast(EEconomicIndex.CDI, '2030-01-02', '2026-12-24', [
+        '2027-08-05',
+        '0.134',
+      ]),
+    ).toBe(before);
+    expect(
+      onForecast(EEconomicIndex.CDI, '2030-01-02', '2026-12-24', [
+        '2027-08-05',
+        '0.13',
+      ]),
+    ).not.toBe(before);
+  });
 
   // Results calculated before the 2027 rule stay current only where their
   // numbers did not change.

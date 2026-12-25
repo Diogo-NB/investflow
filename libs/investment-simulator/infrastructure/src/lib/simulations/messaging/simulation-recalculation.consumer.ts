@@ -2,12 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   RecalculateCurveSimulationsCommand,
   RecalculateCurveSimulationsUseCase,
-  RecalculateIndexUserForecastSimulationsCommand,
-  RecalculateIndexUserForecastSimulationsUseCase,
   RecalculateOfferSimulationsCommand,
   RecalculateOfferSimulationsUseCase,
   RecalculateForecastSimulationsCommand,
   RecalculateForecastSimulationsUseCase,
+  ReportForecastsChangedByPublicationCommand,
+  ReportForecastsChangedByPublicationUseCase,
 } from '@investflow/investment-simulator-application';
 import { OnEvent } from '@investflow/shared-infrastructure';
 import { z } from 'zod';
@@ -21,8 +21,9 @@ const curvePublishedValuesApplied = z.object({
 >;
 
 // Every change a calculation reads, to an offer, a curve, or a forecast.
-// Throwing leaves the message in the queue, which retries it and finally dead-letters it; no consumer
-// reads that dead-letter queue, since a failed fan-out wrote nothing.
+// Throwing leaves the message in the queue, which retries it and finally
+// dead-letters it; no consumer reads that dead-letter queue, since a failed
+// fan-out wrote nothing.
 @Injectable()
 export class SimulationRecalculationConsumer {
   private readonly logger = new Logger(SimulationRecalculationConsumer.name);
@@ -31,7 +32,7 @@ export class SimulationRecalculationConsumer {
     private readonly recalculateOfferSimulations: RecalculateOfferSimulationsUseCase,
     private readonly recalculateCurveSimulations: RecalculateCurveSimulationsUseCase,
     private readonly recalculateForecastSimulations: RecalculateForecastSimulationsUseCase,
-    private readonly recalculateIndexUserForecastSimulations: RecalculateIndexUserForecastSimulationsUseCase,
+    private readonly reportForecastsChangedByPublication: ReportForecastsChangedByPublicationUseCase,
   ) {}
 
   @OnEvent('OfferTermsChanged')
@@ -61,20 +62,20 @@ export class SimulationRecalculationConsumer {
     const curveId = aggregateIdOf(payload);
     const { previousPublishedThrough } =
       curvePublishedValuesApplied.parse(payload);
-    const result = await this.recalculateIndexUserForecastSimulations.execute(
-      RecalculateIndexUserForecastSimulationsCommand.fromRequest({
+    const result = await this.reportForecastsChangedByPublication.execute(
+      ReportForecastsChangedByPublicationCommand.fromRequest({
         curveId,
         previousPublishedThrough,
       }),
     );
     if (result.isErr()) throw result.error;
     this.logger.log(
-      `Requested ${result.value} calculation(s) on forecasts for CurvePublishedValuesApplied curveId=${curveId}`,
+      `${result.value} forecast(s) changed values for CurvePublishedValuesApplied curveId=${curveId}`,
     );
   }
 
-  @OnEvent('IndexForecastStepsChanged')
-  async onIndexForecastStepsChanged(
+  @OnEvent('IndexForecastValuesChanged')
+  async onIndexForecastValuesChanged(
     payload: Record<string, unknown>,
   ): Promise<void> {
     const forecastId = aggregateIdOf(payload);
@@ -83,7 +84,7 @@ export class SimulationRecalculationConsumer {
     );
     if (result.isErr()) throw result.error;
     this.logger.log(
-      `Requested ${result.value} calculation(s) for IndexForecastStepsChanged forecastId=${forecastId}`,
+      `Requested ${result.value} calculation(s) for IndexForecastValuesChanged forecastId=${forecastId}`,
     );
   }
 

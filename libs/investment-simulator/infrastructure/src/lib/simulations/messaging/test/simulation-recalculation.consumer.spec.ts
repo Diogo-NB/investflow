@@ -19,14 +19,14 @@ function setup(result: Result<void, AppError> = Result.ok(undefined)) {
   const offer = { execute: vi.fn().mockResolvedValue(result) };
   const curve = { execute: vi.fn().mockResolvedValue(result) };
   const forecast = { execute: vi.fn().mockResolvedValue(result) };
-  const indexUserForecasts = { execute: vi.fn().mockResolvedValue(result) };
+  const publication = { execute: vi.fn().mockResolvedValue(result) };
   const consumer = new SimulationRecalculationConsumer(
     offer as never,
     curve as never,
     forecast as never,
-    indexUserForecasts as never,
+    publication as never,
   );
-  return { offer, curve, forecast, indexUserForecasts, consumer };
+  return { offer, curve, forecast, publication, consumer };
 }
 
 describe('SimulationRecalculationConsumer', () => {
@@ -54,10 +54,10 @@ describe('SimulationRecalculationConsumer', () => {
     },
   );
 
-  it('recalculates the simulations on the forecast whose steps changed', async () => {
+  it('recalculates the simulations on the forecast whose values changed', async () => {
     const { forecast, consumer } = setup();
 
-    await consumer.onIndexForecastStepsChanged({
+    await consumer.onIndexForecastValuesChanged({
       aggregateId: 'forecast-id',
     });
 
@@ -66,15 +66,15 @@ describe('SimulationRecalculationConsumer', () => {
     });
   });
 
-  it('recalculates only the simulations on forecasts when values are published', async () => {
-    const { curve, indexUserForecasts, consumer } = setup();
+  it('looks for the forecasts that changed when values are published', async () => {
+    const { curve, publication, consumer } = setup();
 
     await consumer.onCurvePublishedValuesApplied({
       aggregateId: 'curve-id',
       previousPublishedThrough: '2026-12-22',
     });
 
-    expect(indexUserForecasts.execute).toHaveBeenCalledWith({
+    expect(publication.execute).toHaveBeenCalledWith({
       curveId: 'curve-id',
       previousPublishedThrough: CalendarDate.of('2026-12-22'),
     });
@@ -82,12 +82,12 @@ describe('SimulationRecalculationConsumer', () => {
   });
 
   it('throws on published values without the date the curve had', async () => {
-    const { indexUserForecasts, consumer } = setup();
+    const { publication, consumer } = setup();
 
     await expect(
       consumer.onCurvePublishedValuesApplied({ aggregateId: 'curve-id' }),
     ).rejects.toThrow();
-    expect(indexUserForecasts.execute).not.toHaveBeenCalled();
+    expect(publication.execute).not.toHaveBeenCalled();
   });
 
   it('throws a failure so the queue retries the message', async () => {

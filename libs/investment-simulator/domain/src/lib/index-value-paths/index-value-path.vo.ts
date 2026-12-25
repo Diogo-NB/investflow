@@ -6,6 +6,7 @@ import {
 } from '@investflow/shared-domain';
 import type { CurveInterval } from '../curves/curve-interval.vo';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
+import { INDEX_VALUE_CONVENTIONS } from '../curves/index-value-convention.domain-service';
 import type { IndexValue } from '../curves/index-value.vo';
 import { IndexValueCoverageError } from './index-value-path.error';
 
@@ -19,6 +20,12 @@ export interface IndexValuePathProps {
   readonly repeated: CurveInterval | null;
   // After the dates above; empty when nothing is expected.
   readonly expected: readonly CurveInterval[];
+}
+
+// A value and the first date it is read on.
+export interface IndexValueChange {
+  readonly date: CalendarDate;
+  readonly value: IndexValue;
 }
 
 // The values of one index that a calculation reads: the published ones, then
@@ -67,6 +74,29 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
     );
     const last = intervals.at(-1);
     return last ? [...intervals.slice(0, -1), last.endingOn(date)] : [];
+  }
+
+  // The value first read from a date on, and each one that differs from the one
+  // before it, so two paths give the same list exactly when every value read is
+  // the same. Without a last date, it goes on to the last value.
+  changesBetween(
+    from: CalendarDate,
+    to: CalendarDate | null = null,
+  ): readonly IndexValueChange[] {
+    const convention = INDEX_VALUE_CONVENTIONS[this.index];
+    const last = this.intervals.length - 1;
+    const changes: IndexValueChange[] = [];
+    for (const [i, { range, value }] of this.intervals.entries()) {
+      if (i < last && range.end.isBefore(from)) continue;
+      const date = convention.firstDateReadFrom(
+        range.start.isBefore(from) ? from : range.start,
+      );
+      if (to && date.isAfter(to)) break;
+      // An interval of days nobody reads gives way to the next one.
+      if (changes.at(-1)?.date.equals(date)) changes.pop();
+      if (!changes.at(-1)?.value.equals(value)) changes.push({ date, value });
+    }
+    return changes;
   }
 
   // What the index was worth over one of its periods: a day of a rate, or a

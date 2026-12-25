@@ -77,6 +77,9 @@ export abstract class IndexValueConvention {
     steps: readonly ForecastStep[],
   ): readonly ForecastStep[];
 
+  // The first date from this one on whose value a calculation reads.
+  abstract firstDateReadFrom(date: CalendarDate): CalendarDate;
+
   // What a value amounts to if it lasts a whole year.
   abstract annualEquivalentOf(value: IndexValue): Decimal;
 }
@@ -174,6 +177,10 @@ export class AnnualRateConvention extends IndexValueConvention {
     return toCome.length || !last
       ? toCome
       : [ForecastStep.of(lastPublishedDate.addDays(1), last.value)];
+  }
+
+  firstDateReadFrom(date: CalendarDate): CalendarDate {
+    return BusinessDayCalendar.businessDayOnOrAfter(date);
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {
@@ -313,6 +320,11 @@ export class MonthlyVariationConvention extends IndexValueConvention {
       ...(inForce ? [ForecastStep.of(firstDate, inForce.value)] : []),
       ...steps.filter(({ startDate }) => startDate.isAfter(firstDate)),
     ];
+  }
+
+  // Every period read is a whole month, and so is every interval.
+  firstDateReadFrom(date: CalendarDate): CalendarDate {
+    return date;
   }
 
   annualEquivalentOf({ value }: IndexValue): Decimal {

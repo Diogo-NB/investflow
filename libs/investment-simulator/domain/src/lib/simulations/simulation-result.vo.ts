@@ -5,7 +5,7 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 import { InvestmentProjection } from '../calculations/investment-projection.vo';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { IndexValuePath } from '../index-value-paths/index-value-path.vo';
 import { Indexation } from '../offers/terms/indexation/indexation.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { ETitleType } from '../offers/title-type.enum';
@@ -25,16 +25,12 @@ export interface SimulationPremiseVersions {
   readonly investmentDate: CalendarDate;
 }
 
-// A curve's revision covers all its values. A forecast does not have the
-// published ones, so their last date tells one version from another.
+// A user's own curve has a revision for all its values. On a forecast they come
+// from two aggregates that change without changing what a title reads, so the
+// values themselves tell.
 export type IndexValuesVersion =
   | { readonly kind: 'CURVE'; readonly valuesRevision: number }
-  | {
-      readonly kind: 'FORECAST';
-      readonly revision: number;
-      readonly index: EEconomicIndex;
-      readonly publishedThrough: CalendarDate;
-    };
+  | { readonly kind: 'FORECAST'; readonly path: IndexValuePath };
 
 export interface SimulationResultProps {
   readonly inputFingerprint: InputFingerprint;
@@ -60,15 +56,18 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     return InputFingerprint.of(1, {
       simulation: simulationRevision,
       offerTerms: offer?.termsRevision ?? null,
-      ...(indexValues?.kind === 'FORECAST'
+      ...(offer && indexValues?.kind === 'FORECAST'
         ? {
-            forecast: indexValues.revision,
-            publishedThrough: SimulationResult.lastPublishedDateRead(
-              indexValues,
-              offer,
+            indexValues: SimulationResult.valuesRead(
+              indexValues.path,
+              investmentDate,
+              offer.maturityDate,
             ),
           }
-        : { curveValues: indexValues?.valuesRevision ?? null }),
+        : {
+            curveValues:
+              indexValues?.kind === 'CURVE' ? indexValues.valuesRevision : null,
+          }),
       methodology: offer
         ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
             investmentDate,
@@ -77,21 +76,23 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     });
   }
 
-  // A value published after the last one the title reads changes no figure, so
-  // finished results stay current.
-  private static lastPublishedDateRead(
-    {
-      index,
-      publishedThrough,
-    }: { index: EEconomicIndex; publishedThrough: CalendarDate },
-    offer: SimulationPremiseVersions['offer'],
+  // The values from the first to the last date the title reads, so a result
+  // stays current while they are the same, whatever was published or edited.
+  private static valuesRead(
+    path: IndexValuePath,
+    investmentDate: CalendarDate,
+    maturityDate: CalendarDate,
   ): string {
-    const lastDateRead =
-      offer &&
-      Indexation.underB3Default(index, offer.maturityDate).lastValuePeriod.end;
-    return (
-      lastDateRead?.isBefore(publishedThrough) ? lastDateRead : publishedThrough
-    ).toIsoString();
+    const indexation = Indexation.underB3Default(path.index, maturityDate);
+    return path
+      .changesBetween(
+        indexation.firstValuePeriodFrom(investmentDate).start,
+        indexation.lastValuePeriod.end,
+      )
+      .map(
+        ({ date, value }) => `${date.toIsoString()}=${value.value.toFixed()}`,
+      )
+      .join(',');
   }
 
   get inputFingerprint(): InputFingerprint {

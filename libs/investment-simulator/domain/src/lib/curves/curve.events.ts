@@ -19,8 +19,8 @@ export class CurveValuesChanged extends InvestmentSimulatorEvent {
   }
 }
 
-// The curve took values published after its last one. Carries where it ended, which nothing says afterwards: the
-// titles that matured by then read none of them.
+// The curve took values published after its last one. Carries where it ended,
+// which nothing says afterwards, to tell what those values changed.
 export class CurvePublishedValuesApplied extends InvestmentSimulatorEvent {
   readonly eventType = 'CurvePublishedValuesApplied';
   readonly aggregateType = 'Curve';

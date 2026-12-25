@@ -114,7 +114,7 @@ it with a newer survey, only on a system curve, and raises
 
 `IndexForecast` is what a user expects of one index: an owner, the index (fixed), a name, and 1 to
 `STEP_LIMIT` `ForecastStep`s, each a start date and the value from then on, never two on the same date. It says
-nothing about the past. `valuesRevision` rises, and `IndexForecastStepsChanged` is raised, only when the steps change.
+nothing about the past. `valuesRevision` rises, and `IndexForecastValuesChanged` is raised, only when the steps change.
 
 `IndexValuePath` is the values of one index that a calculation reads: the `published` ones, the last of them
 `repeated` until something else is expected, and the `expected` ones. The last value holds onwards.

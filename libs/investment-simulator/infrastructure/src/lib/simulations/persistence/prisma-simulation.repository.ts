@@ -88,19 +88,6 @@ export class PrismaSimulationRepository
     return this.findIdsWhere({ forecastId }, forecastId);
   }
 
-  findIdsByForecastIndex(
-    index: EEconomicIndex,
-    maturingAfter: CalendarDate,
-  ): Promise<Result<string[], RepositoryFindError>> {
-    return this.findIdsWhere(
-      {
-        forecast: { index: index as PersistedEconomicIndex },
-        offer: { maturityDate: { gt: maturingAfter.toUtcDate() } },
-      },
-      index,
-    );
-  }
-
   findIdsOwnedBy(
     ownerId: string,
     ids: readonly string[],

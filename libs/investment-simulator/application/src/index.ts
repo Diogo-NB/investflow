@@ -16,6 +16,9 @@ export * from './lib/curves/delete/delete-curve.use-case';
 export * from './lib/index-forecasts/index-forecast.repository';
 export * from './lib/index-forecasts/index-forecast-not-found.error';
 export * from './lib/index-forecasts/forecast-index-value-path-reader.port';
+export * from './lib/index-forecasts/index-forecasts-in-use-reader.port';
+export * from './lib/index-forecasts/report-changed-by-publication/report-forecasts-changed-by-publication.command';
+export * from './lib/index-forecasts/report-changed-by-publication/report-forecasts-changed-by-publication.use-case';
 export * from './lib/index-forecasts/shared/index-forecast-command-input.type';
 export * from './lib/index-forecasts/apply-survey/apply-index-forecast-survey.command';
 export * from './lib/index-forecasts/apply-survey/apply-index-forecast-survey.use-case';
@@ -61,8 +64,6 @@ export * from './lib/simulations/recalculate-offer-simulations/recalculate-offer
 export * from './lib/simulations/recalculate-offer-simulations/recalculate-offer-simulations.use-case';
 export * from './lib/simulations/recalculate-curve-simulations/recalculate-curve-simulations.command';
 export * from './lib/simulations/recalculate-curve-simulations/recalculate-curve-simulations.use-case';
-export * from './lib/simulations/recalculate-index-user-forecast-simulations/recalculate-index-user-forecast-simulations.command';
-export * from './lib/simulations/recalculate-index-user-forecast-simulations/recalculate-index-user-forecast-simulations.use-case';
 export * from './lib/simulations/recalculate-forecast-simulations/recalculate-forecast-simulations.command';
 export * from './lib/simulations/recalculate-forecast-simulations/recalculate-forecast-simulations.use-case';
 export * from './lib/simulations/calculate/calculate-simulation.command';

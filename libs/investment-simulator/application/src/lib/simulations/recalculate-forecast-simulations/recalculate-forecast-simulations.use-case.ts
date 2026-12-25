@@ -9,8 +9,9 @@ import {
 import { SimulationRepository } from '../simulation.repository';
 import { RecalculateForecastSimulationsCommand } from './recalculate-forecast-simulations.command';
 
-// Runs when what a forecast expects changed. Requests one calculation
-// per simulation on it, as RecalculateCurveSimulationsUseCase does for a curve.
+// Runs when the values read on a forecast changed, whatever changed them.
+// Requests one calculation per simulation on it, as
+// RecalculateCurveSimulationsUseCase does for a curve.
 // Returns how many calculations it requested.
 @Injectable()
 export class RecalculateForecastSimulationsUseCase
