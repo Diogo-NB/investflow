@@ -48,11 +48,15 @@ export function createIndexForecast(
   });
 }
 
-export function editIndexForecast(
-  fetchFn: FetchFn,
-  id: string,
-  edit: IndexForecastEdit,
-) {
+export function editIndexForecast({
+  fetchFn,
+  id,
+  edit,
+}: {
+  readonly fetchFn: FetchFn;
+  readonly id: string;
+  readonly edit: IndexForecastEdit;
+}) {
   return requestJson<void>(fetchFn, `${BASE}/${id}`, {
     method: 'PATCH',
     ...jsonBody(edit),

@@ -150,6 +150,11 @@ name the resource they return, not why the caller wants it (an offer's
 simulations are `/simulations?offerId=`, not `/offers/:id/impact`). When a
 name stops fitting after a change, rename it in the same change.
 
+A method or function that needs three or more arguments takes one object with
+named fields (`forecast.edit({ actorId, name, publishedThrough, occurredAt })`).
+Older code changes when it is touched. Decorated controller methods and
+`fromRequest(actor, params, request)` factories keep theirs.
+
 Use `unknown` for untrusted input and narrow it explicitly; use precise types
 for internal inputs. No `any` unless unavoidable framework typing requires
 it.

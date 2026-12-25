@@ -26,12 +26,17 @@ const { CDI, IPCA } = EEconomicIndex;
 const day = (iso: string) => CalendarDate.of(iso);
 const rate = (value: string) => IndexValue.of(value);
 
-const publishedUntil = (
-  index: EEconomicIndex,
-  start: string,
-  end: string,
-  value: string,
-): PublishedIndexValues => ({
+const publishedUntil = ({
+  index,
+  start,
+  end,
+  value,
+}: {
+  readonly index: EEconomicIndex;
+  readonly start: string;
+  readonly end: string;
+  readonly value: string;
+}): PublishedIndexValues => ({
   index,
   intervals: [
     CurveInterval.create(
@@ -44,11 +49,15 @@ const publishedUntil = (
 const lastDateOf = ({ intervals }: PublishedIndexValues) =>
   intervals[intervals.length - 1].range.end;
 
-function publish(
-  curve: PublishedIndexValues,
-  referenceDate: CalendarDate,
-  value: IndexValue,
-): PublishedIndexValues {
+function publish({
+  curve,
+  referenceDate,
+  value,
+}: {
+  readonly curve: PublishedIndexValues;
+  readonly referenceDate: CalendarDate;
+  readonly value: IndexValue;
+}): PublishedIndexValues {
   const last = curve.intervals[curve.intervals.length - 1];
   return {
     index: curve.index,
@@ -62,11 +71,15 @@ function publish(
   };
 }
 
-const expectedOver = (
-  curve: PublishedIndexValues,
-  forecast: ExpectedIndexSteps,
-  period: CalendarDateRange,
-) => IndexValuesUsedBuilder.build(curve, forecast).valueOver(period).value;
+const expectedOver = ({
+  curve,
+  forecast,
+  period,
+}: {
+  readonly curve: PublishedIndexValues;
+  readonly forecast: ExpectedIndexSteps;
+  readonly period: CalendarDateRange;
+}) => IndexValuesUsedBuilder.build(curve, forecast).valueOver(period).value;
 
 const steps = (
   ...all: readonly (readonly [string, string])[]
@@ -91,7 +104,12 @@ function randomNumbers(seed: number) {
 
 describe('IndexValuePublication', () => {
   // Published through Wednesday, 23 December 2026.
-  const CURVE = publishedUntil(CDI, '2026-01-02', '2026-12-23', '0.1365');
+  const CURVE = publishedUntil({
+    index: CDI,
+    start: '2026-01-02',
+    end: '2026-12-23',
+    value: '0.1365',
+  });
 
   it.each([
     ['repeats the rate before a change to come', '0.1365', '2027-08-05', false],
@@ -107,7 +125,11 @@ describe('IndexValuePublication', () => {
     ['equals the last change, already past', '0.134', '2026-12-01', false],
   ])('when it %s', (_case, published, startDate, isChanged) => {
     const publication = IndexValuePublication.of(
-      publish(CURVE, day('2026-12-24'), rate(published)),
+      publish({
+        curve: CURVE,
+        referenceDate: day('2026-12-24'),
+        value: rate(published),
+      }),
       day('2026-12-23'),
     );
 
@@ -118,9 +140,14 @@ describe('IndexValuePublication', () => {
 
   it('compares rates by business day', () => {
     // 1 August 2027 is a Sunday.
-    const curve = publishedUntil(CDI, '2026-01-02', '2027-07-30', '0.1365');
+    const curve = publishedUntil({
+      index: CDI,
+      start: '2026-01-02',
+      end: '2027-07-30',
+      value: '0.1365',
+    });
     const publication = IndexValuePublication.of(
-      publish(curve, day('2027-08-02'), rate('0.09')),
+      publish({ curve, referenceDate: day('2027-08-02'), value: rate('0.09') }),
       day('2027-07-30'),
     );
 
@@ -132,11 +159,11 @@ describe('IndexValuePublication', () => {
   it('takes several days at once, from the last date before them', () => {
     const later = ['2026-12-24', '2026-12-28', '2026-12-29'].reduce(
       (curve, date) =>
-        publish(
+        publish({
           curve,
-          day(date),
-          rate(date < '2026-12-28' ? '0.1365' : '0.13'),
-        ),
+          referenceDate: day(date),
+          value: rate(date < '2026-12-28' ? '0.1365' : '0.13'),
+        }),
       CURVE,
     );
     const publication = IndexValuePublication.of(later, day('2026-12-23'));
@@ -155,7 +182,11 @@ describe('IndexValuePublication', () => {
     const unsurveyed = unsurveyedMarketForecast(CDI);
     const changes = (value: string) =>
       IndexValuePublication.of(
-        publish(CURVE, day('2026-12-24'), rate(value)),
+        publish({
+          curve: CURVE,
+          referenceDate: day('2026-12-24'),
+          value: rate(value),
+        }),
         day('2026-12-23'),
       ).changesValuesOn(unsurveyed);
 
@@ -180,7 +211,12 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
   ) {
     const forecast = focusForecast(CDI, surveyDate);
     const [lastStep] = forecast.steps.slice(-1);
-    let curve = publishedUntil(CDI, '2026-01-02', publishedThrough, published);
+    let curve = publishedUntil({
+      index: CDI,
+      start: '2026-01-02',
+      end: publishedThrough,
+      value: published,
+    });
     const days = BusinessDayCalendar.businessDaysIn(
       CalendarDateRange.of(
         day(publishedThrough).addDays(1),
@@ -188,14 +224,14 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
       ),
     );
     return days.map((date) => {
-      const expected = expectedOver(
+      const expected = expectedOver({
         curve,
         forecast,
-        CalendarDateRange.of(date, date),
-      );
+        period: CalendarDateRange.of(date, date),
+      });
       const value = rateOn(date, expected);
       const previous = lastDateOf(curve);
-      curve = publish(curve, date, value);
+      curve = publish({ curve, referenceDate: date, value });
       const isChanged = IndexValuePublication.of(
         curve,
         previous,
@@ -240,30 +276,39 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
   );
 
   it('follows the months of an IPCA survey, changing only on a surprise', () => {
-    const forecast = surveyedMarketForecast(IPCA, '2026-12-18', [
-      ...['0.0041', '0.005', '0.0062', '0.0035'].map((value, i) => ({
-        period: CalendarMonth.containing(day('2026-12-01').addMonths(i)).days,
-        value: rate(value),
-      })),
-      ...['0.053765', '0.041', '0.038'].map((value, i) => ({
-        period: CalendarDateRange.of(
-          day(`${2027 + i}-01-01`),
-          day(`${2027 + i}-12-31`),
-        ),
-        value: rate(value),
-      })),
-    ]);
+    const forecast = surveyedMarketForecast({
+      index: IPCA,
+      surveyDate: '2026-12-18',
+      medians: [
+        ...['0.0041', '0.005', '0.0062', '0.0035'].map((value, i) => ({
+          period: CalendarMonth.containing(day('2026-12-01').addMonths(i)).days,
+          value: rate(value),
+        })),
+        ...['0.053765', '0.041', '0.038'].map((value, i) => ({
+          period: CalendarDateRange.of(
+            day(`${2027 + i}-01-01`),
+            day(`${2027 + i}-12-31`),
+          ),
+          value: rate(value),
+        })),
+      ],
+    });
     const random = randomNumbers(11);
-    let curve = publishedUntil(IPCA, '2026-11-01', '2026-11-30', '0.0018');
+    let curve = publishedUntil({
+      index: IPCA,
+      start: '2026-11-01',
+      end: '2026-11-30',
+      value: '0.0018',
+    });
 
     for (let i = 0; i < 36; i++) {
       const month = CalendarMonth.containing(
         day('2026-12-01').addMonths(i),
       ).days;
-      const expected = expectedOver(curve, forecast, month);
+      const expected = expectedOver({ curve, forecast, period: month });
       const value = random.next() < 0.7 ? expected : rate('-0.0011');
       const previous = lastDateOf(curve);
-      curve = publish(curve, month.start, value);
+      curve = publish({ curve, referenceDate: month.start, value });
 
       expect(
         IndexValuePublication.of(curve, previous).changesValuesOn(forecast),
@@ -280,12 +325,12 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
 
     for (let run = 0; run < 2_000; run++) {
       const first = Math.floor(random.next() * 400);
-      const before = publishedUntil(
-        CDI,
-        '2026-01-02',
-        days[first].toIsoString(),
-        '0.1365',
-      );
+      const before = publishedUntil({
+        index: CDI,
+        start: '2026-01-02',
+        end: days[first].toIsoString(),
+        value: '0.1365',
+      });
       // On any day of the week, around the days published.
       const forecast: ExpectedIndexSteps = {
         index: CDI,
@@ -298,11 +343,15 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
       };
       let after = before;
       for (const date of days.slice(first + 1, first + 6)) {
-        after = publish(
-          after,
-          date,
-          expectedOver(before, forecast, CalendarDateRange.of(date, date)),
-        );
+        after = publish({
+          curve: after,
+          referenceDate: date,
+          value: expectedOver({
+            curve: before,
+            forecast,
+            period: CalendarDateRange.of(date, date),
+          }),
+        });
       }
 
       expect(

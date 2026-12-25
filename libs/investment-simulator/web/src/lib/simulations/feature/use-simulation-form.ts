@@ -110,14 +110,14 @@ export function useSimulationForm({
   function chooseOffer(chosen: OfferSummary) {
     setValues({
       offerId: chosen.id,
-      ...offerTermValues(
-        chosen,
-        {
+      ...offerTermValues({
+        offer: chosen,
+        current: {
           curveId: form.getValues('curveId'),
           forecastId: form.getValues('forecastId'),
         },
         remunerations,
-      ),
+      }),
     });
   }
 

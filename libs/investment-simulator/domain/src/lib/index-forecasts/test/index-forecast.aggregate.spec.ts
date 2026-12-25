@@ -106,7 +106,12 @@ describe('IndexForecast.edit', () => {
   it('raises nothing when only the name changes', () => {
     const forecast = saved();
 
-    forecast.edit('user-1', { name: 'Queda rápida' }, PUBLISHED_THROUGH, AT);
+    forecast.edit({
+      actorId: 'user-1',
+      name: 'Queda rápida',
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
 
     expect(forecast.name).toBe('Queda rápida');
     expect(forecast.revision).toBe(2);
@@ -120,12 +125,12 @@ describe('IndexForecast.edit', () => {
   it('raises the change of a step', () => {
     const forecast = saved();
 
-    forecast.edit(
-      'user-1',
-      { steps: [step('2027-07-01', '0.11')] },
-      PUBLISHED_THROUGH,
-      AT,
-    );
+    forecast.edit({
+      actorId: 'user-1',
+      steps: [step('2027-07-01', '0.11')],
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
 
     expect(forecast.steps).toEqual([step('2027-07-01', '0.11')]);
     expect(forecast.revision).toBe(2);
@@ -139,15 +144,13 @@ describe('IndexForecast.edit', () => {
   it('changes nothing when the content is the same, in any order', () => {
     const forecast = saved();
 
-    forecast.edit(
-      'user-1',
-      {
-        name: 'Queda lenta',
-        steps: [...forecast.steps].reverse(),
-      },
-      PUBLISHED_THROUGH,
-      AT,
-    );
+    forecast.edit({
+      actorId: 'user-1',
+      name: 'Queda lenta',
+      steps: [...forecast.steps].reverse(),
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
 
     expect(forecast.revision).toBe(1);
   });
@@ -157,7 +160,13 @@ describe('IndexForecast.edit', () => {
 
     expect(
       forecast
-        .edit('user-1', { name: 'Outra', steps: [] }, PUBLISHED_THROUGH, AT)
+        .edit({
+          actorId: 'user-1',
+          name: 'Outra',
+          steps: [],
+          publishedThrough: PUBLISHED_THROUGH,
+          occurredAt: AT,
+        })
         .isErr(),
     ).toBe(true);
     expect(forecast.name).toBe('Queda lenta');
@@ -167,12 +176,12 @@ describe('IndexForecast.edit', () => {
   it("refuses the market's to every user, changing nothing", () => {
     const market = unsurveyedMarketForecast(CDI);
 
-    const result = market.edit(
-      'user-1',
-      { name: 'Outra' },
-      PUBLISHED_THROUGH,
-      AT,
-    );
+    const result = market.edit({
+      actorId: 'user-1',
+      name: 'Outra',
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
 
     expect(result.error.code).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
     expect(market.name).toBe('Do mercado');
@@ -181,8 +190,12 @@ describe('IndexForecast.edit', () => {
 
   it("refuses another user's", () => {
     expect(
-      saved().edit('user-2', { name: 'Outra' }, PUBLISHED_THROUGH, AT).error
-        .code,
+      saved().edit({
+        actorId: 'user-2',
+        name: 'Outra',
+        publishedThrough: PUBLISHED_THROUGH,
+        occurredAt: AT,
+      }).error.code,
     ).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
   });
 
@@ -202,7 +215,12 @@ describe('IndexForecast.edit', () => {
 
     expect(
       forecast
-        .edit('user-1', { name: 'Mais longa' }, PUBLISHED_THROUGH, AT)
+        .edit({
+          actorId: 'user-1',
+          name: 'Mais longa',
+          publishedThrough: PUBLISHED_THROUGH,
+          occurredAt: AT,
+        })
         .isOk(),
     ).toBe(true);
   });
@@ -229,8 +247,12 @@ describe('IndexForecast.delete', () => {
   it('happens once', () => {
     const forecast = create().value.markPersisted();
 
-    forecast.delete('user-1', 0, AT);
-    forecast.delete('user-1', 0, AT.addMs(1000));
+    forecast.delete({ actorId: 'user-1', simulationCount: 0, occurredAt: AT });
+    forecast.delete({
+      actorId: 'user-1',
+      simulationCount: 0,
+      occurredAt: AT.addMs(1000),
+    });
 
     expect(forecast.deletedAt).toEqual(AT);
     expect(forecast.revision).toBe(2);
@@ -239,7 +261,11 @@ describe('IndexForecast.delete', () => {
   it('is refused while simulations use it, saying how many', () => {
     const forecast = create().value.markPersisted();
 
-    const { error } = forecast.delete('user-1', 2, AT);
+    const { error } = forecast.delete({
+      actorId: 'user-1',
+      simulationCount: 2,
+      occurredAt: AT,
+    });
 
     expect(error.code).toBe(EAppErrorCode.INDEX_FORECAST_IN_USE);
     expect(error.kind).toBe('conflict');
@@ -251,7 +277,11 @@ describe('IndexForecast.delete', () => {
   it("of the market's is refused without telling how many simulations use it", () => {
     const market = unsurveyedMarketForecast(CDI);
 
-    const { error } = market.delete('user-1', 37, AT);
+    const { error } = market.delete({
+      actorId: 'user-1',
+      simulationCount: 37,
+      occurredAt: AT,
+    });
 
     expect(error.code).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
     expect(error.metadata).toEqual({ id: market.id });
@@ -260,9 +290,13 @@ describe('IndexForecast.delete', () => {
   });
 
   it("of another user's is refused", () => {
-    expect(create().value.delete('user-2', 0, AT).error.code).toBe(
-      EAppErrorCode.INDEX_FORECAST_READ_ONLY,
-    );
+    expect(
+      create().value.delete({
+        actorId: 'user-2',
+        simulationCount: 0,
+        occurredAt: AT,
+      }).error.code,
+    ).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
   });
 });
 
@@ -278,12 +312,12 @@ describe('IndexForecast.applySurvey', () => {
 
   const surveyed = () => {
     const forecast = unsurveyedMarketForecast(IPCA);
-    forecast.applySurvey(
-      CalendarDate.of('2026-12-18'),
-      SURVEY,
-      PUBLISHED_THROUGH,
-      AT,
-    );
+    forecast.applySurvey({
+      surveyDate: CalendarDate.of('2026-12-18'),
+      medians: SURVEY,
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
     return forecast;
   };
 
@@ -320,12 +354,12 @@ describe('IndexForecast.applySurvey', () => {
     (surveyDate) => {
       const forecast = surveyed().markPersisted();
 
-      const result = forecast.applySurvey(
-        CalendarDate.of(surveyDate),
-        [median('2026-12-01', '2026-12-31', '0.09')],
-        PUBLISHED_THROUGH,
-        AT,
-      );
+      const result = forecast.applySurvey({
+        surveyDate: CalendarDate.of(surveyDate),
+        medians: [median('2026-12-01', '2026-12-31', '0.09')],
+        publishedThrough: PUBLISHED_THROUGH,
+        occurredAt: AT,
+      });
 
       expect(result.isOk()).toBe(true);
       expect(forecast.revision).toBe(2);
@@ -337,12 +371,12 @@ describe('IndexForecast.applySurvey', () => {
   it('takes a newer survey that expects the same without changing a step', () => {
     const forecast = surveyed().markPersisted();
 
-    forecast.applySurvey(
-      CalendarDate.of('2026-12-21'),
-      SURVEY,
-      PUBLISHED_THROUGH,
-      AT,
-    );
+    forecast.applySurvey({
+      surveyDate: CalendarDate.of('2026-12-21'),
+      medians: SURVEY,
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
 
     expect(forecast.survey?.date.toIsoString()).toBe('2026-12-21');
     expect(forecast.revision).toBe(3);
@@ -359,12 +393,12 @@ describe('IndexForecast.applySurvey', () => {
       steps: [step('2027-07-01', '0.004')],
     }).value.markPersisted();
 
-    const result = forecast.applySurvey(
-      CalendarDate.of('2026-12-18'),
-      SURVEY,
-      PUBLISHED_THROUGH,
-      AT,
-    );
+    const result = forecast.applySurvey({
+      surveyDate: CalendarDate.of('2026-12-18'),
+      medians: SURVEY,
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
 
     expect(result.error.code).toBe(EAppErrorCode.INVALID_INDEX_FORECAST);
     expect(forecast.revision).toBe(1);
@@ -373,12 +407,12 @@ describe('IndexForecast.applySurvey', () => {
 
   it('refuses a survey that says nothing about the index', () => {
     const refusal = (index: EEconomicIndex, medians: typeof SURVEY) =>
-      unsurveyedMarketForecast(index).applySurvey(
-        CalendarDate.of('2026-12-18'),
+      unsurveyedMarketForecast(index).applySurvey({
+        surveyDate: CalendarDate.of('2026-12-18'),
         medians,
-        PUBLISHED_THROUGH,
-        AT,
-      ).error.code;
+        publishedThrough: PUBLISHED_THROUGH,
+        occurredAt: AT,
+      }).error.code;
 
     expect(refusal(CDI, [])).toBe(EAppErrorCode.INVALID_INDEX_FORECAST);
     // The IPCA needs a month surveyed on its own.

@@ -57,7 +57,11 @@ export class CalculateSimulationUseCase
     const now = this.clock.now();
     return this.record(
       simulation,
-      this.calculation.calculate(simulation, premises.value, now),
+      this.calculation.calculate({
+        simulation,
+        premises: premises.value,
+        calculatedAt: now,
+      }),
       now,
     );
   }

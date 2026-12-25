@@ -181,11 +181,15 @@ export function defaultIndexValues(
 }
 
 /** The choice while the kind's index accepts it, else that index's default. */
-export function indexValuesFor(
-  kind: RemunerationKind,
-  { curveId, forecastId }: IndexValuesChoice,
-  remunerations: readonly RemunerationOption[],
-): IndexValuesChoice {
+export function indexValuesFor({
+  kind,
+  current: { curveId, forecastId },
+  remunerations,
+}: {
+  readonly kind: RemunerationKind;
+  readonly current: IndexValuesChoice;
+  readonly remunerations: readonly RemunerationOption[];
+}): IndexValuesChoice {
   const option = remunerationOption(remunerations, kind);
   const listed = forecastId
     ? option?.forecasts.some(({ id }) => id === forecastId)
@@ -243,7 +247,7 @@ export function simulationValues(
     redemptionKind: offer.redemptionTerms.kind,
     ...(curve?.deleted || forecast?.deleted
       ? saved
-      : indexValuesFor(kind, saved, remunerations)),
+      : indexValuesFor({ kind, current: saved, remunerations })),
   };
 }
 
@@ -263,11 +267,15 @@ export function duplicateValues(
 }
 
 /** The term fields an offer fills; the investment itself is kept. */
-export function offerTermValues(
-  offer: OfferSummary,
-  current: IndexValuesChoice,
-  remunerations: readonly RemunerationOption[],
-): Pick<
+export function offerTermValues({
+  offer,
+  current,
+  remunerations,
+}: {
+  readonly offer: OfferSummary;
+  readonly current: IndexValuesChoice;
+  readonly remunerations: readonly RemunerationOption[];
+}): Pick<
   SimulationFormValues,
   | 'offerName'
   | 'titleType'
@@ -288,6 +296,6 @@ export function offerTermValues(
     rate: toBrazilianInput(shiftDecimal(offer.remunerationTerms.rate, 2)),
     maturityDate: offer.maturityDate,
     redemptionKind: offer.redemptionTerms.kind,
-    ...indexValuesFor(kind, current, remunerations),
+    ...indexValuesFor({ kind, current, remunerations }),
   };
 }

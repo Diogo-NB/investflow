@@ -104,7 +104,11 @@ describe('Curve', () => {
 
   it("duplicates into the actor's private copy with the same content", () => {
     const source = create({ ownerId: null }).value;
-    const copy = source.duplicateFor('user-2', source.intervals, LATER).value;
+    const copy = source.duplicateFor({
+      ownerId: 'user-2',
+      intervals: source.intervals,
+      occurredAt: LATER,
+    }).value;
     expect(copy.id).not.toBe(source.id);
     expect(copy.ownerId).toBe('user-2');
     expect(copy.index).toBe(source.index);

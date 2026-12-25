@@ -37,11 +37,11 @@ export class DuplicateCurveUseCase
 
     const intervals = await this.intervalsToCopy(source.value);
     if (intervals.isErr()) return intervals;
-    const copy = source.value.duplicateFor(
-      command.actorId,
-      intervals.value,
-      this.clock.now(),
-    );
+    const copy = source.value.duplicateFor({
+      ownerId: command.actorId,
+      intervals: intervals.value,
+      occurredAt: this.clock.now(),
+    });
     if (copy.isErr()) return copy;
     const saved = await this.curveRepository.save(copy.value);
     return saved.map(() => ({ curveId: copy.value.id }));

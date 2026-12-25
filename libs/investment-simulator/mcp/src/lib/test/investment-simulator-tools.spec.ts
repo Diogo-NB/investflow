@@ -575,11 +575,15 @@ describe('InvestmentSimulatorMcpModule', () => {
       endDate: '2027-02-28',
       value: '0.0018',
     };
-    const forecast = (
-      index: string,
-      held: typeof repeated | null,
+    const forecast = ({
+      index,
+      held,
       origin = 'OWN',
-    ) => ({
+    }: {
+      readonly index: string;
+      readonly held: typeof repeated | null;
+      readonly origin?: string;
+    }) => ({
       id: PLAN_ID,
       index,
       name: 'Inflação teimosa',
@@ -599,7 +603,9 @@ describe('InvestmentSimulatorMcpModule', () => {
     it('creates one and warns about the IPCA months it repeats', async () => {
       await bench({
         [`POST ${FORECASTS}`]: { body: { forecastId: PLAN_ID } },
-        [`GET ${FORECAST}`]: { body: forecast('IPCA', repeated) },
+        [`GET ${FORECAST}`]: {
+          body: forecast({ index: 'IPCA', held: repeated }),
+        },
       });
       const input = { index: 'IPCA', name: 'Inflação teimosa', steps };
 
@@ -642,7 +648,7 @@ describe('InvestmentSimulatorMcpModule', () => {
       ["the market's, which nobody can edit", 'IPCA', repeated, 'SYSTEM'],
     ])('has no warning for %s', async (_, index, held, origin) => {
       await bench({
-        [`GET ${FORECAST}`]: { body: forecast(index, held, origin) },
+        [`GET ${FORECAST}`]: { body: forecast({ index, held, origin }) },
       });
 
       const { answer } = await tools.call('get_index_forecast', {

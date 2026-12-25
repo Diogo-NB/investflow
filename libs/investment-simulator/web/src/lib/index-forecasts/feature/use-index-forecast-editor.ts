@@ -118,11 +118,11 @@ export function useIndexForecastEditor(forecastId: string | undefined) {
       readonly baseline: IndexForecastDetail;
       readonly values: IndexForecastFormValues;
     }) =>
-      editIndexForecast(
+      editIndexForecast({
         fetchFn,
-        baseline.id,
-        indexForecastEdit(baseline, values),
-      ),
+        id: baseline.id,
+        edit: indexForecastEdit(baseline, values),
+      }),
     onSuccess: async (_, { baseline }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: indexForecastKeys.all }),

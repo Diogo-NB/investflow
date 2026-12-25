@@ -37,12 +37,12 @@ export class EditSimulationUseCase
     const current = found.value.assertRevision(command.revision);
     if (current.isErr()) return current;
 
-    const premises = await this.premises.resolve(
-      command.ownerId,
-      command.offerId,
-      command.investment,
-      command.simulationId,
-    );
+    const premises = await this.premises.resolve({
+      ownerId: command.ownerId,
+      offerId: command.offerId,
+      indexValuesSource: command.investment,
+      simulationId: command.simulationId,
+    });
     if (premises.isErr()) return premises;
     const investment = command.investment.withIndexValuesFrom(
       SimulationCalculationService.indexValuesSourceOf(premises.value),

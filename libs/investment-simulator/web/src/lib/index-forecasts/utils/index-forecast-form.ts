@@ -41,11 +41,15 @@ function rowDate(index: EconomicIndex, { start }: StepRow): string | null {
   return isIsoDate(start) ? start : null;
 }
 
-function dateProblem(
-  index: EconomicIndex,
-  row: StepRow,
-  today: string,
-): string | null {
+function dateProblem({
+  index,
+  row,
+  today,
+}: {
+  readonly index: EconomicIndex;
+  readonly row: StepRow;
+  readonly today: string;
+}): string | null {
   const monthly = isMonthly(index);
   if (row.start.trim() === '') {
     return monthly ? 'Informe o mês.' : 'Informe a data.';
@@ -78,7 +82,7 @@ export function indexForecastFormSchema(index: EconomicIndex, today: string) {
       }
       const seen = new Set<string>();
       steps.forEach((row, i) => {
-        const startProblem = dateProblem(index, row, today);
+        const startProblem = dateProblem({ index, row, today });
         const valueProblem = indexPercentProblem(index, row.value);
         if (startProblem) report(['steps', i, 'start'], startProblem);
         if (valueProblem) report(['steps', i, 'value'], valueProblem);
@@ -205,11 +209,15 @@ export function changesSteps(
  * The months a monthly forecast repeats the last published value for, because
  * its first step starts later. Null when there are none.
  */
-export function repeatedMonths(
-  index: EconomicIndex,
-  rows: readonly StepRow[],
-  publishedThrough: string,
-): {
+export function repeatedMonths({
+  index,
+  rows,
+  publishedThrough,
+}: {
+  readonly index: EconomicIndex;
+  readonly rows: readonly StepRow[];
+  readonly publishedThrough: string;
+}): {
   readonly row: number;
   readonly first: string;
   readonly last: string;
@@ -238,11 +246,15 @@ export function repeatedMonthsText(
 }
 
 /** Whether the index already has published values for the row's date. */
-export function hasPassed(
-  index: EconomicIndex,
-  row: StepRow,
-  publishedThrough: string,
-): boolean {
+export function hasPassed({
+  index,
+  row,
+  publishedThrough,
+}: {
+  readonly index: EconomicIndex;
+  readonly row: StepRow;
+  readonly publishedThrough: string;
+}): boolean {
   const date = rowDate(index, row);
   return date !== null && date <= publishedThrough;
 }

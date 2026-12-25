@@ -18,11 +18,15 @@ const interval = (start: string, end: string, value: string) =>
     IndexValue.of(value),
   );
 
-const follow = (
-  index: EEconomicIndex,
-  intervals: readonly CurveInterval[],
-  steps: readonly (readonly [string, string])[],
-) =>
+const follow = ({
+  index,
+  intervals,
+  steps,
+}: {
+  readonly index: EEconomicIndex;
+  readonly intervals: readonly CurveInterval[];
+  readonly steps: readonly (readonly [string, string])[];
+}) =>
   IndexValuesUsedBuilder.build(
     { index, intervals },
     {
@@ -48,10 +52,14 @@ const PUBLISHED = [
 
 describe('IndexValuesUsedBuilder', () => {
   it('repeats the last published value until the first step, then follows the steps', () => {
-    const valuesUsed = follow(CDI, PUBLISHED, [
-      ['2027-07-01', '0.12'],
-      ['2028-07-01', '0.09'],
-    ]);
+    const valuesUsed = follow({
+      index: CDI,
+      intervals: PUBLISHED,
+      steps: [
+        ['2027-07-01', '0.12'],
+        ['2028-07-01', '0.09'],
+      ],
+    });
 
     expect(valuesUsed.repeated).toEqual(
       interval('2026-12-24', '2027-06-30', '0.1365'),
@@ -64,10 +72,14 @@ describe('IndexValuesUsedBuilder', () => {
   });
 
   it('holds the published rate over a step that passed while another is to come', () => {
-    const valuesUsed = follow(CDI, PUBLISHED, [
-      ['2026-12-01', '0.12'],
-      ['2027-07-01', '0.09'],
-    ]);
+    const valuesUsed = follow({
+      index: CDI,
+      intervals: PUBLISHED,
+      steps: [
+        ['2026-12-01', '0.12'],
+        ['2027-07-01', '0.09'],
+      ],
+    });
 
     expect(valuesUsed.repeated).toEqual(
       interval('2026-12-24', '2027-06-30', '0.1365'),
@@ -77,10 +89,14 @@ describe('IndexValuesUsedBuilder', () => {
   });
 
   it('follows the last step once every one passed, whatever rate was published', () => {
-    const valuesUsed = follow(CDI, PUBLISHED, [
-      ['2025-01-02', '0.2'],
-      ['2026-06-01', '0.11'],
-    ]);
+    const valuesUsed = follow({
+      index: CDI,
+      intervals: PUBLISHED,
+      steps: [
+        ['2025-01-02', '0.2'],
+        ['2026-06-01', '0.11'],
+      ],
+    });
 
     expect(valuesUsed.repeated).toBeNull();
     expect(valueOn(valuesUsed, '2026-12-23')).toBe('0.1365');
@@ -89,7 +105,11 @@ describe('IndexValuesUsedBuilder', () => {
   });
 
   it('starts a step on the day after the last published one without repeating it', () => {
-    const valuesUsed = follow(CDI, PUBLISHED, [['2026-12-24', '0.12']]);
+    const valuesUsed = follow({
+      index: CDI,
+      intervals: PUBLISHED,
+      steps: [['2026-12-24', '0.12']],
+    });
 
     expect(valuesUsed.repeated).toBeNull();
     expect(valueOn(valuesUsed, '2026-12-24')).toBe('0.12');
@@ -97,7 +117,11 @@ describe('IndexValuesUsedBuilder', () => {
 
   it('counts a step on a weekend from the next business day', () => {
     // Saturday.
-    const valuesUsed = follow(SELIC, PUBLISHED, [['2026-12-26', '0.12']]);
+    const valuesUsed = follow({
+      index: SELIC,
+      intervals: PUBLISHED,
+      steps: [['2026-12-26', '0.12']],
+    });
 
     expect(valueOn(valuesUsed, '2026-12-24')).toBe('0.1365');
     expect(valueOn(valuesUsed, '2026-12-28')).toBe('0.12');
@@ -109,28 +133,36 @@ describe('IndexValuesUsedBuilder', () => {
       interval('2026-11-01', '2026-11-30', '0.0018'),
     ];
 
-    const late = follow(IPCA, published, [['2027-03-01', '0.0045']]);
+    const late = follow({
+      index: IPCA,
+      intervals: published,
+      steps: [['2027-03-01', '0.0045']],
+    });
     expect(late.repeated).toEqual(
       interval('2026-12-01', '2027-02-28', '0.0018'),
     );
     expect(valueOn(late, '2027-02-01')).toBe('0.0018');
     expect(valueOn(late, '2027-03-01')).toBe('0.0045');
 
-    const onTime = follow(IPCA, published, [['2026-12-01', '-0.001']]);
+    const onTime = follow({
+      index: IPCA,
+      intervals: published,
+      steps: [['2026-12-01', '-0.001']],
+    });
     expect(onTime.repeated).toBeNull();
     expect(valueOn(onTime, '2026-12-31')).toBe('-0.001');
     expect(valueOn(onTime, '2027-01-01')).toBe('-0.001');
   });
 
   it('follows the step in force after a month of the IPCA published with another value', () => {
-    const valuesUsed = follow(
-      IPCA,
-      [interval('2026-11-01', '2026-11-30', '0.0018')],
-      [
+    const valuesUsed = follow({
+      index: IPCA,
+      intervals: [interval('2026-11-01', '2026-11-30', '0.0018')],
+      steps: [
         ['2026-10-01', '0.004'],
         ['2027-03-01', '0.0045'],
       ],
-    );
+    });
 
     expect(valuesUsed.repeated).toBeNull();
     expect(valueOn(valuesUsed, '2026-11-01')).toBe('0.0018');

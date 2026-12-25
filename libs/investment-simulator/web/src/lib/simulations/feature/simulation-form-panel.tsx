@@ -83,11 +83,17 @@ function custodyFeeFact({ annualRate, exemptBalance }: CustodyFeeRule): string {
   return `taxa de custódia de ${formatPercentOf(annualRate)}% ao ano${above}`;
 }
 
-function titleTypeHint(
-  option: TitleTypeOption | undefined,
-  kind: RemunerationKind,
-  { incomeTax: { brackets } }: TaxRules,
-): string | undefined {
+function titleTypeHint({
+  option,
+  kind,
+  taxRules: {
+    incomeTax: { brackets },
+  },
+}: {
+  readonly option: TitleTypeOption | undefined;
+  readonly kind: RemunerationKind;
+  readonly taxRules: TaxRules;
+}): string | undefined {
   if (!option) return undefined;
   const { incomeTax } = option;
   const custodyFee = titleRemuneration(option, kind)?.custodyFee;
@@ -175,7 +181,11 @@ function TitleTypeField({
       render={({ field, fieldState }) => (
         <FormField
           label="Título"
-          hint={titleTypeHint(title, values.remunerationKind, options.taxRules)}
+          hint={titleTypeHint({
+            option: title,
+            kind: values.remunerationKind,
+            taxRules: options.taxRules,
+          })}
           error={fieldState.error?.message}
         >
           {(control) =>

@@ -30,12 +30,17 @@ export class SimulationPremisesService {
   ) {}
 
   /** simulationId is the simulation being edited; null while creating one. */
-  async resolve(
-    ownerId: string,
-    offerId: string,
-    { forecastId, curveId }: IndexValuesSource,
-    simulationId: string | null,
-  ): Promise<Result<SimulationCalculationPremises, AppError>> {
+  async resolve({
+    ownerId,
+    offerId,
+    indexValuesSource: { forecastId, curveId },
+    simulationId,
+  }: {
+    readonly ownerId: string;
+    readonly offerId: string;
+    readonly indexValuesSource: IndexValuesSource;
+    readonly simulationId: string | null;
+  }): Promise<Result<SimulationCalculationPremises, AppError>> {
     const offer = await this.offerRepository.findById(offerId);
     if (offer.isErr()) return offer;
     if (!offer.value.isVisibleTo(ownerId)) {

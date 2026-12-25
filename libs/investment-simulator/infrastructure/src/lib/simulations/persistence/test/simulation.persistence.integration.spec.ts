@@ -207,22 +207,37 @@ describe('Simulation PostgreSQL persistence', () => {
     ]) {
       expect((await save()).isOk()).toBe(true);
     }
-    const simulation = await calculated(created.id, offer, curve, '2026-10-09');
+    const simulation = await calculated({
+      id: created.id,
+      offer,
+      curve,
+      date: '2026-10-09',
+    });
     return { simulation, offer, curve };
   }
 
   // What the calculation worker does: read, calculate, record, save.
-  async function calculated(
-    id: string,
-    offer: Offer,
-    curve: Curve | null,
-    iso: string,
-    forecast: IndexForecast | null = null,
-  ) {
+  async function calculated({
+    id,
+    offer,
+    curve,
+    date,
+    forecast = null,
+  }: {
+    readonly id: string;
+    readonly offer: Offer;
+    readonly curve: Curve | null;
+    readonly date: string;
+    readonly forecast?: IndexForecast | null;
+  }) {
     const simulation = await load(id);
     simulation.recordCalculation(
-      calculation.calculate(simulation, { offer, curve, forecast }, at(iso)),
-      at(iso),
+      calculation.calculate({
+        simulation,
+        premises: { offer, curve, forecast },
+        calculatedAt: at(date),
+      }),
+      at(date),
     );
     expect((await simulations.save(simulation)).isOk()).toBe(true);
     return simulation;
@@ -315,11 +330,11 @@ describe('Simulation PostgreSQL persistence', () => {
     expect((await simulations.save(user)).isOk()).toBe(true);
 
     worker.recordCalculation(
-      calculation.calculate(
-        worker,
-        { offer, curve, forecast: null },
-        at('2026-10-10'),
-      ),
+      calculation.calculate({
+        simulation: worker,
+        premises: { offer, curve, forecast: null },
+        calculatedAt: at('2026-10-10'),
+      }),
       at('2026-10-10'),
     );
 
@@ -347,7 +362,7 @@ describe('Simulation PostgreSQL persistence', () => {
     );
     expect((await simulations.save(requested)).isOk()).toBe(true);
     const deadLetter = await load(simulation.id);
-    await calculated(simulation.id, offer, curve, '2026-10-11');
+    await calculated({ id: simulation.id, offer, curve, date: '2026-10-11' });
 
     deadLetter.markCalculationFailed(at('2026-10-12'));
 
@@ -426,7 +441,12 @@ describe('Simulation PostgreSQL persistence', () => {
       at('2026-10-09'),
     );
     expect((await simulations.save(created)).isOk()).toBe(true);
-    const { result } = await calculated(created.id, offer, null, '2026-10-09');
+    const { result } = await calculated({
+      id: created.id,
+      offer,
+      curve: null,
+      date: '2026-10-09',
+    });
 
     const loaded = (await load(created.id)).result?.projection;
 
@@ -481,12 +501,12 @@ describe('Simulation PostgreSQL persistence', () => {
       at('2026-10-10'),
     );
     expect((await simulations.save(loaded)).isOk()).toBe(true);
-    const recalculated = await calculated(
-      simulation.id,
-      shorter,
+    const recalculated = await calculated({
+      id: simulation.id,
+      offer: shorter,
       curve,
-      '2026-10-10',
-    );
+      date: '2026-10-10',
+    });
 
     const reloaded = await load(simulation.id);
     expect(reloaded.revision).toBe(2);
@@ -621,7 +641,12 @@ describe('Simulation PostgreSQL persistence', () => {
     });
     expect(queued.listed?.calculationStatus).toBe('PENDING');
     expect(queued.workspace.isSettled).toBe(false);
-    await calculated(simulation.id, edited, curve, '2026-10-11');
+    await calculated({
+      id: simulation.id,
+      offer: edited,
+      curve,
+      date: '2026-10-11',
+    });
     const recalculated = await read();
     expect(recalculated.workspace.calculation.status).toBe('CALCULATED');
     expect(recalculated.workspace.simulation.revision).toBe(1);
@@ -835,7 +860,13 @@ describe('Simulation PostgreSQL persistence', () => {
       at('2026-10-09'),
     );
     expect((await simulations.save(created)).isOk()).toBe(true);
-    await calculated(created.id, offer, curve, '2026-10-09', forecast);
+    await calculated({
+      id: created.id,
+      offer,
+      curve,
+      date: '2026-10-09',
+      forecast,
+    });
     const validities = new PrismaSimulationResultValidityReader(prisma);
     const isSettled = async () =>
       (await validities.findOwned(ownerId, [created.id])).value.get(created.id)
@@ -864,34 +895,42 @@ describe('Simulation PostgreSQL persistence', () => {
     ]);
 
     const renamed = (await forecasts.findById(forecast.id)).value;
-    renamed.edit(
-      ownerId,
-      { name: 'Queda rápida' },
-      PUBLISHED_THROUGH,
-      at('2026-10-10'),
-    );
+    renamed.edit({
+      actorId: ownerId,
+      name: 'Queda rápida',
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: at('2026-10-10'),
+    });
     expect((await forecasts.save(renamed)).isOk()).toBe(true);
     expect(await isSettled()).toBe(true);
 
     const edited = (await forecasts.findById(forecast.id)).value;
-    edited.edit(
-      ownerId,
-      {
-        steps: [
-          ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.11')),
-        ],
-      },
-      PUBLISHED_THROUGH,
-      at('2026-10-10'),
-    );
+    edited.edit({
+      actorId: ownerId,
+      steps: [
+        ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.11')),
+      ],
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: at('2026-10-10'),
+    });
     expect((await forecasts.save(edited)).isOk()).toBe(true);
     expect(await isSettled()).toBe(false);
-    await calculated(created.id, offer, curve, '2026-10-11', edited);
+    await calculated({
+      id: created.id,
+      offer,
+      curve,
+      date: '2026-10-11',
+      forecast: edited,
+    });
     expect(await isSettled()).toBe(true);
 
     // As when the simulation is saved while the forecast is being deleted.
     const deleted = (await forecasts.findById(forecast.id)).value;
-    deleted.delete(ownerId, 0, at('2026-10-12'));
+    deleted.delete({
+      actorId: ownerId,
+      simulationCount: 0,
+      occurredAt: at('2026-10-12'),
+    });
     expect((await forecasts.save(deleted)).isOk()).toBe(true);
     expect(await isSettled()).toBe(false);
   });

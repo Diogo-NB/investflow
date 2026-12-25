@@ -187,13 +187,19 @@ describe('MonthlyVariationConvention, over a survey of the IPCA', () => {
 });
 
 describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
-  function balances(
-    curve: PublishedIndexValues,
-    forecast: IndexForecast,
-    titleType: ETitleType,
-    remuneration: RemunerationTerms,
-    [start, end]: readonly [string, string],
-  ) {
+  function balances({
+    curve,
+    forecast,
+    titleType,
+    remuneration,
+    term: [start, end],
+  }: {
+    readonly curve: PublishedIndexValues;
+    readonly forecast: IndexForecast;
+    readonly titleType: ETitleType;
+    readonly remuneration: RemunerationTerms;
+    readonly term: readonly [string, string];
+  }) {
     const scenario = InvestmentScenario.create({
       principal: Money.of('10000'),
       investmentDate: day(start),
@@ -268,7 +274,7 @@ describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
       const term = ['2026-12-28', maturity] as const;
 
       const balancesOn = (market: IndexForecast) =>
-        balances(curve, market, titleType, remuneration, term);
+        balances({ curve, forecast: market, titleType, remuneration, term });
 
       expect(balancesOn(unsurveyedMarketForecast(index))).toEqual(held);
       expect(balancesOn(focusForecast(index, '2026-12-18'))).toEqual(forecast);
@@ -278,10 +284,13 @@ describe('InvestmentCalculator, over the forecast of the target SELIC', () => {
   it('follows the steps of the year the survey stops in', () => {
     const curve = publishedUntil('2026-07-14', '0.1415');
     const cdb = (market: IndexForecast) =>
-      balances(curve, market, ETitleType.CDB, percentageOf(CDI, '1'), [
-        '2026-07-15',
-        '2028-12-28',
-      ]);
+      balances({
+        curve,
+        forecast: market,
+        titleType: ETitleType.CDB,
+        remuneration: percentageOf(CDI, '1'),
+        term: ['2026-07-15', '2028-12-28'],
+      });
 
     expect(cdb(unsurveyedMarketForecast(CDI))).toEqual([
       '13805.13',

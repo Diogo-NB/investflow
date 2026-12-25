@@ -120,12 +120,12 @@ class PublicationHistory {
   }
 
   editSteps(): void {
-    this.forecast.edit(
-      'user-1',
-      { steps: this.randomSteps() },
-      lastDateOf(this.curve),
-      AT,
-    );
+    this.forecast.edit({
+      actorId: 'user-1',
+      steps: this.randomSteps(),
+      publishedThrough: lastDateOf(this.curve),
+      occurredAt: AT,
+    });
     this.save();
     this.recordResult();
   }

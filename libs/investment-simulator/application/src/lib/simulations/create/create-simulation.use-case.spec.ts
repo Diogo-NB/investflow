@@ -137,7 +137,7 @@ describe('CreateSimulationUseCase', () => {
 
   it("reads the user's own curve", async () => {
     const { curves, offers, simulations, useCase } = setup();
-    const curve = cdiCurve(OWNER_ID);
+    const curve = cdiCurve({ ownerId: OWNER_ID });
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     curves.findById.mockResolvedValue(Result.ok(curve));
 
@@ -219,7 +219,7 @@ describe('CreateSimulationUseCase', () => {
     const { curves, offers, simulations, forecasts, useCase } = setup();
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     curves.findSystemCurve.mockResolvedValue(
-      Result.ok(cdiCurve(null, '2026-01-01', EEconomicIndex.SELIC)),
+      Result.ok(cdiCurve({ index: EEconomicIndex.SELIC })),
     );
     forecasts.findById.mockResolvedValue(found);
 
@@ -277,7 +277,7 @@ describe('CreateSimulationUseCase', () => {
       "another user's curve",
       (deps: ReturnType<typeof setup>) =>
         deps.curves.findById.mockResolvedValue(
-          Result.ok(cdiCurve('another-owner')),
+          Result.ok(cdiCurve({ ownerId: 'another-owner' })),
         ),
       EAppErrorCode.CURVE_NOT_FOUND,
     ],

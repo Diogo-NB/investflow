@@ -227,12 +227,12 @@ describe('Check of a forecast against a publication', () => {
     ).then(async () => {
       const repository = forecasts();
       const forecast = (await repository.findById(id)).value;
-      forecast.edit(
-        ownerId,
-        { steps: [step('2041-01-01', '0.003')] },
+      forecast.edit({
+        actorId: ownerId,
+        steps: [step('2041-01-01', '0.003')],
         publishedThrough,
-        NOW,
-      );
+        occurredAt: NOW,
+      });
       await saved(() => repository.save(forecast));
     });
 

@@ -201,17 +201,27 @@ describe('saving', () => {
 describe('the published values and the first change', () => {
   it('finds the months an IPCA forecast repeats the last value for', () => {
     const rows = [step('05/2027', '0,4'), step('03/2027', '0,5')];
-    expect(repeatedMonths('IPCA', rows, '2026-11-30')).toEqual({
+    expect(
+      repeatedMonths({ index: 'IPCA', rows, publishedThrough: '2026-11-30' }),
+    ).toEqual({
       row: 1,
       first: '12/2026',
       last: '02/2027',
     });
     expect(
-      repeatedMonths('IPCA', [step('12/2026', '')], '2026-11-30'),
+      repeatedMonths({
+        index: 'IPCA',
+        rows: [step('12/2026', '')],
+        publishedThrough: '2026-11-30',
+      }),
     ).toBeNull();
     // A rate held until it changes is what a daily index does.
     expect(
-      repeatedMonths('CDI', [step('2027-07-01', '9')], '2026-12-23'),
+      repeatedMonths({
+        index: 'CDI',
+        rows: [step('2027-07-01', '9')],
+        publishedThrough: '2026-12-23',
+      }),
     ).toBeNull();
   });
 
@@ -231,7 +241,11 @@ describe('the published values and the first change', () => {
 
   it('tells which changes already have published values', () => {
     const passed = (index: EconomicIndex, start: string) =>
-      hasPassed(index, step(start, '12'), '2026-11-30');
+      hasPassed({
+        index,
+        row: step(start, '12'),
+        publishedThrough: '2026-11-30',
+      });
 
     expect(passed('CDI', '2026-11-30')).toBe(true);
     expect(passed('CDI', '2026-12-01')).toBe(false);

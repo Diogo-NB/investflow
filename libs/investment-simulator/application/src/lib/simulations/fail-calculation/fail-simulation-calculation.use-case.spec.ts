@@ -35,7 +35,7 @@ const calculation = new SimulationCalculationService(
 
 function setup() {
   const offer = catalogOffer();
-  const simulation = ownedSimulation(offer.id);
+  const simulation = ownedSimulation({ offerId: offer.id });
   const simulations = {
     findById: vi.fn().mockResolvedValue(Result.ok(simulation)),
     save: vi.fn().mockResolvedValue(Result.ok(undefined)),
@@ -61,11 +61,11 @@ function setup() {
 
 function recordCalculated(simulation: Simulation, offer: Offer): void {
   simulation.recordCalculation(
-    calculation.calculate(
+    calculation.calculate({
       simulation,
-      { offer, curve: null, forecast: null },
-      CALCULATED_AT,
-    ),
+      premises: { offer, curve: null, forecast: null },
+      calculatedAt: CALCULATED_AT,
+    }),
     CALCULATED_AT,
   );
 }

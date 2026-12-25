@@ -35,12 +35,13 @@ export class EditIndexForecastUseCase
     );
     if (published.isErr()) return published;
 
-    const edited = forecast.edit(
-      command.ownerId,
-      { name: command.name, steps: command.steps },
-      published.value.lastInterval.range.end,
-      this.clock.now(),
-    );
+    const edited = forecast.edit({
+      actorId: command.ownerId,
+      name: command.name,
+      steps: command.steps,
+      publishedThrough: published.value.lastInterval.range.end,
+      occurredAt: this.clock.now(),
+    });
     if (edited.isErr()) return edited;
     return this.forecasts.save(edited.value);
   }

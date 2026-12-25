@@ -27,12 +27,12 @@ export class ApplyIndexForecastSurveyUseCase
     );
     if (published.isErr()) return published;
 
-    const applied = found.value.applySurvey(
-      command.surveyDate,
-      command.medians,
-      published.value.lastInterval.range.end,
-      this.clock.now(),
-    );
+    const applied = found.value.applySurvey({
+      surveyDate: command.surveyDate,
+      medians: command.medians,
+      publishedThrough: published.value.lastInterval.range.end,
+      occurredAt: this.clock.now(),
+    });
     if (applied.isErr()) return applied;
     return this.forecasts.save(applied.value);
   }

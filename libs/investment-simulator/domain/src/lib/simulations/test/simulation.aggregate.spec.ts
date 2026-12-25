@@ -45,11 +45,11 @@ function create(
 }
 
 function calculated(simulation: Simulation, chosen: Offer = offer()) {
-  return calculationService.calculate(
+  return calculationService.calculate({
     simulation,
-    { offer: chosen, curve: null, forecast: null },
-    LATER,
-  );
+    premises: { offer: chosen, curve: null, forecast: null },
+    calculatedAt: LATER,
+  });
 }
 
 function invalid(simulationRevision: number): SimulationCalculationOutcome {

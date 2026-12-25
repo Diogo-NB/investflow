@@ -158,11 +158,15 @@ export class Curve extends AggregateRoot {
   // A private copy for the actor, including of a system curve. The intervals are
   // the curve's, or go on with what the market expects after them: in the copy
   // that is an assumption of the actor's, to edit like any other.
-  duplicateFor(
-    ownerId: string | null,
-    intervals: readonly CurveInterval[],
-    occurredAt: UtcInstant,
-  ): Result<Curve, CurveContentError> {
+  duplicateFor({
+    ownerId,
+    intervals,
+    occurredAt,
+  }: {
+    readonly ownerId: string | null;
+    readonly intervals: readonly CurveInterval[];
+    readonly occurredAt: UtcInstant;
+  }): Result<Curve, CurveContentError> {
     return Curve.create(
       {
         index: this.props.index,

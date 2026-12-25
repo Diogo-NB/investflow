@@ -68,8 +68,12 @@ export type ReconstituteIndexForecastProps = IndexForecastProps & {
 };
 
 export interface IndexForecastEdit {
+  readonly actorId: string;
   readonly name?: string;
   readonly steps?: readonly ForecastStep[];
+  // The last published date of the index, which new steps continue.
+  readonly publishedThrough: CalendarDate;
+  readonly occurredAt: UtcInstant;
 }
 
 // What the market or a user expects of an index. It says nothing about the past,
@@ -172,14 +176,10 @@ export class IndexForecast extends AggregateRoot {
       : Result.err(new IndexForecastRevisionConflictError(this.id, expected));
   }
 
-  // Receives the last published date of the index, which new steps continue.
   edit(
-    actorId: string,
     edit: IndexForecastEdit,
-    publishedThrough: CalendarDate,
-    occurredAt: UtcInstant,
   ): Result<this, IndexForecastReadOnlyError | InvalidIndexForecastError> {
-    if (!this.canBeChangedBy(actorId)) {
+    if (!this.canBeChangedBy(edit.actorId)) {
       return Result.err(new IndexForecastReadOnlyError(this.id));
     }
     const name = edit.name?.trim() ?? this.props.name;
@@ -197,7 +197,7 @@ export class IndexForecast extends AggregateRoot {
     this.revisionTracker.increment();
     if (!areStepsUnchanged) {
       this.props.steps = steps;
-      this.raiseValuesRevision(publishedThrough, occurredAt);
+      this.raiseValuesRevision(edit.publishedThrough, edit.occurredAt);
     }
     return Result.ok(this);
   }
@@ -205,12 +205,17 @@ export class IndexForecast extends AggregateRoot {
   // A survey no newer than the last one is ignored, so a redelivered or late
   // one changes nothing. Receives the last published date of the index, as
   // edit() does.
-  applySurvey(
-    surveyDate: CalendarDate,
-    medians: readonly SurveyedIndexMedian[],
-    publishedThrough: CalendarDate,
-    occurredAt: UtcInstant,
-  ): Result<this, InvalidIndexForecastError> {
+  applySurvey({
+    surveyDate,
+    medians,
+    publishedThrough,
+    occurredAt,
+  }: {
+    readonly surveyDate: CalendarDate;
+    readonly medians: readonly SurveyedIndexMedian[];
+    readonly publishedThrough: CalendarDate;
+    readonly occurredAt: UtcInstant;
+  }): Result<this, InvalidIndexForecastError> {
     const { ownerId, index, survey } = this.props;
     if (ownerId !== null) {
       return Result.err(
@@ -275,11 +280,15 @@ export class IndexForecast extends AggregateRoot {
 
   // Who may change it is checked first, or the refusal would tell a user how many
   // simulations everyone has on the market's.
-  delete(
-    actorId: string,
-    simulationCount: number,
-    at: UtcInstant,
-  ): Result<this, IndexForecastReadOnlyError | IndexForecastInUseError> {
+  delete({
+    actorId,
+    simulationCount,
+    occurredAt,
+  }: {
+    readonly actorId: string;
+    readonly simulationCount: number;
+    readonly occurredAt: UtcInstant;
+  }): Result<this, IndexForecastReadOnlyError | IndexForecastInUseError> {
     if (!this.canBeChangedBy(actorId)) {
       return Result.err(new IndexForecastReadOnlyError(this.id));
     }
@@ -288,7 +297,7 @@ export class IndexForecast extends AggregateRoot {
       return Result.err(new IndexForecastInUseError(simulationCount));
     }
 
-    this.props.deletedAt = at;
+    this.props.deletedAt = occurredAt;
     this.revisionTracker.increment();
     return Result.ok(this);
   }

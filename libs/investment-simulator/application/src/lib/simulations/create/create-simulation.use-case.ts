@@ -29,12 +29,12 @@ export class CreateSimulationUseCase
   async execute(
     command: CreateSimulationCommand,
   ): Promise<Result<CreateSimulationOutput, AppError>> {
-    const premises = await this.premises.resolve(
-      command.ownerId,
-      command.offerId,
-      command.investment,
-      null,
-    );
+    const premises = await this.premises.resolve({
+      ownerId: command.ownerId,
+      offerId: command.offerId,
+      indexValuesSource: command.investment,
+      simulationId: null,
+    });
     if (premises.isErr()) return premises;
     const investment = command.investment.withIndexValuesFrom(
       SimulationCalculationService.indexValuesSourceOf(premises.value),

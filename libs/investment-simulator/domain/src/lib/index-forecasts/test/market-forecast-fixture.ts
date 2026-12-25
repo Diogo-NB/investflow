@@ -25,17 +25,21 @@ export function unsurveyedMarketForecast(index: EEconomicIndex): IndexForecast {
   });
 }
 
-export function surveyedMarketForecast(
-  index: EEconomicIndex,
-  surveyDate: string,
-  medians: readonly SurveyedIndexMedian[],
-): IndexForecast {
-  const applied = unsurveyedMarketForecast(index).applySurvey(
-    CalendarDate.of(surveyDate),
+export function surveyedMarketForecast({
+  index,
+  surveyDate,
+  medians,
+}: {
+  readonly index: EEconomicIndex;
+  readonly surveyDate: string;
+  readonly medians: readonly SurveyedIndexMedian[];
+}): IndexForecast {
+  const applied = unsurveyedMarketForecast(index).applySurvey({
+    surveyDate: CalendarDate.of(surveyDate),
     medians,
-    CalendarDate.of(surveyDate),
-    AT,
-  );
+    publishedThrough: CalendarDate.of(surveyDate),
+    occurredAt: AT,
+  });
   if (applied.isErr()) throw applied.error;
   return applied.value.markPersisted();
 }
@@ -43,4 +47,9 @@ export function surveyedMarketForecast(
 export const focusForecast = (
   index: EEconomicIndex,
   surveyDate: TargetSelicSurveyDate,
-) => surveyedMarketForecast(index, surveyDate, targetSelicMedians(surveyDate));
+) =>
+  surveyedMarketForecast({
+    index,
+    surveyDate,
+    medians: targetSelicMedians(surveyDate),
+  });

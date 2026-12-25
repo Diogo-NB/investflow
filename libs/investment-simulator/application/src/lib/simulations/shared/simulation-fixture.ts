@@ -78,11 +78,15 @@ export function cdiOffer() {
 }
 
 // A later start leaves the fixture simulation's investment date uncovered.
-export function cdiCurve(
-  ownerId: string | null = null,
+export function cdiCurve({
+  ownerId = null,
   startDate = '2026-01-01',
   index = EEconomicIndex.CDI,
-) {
+}: {
+  readonly ownerId?: string | null;
+  readonly startDate?: string;
+  readonly index?: EEconomicIndex;
+} = {}) {
   return Curve.create(
     {
       ownerId,
@@ -104,11 +108,15 @@ export function cdiCurve(
 
 // Reconstituted, as repositories return it, at revision 1 waiting for its
 // first calculation.
-export function ownedSimulation(
+export function ownedSimulation({
   offerId = 'offer-id',
-  curveId: string | null = null,
-  forecastId: string | null = null,
-) {
+  curveId = null,
+  forecastId = null,
+}: {
+  readonly offerId?: string;
+  readonly curveId?: string | null;
+  readonly forecastId?: string | null;
+} = {}) {
   return Simulation.reconstitute({
     id: 'simulation-id',
     ownerId: OWNER_ID,

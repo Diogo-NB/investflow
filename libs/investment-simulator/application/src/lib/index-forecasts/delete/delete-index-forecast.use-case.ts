@@ -33,11 +33,11 @@ export class DeleteIndexForecastUseCase
     );
     if (simulationIds.isErr()) return simulationIds;
 
-    const deleted = forecast.delete(
-      command.ownerId,
-      simulationIds.value.length,
-      this.clock.now(),
-    );
+    const deleted = forecast.delete({
+      actorId: command.ownerId,
+      simulationCount: simulationIds.value.length,
+      occurredAt: this.clock.now(),
+    });
     if (deleted.isErr()) return deleted;
     return this.forecastRepository.save(deleted.value);
   }

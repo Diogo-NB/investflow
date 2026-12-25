@@ -280,7 +280,11 @@ describe('simulation form', () => {
   it('fills terms from an offer', () => {
     const filled = {
       ...valid,
-      ...offerTermValues(offer, { curveId: '', forecastId: '' }, remunerations),
+      ...offerTermValues({
+        offer,
+        current: { curveId: '', forecastId: '' },
+        remunerations,
+      }),
     };
     expect(filled).toMatchObject({
       titleType: 'CDB',
@@ -290,11 +294,11 @@ describe('simulation form', () => {
       forecastId: 'cdi-market',
     });
     expect(
-      offerTermValues(
+      offerTermValues({
         offer,
-        { curveId: '', forecastId: 'selic-market' },
+        current: { curveId: '', forecastId: 'selic-market' },
         remunerations,
-      ).forecastId,
+      }).forecastId,
     ).toBe('cdi-market');
   });
 });

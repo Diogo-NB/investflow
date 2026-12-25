@@ -58,7 +58,11 @@ function setup(
   forecastId: string | null = null,
 ) {
   const offer = catalogOffer();
-  const simulation = ownedSimulation(offer.id, curveId, forecastId);
+  const simulation = ownedSimulation({
+    offerId: offer.id,
+    curveId,
+    forecastId,
+  });
   const simulations = {
     findById: vi.fn().mockResolvedValue(Result.ok(simulation)),
     save: vi.fn().mockResolvedValue(Result.ok(undefined)),
@@ -155,7 +159,10 @@ describe('CalculateSimulationUseCase', () => {
     let stored = { curve: cdiCurve(), forecast: market(1) };
     // The publication is committed between the two reads, whichever comes first.
     const readThenPublish = <T>(value: T) => {
-      stored = { curve: cdiCurve(null, '2025-12-01'), forecast: market(2) };
+      stored = {
+        curve: cdiCurve({ startDate: '2025-12-01' }),
+        forecast: market(2),
+      };
       return Promise.resolve(Result.ok(value));
     };
     forecasts.findById.mockImplementation(() =>
@@ -176,7 +183,7 @@ describe('CalculateSimulationUseCase', () => {
   });
 
   it('records an uncovered period as invalid without retrying', async () => {
-    const curve = cdiCurve(null, '2026-01-05');
+    const curve = cdiCurve({ startDate: '2026-01-05' });
     const { simulation, simulations, offers, curves, execute } = setup(
       curve.id,
     );
@@ -282,7 +289,7 @@ describe('CalculateSimulationUseCase', () => {
   });
 
   it('skips an invalid outcome recorded for the current inputs', async () => {
-    const curve = cdiCurve(null, '2026-01-05');
+    const curve = cdiCurve({ startDate: '2026-01-05' });
     const deps = setup(curve.id);
     deps.offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     deps.curves.findById.mockResolvedValue(Result.ok(curve));

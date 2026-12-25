@@ -140,12 +140,12 @@ describe('Index forecast PostgreSQL persistence', () => {
     expect(edited.valuesRevisionPublishedThrough?.toIsoString()).toBe(
       '2026-12-22',
     );
-    edited.edit(
-      ownerId,
-      { steps: [step('2092-01-02', '0.08')] },
-      PUBLISHED_THROUGH,
-      AT,
-    );
+    edited.edit({
+      actorId: ownerId,
+      steps: [step('2092-01-02', '0.08')],
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
     await unitOfWork.run(() => forecasts.save(edited));
 
     const reloaded = (await repository().findById(id)).value;
@@ -162,8 +162,18 @@ describe('Index forecast PostgreSQL persistence', () => {
       (await first.findById(id)).value,
       (await second.findById(id)).value,
     ];
-    forecasts[0].edit(ownerId, { name: 'Primeira' }, PUBLISHED_THROUGH, AT);
-    forecasts[1].edit(ownerId, { name: 'Segunda' }, PUBLISHED_THROUGH, AT);
+    forecasts[0].edit({
+      actorId: ownerId,
+      name: 'Primeira',
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
+    forecasts[1].edit({
+      actorId: ownerId,
+      name: 'Segunda',
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
 
     await unitOfWork.run(() => first.save(forecasts[0]));
     const refused = await unitOfWork.run(() => second.save(forecasts[1]));
@@ -178,7 +188,13 @@ describe('Index forecast PostgreSQL persistence', () => {
     const forecasts = repository();
     const forecast = (await forecasts.findById(id)).value;
     await unitOfWork.run(() =>
-      forecasts.save(forecast.delete(ownerId, 0, AT).value),
+      forecasts.save(
+        forecast.delete({
+          actorId: ownerId,
+          simulationCount: 0,
+          occurredAt: AT,
+        }).value,
+      ),
     );
 
     expect((await repository().findById(id)).error.code).toBe(
@@ -231,9 +247,9 @@ describe('Index forecast PostgreSQL persistence', () => {
       include: { steps: true },
     });
     expect(market.ownerId).toBeNull();
-    market.applySurvey(
-      CalendarDate.of('2099-12-18'),
-      [
+    market.applySurvey({
+      surveyDate: CalendarDate.of('2099-12-18'),
+      medians: [
         {
           period: CalendarDateRange.of(
             CalendarDate.of('2099-12-01'),
@@ -242,9 +258,9 @@ describe('Index forecast PostgreSQL persistence', () => {
           value: IndexValue.of('0.0041'),
         },
       ],
-      PUBLISHED_THROUGH,
-      AT,
-    );
+      publishedThrough: PUBLISHED_THROUGH,
+      occurredAt: AT,
+    });
     const saved = await unitOfWork.run(() => forecasts.save(market));
     expect(saved.isOk()).toBe(true);
 

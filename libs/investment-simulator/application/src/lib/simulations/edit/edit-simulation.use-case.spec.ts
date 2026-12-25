@@ -34,7 +34,7 @@ const NOW = UtcInstant.ofIso('2026-10-10T12:00:00Z');
 
 function setup() {
   const offer = catalogOffer();
-  const simulation = ownedSimulation(offer.id);
+  const simulation = ownedSimulation({ offerId: offer.id });
   const simulations = {
     findOwned: vi.fn().mockResolvedValue(Result.ok(simulation)),
     findIdsByOffer: vi.fn().mockResolvedValue(Result.ok([])),

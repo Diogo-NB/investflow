@@ -74,11 +74,15 @@ export class SimulationCalculationService {
 
   // A broken business rule is an INVALID outcome; a technical failure throws
   // so the calculation is retried.
-  calculate(
-    simulation: Simulation,
-    premises: SimulationCalculationPremises,
-    at: UtcInstant,
-  ): SimulationCalculationOutcome {
+  calculate({
+    simulation,
+    premises,
+    calculatedAt,
+  }: {
+    readonly simulation: Simulation;
+    readonly premises: SimulationCalculationPremises;
+    readonly calculatedAt: UtcInstant;
+  }): SimulationCalculationOutcome {
     const { investment } = simulation;
     const { curveId, forecastId } =
       SimulationCalculationService.indexValuesSourceOf(premises);
@@ -131,7 +135,7 @@ export class SimulationCalculationService {
       result: SimulationResult.create({
         inputFingerprint,
         projection: projection.value,
-        calculatedAt: at,
+        calculatedAt,
       }),
     };
   }

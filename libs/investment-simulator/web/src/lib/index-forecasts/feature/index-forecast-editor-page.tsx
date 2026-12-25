@@ -152,7 +152,7 @@ function StepsEditor({
   const [startedBlank, setStartedBlank] = useState(false);
   const errors = form.formState.errors.steps;
   const listError = errors?.message ?? errors?.root?.message;
-  const repeated = repeatedMonths(index, rows, publishedThrough);
+  const repeated = repeatedMonths({ index, rows, publishedThrough });
   const accepted = acceptedDates(todayInSaoPaulo());
   const labels = {
     start: 'A partir de',
@@ -231,7 +231,7 @@ function StepsEditor({
                 label={`${labels.start}, mudança ${i + 1}`}
                 error={errors?.[i]?.start}
                 hint={
-                  row && hasPassed(index, row, publishedThrough)
+                  row && hasPassed({ index, row, publishedThrough })
                     ? 'já passou'
                     : undefined
                 }
