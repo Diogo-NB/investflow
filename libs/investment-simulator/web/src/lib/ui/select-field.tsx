@@ -71,7 +71,10 @@ export function SelectField({
           ▾
         </Select.Icon>
       </Select.Trigger>
-      <Select.Portal>
+      {/* When the options change in a popup that was already opened, Base UI puts back the
+          first value or none, with the same reason as a choice typed on the closed field.
+          A new popup for the new options has nothing to put back. */}
+      <Select.Portal key={all.map((option) => option.value).join()}>
         <Select.Positioner sideOffset={4} className="z-20 outline-none">
           <Select.Popup className="max-h-(--available-height) min-w-(--anchor-width) origin-(--transform-origin) overflow-y-auto rounded-control border border-border bg-surface py-1 text-fg outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             <Select.List>
