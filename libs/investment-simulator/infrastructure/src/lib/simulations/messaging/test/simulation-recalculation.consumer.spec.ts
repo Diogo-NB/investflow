@@ -51,9 +51,11 @@ describe('SimulationRecalculationConsumer', () => {
   it('requests the checks of the forecasts when values are published, recalculating nothing yet', async () => {
     const { forecast, publication, consumer } = setup();
 
-    await consumer.onCurvePublishedValuesApplied({ aggregateId: 'curve-id' });
+    await consumer.onPublishedIndexValuesApplied({ aggregateId: 'history-id' });
 
-    expect(publication.execute).toHaveBeenCalledWith({ curveId: 'curve-id' });
+    expect(publication.execute).toHaveBeenCalledWith({
+      indexHistoryId: 'history-id',
+    });
     expect(forecast.execute).not.toHaveBeenCalled();
   });
 

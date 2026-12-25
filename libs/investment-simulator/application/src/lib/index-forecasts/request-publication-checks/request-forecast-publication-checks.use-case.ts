@@ -6,7 +6,7 @@ import {
   DomainEventRecorder,
   Result,
 } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { RequestForecastPublicationChecksCommand } from './request-forecast-publication-checks.command';
 
@@ -19,7 +19,7 @@ export class RequestForecastPublicationChecksUseCase
   implements CommandHandler<RequestForecastPublicationChecksCommand, number>
 {
   constructor(
-    private readonly curveRepository: CurveRepository,
+    private readonly historyRepository: IndexHistoryRepository,
     private readonly forecastRepository: IndexForecastRepository,
     private readonly events: DomainEventRecorder,
     private readonly clock: Clock,
@@ -28,10 +28,12 @@ export class RequestForecastPublicationChecksUseCase
   async execute(
     command: RequestForecastPublicationChecksCommand,
   ): Promise<Result<number, AppError>> {
-    const curve = await this.curveRepository.findById(command.curveId);
-    if (curve.isErr()) return curve;
+    const history = await this.historyRepository.findById(
+      command.indexHistoryId,
+    );
+    if (history.isErr()) return history;
     const ids = await this.forecastRepository.findIdsInUseByIndex(
-      curve.value.index,
+      history.value.index,
     );
     if (ids.isErr()) return ids;
 

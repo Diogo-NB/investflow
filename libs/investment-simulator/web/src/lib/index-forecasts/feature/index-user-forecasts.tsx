@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { formatCurveValue } from '../../curves/models/curve-terms';
+import { formatIndexValue } from '../../index-values/models/index-value-terms';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
 import { EmptyState } from '../../ui/empty-state';
-import { CurveIcon, PlusIcon } from '../../ui/icons';
+import { IndexIcon, PlusIcon } from '../../ui/icons';
 import { ListSkeleton } from '../../ui/list-skeleton';
 import { secondaryButton, surface } from '../../ui/styles';
 import { indexForecastListQuery } from '../api/index-forecast-api';
@@ -29,13 +29,13 @@ export function IndexUserForecasts({
         id="forecasts-title"
         className="m-0 flex items-center gap-2 text-lg font-semibold"
       >
-        <CurveIcon className="size-5 shrink-0 text-accent" />
+        <IndexIcon className="size-5 shrink-0 text-accent" />
         Minhas previsões
       </h2>
       <div className={surface}>
         {forecasts ? (
           forecasts.length === 0 ? (
-            <EmptyState icon={CurveIcon}>
+            <EmptyState icon={IndexIcon}>
               <p className="m-0 text-muted">
                 Espera algo diferente do Focus? Escreva sua previsão e simule
                 com ela. Os valores já publicados vêm do app.
@@ -61,7 +61,7 @@ export function IndexUserForecasts({
                     </span>
                     <span className="text-sm text-muted tabular-nums">
                       {lastStep &&
-                        `${formatCurveValue(index, lastStep.value)} ${stepStartText(index, lastStep.startDate)} · `}
+                        `${formatIndexValue(index, lastStep.value)} ${stepStartText(index, lastStep.startDate)} · `}
                       {stepCountText(stepCount)}
                     </span>
                   </Link>

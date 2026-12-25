@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { CheckForecastAgainstPublicationCommand } from './check-forecast-against-publication.command';
@@ -15,7 +15,7 @@ export class CheckForecastAgainstPublicationUseCase
 {
   constructor(
     private readonly forecastRepository: IndexForecastRepository,
-    private readonly curveRepository: CurveRepository,
+    private readonly historyRepository: IndexHistoryRepository,
     private readonly clock: Clock,
   ) {}
 
@@ -29,7 +29,7 @@ export class CheckForecastAgainstPublicationUseCase
         : found;
     }
     const forecast = found.value;
-    const published = await this.curveRepository.findByIndex(forecast.index);
+    const published = await this.historyRepository.findByIndex(forecast.index);
     if (published.isErr()) return published;
 
     return this.forecastRepository.save(

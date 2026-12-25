@@ -1,7 +1,7 @@
 export {};
-export * from './lib/curves/curve.repository';
-export * from './lib/curves/apply-published-values/apply-published-index-values.command';
-export * from './lib/curves/apply-published-values/apply-published-index-values.use-case';
+export * from './lib/index-histories/index-history.repository';
+export * from './lib/index-histories/apply-published-values/apply-published-index-values.command';
+export * from './lib/index-histories/apply-published-values/apply-published-index-values.use-case';
 export * from './lib/index-forecasts/index-forecast.repository';
 export * from './lib/index-forecasts/index-forecast-not-found.error';
 export * from './lib/index-forecasts/build-values-used/build-index-forecast-values-used.query';

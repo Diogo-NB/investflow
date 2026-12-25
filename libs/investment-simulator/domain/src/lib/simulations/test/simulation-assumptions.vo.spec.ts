@@ -1,5 +1,5 @@
 import { CalendarDate } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
 import { ETitleType } from '../../offers/title-type.enum';
 import { MonthlyIndexation } from '../../offers/terms/indexation/indexation.vo';
 import {

@@ -7,7 +7,7 @@ import {
   SimulationRepository,
   IndexForecastRepository,
 } from '@investflow/investment-simulator-application';
-import { CurvesModule } from '../curves/curves.module';
+import { IndexHistoriesModule } from '../index-histories/index-histories.module';
 import { PrismaSimulationRepository } from '../simulations/persistence/prisma-simulation.repository';
 import { IndexForecastController } from './http/index-forecast.controller';
 import { PrismaIndexForecastRepository } from './persistence/prisma-index-forecast.repository';
@@ -17,7 +17,7 @@ import { ListIndexForecastsQueryHandler } from './queries/list-index-forecasts.q
 // Needs Clock and PrismaService from the host. Binds the simulation
 // repository itself: an imported module cannot see its importer's providers.
 @Module({
-  imports: [CurvesModule],
+  imports: [IndexHistoriesModule],
   controllers: [IndexForecastController],
   providers: [
     {

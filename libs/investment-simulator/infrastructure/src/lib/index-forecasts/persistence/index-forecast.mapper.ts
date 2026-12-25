@@ -10,7 +10,7 @@ import {
   EconomicIndex as PersistedEconomicIndex,
   Prisma,
 } from '@prisma/client';
-import { IndexValueMapper } from '../../curves/persistence/index-value.mapper';
+import { IndexValueMapper } from '../../index-histories/persistence/index-value.mapper';
 
 export const indexForecastInclude = {
   steps: { orderBy: { startDate: 'asc' } },

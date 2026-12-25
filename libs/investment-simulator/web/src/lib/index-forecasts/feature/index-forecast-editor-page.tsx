@@ -11,10 +11,10 @@ import {
 import { Link, Navigate, useParams } from 'react-router';
 import { acceptedDates } from '../../business-calendar/business-calendar';
 import {
-  formatCurveValue,
+  formatIndexValue,
   formatIndexDate,
   isMonthly,
-} from '../../curves/models/curve-terms';
+} from '../../index-values/models/index-value-terms';
 import { formatIsoDate, todayInSaoPaulo } from '../../dates/calendar-date';
 import type { LinkedSimulationsState } from '../../simulations/feature/use-linked-simulations';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
@@ -25,7 +25,7 @@ import { FormField, type ControlProps } from '../../ui/form-field';
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
-  CurveIcon,
+  IndexIcon,
   PlusIcon,
   SpinningRefreshIcon,
   TrashIcon,
@@ -361,7 +361,7 @@ function StepsEditor({
               <AlertTriangleIcon className="size-5 shrink-0" />
               {repeatedMonthsText(
                 repeated,
-                `${formatCurveValue(index, lastPublishedValue)} em ${formatIndexDate(index, publishedThrough)}`,
+                `${formatIndexValue(index, lastPublishedValue)} em ${formatIndexDate(index, publishedThrough)}`,
               )}
             </p>
             <button
@@ -385,7 +385,7 @@ function StepsEditor({
           ? 'Até a primeira mudança vale o último valor publicado'
           : 'A taxa publicada'}
         {lastPublishedValue &&
-          ` (${formatCurveValue(index, lastPublishedValue)})`}
+          ` (${formatIndexValue(index, lastPublishedValue)})`}
         {monthly ? '. ' : ' vale até a próxima mudança. '}A última vale em
         diante.
       </p>
@@ -582,7 +582,7 @@ export function IndexForecastEditorPage() {
           <header>
             <PageTitle
               id="forecast-editor-title"
-              icon={CurveIcon}
+              icon={IndexIcon}
               subtitle="Os valores já publicados vêm do app; você escreve só o que espera depois deles."
             >
               {start.forecast

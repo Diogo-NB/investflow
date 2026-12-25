@@ -6,7 +6,7 @@ import {
   SimulationCalculationPremises,
 } from '@investflow/investment-simulator-domain';
 import { AppError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
 import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
@@ -19,7 +19,7 @@ import { SimulationRepository } from '../simulation.repository';
 export class SimulationPremisesService {
   constructor(
     private readonly offerRepository: OfferRepository,
-    private readonly curveRepository: CurveRepository,
+    private readonly historyRepository: IndexHistoryRepository,
     private readonly forecastRepository: IndexForecastRepository,
     private readonly simulationRepository: SimulationRepository,
   ) {}
@@ -54,7 +54,7 @@ export class SimulationPremisesService {
     if (forecast.isErr()) return forecast;
     // Of the index of the forecast, so that the domain refuses one of another
     // index than the offer's.
-    const history = await this.curveRepository.findByIndex(
+    const history = await this.historyRepository.findByIndex(
       forecast.value.index,
     );
     return history.map((value) => ({

@@ -4,12 +4,12 @@ import {
   EAppErrorCode,
   Money,
 } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { IndexValue } from '../../curves/index-value.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import {
   IndexValuesUsedBuilder,
-  type PublishedIndexValues,
+  type PublishedIndexIntervals,
 } from '../../index-values-used/index-values-used-builder.domain-service';
 import {
   fixedRate,
@@ -23,11 +23,11 @@ import { InvestmentScenario } from '../investment-scenario.vo';
 // Long enough for every remuneration of a CDB.
 const LONG_TERM = { end: '2027-01-04' };
 
-function publishedValues(index: EEconomicIndex): PublishedIndexValues {
+function publishedValues(index: EEconomicIndex): PublishedIndexIntervals {
   return {
     index,
     intervals: [
-      CurveInterval.create(
+      IndexValueInterval.create(
         CalendarDateRange.of(
           CalendarDate.of('2026-01-01'),
           CalendarDate.of('2026-01-31'),
@@ -40,7 +40,7 @@ function publishedValues(index: EEconomicIndex): PublishedIndexValues {
 
 function create(
   remuneration: RemunerationTerms,
-  published: PublishedIndexValues | null,
+  published: PublishedIndexIntervals | null,
   dates: { start?: string; end?: string } = {},
   principal = Money.of('1000'),
   titleType = ETitleType.CDB,

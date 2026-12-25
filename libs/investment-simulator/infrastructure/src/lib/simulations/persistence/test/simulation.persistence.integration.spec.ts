@@ -4,8 +4,8 @@ import {
   ETitleType,
   ForecastStep,
   IndexForecast,
-  Curve,
-  CurveInterval,
+  IndexHistory,
+  IndexValueInterval,
   ESimulationCalculationCauseKind,
   ESimulationCalculationStatus,
   IndexValue,
@@ -52,12 +52,12 @@ if (!connectionString) {
 const PUBLISHED_THROUGH = CalendarDate.of('2026-12-31');
 // What the calculations read. Not stored: every spec shares the one row an index
 // has.
-const history = Curve.reconstitute({
+const history = IndexHistory.reconstitute({
   id: generateUuid(),
   index: EEconomicIndex.CDI,
   revision: 1,
   intervals: [
-    CurveInterval.create(
+    IndexValueInterval.create(
       CalendarDateRange.of(CalendarDate.of('2026-01-01'), PUBLISHED_THROUGH),
       IndexValue.of('0.1415'),
     ),

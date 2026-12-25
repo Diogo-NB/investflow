@@ -18,7 +18,7 @@ import {
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
 import type { Prisma } from '@prisma/client';
-import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
+import { PrismaIndexHistoryRepository } from '../../index-histories/persistence/prisma-index-history.repository';
 import { GetIndexForecastQueryHandler } from '../queries/get-index-forecast.query-handler';
 import { ListIndexForecastsQueryHandler } from '../queries/list-index-forecasts.query-handler';
 import { PrismaIndexForecastRepository } from './prisma-index-forecast.repository';
@@ -174,7 +174,7 @@ describe('Index forecast PostgreSQL persistence', () => {
     const handler = new GetIndexForecastQueryHandler(
       new BuildIndexForecastValuesUsedUseCase(
         repository(),
-        new PrismaCurveRepository(prisma, events),
+        new PrismaIndexHistoryRepository(prisma, events),
       ),
     );
 

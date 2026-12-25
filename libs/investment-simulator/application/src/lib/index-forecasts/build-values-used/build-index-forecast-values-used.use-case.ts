@@ -6,7 +6,7 @@ import {
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { BuildIndexForecastValuesUsedQuery } from './build-index-forecast-values-used.query';
@@ -24,7 +24,7 @@ export class BuildIndexForecastValuesUsedUseCase
 {
   constructor(
     private readonly forecastRepository: IndexForecastRepository,
-    private readonly curveRepository: CurveRepository,
+    private readonly historyRepository: IndexHistoryRepository,
   ) {}
 
   async execute({
@@ -40,11 +40,11 @@ export class BuildIndexForecastValuesUsedUseCase
       return Result.err(new IndexForecastNotFoundError(forecastId));
     }
 
-    const curve = await this.curveRepository.findByIndex(forecast.index);
-    if (curve.isErr()) return curve;
+    const history = await this.historyRepository.findByIndex(forecast.index);
+    if (history.isErr()) return history;
     return Result.ok({
       forecast,
-      valuesUsed: IndexValuesUsedBuilder.build(curve.value, forecast),
+      valuesUsed: IndexValuesUsedBuilder.build(history.value, forecast),
     });
   }
 }

@@ -1,6 +1,6 @@
 import { ValueObject } from '@investflow/shared-domain';
 import type { CustodyFeePolicy } from '../custody/custody-fee-policy.domain-service';
-import { EEconomicIndex } from '../curves/economic-index.enum';
+import { EEconomicIndex } from '../index-histories/economic-index.enum';
 import {
   EIndexedRemunerationForm,
   IndexedRemuneration,

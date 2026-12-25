@@ -10,9 +10,9 @@ const id = 'a1d7a2a4-7c39-4b8e-9a8f-0d6c1f0b2f11';
 const decimal = (value: string) => new Prisma.Decimal(value);
 // Stored as is; the mapper never parses them.
 const CALCULATION_FINGERPRINT =
-  'v1|simulation:3|offerTerms:4|curveValues:6|methodology:"cdb-252-v1"';
+  'v1|simulation:3|offerTerms:4|forecastValues:6|methodology:"cdb-252-v1"';
 const RESULT_FINGERPRINT =
-  'v1|simulation:2|offerTerms:4|curveValues:5|methodology:"cdb-252-v1"';
+  'v1|simulation:2|offerTerms:4|forecastValues:5|methodology:"cdb-252-v1"';
 
 const calculation: NonNullable<SimulationRecord['calculation']> = {
   simulationId: id,

@@ -14,7 +14,7 @@ import {
   Result,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
 import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
@@ -27,7 +27,7 @@ import { SimulationRepository } from '../simulation.repository';
 import { CreateSimulationCommandInput } from '../shared/simulation-command-input.type';
 import {
   catalogOffer,
-  publishedCurve,
+  publishedIndexHistory,
   cdiOffer,
   investmentRequest,
   OWNER_ID,
@@ -49,9 +49,9 @@ function setup() {
   const offers = {
     findById: vi.fn().mockResolvedValue(Result.ok(offer)),
   } as unknown as Mocked<OfferRepository>;
-  const curves = {
+  const histories = {
     findByIndex: vi.fn(),
-  } as unknown as Mocked<CurveRepository>;
+  } as unknown as Mocked<IndexHistoryRepository>;
   const forecasts = {
     findById: vi.fn(),
     findMarketForecast: vi.fn(),
@@ -59,11 +59,11 @@ function setup() {
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new CreateSimulationUseCase(
     simulations,
-    new SimulationPremisesService(offers, curves, forecasts, simulations),
+    new SimulationPremisesService(offers, histories, forecasts, simulations),
     new SimulationCalculationService(new InvestmentCalculator()),
     clock,
   );
-  return { offer, simulations, offers, curves, forecasts, useCase };
+  return { offer, simulations, offers, histories, forecasts, useCase };
 }
 
 function command(overrides: Partial<CreateSimulationCommandInput> = {}) {
@@ -133,10 +133,10 @@ describe('CreateSimulationUseCase', () => {
   });
 
   it('rests on the forecast of the market when an indexed offer comes without one', async () => {
-    const { curves, offers, simulations, forecasts, useCase } = setup();
+    const { histories, offers, simulations, forecasts, useCase } = setup();
     const market = marketForecast();
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
-    curves.findByIndex.mockResolvedValue(Result.ok(publishedCurve()));
+    histories.findByIndex.mockResolvedValue(Result.ok(publishedIndexHistory()));
     forecasts.findMarketForecast.mockResolvedValue(Result.ok(market));
 
     const result = await useCase.execute(command());
@@ -153,9 +153,9 @@ describe('CreateSimulationUseCase', () => {
     ["the user's own forecast", indexForecast(OWNER_ID)],
     ["the market's", marketForecast()],
   ])('rests on %s when chosen', async (_, forecast) => {
-    const { curves, offers, simulations, forecasts, useCase } = setup();
+    const { histories, offers, simulations, forecasts, useCase } = setup();
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
-    curves.findByIndex.mockResolvedValue(Result.ok(publishedCurve()));
+    histories.findByIndex.mockResolvedValue(Result.ok(publishedIndexHistory()));
     forecasts.findById.mockResolvedValue(Result.ok(forecast));
 
     await useCase.execute(
@@ -183,11 +183,11 @@ describe('CreateSimulationUseCase', () => {
       EAppErrorCode.INVESTMENT_INDEX_FORECAST_INCOMPATIBLE,
     ],
   ])('refuses %s', async (_, found, code) => {
-    const { curves, offers, simulations, forecasts, useCase } = setup();
+    const { histories, offers, simulations, forecasts, useCase } = setup();
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
-    curves.findByIndex.mockResolvedValue(
+    histories.findByIndex.mockResolvedValue(
       Result.ok(
-        publishedCurve({
+        publishedIndexHistory({
           index: found.isOk() ? found.value.index : EEconomicIndex.CDI,
         }),
       ),

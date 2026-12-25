@@ -90,7 +90,7 @@ export class InvestflowMessagingStack extends Stack {
       detailType: [
         'OfferTermsChanged',
         'OfferDeleted',
-        'CurvePublishedValuesApplied',
+        'PublishedIndexValuesApplied',
         'IndexForecastPublicationCheckRequested',
         'IndexForecastValuesChanged',
       ],

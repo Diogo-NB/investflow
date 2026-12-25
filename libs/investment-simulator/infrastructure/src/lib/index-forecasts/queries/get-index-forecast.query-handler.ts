@@ -4,7 +4,7 @@ import {
   BuildIndexForecastValuesUsedUseCase,
 } from '@investflow/investment-simulator-application';
 import {
-  CurveInterval,
+  IndexValueInterval,
   INDEX_VALUE_CONVENTIONS,
   IndexValuesUsed,
 } from '@investflow/investment-simulator-domain';
@@ -122,7 +122,7 @@ function toValuesUsed(
 function toIntervalItem({
   range,
   value,
-}: CurveInterval): IndexValueIntervalItem {
+}: IndexValueInterval): IndexValueIntervalItem {
   return {
     startDate: range.start.toIsoString(),
     endDate: range.end.toIsoString(),

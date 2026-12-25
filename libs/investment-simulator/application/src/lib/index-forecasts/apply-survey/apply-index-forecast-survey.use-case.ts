@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { ApplyIndexForecastSurveyCommand } from './apply-index-forecast-survey.command';
 
@@ -11,7 +11,7 @@ export class ApplyIndexForecastSurveyUseCase
 {
   constructor(
     private readonly forecasts: IndexForecastRepository,
-    private readonly curves: CurveRepository,
+    private readonly histories: IndexHistoryRepository,
     private readonly clock: Clock,
   ) {}
 
@@ -20,7 +20,7 @@ export class ApplyIndexForecastSurveyUseCase
   ): Promise<Result<void, AppError>> {
     const found = await this.forecasts.findMarketForecast(command.index);
     if (found.isErr()) return found;
-    const published = await this.curves.findByIndex(command.index);
+    const published = await this.histories.findByIndex(command.index);
     if (published.isErr()) return published;
 
     const applied = found.value.applySurvey({

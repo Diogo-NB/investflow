@@ -1,15 +1,15 @@
 import { CalendarDate, CalendarDateRange } from '@investflow/shared-domain';
-import { CurveInterval } from '../curves/curve-interval.vo';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../curves/index-value-convention.domain-service';
+import { IndexValueInterval } from '../index-histories/index-value-interval.vo';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
+import { INDEX_VALUE_CONVENTIONS } from '../index-histories/index-value-convention.domain-service';
 import type { ForecastStep } from '../index-forecasts/forecast-step.vo';
 import { IndexValuesUsed } from './index-values-used.vo';
 
-// What a Curve says, now or up to an earlier date. Sorted, with no gaps, and
-// never empty.
-export interface PublishedIndexValues {
+// What an IndexHistory says, now or up to an earlier date. Sorted, with no gaps,
+// and never empty.
+export interface PublishedIndexIntervals {
   readonly index: EEconomicIndex;
-  readonly intervals: readonly CurveInterval[];
+  readonly intervals: readonly IndexValueInterval[];
 }
 
 // The part of an IndexForecast that says values. Sorted by date; the market's has
@@ -22,7 +22,7 @@ export interface ExpectedIndexSteps {
 // Says which values a calculation reads when they come from two aggregates.
 export class IndexValuesUsedBuilder {
   static build(
-    { index, intervals }: PublishedIndexValues,
+    { index, intervals }: PublishedIndexIntervals,
     forecast: ExpectedIndexSteps,
   ): IndexValuesUsed {
     if (forecast.index !== index) {
@@ -41,13 +41,13 @@ export class IndexValuesUsedBuilder {
       index,
       published: intervals,
       repeated: isRepeated
-        ? CurveInterval.create(
+        ? IndexValueInterval.create(
             IndexValuesUsedBuilder.until(firstDate, expected[0]),
             last.value,
           )
         : null,
       expected: expected.map(({ startDate, value }, i) =>
-        CurveInterval.create(
+        IndexValueInterval.create(
           IndexValuesUsedBuilder.until(startDate, expected[i + 1]),
           value,
         ),

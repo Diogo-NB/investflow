@@ -1,7 +1,7 @@
 export class RequestForecastPublicationChecksCommand {
-  private constructor(readonly curveId: string) {}
+  private constructor(readonly indexHistoryId: string) {}
 
-  static of(curveId: string): RequestForecastPublicationChecksCommand {
-    return new RequestForecastPublicationChecksCommand(curveId);
+  static of(indexHistoryId: string): RequestForecastPublicationChecksCommand {
+    return new RequestForecastPublicationChecksCommand(indexHistoryId);
   }
 }

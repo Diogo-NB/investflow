@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
-import { CurveIcon } from '../../ui/icons';
+import { IndexIcon } from '../../ui/icons';
 import { PageLabel } from '../../ui/page-label';
 
 /** Where a forecast lives: the page of its index, once it is known. */
@@ -10,7 +10,7 @@ export function IndexPageLabel({
   readonly index: EconomicIndex | undefined;
 }) {
   return (
-    <PageLabel icon={CurveIcon}>
+    <PageLabel icon={IndexIcon}>
       <nav aria-label="Você está em" className="flex items-center gap-2">
         <Link to="/indices" className="text-accent">
           Índices

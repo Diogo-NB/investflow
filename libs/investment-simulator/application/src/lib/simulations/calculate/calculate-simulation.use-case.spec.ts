@@ -19,7 +19,7 @@ import {
   Result,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
 import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
@@ -29,7 +29,7 @@ import { SimulationCalculationPremisesLoader } from '../shared/simulation-calcul
 import { SimulationRepository } from '../simulation.repository';
 import {
   catalogOffer,
-  publishedCurve,
+  publishedIndexHistory,
   ownedSimulation,
   cdiOffer,
 } from '../shared/simulation-fixture';
@@ -66,15 +66,15 @@ function setup(forecastId: string | null = null) {
   const offers = {
     findById: vi.fn().mockResolvedValue(Result.ok(offer)),
   } as unknown as Mocked<OfferRepository>;
-  const curves = {
+  const histories = {
     findByIndex: vi.fn(),
-  } as unknown as Mocked<CurveRepository>;
+  } as unknown as Mocked<IndexHistoryRepository>;
   const forecasts = {
     findById: vi.fn(),
   } as unknown as Mocked<IndexForecastRepository>;
   const useCase = new CalculateSimulationUseCase(
     simulations,
-    new SimulationCalculationPremisesLoader(offers, curves, forecasts),
+    new SimulationCalculationPremisesLoader(offers, histories, forecasts),
     new SimulationCalculationService(new InvestmentCalculator()),
     { now: () => NOW } as unknown as Clock,
   );
@@ -85,7 +85,7 @@ function setup(forecastId: string | null = null) {
     simulation,
     simulations,
     offers,
-    curves,
+    histories,
     forecasts,
     execute,
   };
@@ -112,16 +112,16 @@ describe('CalculateSimulationUseCase', () => {
 
   it('reads the published values of the index of a forecast', async () => {
     const forecast = marketForecast();
-    const { simulation, offers, curves, forecasts, execute } = setup(
+    const { simulation, offers, histories, forecasts, execute } = setup(
       forecast.id,
     );
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     forecasts.findById.mockResolvedValue(Result.ok(forecast));
-    curves.findByIndex.mockResolvedValue(Result.ok(publishedCurve()));
+    histories.findByIndex.mockResolvedValue(Result.ok(publishedIndexHistory()));
 
     expect((await execute()).isOk()).toBe(true);
 
-    expect(curves.findByIndex).toHaveBeenCalledWith(EEconomicIndex.CDI);
+    expect(histories.findByIndex).toHaveBeenCalledWith(EEconomicIndex.CDI);
     expect(simulation.calculation.status).toBe(
       ESimulationCalculationStatus.CALCULATED,
     );
@@ -141,15 +141,15 @@ describe('CalculateSimulationUseCase', () => {
         valuesRevisionPublishedThrough: CalendarDate.of('2026-10-31'),
         deletedAt: null,
       });
-    const { simulation, offers, curves, forecasts, execute } =
+    const { simulation, offers, histories, forecasts, execute } =
       setup('market-cdi');
     const offer = cdiOffer();
     offers.findById.mockResolvedValue(Result.ok(offer));
-    let stored = { history: publishedCurve(), forecast: market(1) };
+    let stored = { history: publishedIndexHistory(), forecast: market(1) };
     // The publication is committed between the two reads, whichever comes first.
     const readThenPublish = <T>(value: T) => {
       stored = {
-        history: publishedCurve({ startDate: '2025-12-01' }),
+        history: publishedIndexHistory({ startDate: '2025-12-01' }),
         forecast: market(2),
       };
       return Promise.resolve(Result.ok(value));
@@ -157,7 +157,7 @@ describe('CalculateSimulationUseCase', () => {
     forecasts.findById.mockImplementation(() =>
       readThenPublish(stored.forecast),
     );
-    curves.findByIndex.mockImplementation(() =>
+    histories.findByIndex.mockImplementation(() =>
       readThenPublish(stored.history),
     );
 
@@ -176,12 +176,12 @@ describe('CalculateSimulationUseCase', () => {
 
   it('records an uncovered period as invalid without retrying', async () => {
     const forecast = marketForecast();
-    const { simulation, simulations, offers, curves, forecasts, execute } =
+    const { simulation, simulations, offers, histories, forecasts, execute } =
       setup(forecast.id);
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     forecasts.findById.mockResolvedValue(Result.ok(forecast));
-    curves.findByIndex.mockResolvedValue(
-      Result.ok(publishedCurve({ startDate: '2026-01-05' })),
+    histories.findByIndex.mockResolvedValue(
+      Result.ok(publishedIndexHistory({ startDate: '2026-01-05' })),
     );
 
     expect((await execute()).isOk()).toBe(true);
@@ -278,8 +278,8 @@ describe('CalculateSimulationUseCase', () => {
     const deps = setup(forecast.id);
     deps.offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     deps.forecasts.findById.mockResolvedValue(Result.ok(forecast));
-    deps.curves.findByIndex.mockResolvedValue(
-      Result.ok(publishedCurve({ startDate: '2026-01-05' })),
+    deps.histories.findByIndex.mockResolvedValue(
+      Result.ok(publishedIndexHistory({ startDate: '2026-01-05' })),
     );
     await deps.execute();
 

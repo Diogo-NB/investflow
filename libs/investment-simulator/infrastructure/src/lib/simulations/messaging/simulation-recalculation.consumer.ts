@@ -38,17 +38,17 @@ export class SimulationRecalculationConsumer {
     return this.recalculateOffer(payload);
   }
 
-  @OnEvent('CurvePublishedValuesApplied')
-  async onCurvePublishedValuesApplied(
+  @OnEvent('PublishedIndexValuesApplied')
+  async onPublishedIndexValuesApplied(
     payload: Record<string, unknown>,
   ): Promise<void> {
-    const curveId = aggregateIdOf(payload);
+    const indexHistoryId = aggregateIdOf(payload);
     const result = await this.requestForecastPublicationChecks.execute(
-      RequestForecastPublicationChecksCommand.of(curveId),
+      RequestForecastPublicationChecksCommand.of(indexHistoryId),
     );
     if (result.isErr()) throw result.error;
     this.logger.log(
-      `Requested ${result.value} forecast check(s) for CurvePublishedValuesApplied curveId=${curveId}`,
+      `Requested ${result.value} forecast check(s) for PublishedIndexValuesApplied indexHistoryId=${indexHistoryId}`,
     );
   }
 

@@ -2,8 +2,8 @@
 import {
   EEconomicIndex,
   ETitleType,
-  CurveInterval,
-  Curve,
+  IndexValueInterval,
+  IndexHistory,
   IndexValue,
   Offer,
   RedemptionTerms,
@@ -78,19 +78,19 @@ export function cdiOffer() {
 }
 
 // A later start leaves the fixture simulation's investment date uncovered.
-export function publishedCurve({
+export function publishedIndexHistory({
   index = EEconomicIndex.CDI,
   startDate = '2026-01-01',
 }: {
   readonly index?: EEconomicIndex;
   readonly startDate?: string;
 } = {}) {
-  return Curve.reconstitute({
-    id: 'curve-id',
+  return IndexHistory.reconstitute({
+    id: 'history-id',
     revision: 1,
     index,
     intervals: [
-      CurveInterval.create(
+      IndexValueInterval.create(
         CalendarDateRange.of(
           CalendarDate.of(startDate),
           CalendarDate.of('2030-01-01'),

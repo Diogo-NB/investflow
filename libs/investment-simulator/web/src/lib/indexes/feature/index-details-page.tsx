@@ -2,12 +2,12 @@ import { lazy, Suspense } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import {
   CONVENTION_LABELS,
-  formatCurveValue,
+  formatIndexValue,
   formatIndexDate,
   INDEX_LABELS,
   INDEXES,
   isMonthly,
-} from '../../curves/models/curve-terms';
+} from '../../index-values/models/index-value-terms';
 import { formatIsoDate } from '../../dates/calendar-date';
 import { formatReturnPercent } from '../../decimals/format-decimal';
 import { IndexUserForecasts } from '../../index-forecasts/feature/index-user-forecasts';
@@ -21,7 +21,7 @@ import {
 } from '../../index-forecasts/utils/index-forecast-form';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
-import { CurveIcon, PlusIcon } from '../../ui/icons';
+import { IndexIcon, PlusIcon } from '../../ui/icons';
 import { ListSkeleton } from '../../ui/list-skeleton';
 import { PageLabel } from '../../ui/page-label';
 import { PageTitle } from '../../ui/page-title';
@@ -30,15 +30,17 @@ import type { EconomicIndexDetail } from '../models/economic-index.types';
 import { useIndexDetails } from './use-index-details';
 
 // Keeps the charting library out of the details chunk.
-const CurveChart = lazy(() =>
-  import('../../curves/feature/curve-chart').then((module) => ({
-    default: module.CurveChart,
+const IndexValuesChart = lazy(() =>
+  import('../../index-values/feature/index-values-chart').then((module) => ({
+    default: module.IndexValuesChart,
   })),
 );
-const MonthlyCurveChart = lazy(() =>
-  import('../../curves/feature/monthly-curve-chart').then((module) => ({
-    default: module.MonthlyCurveChart,
-  })),
+const MonthlyIndexValuesChart = lazy(() =>
+  import('../../index-values/feature/monthly-index-values-chart').then(
+    (module) => ({
+      default: module.MonthlyIndexValuesChart,
+    }),
+  ),
 );
 
 interface IndexContent {
@@ -50,7 +52,7 @@ function IndexTerms({
   published: { index, coverage },
   marketForecast: { survey, heldValue },
 }: IndexContent) {
-  const held = `${formatCurveValue(index, heldValue.value)} em diante`;
+  const held = `${formatIndexValue(index, heldValue.value)} em diante`;
   const terms: [string, string][] = [
     [
       'Valores publicados',
@@ -96,7 +98,7 @@ function IntervalRow({
       <td className="px-4 py-2">
         {endDate === null ? 'vale em diante' : formatIndexDate(index, endDate)}
       </td>
-      <td className="px-4 py-2 text-right">{formatCurveValue(index, value)}</td>
+      <td className="px-4 py-2 text-right">{formatIndexValue(index, value)}</td>
     </tr>
   );
 }
@@ -109,14 +111,14 @@ function IndexValues({
   const { survey, valuesUsed } = marketForecast;
   const { repeated, expected } = valuesUsed;
   const assumed = [...(repeated ? [repeated] : []), ...expected];
-  const Chart = monthly ? MonthlyCurveChart : CurveChart;
+  const Chart = monthly ? MonthlyIndexValuesChart : IndexValuesChart;
   return (
     <section aria-labelledby="index-values-title" className="grid gap-3">
       <h2
         id="index-values-title"
         className="m-0 flex items-center gap-2 text-lg font-semibold"
       >
-        <CurveIcon className="size-5 shrink-0 text-accent" />
+        <IndexIcon className="size-5 shrink-0 text-accent" />
         Valores por período
       </h2>
       <div className={`${surface} overflow-hidden`}>
@@ -191,7 +193,7 @@ function IndexDetails({ index }: { readonly index: EconomicIndex }) {
   return (
     <section aria-labelledby="index-title" className="grid gap-6">
       <title>{`${INDEX_LABELS[index]} | InvestFlow`}</title>
-      <PageLabel icon={CurveIcon}>
+      <PageLabel icon={IndexIcon}>
         <Link to="/indices" className="text-accent">
           Índices
         </Link>
@@ -199,7 +201,7 @@ function IndexDetails({ index }: { readonly index: EconomicIndex }) {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <PageTitle
           id="index-title"
-          icon={CurveIcon}
+          icon={IndexIcon}
           subtitle={`${CONVENTION_LABELS[index]}. Valores publicados pelo Banco Central.`}
         >
           {INDEX_LABELS[index]}

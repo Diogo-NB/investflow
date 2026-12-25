@@ -7,8 +7,8 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
-import { EEconomicIndex } from '../../../curves/economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../../../curves/index-value-convention.domain-service';
+import { EEconomicIndex } from '../../../index-histories/economic-index.enum';
+import { INDEX_VALUE_CONVENTIONS } from '../../../index-histories/index-value-convention.domain-service';
 import { Indexation } from '../indexation/indexation.vo';
 import { AnnualSpread } from './annual-spread.vo';
 

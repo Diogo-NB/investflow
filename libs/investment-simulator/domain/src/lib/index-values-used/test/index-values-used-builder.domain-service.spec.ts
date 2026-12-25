@@ -1,7 +1,7 @@
 import { CalendarDate, CalendarDateRange } from '@investflow/shared-domain';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
 import {
   focusForecast,
@@ -13,7 +13,7 @@ import type { IndexValuesUsed } from '../index-values-used.vo';
 const { CDI, SELIC, IPCA } = EEconomicIndex;
 
 const interval = (start: string, end: string, value: string) =>
-  CurveInterval.create(
+  IndexValueInterval.create(
     CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
     IndexValue.of(value),
   );
@@ -24,7 +24,7 @@ const follow = ({
   steps,
 }: {
   readonly index: EEconomicIndex;
-  readonly intervals: readonly CurveInterval[];
+  readonly intervals: readonly IndexValueInterval[];
   readonly steps: readonly (readonly [string, string])[];
 }) =>
   IndexValuesUsedBuilder.build(
@@ -200,13 +200,13 @@ describe('IndexValuesUsedBuilder, on the forecast of the market', () => {
   });
 
   it('holds the published rate until the next change surveyed', () => {
-    const curve = {
+    const history = {
       index: CDI,
       intervals: [interval('2026-09-17', '2026-11-05', '0.1365')],
     };
 
     const valuesUsed = IndexValuesUsedBuilder.build(
-      curve,
+      history,
       focusForecast(CDI, '2026-10-30'),
     );
 

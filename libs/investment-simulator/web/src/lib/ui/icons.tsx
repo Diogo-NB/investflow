@@ -123,7 +123,7 @@ export function InvestmentPlanIcon(props: IconProps) {
   );
 }
 
-export function CurveIcon(props: IconProps) {
+export function IndexIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M3.25 3.25v13.5h13.5" />

@@ -3,15 +3,15 @@ import {
   CalculateSimulationUseCase,
   CheckForecastAgainstPublicationCommand,
   CheckForecastAgainstPublicationUseCase,
-  CurveRepository,
+  IndexHistoryRepository,
   RecalculateForecastSimulationsCommand,
   RecalculateForecastSimulationsUseCase,
   RemunerationCodec,
   SimulationCalculationPremisesLoader,
 } from '@investflow/investment-simulator-application';
 import {
-  Curve,
-  CurveInterval,
+  IndexHistory,
+  IndexValueInterval,
   EEconomicIndex,
   ESimulationCalculationCauseKind,
   ETitleType,
@@ -65,12 +65,12 @@ describe('Check of a forecast against a publication', () => {
   const ownerId = `owner-${generateUuid()}`;
   // The history of an index is one row that every spec shares, so this one
   // publishes on its own, in memory.
-  const published = Curve.reconstitute({
+  const published = IndexHistory.reconstitute({
     id: generateUuid(),
     index: EEconomicIndex.IPCA,
     revision: 1,
     intervals: [
-      CurveInterval.create(
+      IndexValueInterval.create(
         CalendarDateRange.of(day('2026-01-01'), day('2026-11-30')),
         IndexValue.of('0.004'),
       ),
@@ -168,15 +168,15 @@ describe('Check of a forecast against a publication', () => {
 
   const readPublished = async () => Result.ok(published);
 
-  const curvesWith = (findByIndex: typeof readPublished) =>
-    ({ findByIndex }) as unknown as CurveRepository;
+  const historiesWith = (findByIndex: typeof readPublished) =>
+    ({ findByIndex }) as unknown as IndexHistoryRepository;
 
   // One message, in the transaction that a consumer gives it.
   const check = (id: string, findByIndex = readPublished) =>
     unitOfWork.run(() =>
       new CheckForecastAgainstPublicationUseCase(
         forecasts(),
-        curvesWith(findByIndex),
+        historiesWith(findByIndex),
         clock,
       ).execute(CheckForecastAgainstPublicationCommand.of(id)),
     );
@@ -277,7 +277,7 @@ describe('Check of a forecast against a publication', () => {
           simulations(),
           new SimulationCalculationPremisesLoader(
             offers,
-            curvesWith(readPublished),
+            historiesWith(readPublished),
             forecasts(),
           ),
           new SimulationCalculationService(new InvestmentCalculator()),

@@ -19,7 +19,7 @@ import {
   AlertTriangleIcon,
   ArrowRightIcon,
   CompareIcon,
-  CurveIcon,
+  IndexIcon,
   InvestmentPlanIcon,
   OfferIcon,
   PlusIcon,
@@ -388,7 +388,7 @@ export function InvestmentSimulatorHomePage() {
             Gerenciar ofertas
           </Link>
           <Link to="/indices" className={`${quietButton} gap-2`}>
-            <CurveIcon className="size-4 shrink-0" />
+            <IndexIcon className="size-4 shrink-0" />
             Ver índices
           </Link>
         </span>

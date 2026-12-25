@@ -1,5 +1,5 @@
 import { CalendarDate, ValueObject } from '@investflow/shared-domain';
-import type { IndexValue } from '../curves/index-value.vo';
+import type { IndexValue } from '../index-histories/index-value.vo';
 
 // From this date on, the index is expected to have this value.
 export class ForecastStep extends ValueObject<ForecastStep> {

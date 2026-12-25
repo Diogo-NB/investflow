@@ -4,9 +4,9 @@ import {
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import { ForecastStep } from '../forecast-step.vo';
 import {
   IndexForecastValuesChanged,
@@ -427,7 +427,7 @@ describe('IndexForecast.applyPublishedValues', () => {
   const publishedCdi = (...rates: readonly string[]) => ({
     index: CDI,
     intervals: [
-      CurveInterval.create(
+      IndexValueInterval.create(
         CalendarDateRange.of(
           CalendarDate.of('2026-01-02'),
           CalendarDate.of('2026-12-22'),
@@ -436,7 +436,7 @@ describe('IndexForecast.applyPublishedValues', () => {
       ),
       ...rates.map((rate, i) => {
         const date = CalendarDate.of('2026-12-23').addDays(i);
-        return CurveInterval.create(
+        return IndexValueInterval.create(
           CalendarDateRange.of(date, date),
           IndexValue.of(rate),
         );

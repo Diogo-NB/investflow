@@ -1,7 +1,7 @@
 import type { IndexForecast } from '@investflow/investment-simulator-domain';
 import { Clock } from '@investflow/shared-application';
 import { EAppErrorCode, UtcInstant } from '@investflow/shared-domain';
-import { curveFixture } from '../../curves/shared/curve-fixture';
+import { indexHistoryFixture } from '../../index-histories/shared/index-history-fixture';
 import { EditIndexForecastCommandInput } from '../shared/index-forecast-command-input.type';
 import {
   indexForecast,
@@ -23,10 +23,10 @@ async function edit({
   readonly forecast?: IndexForecast;
 }) {
   const { forecastRepository } = indexForecastFixture(vi.fn, forecast);
-  const { curveRepository } = curveFixture(vi.fn);
+  const { historyRepository } = indexHistoryFixture(vi.fn);
   const result = await new EditIndexForecastUseCase(
     forecastRepository,
-    curveRepository,
+    historyRepository,
     { now: () => NOW } as Clock,
   ).execute(
     EditIndexForecastCommand.fromRequest(

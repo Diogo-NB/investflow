@@ -1,5 +1,5 @@
 import { CalendarDate, ValueObject } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
 import type { CustodyFeePolicy } from '../custody/custody-fee-policy.domain-service';
 import {
   type AssumedForecast,

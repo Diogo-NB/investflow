@@ -1,4 +1,4 @@
-import type { CurveInterval } from '../../curves/models/curve.types';
+import type { IndexValueInterval } from '../../index-values/models/index-value.types';
 import type { ForecastSurvey } from '../../index-forecasts/models/index-forecast.types';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 
@@ -20,5 +20,5 @@ export interface EconomicIndexSummary extends PublishedIndex {
 
 export interface EconomicIndexDetail extends PublishedIndex {
   // Ordered by start date.
-  readonly intervals: readonly CurveInterval[];
+  readonly intervals: readonly IndexValueInterval[];
 }

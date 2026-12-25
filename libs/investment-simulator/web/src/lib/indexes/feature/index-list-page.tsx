@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import {
   CONVENTION_LABELS,
-  formatCurveValue,
+  formatIndexValue,
   formatIndexDate,
   INDEX_LABELS,
-} from '../../curves/models/curve-terms';
+} from '../../index-values/models/index-value-terms';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
-import { CurveIcon } from '../../ui/icons';
+import { IndexIcon } from '../../ui/icons';
 import { ListSkeleton } from '../../ui/list-skeleton';
 import { PageLabel } from '../../ui/page-label';
 import { PageTitle } from '../../ui/page-title';
@@ -27,7 +27,7 @@ function IndexRow({
         className="group grid gap-2 p-4 text-fg no-underline transition-colors duration-150 hover:bg-accent-soft sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4"
       >
         <span className="flex items-start gap-3">
-          <CurveIcon className="mt-0.5 size-5 shrink-0 text-muted transition-colors duration-150 group-hover:text-accent" />
+          <IndexIcon className="mt-0.5 size-5 shrink-0 text-muted transition-colors duration-150 group-hover:text-accent" />
           <span className="grid gap-1">
             <span className="font-medium text-accent group-hover:underline">
               {INDEX_LABELS[index]}
@@ -39,7 +39,7 @@ function IndexRow({
         </span>
         <span className="grid gap-1 pl-8 tabular-nums sm:pl-0 sm:text-right">
           <span>
-            {formatCurveValue(index, lastValue)}{' '}
+            {formatIndexValue(index, lastValue)}{' '}
             <span className="text-sm text-muted">
               em {formatIndexDate(index, coverage.endDate)}
             </span>
@@ -61,10 +61,10 @@ export function IndexListPage() {
   return (
     <section aria-labelledby="indexes-title" className="grid gap-6">
       <title>Índices | InvestFlow</title>
-      <PageLabel icon={CurveIcon}>Índices</PageLabel>
+      <PageLabel icon={IndexIcon}>Índices</PageLabel>
       <PageTitle
         id="indexes-title"
-        icon={CurveIcon}
+        icon={IndexIcon}
         subtitle="Os valores publicados pelo Banco Central, o que o mercado espera depois deles e as suas previsões."
       >
         Índices

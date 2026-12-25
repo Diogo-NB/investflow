@@ -39,14 +39,14 @@ import { GetSimulationComparisonQueryHandler } from './simulation-comparisons/qu
 import { SimulationWorkspaceController } from './simulation-workspaces/http/simulation-workspace.controller';
 import { GetSimulationOptionsQueryHandler } from './simulation-workspaces/queries/get-simulation-options.query-handler';
 import { GetSimulationWorkspaceQueryHandler } from './simulation-workspaces/queries/get-simulation-workspace.query-handler';
-import { CurvesModule } from './curves/curves.module';
+import { IndexHistoriesModule } from './index-histories/index-histories.module';
 import { InvestmentPlansModule } from './investment-plans/investment-plans.module';
 import { OffersModule } from './offers/offers.module';
 import { IndexForecastsModule } from './index-forecasts/index-forecasts.module';
 
 @Module({
   imports: [
-    CurvesModule,
+    IndexHistoriesModule,
     OffersModule,
     InvestmentPlansModule,
     IndexForecastsModule,

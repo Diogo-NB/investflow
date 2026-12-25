@@ -6,12 +6,12 @@ import {
   Revision,
   UtcInstant,
 } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
 import {
   INDEX_VALUE_CONVENTIONS,
   type SurveyedIndexMedian,
-} from '../curves/index-value-convention.domain-service';
-import type { PublishedIndexValues } from '../index-values-used/index-values-used-builder.domain-service';
+} from '../index-histories/index-value-convention.domain-service';
+import type { PublishedIndexIntervals } from '../index-values-used/index-values-used-builder.domain-service';
 import { IndexValuePublication } from '../index-values-used/index-value-publication.vo';
 import type { ForecastStep } from './forecast-step.vo';
 import {
@@ -258,7 +258,7 @@ export class IndexForecast extends AggregateRoot {
   // valuesRevision last rose: that also covers a publication it was never told
   // of. Days published as expected change nothing, whatever their number.
   applyPublishedValues(
-    published: PublishedIndexValues,
+    published: PublishedIndexIntervals,
     occurredAt: UtcInstant,
   ): this {
     const { valuesRevisionPublishedThrough: since } = this.props;

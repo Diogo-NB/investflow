@@ -15,7 +15,7 @@ import {
   type SelectOption,
 } from '../../ui/select-field';
 import {
-  CurveIcon,
+  IndexIcon,
   FilterIcon,
   OfferIcon,
   SearchIcon,
@@ -286,7 +286,7 @@ export function SimulationListFilterBar({
         />
         <FilterSelect
           label="Previsão"
-          icon={CurveIcon}
+          icon={IndexIcon}
           value={filters.forecastId}
           groups={
             options.data

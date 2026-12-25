@@ -5,12 +5,12 @@ import {
   Money,
   BusinessDayCalendar,
 } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { IndexValue } from '../../curves/index-value.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import {
   IndexValuesUsedBuilder,
-  type PublishedIndexValues,
+  type PublishedIndexIntervals,
 } from '../../index-values-used/index-values-used-builder.domain-service';
 import {
   fixedRate,
@@ -38,7 +38,7 @@ function scenario(
     end?: string;
     titleType?: ETitleType;
     principal?: string;
-    published?: PublishedIndexValues;
+    published?: PublishedIndexIntervals;
   } = {},
 ) {
   return InvestmentScenario.create({
@@ -61,11 +61,11 @@ function publishedValues(
   intervals: readonly [string, string, string][] = [
     ['2026-01-02', '2026-01-05', '0.12'],
   ],
-): PublishedIndexValues {
+): PublishedIndexIntervals {
   return {
     index,
     intervals: intervals.map(([start, end, rate]) =>
-      CurveInterval.create(
+      IndexValueInterval.create(
         CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
         IndexValue.of(rate),
       ),

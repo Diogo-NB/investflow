@@ -1,6 +1,6 @@
 import { CalendarDate, EAppErrorCode } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
-import { EEconomicIndex } from '../../../../curves/economic-index.enum';
+import { EEconomicIndex } from '../../../../index-histories/economic-index.enum';
 import { fixedRate, indexPlus, percentageOf } from './remuneration-fixture';
 
 const { CDI, SELIC, IPCA } = EEconomicIndex;

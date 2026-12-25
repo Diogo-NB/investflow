@@ -31,7 +31,7 @@ import {
   ArrowRightIcon,
   CheckCircleIcon,
   ChevronLeftIcon,
-  CurveIcon,
+  IndexIcon,
   InfoIcon,
   OfferIcon,
   PlusIcon,
@@ -678,7 +678,7 @@ function InvestmentFieldset({
           render={({ field, fieldState }) => (
             <FormField
               label={`Previsão do ${index}`}
-              icon={CurveIcon}
+              icon={IndexIcon}
               error={fieldState.error?.message ?? deletedMessage}
               hint={<IndexForecastHint simulation={simulation} />}
             >

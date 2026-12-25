@@ -4,7 +4,7 @@ import {
   SimulationCalculationPremises,
 } from '@investflow/investment-simulator-domain';
 import { AppError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { OfferRepository } from '../../offers/offer.repository';
 import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 
@@ -14,7 +14,7 @@ import { IndexForecastRepository } from '../../index-forecasts/index-forecast.re
 export class SimulationCalculationPremisesLoader {
   constructor(
     private readonly offerRepository: OfferRepository,
-    private readonly curveRepository: CurveRepository,
+    private readonly historyRepository: IndexHistoryRepository,
     private readonly forecastRepository: IndexForecastRepository,
   ) {}
 
@@ -32,7 +32,7 @@ export class SimulationCalculationPremisesLoader {
     // read the other way around could keep old values under it.
     const forecast = await this.forecastRepository.findById(forecastId);
     if (forecast.isErr()) return forecast;
-    const history = await this.curveRepository.findByIndex(
+    const history = await this.historyRepository.findByIndex(
       forecast.value.index,
     );
     return history.map((value) => ({

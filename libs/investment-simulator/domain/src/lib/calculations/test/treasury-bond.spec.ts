@@ -3,12 +3,12 @@ import {
   CalendarDateRange,
   Money,
 } from '@investflow/shared-domain';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import {
   IndexValuesUsedBuilder,
-  type PublishedIndexValues,
+  type PublishedIndexIntervals,
 } from '../../index-values-used/index-values-used-builder.domain-service';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import {
@@ -25,11 +25,11 @@ const { SELIC, IPCA } = EEconomicIndex;
 function publishedValues(
   index: EEconomicIndex,
   intervals: readonly (readonly [string, string, string])[],
-): PublishedIndexValues {
+): PublishedIndexIntervals {
   return {
     index,
     intervals: intervals.map(([start, end, value]) =>
-      CurveInterval.create(
+      IndexValueInterval.create(
         CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
         IndexValue.of(value),
       ),
@@ -70,7 +70,7 @@ function calculate(
   principal: string,
   investmentDate: string,
   maturityDate: string,
-  published: PublishedIndexValues | null = null,
+  published: PublishedIndexIntervals | null = null,
   titleType = ETitleType.TREASURY_BOND,
 ) {
   const scenario = InvestmentScenario.create({

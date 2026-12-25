@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { IndexForecast } from '@investflow/investment-simulator-domain';
 import { CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { IndexForecastRepository } from '../index-forecast.repository';
 import { CreateIndexForecastCommand } from './create-index-forecast.command';
 
@@ -17,14 +17,14 @@ export class CreateIndexForecastUseCase
 {
   constructor(
     private readonly forecasts: IndexForecastRepository,
-    private readonly curves: CurveRepository,
+    private readonly histories: IndexHistoryRepository,
   ) {}
 
   async execute(
     command: CreateIndexForecastCommand,
   ): Promise<Result<CreateIndexForecastOutput, AppError>> {
     const { ownerId, index, name, steps } = command;
-    const published = await this.curves.findByIndex(index);
+    const published = await this.histories.findByIndex(index);
     if (published.isErr()) return published;
 
     const forecast = IndexForecast.create({

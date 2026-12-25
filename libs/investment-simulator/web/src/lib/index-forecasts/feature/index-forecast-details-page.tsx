@@ -1,17 +1,17 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import {
-  formatCurveValue,
+  formatIndexValue,
   formatIndexDate,
   INDEX_LABELS,
   isMonthly,
   monthInput,
-} from '../../curves/models/curve-terms';
+} from '../../index-values/models/index-value-terms';
 import { lastDayOfMonth } from '../../dates/calendar-date';
 import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
 import {
   AlertTriangleIcon,
-  CurveIcon,
+  IndexIcon,
   PencilIcon,
   TrashIcon,
 } from '../../ui/icons';
@@ -29,15 +29,17 @@ import { IndexPageLabel } from './index-page-label';
 import { useIndexForecastDetails } from './use-index-forecast-details';
 
 // Keeps the charting library out of the details chunk.
-const CurveChart = lazy(() =>
-  import('../../curves/feature/curve-chart').then((module) => ({
-    default: module.CurveChart,
+const IndexValuesChart = lazy(() =>
+  import('../../index-values/feature/index-values-chart').then((module) => ({
+    default: module.IndexValuesChart,
   })),
 );
-const MonthlyCurveChart = lazy(() =>
-  import('../../curves/feature/monthly-curve-chart').then((module) => ({
-    default: module.MonthlyCurveChart,
-  })),
+const MonthlyIndexValuesChart = lazy(() =>
+  import('../../index-values/feature/monthly-index-values-chart').then(
+    (module) => ({
+      default: module.MonthlyIndexValuesChart,
+    }),
+  ),
 );
 
 const ConfirmDialog = lazy(() =>
@@ -54,7 +56,7 @@ function ForecastValues({
   const { index } = forecast;
   const { published, repeated, expected } = forecast.valuesUsed;
   const monthly = isMonthly(index);
-  const Chart = monthly ? MonthlyCurveChart : CurveChart;
+  const Chart = monthly ? MonthlyIndexValuesChart : IndexValuesChart;
   const rows = [
     ...(repeated
       ? [
@@ -77,7 +79,7 @@ function ForecastValues({
         id="forecast-values-title"
         className="m-0 flex items-center gap-2 text-lg font-semibold"
       >
-        <CurveIcon className="size-5 shrink-0 text-accent" />
+        <IndexIcon className="size-5 shrink-0 text-accent" />
         Valores usados
       </h2>
       <div className={`${surface} overflow-hidden`}>
@@ -127,7 +129,7 @@ function ForecastValues({
                     )}
                   </td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">
-                    {formatCurveValue(index, value)}
+                    {formatIndexValue(index, value)}
                   </td>
                 </tr>
               ))}
@@ -158,7 +160,7 @@ function RepeatedMonthsWarning({
           first: monthInput(repeated.startDate),
           last: monthInput(repeated.endDate),
         },
-        `${formatCurveValue(index, last.value)} em ${formatIndexDate(index, last.endDate)}`,
+        `${formatIndexValue(index, last.value)} em ${formatIndexDate(index, last.endDate)}`,
       )}
     </p>
   );
@@ -228,7 +230,7 @@ export function IndexForecastDetailsPage() {
           <header className="flex flex-wrap items-start justify-between gap-4">
             <PageTitle
               id="forecast-title"
-              icon={CurveIcon}
+              icon={IndexIcon}
               subtitle={`${INDEX_LABELS[state.forecast.index]} · valores publicados até ${formatIndexDate(state.forecast.index, state.forecast.valuesUsed.publishedThrough)}; depois, a sua previsão`}
             >
               {state.forecast.name}

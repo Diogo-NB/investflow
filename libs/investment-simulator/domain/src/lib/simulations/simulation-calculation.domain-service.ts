@@ -8,7 +8,7 @@ import {
 import { InvestmentCalculationError } from '../calculations/investment-calculation.error';
 import type { InvestmentCalculator } from '../calculations/investment-calculator.domain-service';
 import { InvestmentScenario } from '../calculations/investment-scenario.vo';
-import type { Curve } from '../curves/curve.aggregate';
+import type { IndexHistory } from '../index-histories/index-history.aggregate';
 import { IndexValuesUsedBuilder } from '../index-values-used/index-values-used-builder.domain-service';
 import type { Offer } from '../offers/offer.aggregate';
 import type { IndexForecast } from '../index-forecasts/index-forecast.aggregate';
@@ -23,7 +23,7 @@ export interface SimulationCalculationPremises {
   readonly offer: Offer;
   // Null for a fixed rate.
   readonly indexValues: {
-    readonly history: Curve;
+    readonly history: IndexHistory;
     readonly forecast: IndexForecast;
   } | null;
 }

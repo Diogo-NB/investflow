@@ -1,24 +1,24 @@
 import { CalendarDate, ValueObject } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
 import {
   type ExpectedIndexSteps,
   IndexValuesUsedBuilder,
-  type PublishedIndexValues,
+  type PublishedIndexIntervals,
 } from './index-values-used-builder.domain-service';
 
 // The values of an index published after a date, and what they changed for those
 // who expected others.
 export class IndexValuePublication extends ValueObject<IndexValuePublication> {
   private constructor(
-    private readonly current: PublishedIndexValues,
-    private readonly previous: PublishedIndexValues,
+    private readonly current: PublishedIndexIntervals,
+    private readonly previous: PublishedIndexIntervals,
   ) {
     super();
   }
 
   // What is published now, and the last date that was before.
   static of(
-    { index, intervals }: PublishedIndexValues,
+    { index, intervals }: PublishedIndexIntervals,
     previousPublishedThrough: CalendarDate,
   ): IndexValuePublication {
     return new IndexValuePublication(
@@ -75,6 +75,6 @@ export class IndexValuePublication extends ValueObject<IndexValuePublication> {
   }
 }
 
-function lastDateOf({ intervals }: PublishedIndexValues): CalendarDate {
+function lastDateOf({ intervals }: PublishedIndexIntervals): CalendarDate {
   return intervals[intervals.length - 1].range.end;
 }

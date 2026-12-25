@@ -1,6 +1,6 @@
 import { formatIsoDate } from '../../dates/calendar-date';
 import { formatReturnPercent } from '../../decimals/format-decimal';
-import { isMonthly } from '../../curves/models/curve-terms';
+import { isMonthly } from '../../index-values/models/index-value-terms';
 import {
   REMUNERATIONS,
   type RemunerationKind,

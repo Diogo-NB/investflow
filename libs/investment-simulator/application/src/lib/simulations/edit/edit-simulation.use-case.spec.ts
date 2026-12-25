@@ -12,7 +12,7 @@ import {
   Result,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
@@ -43,12 +43,12 @@ function setup() {
   const offers = {
     findById: vi.fn().mockResolvedValue(Result.ok(offer)),
   } as unknown as Mocked<OfferRepository>;
-  const curves = {} as CurveRepository;
+  const histories = {} as IndexHistoryRepository;
   const forecasts = {} as IndexForecastRepository;
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new EditSimulationUseCase(
     simulations,
-    new SimulationPremisesService(offers, curves, forecasts, simulations),
+    new SimulationPremisesService(offers, histories, forecasts, simulations),
     new SimulationCalculationService(new InvestmentCalculator()),
     clock,
   );

@@ -4,7 +4,7 @@ import {
   EAppErrorCode,
   Money,
 } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
 import {
   fixedRate,
   percentageOf,
@@ -22,7 +22,7 @@ import {
   CALCULATED_AT,
   calculationService,
   cause,
-  cdiCurve,
+  cdiIndexHistory,
   cdiForecast,
   investment,
   offer,
@@ -101,7 +101,7 @@ describe('SimulationCalculationService', () => {
             }),
             {
               offer: offer(percentageOf(EEconomicIndex.CDI)),
-              indexValues: { history: cdiCurve(), forecast },
+              indexValues: { history: cdiIndexHistory(), forecast },
             },
           )
           .isOk(),
@@ -115,7 +115,7 @@ describe('SimulationCalculationService', () => {
       const outcome = calculate({
         offer: offer(percentageOf(EEconomicIndex.CDI)),
         inputs: investment({ forecastId: forecast.id }),
-        indexValues: { history: cdiCurve(), forecast },
+        indexValues: { history: cdiIndexHistory(), forecast },
       });
 
       if (outcome.kind !== 'CALCULATED') throw new Error(outcome.kind);
@@ -177,7 +177,7 @@ describe('SimulationCalculationService', () => {
           forecastId: forecast.id,
           investmentDate: UNCOVERED_INVESTMENT_DATE,
         }),
-        indexValues: { history: cdiCurve(), forecast },
+        indexValues: { history: cdiIndexHistory(), forecast },
       });
 
       expect(outcome.kind === 'INVALID' && outcome.reason.code).toBe(
@@ -190,7 +190,7 @@ describe('SimulationCalculationService', () => {
       const outcome = calculate({
         offer: offer(percentageOf(EEconomicIndex.CDI)),
         inputs: investment({ forecastId: forecast.id }),
-        indexValues: { history: cdiCurve('2026-01-02'), forecast },
+        indexValues: { history: cdiIndexHistory('2026-01-02'), forecast },
       });
 
       if (outcome.kind !== 'CALCULATED') throw new Error(outcome.kind);
@@ -206,7 +206,7 @@ describe('SimulationCalculationService', () => {
       const outcome = calculate({
         offer: offer(percentageOf(EEconomicIndex.SELIC)),
         inputs: investment({ forecastId: forecast.id }),
-        indexValues: { history: cdiCurve(), forecast },
+        indexValues: { history: cdiIndexHistory(), forecast },
       });
 
       expect(outcome.kind === 'INVALID' && outcome.reason.code).toBe(
@@ -219,7 +219,7 @@ describe('SimulationCalculationService', () => {
         calculate({
           offer: offer(percentageOf(EEconomicIndex.CDI)),
           inputs: investment({ forecastId: 'other-forecast' }),
-          indexValues: { history: cdiCurve(), forecast: cdiForecast() },
+          indexValues: { history: cdiIndexHistory(), forecast: cdiForecast() },
         }),
       ).toThrow(DomainError);
     });

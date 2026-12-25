@@ -6,7 +6,7 @@ import {
   Result,
   ValueObject,
 } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
 import type { IndexValuesUsed } from '../index-values-used/index-values-used.vo';
 import type { Indexation } from '../offers/terms/indexation/indexation.vo';
 import {

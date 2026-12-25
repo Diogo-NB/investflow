@@ -10,7 +10,7 @@ import {
 } from '@investflow/investment-simulator-application';
 import { ETitleType } from '@investflow/investment-simulator-domain';
 import {
-  CurvesModule,
+  IndexHistoriesModule,
   OffersModule,
 } from '@investflow/investment-simulator-infrastructure';
 import { AppError, Result } from '@investflow/shared-domain';
@@ -35,7 +35,9 @@ import { offers, publishedAnnualRates } from './investment-simulator/fixtures';
 })
 class SeedInfrastructureModule {}
 
-@Module({ imports: [SeedInfrastructureModule, CurvesModule, OffersModule] })
+@Module({
+  imports: [SeedInfrastructureModule, IndexHistoriesModule, OffersModule],
+})
 class SeedModule {}
 
 // Goes through the use cases, so everything obeys the domain rules and raises its
