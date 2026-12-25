@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { IndexForecastReadOnlyError } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { IndexForecastNotFoundError } from '../index-forecast-not-found.error';
@@ -24,13 +23,11 @@ export class EditIndexForecastUseCase
     if (!forecast.isVisibleTo(command.ownerId)) {
       return Result.err(new IndexForecastNotFoundError(forecast.id));
     }
-    if (!forecast.canBeChangedBy(command.ownerId)) {
-      return Result.err(new IndexForecastReadOnlyError(forecast.id));
-    }
     const current = forecast.assertRevision(command.revision);
     if (current.isErr()) return current;
 
     const edited = current.value.edit(
+      command.ownerId,
       { name: command.name, steps: command.steps },
       this.clock.now(),
     );

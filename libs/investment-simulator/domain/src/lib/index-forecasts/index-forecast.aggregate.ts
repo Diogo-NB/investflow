@@ -13,8 +13,10 @@ import {
 } from '../curves/index-value-convention.domain-service';
 import type { ForecastStep } from './forecast-step.vo';
 import {
-  InvalidIndexForecastError,
+  IndexForecastInUseError,
+  IndexForecastReadOnlyError,
   IndexForecastRevisionConflictError,
+  InvalidIndexForecastError,
 } from './index-forecast.error';
 import {
   IndexForecastValuesChanged,
@@ -138,10 +140,6 @@ export class IndexForecast extends AggregateRoot {
     return this.props.ownerId === null || this.props.ownerId === actorId;
   }
 
-  canBeChangedBy(actorId: string): boolean {
-    return this.props.ownerId === actorId;
-  }
-
   assertRevision(
     expected: number,
   ): Result<this, IndexForecastRevisionConflictError> {
@@ -151,9 +149,13 @@ export class IndexForecast extends AggregateRoot {
   }
 
   edit(
+    actorId: string,
     edit: IndexForecastEdit,
     occurredAt: UtcInstant,
-  ): Result<this, InvalidIndexForecastError> {
+  ): Result<this, IndexForecastReadOnlyError | InvalidIndexForecastError> {
+    if (!this.canBeChangedBy(actorId)) {
+      return Result.err(new IndexForecastReadOnlyError(this.id));
+    }
     const name = edit.name?.trim() ?? this.props.name;
     const steps = edit.steps ? sortSteps(edit.steps) : this.props.steps;
     const areStepsUnchanged = this.hasSteps(steps);
@@ -220,11 +222,28 @@ export class IndexForecast extends AggregateRoot {
     );
   }
 
-  delete(at: UtcInstant): this {
-    if (this.props.deletedAt) return this;
+  // Who may change it is checked first, or the refusal would tell a user how many
+  // simulations everyone has on the market's.
+  delete(
+    actorId: string,
+    simulationCount: number,
+    at: UtcInstant,
+  ): Result<this, IndexForecastReadOnlyError | IndexForecastInUseError> {
+    if (!this.canBeChangedBy(actorId)) {
+      return Result.err(new IndexForecastReadOnlyError(this.id));
+    }
+    if (this.props.deletedAt) return Result.ok(this);
+    if (simulationCount > 0) {
+      return Result.err(new IndexForecastInUseError(simulationCount));
+    }
+
     this.props.deletedAt = at;
     this.revisionTracker.increment();
-    return this;
+    return Result.ok(this);
+  }
+
+  private canBeChangedBy(actorId: string): boolean {
+    return this.props.ownerId === actorId;
   }
 
   private hasSteps(other: readonly ForecastStep[]): boolean {

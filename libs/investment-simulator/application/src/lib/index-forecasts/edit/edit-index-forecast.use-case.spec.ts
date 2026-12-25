@@ -64,7 +64,7 @@ describe('EditIndexForecastUseCase', () => {
     expect(forecastRepository.save).not.toHaveBeenCalled();
   });
 
-  it("refuses the market's, which nobody can change", async () => {
+  it('saves nothing when the forecast refuses the edit', async () => {
     const { result, forecastRepository } = await edit(
       'user-1',
       { revision: 1, name: 'Outra' },

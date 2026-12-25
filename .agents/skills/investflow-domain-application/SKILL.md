@@ -95,8 +95,11 @@ carries per-type variation and why it is the minimum.
   accepts an ID: the domain generates it with `generateUuid()`. Only
   `reconstitute()` takes an existing ID, and tests that need a known identity
   use it.
-- A behavior method receives the current instant only when it affects state
-  or an event.
+- A behavior method enforces its own rules, including who may make the change:
+  `IndexForecast.delete()` receives the actor's id and how many simulations use
+  the forecast, and refuses by itself. The use case does not check them first,
+  and a comment such as "callers check first" means the rule is in the wrong
+  place. It receives the current instant only when it affects state or an event.
 - Value objects extend `ValueObject<T>`, use private constructors and static
   factories, validate on creation, and compare by value. Immutability relies
   on readonly state: no `Object.freeze` and no tests that bypass TypeScript to
@@ -211,6 +214,8 @@ Review your own diff for the mistakes this codebase has had to correct:
 - An aggregate method or value-object factory that takes other aggregates, a
   collection to aggregate, or another domain service (a domain service in
   disguise), or a query handler assembling a domain concept's inputs.
+- A rule checked by a use case or consumer before it calls the domain method
+  that should refuse by itself.
 - Two aggregates changed in one use case or transaction.
 - A list, count, or existence helper on a command repository.
 - One operation hidden behind a `kind`, a mode flag, or several factories.

@@ -108,7 +108,8 @@ alone, and raises `CurvePublishedValuesApplied` with the last date published bef
 
 `IndexForecast` is what is expected of one index: the index (fixed), a name, and `ForecastStep`s, each a start date and
 the value from then on, never two on the same date. A `null` owner is the market's, one per index, which `applySurvey()` changes with
-a newer Focus survey and which may have no steps yet; a user's has 1 to `STEP_LIMIT`. It says
+a newer Focus survey and which may have no steps yet; a user's has 1 to `STEP_LIMIT`. `edit()` and `delete()` receive who
+asks and refuse anyone but the owner, so nobody changes the market's; `delete()` then refuses while simulations use it. It says
 nothing about the past and is not written when a value is published. `IndexForecastValuesChanged` is raised when the steps
 change; a survey also raises `IndexForecastSurveyApplied`, even when none does.
 

@@ -102,7 +102,7 @@ describe('IndexForecast.edit', () => {
   it('raises nothing when only the name changes', () => {
     const forecast = saved();
 
-    forecast.edit({ name: 'Queda rápida' }, AT);
+    forecast.edit('user-1', { name: 'Queda rápida' }, AT);
 
     expect(forecast.name).toBe('Queda rápida');
     expect(forecast.revision).toBe(2);
@@ -112,7 +112,7 @@ describe('IndexForecast.edit', () => {
   it('raises the change of a step', () => {
     const forecast = saved();
 
-    forecast.edit({ steps: [step('2027-07-01', '0.11')] }, AT);
+    forecast.edit('user-1', { steps: [step('2027-07-01', '0.11')] }, AT);
 
     expect(forecast.steps).toEqual([step('2027-07-01', '0.11')]);
     expect(forecast.revision).toBe(2);
@@ -125,6 +125,7 @@ describe('IndexForecast.edit', () => {
     const forecast = saved();
 
     forecast.edit(
+      'user-1',
       {
         name: 'Queda lenta',
         steps: [...forecast.steps].reverse(),
@@ -138,9 +139,27 @@ describe('IndexForecast.edit', () => {
   it('rejects invalid steps, changing nothing', () => {
     const forecast = saved();
 
-    expect(forecast.edit({ name: 'Outra', steps: [] }, AT).isErr()).toBe(true);
+    expect(
+      forecast.edit('user-1', { name: 'Outra', steps: [] }, AT).isErr(),
+    ).toBe(true);
     expect(forecast.name).toBe('Queda lenta');
     expect(forecast.revision).toBe(1);
+  });
+
+  it("refuses the market's to every user, changing nothing", () => {
+    const market = unsurveyedMarketForecast(CDI);
+
+    const result = market.edit('user-1', { name: 'Outra' }, AT);
+
+    expect(result.error.code).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
+    expect(market.name).toBe('Do mercado');
+    expect(market.revision).toBe(1);
+  });
+
+  it("refuses another user's", () => {
+    expect(saved().edit('user-2', { name: 'Outra' }, AT).error.code).toBe(
+      EAppErrorCode.INDEX_FORECAST_READ_ONLY,
+    );
   });
 
   it('renames a stored forecast that has more steps than the limit', () => {
@@ -155,7 +174,9 @@ describe('IndexForecast.edit', () => {
       deletedAt: null,
     });
 
-    expect(forecast.edit({ name: 'Mais longa' }, AT).isOk()).toBe(true);
+    expect(forecast.edit('user-1', { name: 'Mais longa' }, AT).isOk()).toBe(
+      true,
+    );
   });
 });
 
@@ -166,24 +187,54 @@ describe('IndexForecast', () => {
     );
   });
 
-  it('is deleted once', () => {
+  it("of the market is seen by everyone, and a user's only by them", () => {
+    const market = unsurveyedMarketForecast(CDI);
+    const own = create().value;
+
+    expect(market.isVisibleTo('user-1')).toBe(true);
+    expect(own.isVisibleTo('user-1')).toBe(true);
+    expect(own.isVisibleTo('user-2')).toBe(false);
+  });
+});
+
+describe('IndexForecast.delete', () => {
+  it('happens once', () => {
     const forecast = create().value.markPersisted();
 
-    forecast.delete(AT).delete(AT.addMs(1000));
+    forecast.delete('user-1', 0, AT);
+    forecast.delete('user-1', 0, AT.addMs(1000));
 
     expect(forecast.deletedAt).toEqual(AT);
     expect(forecast.revision).toBe(2);
   });
 
-  it('of the market is seen by everyone and changed by nobody', () => {
-    const market = unsurveyedMarketForecast(CDI);
-    const own = create().value;
+  it('is refused while simulations use it, saying how many', () => {
+    const forecast = create().value.markPersisted();
 
-    expect(market.isVisibleTo('user-1')).toBe(true);
-    expect(market.canBeChangedBy('user-1')).toBe(false);
-    expect(own.isVisibleTo('user-1')).toBe(true);
-    expect(own.canBeChangedBy('user-1')).toBe(true);
-    expect(own.isVisibleTo('user-2')).toBe(false);
+    const { error } = forecast.delete('user-1', 2, AT);
+
+    expect(error.code).toBe(EAppErrorCode.INDEX_FORECAST_IN_USE);
+    expect(error.kind).toBe('conflict');
+    expect(error.metadata).toEqual({ simulationCount: 2 });
+    expect(forecast.deletedAt).toBeNull();
+    expect(forecast.revision).toBe(1);
+  });
+
+  it("of the market's is refused without telling how many simulations use it", () => {
+    const market = unsurveyedMarketForecast(CDI);
+
+    const { error } = market.delete('user-1', 37, AT);
+
+    expect(error.code).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
+    expect(error.metadata).toEqual({ id: market.id });
+    expect(error.message).not.toContain('37');
+    expect(market.deletedAt).toBeNull();
+  });
+
+  it("of another user's is refused", () => {
+    expect(create().value.delete('user-2', 0, AT).error.code).toBe(
+      EAppErrorCode.INDEX_FORECAST_READ_ONLY,
+    );
   });
 });
 

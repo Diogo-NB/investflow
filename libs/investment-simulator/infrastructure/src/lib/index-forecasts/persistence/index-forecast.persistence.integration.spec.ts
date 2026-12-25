@@ -135,7 +135,7 @@ describe('Index forecast PostgreSQL persistence', () => {
 
     const forecasts = repository();
     const edited = (await forecasts.findById(id)).value;
-    edited.edit({ steps: [step('2092-01-02', '0.08')] }, AT);
+    edited.edit(ownerId, { steps: [step('2092-01-02', '0.08')] }, AT);
     await unitOfWork.run(() => forecasts.save(edited));
 
     const reloaded = (await repository().findById(id)).value;
@@ -150,8 +150,8 @@ describe('Index forecast PostgreSQL persistence', () => {
       (await first.findById(id)).value,
       (await second.findById(id)).value,
     ];
-    forecasts[0].edit({ name: 'Primeira' }, AT);
-    forecasts[1].edit({ name: 'Segunda' }, AT);
+    forecasts[0].edit(ownerId, { name: 'Primeira' }, AT);
+    forecasts[1].edit(ownerId, { name: 'Segunda' }, AT);
 
     await unitOfWork.run(() => first.save(forecasts[0]));
     const refused = await unitOfWork.run(() => second.save(forecasts[1]));
@@ -169,7 +169,9 @@ describe('Index forecast PostgreSQL persistence', () => {
     expect((await reader.findVisible('someone', id)).error.code).toBe(missing);
 
     const forecast = (await forecasts.findById(id)).value;
-    await unitOfWork.run(() => forecasts.save(forecast.delete(AT)));
+    await unitOfWork.run(() =>
+      forecasts.save(forecast.delete(ownerId, 0, AT).value),
+    );
 
     expect((await repository().findById(id)).error.code).toBe(missing);
   });

@@ -26,7 +26,6 @@ export * from './lib/index-forecasts/create/create-index-forecast.command';
 export * from './lib/index-forecasts/create/create-index-forecast.use-case';
 export * from './lib/index-forecasts/delete/delete-index-forecast.command';
 export * from './lib/index-forecasts/delete/delete-index-forecast.use-case';
-export * from './lib/index-forecasts/index-forecast-in-use.error';
 export * from './lib/index-forecasts/edit/edit-index-forecast.command';
 export * from './lib/index-forecasts/edit/edit-index-forecast.use-case';
 export * from './lib/offers/offer.repository';

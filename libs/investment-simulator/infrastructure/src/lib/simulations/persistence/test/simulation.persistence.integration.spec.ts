@@ -930,12 +930,13 @@ describe('Simulation PostgreSQL persistence', () => {
     ]);
 
     const renamed = (await forecasts.findById(forecast.id)).value;
-    renamed.edit({ name: 'Queda rápida' }, at('2026-10-10'));
+    renamed.edit(ownerId, { name: 'Queda rápida' }, at('2026-10-10'));
     expect((await forecasts.save(renamed)).isOk()).toBe(true);
     expect(await isSettled()).toBe(true);
 
     const edited = (await forecasts.findById(forecast.id)).value;
     edited.edit(
+      ownerId,
       {
         steps: [
           ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.11')),
@@ -1034,7 +1035,10 @@ describe('Simulation PostgreSQL persistence', () => {
         await curves.save(curve.delete(at('2026-10-10')));
       }
       if (premise === 'a deleted forecast') {
-        await forecasts.save(forecast.delete(at('2026-10-10')));
+        // As when the simulation is saved while the forecast is being deleted.
+        await forecasts.save(
+          forecast.delete(ownerId, 0, at('2026-10-10')).value,
+        );
       }
 
       const calculated = await new CalculateSimulationUseCase(
