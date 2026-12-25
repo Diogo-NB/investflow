@@ -6,7 +6,11 @@ import {
   ApplyPublishedIndexValuesCommand,
   ApplyPublishedIndexValuesUseCase,
 } from '@investflow/investment-simulator-application';
-import type { IndexForecastSurveyApplied } from '@investflow/investment-simulator-domain';
+import {
+  EEconomicIndex,
+  INDEX_FOLLOWING_SURVEY_OF,
+  type IndexForecastSurveyApplied,
+} from '@investflow/investment-simulator-domain';
 import {
   INDEX_FORECAST_SURVEY_IMPORTED,
   IndexForecastSurveyImportedContract,
@@ -79,14 +83,13 @@ export class PublishedIndexValuesConsumer {
     });
   }
 
-  // The CDI follows the SELIC: the market is not asked for it, and a
-  // transaction changes one forecast, so it takes the survey the SELIC's took.
   @OnEvent('IndexForecastSurveyApplied')
   async onIndexForecastSurveyApplied(payload: unknown): Promise<void> {
     const { index, ...survey } = indexForecastSurveyApplied.parse(payload);
-    if (index !== 'SELIC') return;
+    const following = INDEX_FOLLOWING_SURVEY_OF[EEconomicIndex[index]];
+    if (!following) return;
 
-    await this.applySurvey({ ...survey, index: 'CDI' });
+    await this.applySurvey({ ...survey, index: following });
   }
 
   private async applySurvey(

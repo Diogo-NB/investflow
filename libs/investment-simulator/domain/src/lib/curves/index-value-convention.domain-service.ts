@@ -341,3 +341,15 @@ export const INDEX_VALUE_CONVENTIONS: Readonly<
   [EEconomicIndex.SELIC]: annualRate,
   [EEconomicIndex.IPCA]: new MonthlyVariationConvention(),
 };
+
+// The index whose market forecast takes the survey that another's took. The market
+// is asked for the target SELIC and never for the CDI, which stays as far below
+// it as the effective SELIC does. At most one follows each, because a transaction
+// changes one forecast.
+export const INDEX_FOLLOWING_SURVEY_OF: Readonly<
+  Record<EEconomicIndex, EEconomicIndex | null>
+> = {
+  [EEconomicIndex.CDI]: null,
+  [EEconomicIndex.SELIC]: EEconomicIndex.CDI,
+  [EEconomicIndex.IPCA]: null,
+};

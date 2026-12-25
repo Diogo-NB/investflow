@@ -301,8 +301,9 @@ This replaces the earlier SNS topic per context.
     target SELIC, never for the CDI or the effective SELIC, so its survey raises the
     same event with the index `SELIC_TARGET`, which updates the market's forecast of the SELIC.
     - _The CDI follows the SELIC._ A forecast that takes a newer survey raises
-      `IndexForecastSurveyApplied`, and the consumer applies the SELIC's to the
-      CDI's, in a transaction of its own; the others are ignored, which costs a
+      `IndexForecastSurveyApplied`, and the consumer applies it to the forecast the
+      domain says follows (`INDEX_FOLLOWING_SURVEY_OF`): the CDI's after the SELIC's, in a
+      transaction of its own. No forecast follows the others, which costs a
       no-op message for each. The event is raised even when no step changes, or the
       CDI's would keep an old survey date. For a moment the two have different
       surveys, and until the message is redriven if the CDI's update fails.

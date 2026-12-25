@@ -111,7 +111,8 @@ the value from then on, never two on the same date. A `null` owner is the market
 a newer Focus survey and which may have no steps yet; a user's has 1 to `STEP_LIMIT`. `edit()` and `delete()` receive who
 asks and refuse anyone but the owner, so nobody changes the market's; `delete()` then refuses while simulations use it. It says
 nothing about the past and is not written when a value is published. `IndexForecastValuesChanged` is raised when the steps
-change; a survey also raises `IndexForecastSurveyApplied`, even when none does.
+change; a survey also raises `IndexForecastSurveyApplied`, even when none does. `INDEX_FOLLOWING_SURVEY_OF`, beside the
+conventions below, says which index's forecast takes the same survey next: the CDI's, after the SELIC's.
 
 `IndexValuesUsed` is the values of one index that a calculation reads: the `published` ones, the last of them
 `repeated` until something else is expected, and the `expected` ones. The last value holds onwards.
