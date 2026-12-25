@@ -76,8 +76,8 @@ export class SimulationTools {
     name: 'get_simulation',
     title: 'Ver simulação',
     description:
-      'Reads one simulation: its investment, offer, index values (a curve or a forecast of ' +
-      "the user's), revision, and result at " +
+      'Reads one simulation: its investment, offer, index values (what the market expects, a ' +
+      "forecast of the user's, or a curve), revision, and result at " +
       'maturity, gross and net of IOF, income tax, and the custody fee ' +
       'of the titles that have one. offer.scope is CATALOG when it follows ' +
       'an offer, and SIMULATION when its terms are its own, with offer.basedOn the offer they ' +

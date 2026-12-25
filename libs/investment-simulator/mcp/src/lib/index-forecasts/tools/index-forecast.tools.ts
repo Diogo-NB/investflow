@@ -32,13 +32,14 @@ export class IndexForecastTools {
 
   @InvestFlowTool({
     name: 'list_index_forecasts',
-    title: 'Listar minhas previsões',
+    title: 'Listar previsões',
     description:
-      'Lists what the user themself expects of the CDI, the Selic, or the IPCA, saved to ' +
-      'simulate with. Look here before creating one, for a forecast the user mentions by name ' +
-      'or that already says the same. What the market expects is not here: simulations use it ' +
-      'by default (MARKET in create_simulation), and get_curve shows its values. Read the ' +
-      'steps with get_index_forecast.',
+      'Lists what is expected of the CDI, the Selic, and the IPCA after their published ' +
+      'values: what the market expects of each (SYSTEM, read-only), and what the user expects ' +
+      '(OWN), saved to simulate with. Look here before creating one, for a forecast the user ' +
+      "mentions by name or that already says the same. Simulations use the market's by " +
+      'default (MARKET in create_simulation), so listing is not needed for that. Read the ' +
+      'values with get_index_forecast.',
     effect: 'read',
     output: z.object({ items: z.array(indexForecastListItem) }),
   })
@@ -48,14 +49,20 @@ export class IndexForecastTools {
 
   @InvestFlowTool({
     name: 'get_index_forecast',
-    title: 'Ver minha previsão',
+    title: 'Ver previsão',
     description:
-      "Reads one of the user's index forecasts: its steps, the revision " +
+      "Reads one index forecast, the market's or the user's: its steps, the revision " +
       'edit_index_forecast needs, and valuesUsed, what a simulation on it reads now. ' +
       'Published values are used up to publishedThrough even where a step says otherwise, ' +
       'then the last published value until the first step (repeated), then the steps ' +
       '(expected). Values are a rate per year for CDI and SELIC, and the change in each month ' +
-      'for IPCA. Tell the user its warning. For the published values use list_index_values.',
+      "for IPCA. The market's (SYSTEM) comes from the Banco Central Focus survey of " +
+      'survey.date: it is not published, so say which dates rest on it. For CDI and SELIC it ' +
+      'is the target Selic expected at each Copom meeting, less 0.10 points; meetings with no ' +
+      'date announced yet are estimated, and in later years the rate moves to each surveyed ' +
+      'year end in equal steps, so do not present those dates as Copom decisions. heldValue ' +
+      'is the value of every later date. Tell the user its warning. For the published values ' +
+      'use list_index_values.',
     effect: 'read',
     output: forecastWithWarning,
   })
@@ -72,9 +79,8 @@ export class IndexForecastTools {
       '(FORECAST). Use it when the user says what they expect; when they do not, ' +
       'simulate with MARKET and create nothing. Send only the changes: the app fills in the ' +
       'published values and keeps replacing expected ones as they are published. For a ' +
-      'variation of what the market expects, read the curve that followsMarket with get_curve ' +
-      'and send the intervals of its forecast with the changes; for CDI and SELIC leave out ' +
-      'the first one when it repeats the last published value. An IPCA value is one month: ' +
+      "variation of what the market expects, read the market's with get_index_forecast and " +
+      'send each startDate and value of valuesUsed.expected with the changes. An IPCA value is one month: ' +
       'for a yearly inflation, send its monthly equivalent and start at the first month not ' +
       'yet published. Tell the user the values assumed, and its warning.',
     effect: 'create',
@@ -89,13 +95,14 @@ export class IndexForecastTools {
     name: 'edit_index_forecast',
     title: 'Editar previsão',
     description:
-      "Changes one of the user's index forecasts; the fields left out keep their values, but " +
+      "Changes one of the user's own index forecasts; the fields left out keep their values, but " +
       'steps are replaced as a whole. When they change, every simulation on the forecast is ' +
       'recalculated in the background: check them first with list_simulations ' +
       '(forecastId), tell the user, and read them afterwards with get_simulation. To try ' +
       'other values without changing those, use create_index_forecast. ' +
       'INDEX_FORECAST_REVISION_CONFLICT means it was changed elsewhere: read it again ' +
-      'and confirm with the user. Tell the user its warning.',
+      'and confirm with the user. INDEX_FORECAST_READ_ONLY means it is what the market ' +
+      'expects: save a variation with create_index_forecast instead. Tell the user its warning.',
     effect: 'change',
     output: pendingWorkAnswer(forecastWithWarning),
   })
@@ -108,7 +115,7 @@ export class IndexForecastTools {
     name: 'delete_index_forecast',
     title: 'Excluir previsão',
     description:
-      "Permanently deletes one of the user's index forecasts. It cannot be undone: confirm " +
+      "Permanently deletes one of the user's own index forecasts. It cannot be undone: confirm " +
       'with the user, naming it. INDEX_FORECAST_IN_USE means simulations still use it, ' +
       'and nothing was deleted: show them with list_simulations (forecastId) and ask ' +
       'whether to move them to MARKET or another forecast with edit_simulation first.',
@@ -131,14 +138,15 @@ export class IndexForecastTools {
   }
 }
 
-// One unusual month would count for every month until the first step. Holding
-// the current rate until it changes is what a CDI or Selic forecast means.
+// Only on a forecast of the user's, who can fill the gap. One unusual month would
+// count for every month until the first step, while holding the current rate until
+// it changes is what a CDI or Selic forecast means.
 function withWarning(forecast: IndexForecast) {
   const { repeated } = forecast.valuesUsed;
   return {
     ...forecast,
     warning:
-      forecast.index === 'IPCA' && repeated
+      forecast.origin === 'OWN' && forecast.index === 'IPCA' && repeated
         ? `From ${repeated.startDate} to ${repeated.endDate} the forecast repeats the last ` +
           `published IPCA, ${repeated.value} in every month, because its first step is later. ` +
           `Unless the user wants that, add a step from ${repeated.startDate} with ` +

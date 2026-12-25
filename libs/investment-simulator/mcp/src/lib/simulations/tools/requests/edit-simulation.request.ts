@@ -14,8 +14,8 @@ export class EditSimulationRequest extends ToolRequest({
       'offer.basedOn.id to go back to the original one; OWN for new terms',
   ),
   investment: InvestmentRequest.schema.describe(
-    'To keep the index values read with get_simulation: FORECAST when forecast is ' +
-      'not null, MARKET when curve.followsMarket is true, CURVE with any other curve, null ' +
-      'when both are null',
+    'To keep the index values read with get_simulation: MARKET when forecast.origin is ' +
+      'SYSTEM, FORECAST with forecast.id when it is OWN, CURVE with curve.id when curve is not ' +
+      'null, null when both are null',
   ),
 }) {}

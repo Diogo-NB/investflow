@@ -68,29 +68,30 @@ function comparisonWarnings({
   }
   // An outdated result may come from other terms than the curve or forecast shown.
   const current = simulations.filter((simulation) => simulation.isSettled);
-  const onMarketForecast = current.filter(
-    ({ curve }) => curve?.assumedValues.forecast,
-  ).length;
-  // A fixed rate, or a curve that declares every value read, holds none.
-  const onHeldValue = current.filter(
-    ({ curve }) =>
-      curve?.assumedValues.heldFrom && !curve.assumedValues.forecast,
-  ).length;
   const onForecast = current.filter(({ forecast }) => forecast?.usedFrom);
-  if (onMarketForecast > 0 || onForecast.length > 0) {
+  const onMarketForecast = onForecast.filter(
+    ({ forecast }) => forecast?.origin === 'SYSTEM',
+  );
+  const onOwnForecast = onForecast.filter(
+    ({ forecast }) => forecast?.origin === 'OWN',
+  );
+  const onHeldValue = current.filter(
+    ({ curve, forecast }) =>
+      !forecast?.usedFrom && (forecast ?? curve)?.heldFrom,
+  );
+  if (onForecast.length > 0) {
     const names = new Set(
-      onForecast.map(({ forecast }) => `"${forecast?.name}"`),
+      onOwnForecast.map(({ forecast }) => `"${forecast?.name}"`),
     );
     const assumptions = [
-      onMarketForecast > 0 &&
-        `${onMarketForecast} follow a market forecast after the last published value ` +
-          '(curve.assumedValues.forecast)',
-      onForecast.length > 0 &&
-        `${onForecast.length} follow the user's own forecast after it ` +
+      onMarketForecast.length > 0 &&
+        `${onMarketForecast.length} follow what the market expects after the last published ` +
+          'value (forecast.origin SYSTEM)',
+      onOwnForecast.length > 0 &&
+        `${onOwnForecast.length} follow the user's own forecast after it ` +
           `(${[...names].join(', ')})`,
-      onHeldValue > 0 &&
-        `${onHeldValue} assume the last value of their curve holds ` +
-          '(curve.assumedValues.heldFrom)',
+      onHeldValue.length > 0 &&
+        `${onHeldValue.length} assume the last value they have holds (heldFrom)`,
     ].filter((assumption) => assumption !== false);
     warnings.push(
       `Among the current results, ${assumptions.join(', and ')}: the order can change ` +

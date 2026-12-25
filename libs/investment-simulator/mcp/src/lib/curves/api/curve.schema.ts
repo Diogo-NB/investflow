@@ -18,6 +18,16 @@ export const curveInterval = z.object({
   value: indexValue,
 });
 
+export const forecastSurvey = z
+  .object({ date: calendarDate, endDate: calendarDate })
+  .describe(
+    'The Banco Central Focus survey it came from, and the last date surveyed',
+  );
+
+export const heldValue = z
+  .object({ value: fraction, annualEquivalent: roundedFraction })
+  .describe('The value of every later date, and what it amounts to in a year');
+
 const curveDetails = z.object({
   id: z.string(),
   index: economicIndex,
@@ -26,10 +36,12 @@ const curveDetails = z.object({
   origin: z
     .enum(['SYSTEM', 'OWN'])
     .describe('SYSTEM curves are visible to everybody and read-only'),
-  followsMarket: z
-    .boolean()
+  marketForecast: z
+    .object({ id: z.string(), survey: forecastSurvey.nullable() })
+    .nullable()
     .describe(
-      'The published values of the index, then what the market expects',
+      'Only on the curve with the published values of its index: the forecast that ' +
+        'continues them',
     ),
   revision: z.int(),
 });
@@ -38,21 +50,13 @@ export const curve = curveDetails.extend({
   coverage: z
     .object({ startDate: calendarDate, endDate: calendarDate })
     .describe('Dates with published values or values entered by the user'),
-  forecast: z
-    .object({ surveyDate: calendarDate, endDate: calendarDate })
-    .nullable()
-    .describe('What the market expects after the coverage'),
 });
 
 export const curveWithIntervals = curveDetails.extend({
   intervals: z
     .array(curveInterval)
     .describe('Published, or entered by the user, in date order'),
-  forecast: z
-    .object({ surveyDate: calendarDate, intervals: z.array(curveInterval) })
+  heldValue: heldValue
     .nullable()
-    .describe('What the market expects after the intervals'),
-  heldValue: z
-    .object({ value: fraction, annualEquivalent: roundedFraction })
-    .describe('The value of every later date'),
+    .describe('Null on published values, which a forecast continues'),
 });

@@ -97,21 +97,21 @@ export function resultBasisNotes({
   }
   if (forecast?.usedFrom) {
     notes.push(
-      `From ${forecast.usedFrom} on, the values are not published yet, and the result uses ` +
-        `the user's own forecast "${forecast.name}".`,
+      forecast.origin === 'SYSTEM'
+        ? `From ${forecast.usedFrom} on, the values are not published yet, and the result uses ` +
+            'what the market expects' +
+            (forecast.surveyDate
+              ? `, surveyed on ${forecast.surveyDate}, which may not come true.`
+              : ', which may not come true.')
+        : `From ${forecast.usedFrom} on, the values are not published yet, and the result uses ` +
+            `the user's own forecast "${forecast.name}".`,
     );
   }
-  if (!curve) return notes;
-  const { lastIntervalEnd, assumedValues } = curve;
-  if (assumedValues.forecast) {
+  const heldFrom = (forecast ?? curve)?.heldFrom;
+  if (heldFrom) {
     notes.push(
-      `After ${lastIntervalEnd} the curve follows the market forecast surveyed on ` +
-        `${assumedValues.forecast.surveyDate}, which may not come true.`,
-    );
-  }
-  if (assumedValues.heldFrom) {
-    notes.push(
-      `From ${assumedValues.heldFrom} on, the last value of the curve is assumed to hold.`,
+      `From ${heldFrom} on, the last value of the ` +
+        `${forecast ? 'forecast' : 'curve'} is assumed to hold.`,
     );
   }
   return notes;
