@@ -245,6 +245,8 @@ export interface SimulationWorkspace {
   readonly forecast: {
     readonly id: string;
     readonly name: string;
+    // Differs from the offer's when the offer moved to another index.
+    readonly index: EconomicIndex;
     readonly origin: ContentOrigin;
     readonly deleted: boolean;
     // Null on a user's, and on the market's before the first survey.

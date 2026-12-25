@@ -136,13 +136,17 @@ valor aplicado, o período e a origem da oferta.
     de [ofertas](./offers.md).
 - O tipo de título mostra sua tributação e os prazos mínimos ("vencimento mínimo de
   6 meses, ou 36 meses com IPCA").
-- Mudar o tipo de remuneração limpa a taxa e volta a previsão para "Do mercado". A liquidez começa em
+- Mudar o tipo de remuneração limpa a taxa. A liquidez começa em
   "No vencimento", ou em "Diária" no Tesouro Direto, a única que ele tem. Nele, a data
   da aplicação avisa que é a da liquidação da compra.
 - "Investimento": valor aplicado, data da aplicação e, nos tipos indexados, a
   previsão do índice da oferta ("Previsão do CDI"). Uma simulação nova começa em
   "Do mercado", que mostra a data da pesquisa ("Focus de 18/12/2026"). Depois dela
   vem "Minhas previsões", só do mesmo índice.
+  - Mudar os termos, em qualquer campo ou escolhendo uma oferta, mantém a previsão escolhida enquanto o índice
+    é o mesmo ("110% do CDI" para "CDI + 1%"). Se o índice muda, ela volta para "Do mercado"; num título
+    prefixado, não há previsão. "Voltar à oferta" e "Aplicar à oferta" seguem a mesma regra.
+  - No lugar de uma previsão excluída, o campo fica vazio e pede outra ("Sem previsão, escolha outra.").
   - Abaixo do campo, "Ver previsão" abre a escolhida e "Criar previsão" abre o
     editor já com o índice, ambos em outra aba. Ao voltar, a nova previsão já está entre
     as opções, sem perder o que foi digitado.

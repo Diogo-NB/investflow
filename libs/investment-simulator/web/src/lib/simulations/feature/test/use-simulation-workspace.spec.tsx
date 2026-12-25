@@ -52,6 +52,21 @@ const savedRoutes = {
   [`GET ${API}/simulation-workspaces/sim`]: workspace,
 };
 
+// On a forecast the options were read without.
+const createdElsewhere = {
+  ...workspace,
+  forecast: {
+    id: 'elsewhere',
+    name: 'Queda',
+    index: 'CDI',
+    origin: 'OWN',
+    deleted: false,
+    surveyDate: null,
+    usedFrom: null,
+    heldFrom: null,
+  },
+};
+
 function render(api: ReturnType<typeof fakeApi>, id: string, entry: string) {
   const options = harness(api, entry);
   return {
@@ -81,6 +96,24 @@ describe('useSimulationWorkspace', () => {
       `GET ${API}/simulation-options`,
       `GET ${API}/simulation-workspaces/sim`,
     ]);
+  });
+
+  it('opens a simulation on a forecast its options do not list yet', async () => {
+    const api = fakeApi({
+      ...optionsRoute,
+      [`GET ${API}/simulation-workspaces/sim`]: createdElsewhere,
+    });
+    const { result } = render(api, 'sim', '/simulacoes/sim');
+
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const setup = result.current.hook.setup;
+    expect(setup.status === 'ready' && setup.initialValues.forecastId).toBe(
+      'elsewhere',
+    );
+    expect(
+      setup.status === 'ready' &&
+        setup.options.remunerations[1].forecasts.map(({ name }) => name),
+    ).toEqual(['Do mercado', 'Queda lenta', 'Queda']);
   });
 
   it("saves an edit with its form's revision and reports the next one", async () => {

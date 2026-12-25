@@ -119,6 +119,8 @@ export interface SimulationWorkspaceProjection {
   readonly forecast: {
     readonly id: string;
     readonly name: string;
+    // Differs from the offer's when the offer moved to another index.
+    readonly index: EEconomicIndex;
     readonly origin: IndexForecastOrigin;
     readonly deleted: boolean;
     // The date of the market survey it came from; null on a user's.
@@ -233,6 +235,7 @@ export const simulationWorkspaceSelect = {
       id: true,
       ownerId: true,
       name: true,
+      index: true,
       surveyDate: true,
       deletedAt: true,
     },
@@ -292,6 +295,7 @@ export function toSimulationWorkspace(
     forecast: forecast && {
       id: forecast.id,
       name: forecast.name,
+      index: forecast.index as EEconomicIndex,
       origin: forecast.ownerId ? 'OWN' : 'SYSTEM',
       deleted: forecast.deletedAt !== null,
       surveyDate:

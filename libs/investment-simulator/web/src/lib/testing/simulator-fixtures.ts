@@ -256,6 +256,7 @@ export const workspace: SimulationWorkspace = {
   forecast: {
     id: cdiMarketForecast.id,
     name: cdiMarketForecast.name,
+    index: 'CDI',
     origin: cdiMarketForecast.origin,
     deleted: false,
     surveyDate: null,

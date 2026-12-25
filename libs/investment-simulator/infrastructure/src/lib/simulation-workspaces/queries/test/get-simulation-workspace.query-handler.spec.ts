@@ -202,6 +202,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
     expect(output.value.forecast).toEqual({
       id: 'forecast-id',
       name: 'Do mercado',
+      index: 'CDI',
       origin: 'SYSTEM',
       deleted: false,
       surveyDate: null,
@@ -321,6 +322,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
     expect(value.forecast).toEqual({
       id: 'forecast-id',
       name: 'Do mercado',
+      index: 'IPCA',
       origin: 'SYSTEM',
       deleted: false,
       surveyDate: '2026-12-18',
@@ -346,6 +348,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
     expect(value.forecast).toEqual({
       id: 'forecast-id',
       name: 'Queda lenta',
+      index: 'CDI',
       origin: 'OWN',
       deleted: false,
       surveyDate: null,

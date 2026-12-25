@@ -13,7 +13,7 @@ import type { SimulationOptions } from '../models/simulation.types';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import {
   changesOfferTerms,
-  defaultForecastId,
+  forecastIdFor,
   offerTermValues,
   remunerationOption,
   simulationFormSchema,
@@ -53,6 +53,7 @@ export function useSimulationForm({
     remunerations,
     values.remunerationKind,
   );
+  const index = remuneration?.index ?? null;
   const forecastOptions = remuneration?.forecasts ?? [];
   const isOwnTerms =
     ownTermsOffer !== null && values.offerId === ownTermsOffer.id;
@@ -67,12 +68,20 @@ export function useSimulationForm({
     form.clearErrors(Object.keys(next) as (keyof SimulationFormValues)[]);
   }
 
-  /** A new kind changes the rate's unit, so the rate and the forecast start over. */
+  // The form's forecast is always of the index its terms pay.
+  const forecastIdOfKind = (kind: RemunerationKind) =>
+    forecastIdFor({
+      kind,
+      chosen: index && { id: values.forecastId, index },
+      remunerations,
+    });
+
+  /** A new kind changes the rate's unit, so the rate starts over. */
   function changeKind(next: RemunerationKind) {
     setValues({
       remunerationKind: next,
       rate: '',
-      forecastId: defaultForecastId(next, remunerations),
+      forecastId: forecastIdOfKind(next),
     });
   }
 
@@ -81,14 +90,7 @@ export function useSimulationForm({
     const terms = termsForTitleType(values, next, titleTypes);
     setValues({
       ...terms,
-      ...(terms.remunerationKind === values.remunerationKind
-        ? {}
-        : {
-            forecastId: defaultForecastId(
-              terms.remunerationKind,
-              remunerations,
-            ),
-          }),
+      forecastId: forecastIdOfKind(terms.remunerationKind),
     });
   }
 
@@ -96,11 +98,8 @@ export function useSimulationForm({
   function chooseOffer(chosen: OfferSummary) {
     setValues({
       offerId: chosen.id,
-      ...offerTermValues({
-        offer: chosen,
-        currentForecastId: form.getValues('forecastId'),
-        remunerations,
-      }),
+      ...offerTermValues(chosen),
+      forecastId: forecastIdOfKind(chosen.remunerationTerms.kind),
     });
   }
 
@@ -124,7 +123,7 @@ export function useSimulationForm({
     // Saving would store terms that differ from the offer they came from.
     termsChanged: changesOfferTerms(offer, values),
     title: titleTypeOption(titleTypes, values.titleType),
-    index: remuneration?.index ?? null,
+    index,
     forecastOptions,
     // Null for a fixed rate.
     publishedCoverage: remuneration?.publishedCoverage ?? null,

@@ -6,7 +6,10 @@ import {
   moveOfferToCatalog,
   offerKeys,
 } from '../../offers/api/offer-api';
-import { offerTermsLabel } from '../../offers/models/offer-terms';
+import {
+  offerTermsLabel,
+  type RemunerationKind,
+} from '../../offers/models/offer-terms';
 import { offerEdit } from '../../offers/utils/offer-form';
 import { useApiFetch, useToasts } from '../../routes/investment-simulator-deps';
 import { editSimulation, simulationKeys } from '../api/simulation-api';
@@ -16,8 +19,8 @@ import type {
   SimulationWorkspace,
 } from '../models/simulation.types';
 import {
+  forecastIdFor,
   offerFormValues,
-  offerTermValues,
   simulationValues,
 } from '../utils/simulation-form';
 
@@ -47,7 +50,7 @@ export function useSimulationTermsActions({
   const fetchFn = useApiFetch();
   const queryClient = useQueryClient();
   const toasts = useToasts();
-  const { offer, simulation } = workspace;
+  const { offer, simulation, forecast } = workspace;
   const isOwnTerms = offer.scope === 'SIMULATION';
   // The base only while it can still be chosen: listed and not deleted.
   const base: OfferSummary | undefined =
@@ -63,27 +66,28 @@ export function useSimulationTermsActions({
     await onDone();
   };
 
-  // Points the simulation at the base, keeping the forecast its index accepts.
-  const followBase = (target: OfferSummary) => {
-    const saved = simulationValues(workspace, options.remunerations);
-    const { forecastId } = offerTermValues({
-      offer: target,
-      currentForecastId: saved.forecastId,
-      remunerations: options.remunerations,
-    });
-    return editSimulation(fetchFn, simulation.id, {
+  // The base's terms are those of the kind given by the time this runs. No
+  // selector asks for another forecast here, so a deleted one gives way to the
+  // market's.
+  const followBase = (target: OfferSummary, kind: RemunerationKind) =>
+    editSimulation(fetchFn, simulation.id, {
       offerId: target.id,
       investment: {
         ...simulation.investment,
-        forecastId: forecastId || null,
+        forecastId:
+          forecastIdFor({
+            kind,
+            chosen: forecast?.deleted ? null : forecast,
+            remunerations: options.remunerations,
+          }) || null,
       },
       revision,
     });
-  };
 
   const returnToOffer = useMutation({
     retry: 0,
-    mutationFn: (target: OfferSummary) => followBase(target),
+    mutationFn: (target: OfferSummary) =>
+      followBase(target, target.remunerationTerms.kind),
     onSuccess: refresh,
   });
 
@@ -95,7 +99,7 @@ export function useSimulationTermsActions({
         simulationValues(workspace, options.remunerations),
       );
       await editOffer(fetchFn, target.id, offerEdit(target, terms));
-      return followBase(target);
+      return followBase(target, terms.remunerationKind);
     },
     onSuccess: refresh,
   });

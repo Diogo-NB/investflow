@@ -18,11 +18,13 @@ import {
 } from '../../offers/utils/offer-form';
 import type { OfferSummary } from '../../offers/models/offer.types';
 import type {
+  EconomicIndex,
   RedemptionKind,
   RemunerationKind,
   TitleType,
 } from '../../offers/models/offer-terms';
 import type {
+  ForecastOption,
   RemunerationOption,
   SimulationInput,
   SimulationOptions,
@@ -159,30 +161,51 @@ export function toSimulationInput(
   };
 }
 
-/** The market's forecast, or none for a fixed rate. */
-export function defaultForecastId(
-  kind: RemunerationKind,
-  remunerations: readonly RemunerationOption[],
-): string {
-  const forecasts = remunerationOption(remunerations, kind)?.forecasts ?? [];
-  return forecasts.find(({ origin }) => origin === 'SYSTEM')?.id ?? '';
-}
-
-/** The chosen forecast while it is of the kind's index, else that index's default. */
-function forecastIdFor({
+/**
+ * The forecast a simulation follows with terms of a kind: the chosen one while
+ * it is of the index they pay, else the market's; blank for a fixed rate.
+ */
+export function forecastIdFor({
   kind,
-  current,
+  chosen,
   remunerations,
 }: {
   readonly kind: RemunerationKind;
-  readonly current: string;
+  readonly chosen: {
+    readonly id: string;
+    readonly index: EconomicIndex;
+  } | null;
   readonly remunerations: readonly RemunerationOption[];
 }): string {
-  return remunerationOption(remunerations, kind)?.forecasts.some(
-    ({ id }) => id === current,
-  )
-    ? current
-    : defaultForecastId(kind, remunerations);
+  const option = remunerationOption(remunerations, kind);
+  if (!option?.index) return '';
+  if (chosen?.index === option.index) return chosen.id;
+  return option.forecasts.find(({ origin }) => origin === 'SYSTEM')?.id ?? '';
+}
+
+/**
+ * The options agreeing with a saved simulation about its forecast: read before
+ * it was created or deleted elsewhere, they miss it or still list it.
+ */
+export function withSavedForecast(
+  options: SimulationOptions,
+  forecast: SimulationWorkspace['forecast'],
+): SimulationOptions {
+  if (!forecast) return options;
+  const { id, name, origin, index, deleted } = forecast;
+  const agreeing = (forecasts: readonly ForecastOption[]) => {
+    if (deleted) return forecasts.filter((option) => option.id !== id);
+    if (forecasts.some((option) => option.id === id)) return forecasts;
+    return [...forecasts, { id, name, origin, survey: null }];
+  };
+  return {
+    ...options,
+    remunerations: options.remunerations.map((option) =>
+      option.index === index
+        ? { ...option, forecasts: agreeing(option.forecasts) }
+        : option,
+    ),
+  };
 }
 
 export function blankSimulationValues(
@@ -200,37 +223,33 @@ export function blankSimulationValues(
     rate: '',
     maturityDate: '',
     redemptionKind: 'AT_MATURITY',
-    forecastId: defaultForecastId('CDI_PERCENTAGE', options.remunerations),
+    forecastId: forecastIdFor({
+      kind: 'CDI_PERCENTAGE',
+      chosen: null,
+      remunerations: options.remunerations,
+    }),
   };
 }
 
 /**
- * A saved simulation's choices, also the starting point of a duplicate. The
- * saved forecast the offer's index no longer takes (the offer moved to another
- * index or became prefixed) gives way to that index's default, so saving fixes
- * the simulation; a deleted one stays, so the form names it as missing.
+ * A saved simulation's choices, also the starting point of a duplicate. A
+ * deleted forecast of the offer's index stays, so the form asks for another.
  */
 export function simulationValues(
   { offer, simulation, forecast }: SimulationWorkspace,
   remunerations: readonly RemunerationOption[],
 ): SimulationFormValues {
   const { investment } = simulation;
-  const kind = offer.remunerationTerms.kind;
-  const saved = investment.forecastId ?? '';
   return {
     offerId: offer.id,
-    offerName: offer.name ?? '',
     principal: toBrazilianInput(investment.principal),
     investmentDate: investment.investmentDate,
-    titleType: offer.titleType,
-    issuerName: offer.issuerName ?? '',
-    remunerationKind: kind,
-    rate: toBrazilianInput(shiftDecimal(offer.remunerationTerms.rate, 2)),
-    maturityDate: offer.maturityDate,
-    redemptionKind: offer.redemptionTerms.kind,
-    forecastId: forecast?.deleted
-      ? saved
-      : forecastIdFor({ kind, current: saved, remunerations }),
+    ...offerTermValues(offer),
+    forecastId: forecastIdFor({
+      kind: offer.remunerationTerms.kind,
+      chosen: forecast,
+      remunerations,
+    }),
   };
 }
 
@@ -250,15 +269,9 @@ export function duplicateValues(
 }
 
 /** The term fields an offer fills; the investment itself is kept. */
-export function offerTermValues({
-  offer,
-  currentForecastId,
-  remunerations,
-}: {
-  readonly offer: OfferSummary;
-  readonly currentForecastId: string;
-  readonly remunerations: readonly RemunerationOption[];
-}): Pick<
+export function offerTermValues(
+  offer: OfferSummary,
+): Pick<
   SimulationFormValues,
   | 'offerName'
   | 'titleType'
@@ -267,21 +280,14 @@ export function offerTermValues({
   | 'rate'
   | 'maturityDate'
   | 'redemptionKind'
-  | 'forecastId'
 > {
-  const kind = offer.remunerationTerms.kind;
   return {
     offerName: offer.name ?? '',
     titleType: offer.titleType,
     issuerName: offer.issuerName ?? '',
-    remunerationKind: kind,
+    remunerationKind: offer.remunerationTerms.kind,
     rate: toBrazilianInput(shiftDecimal(offer.remunerationTerms.rate, 2)),
     maturityDate: offer.maturityDate,
     redemptionKind: offer.redemptionTerms.kind,
-    forecastId: forecastIdFor({
-      kind,
-      current: currentForecastId,
-      remunerations,
-    }),
   };
 }

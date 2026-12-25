@@ -606,16 +606,16 @@ function IndexForecastHint({
 
 function InvestmentFieldset({
   simulation,
-  saved,
   pending,
 }: {
   readonly simulation: SimulationForm;
-  readonly saved: SimulationWorkspace | null;
   readonly pending: boolean;
 }) {
   const { form, values, index, forecastOptions } = simulation;
+  // The options list every forecast of the index the user can choose.
   const deletedMessage =
-    saved?.forecast?.deleted && values.forecastId === saved.forecast.id
+    values.forecastId &&
+    !forecastOptions.some(({ id }) => id === values.forecastId)
       ? 'Sem previsão, escolha outra.'
       : undefined;
   const { errors } = form.formState;
@@ -767,11 +767,7 @@ export function SimulationFormPanel({
         pending={pending}
         termsActions={termsActions}
       />
-      <InvestmentFieldset
-        simulation={simulation}
-        saved={saved}
-        pending={pending}
-      />
+      <InvestmentFieldset simulation={simulation} pending={pending} />
 
       <div className="grid gap-2 border-t border-border pt-6">
         <button

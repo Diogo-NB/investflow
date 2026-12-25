@@ -16,6 +16,7 @@ import {
 import {
   simulationValues,
   toSimulationInput,
+  withSavedForecast,
   type SimulationFormValues,
 } from '../utils/simulation-form';
 import { listSearch } from '../utils/simulation-list-search';
@@ -161,7 +162,7 @@ export function useSimulationWorkspace(simulationId: string) {
       loadGeneration,
       workspace: source.data,
       initialValues: simulationValues(source.data, options.data.remunerations),
-      options: options.data,
+      options: withSavedForecast(options.data, source.data.forecast),
     } as const;
   })();
 

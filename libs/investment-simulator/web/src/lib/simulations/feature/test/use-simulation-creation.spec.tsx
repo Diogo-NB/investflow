@@ -55,6 +55,21 @@ const templateRoutes = {
   [`GET ${API}/simulation-workspaces/sim`]: workspace,
 };
 
+// On a forecast the options were read without.
+const createdElsewhere = {
+  ...workspace,
+  forecast: {
+    id: 'elsewhere',
+    name: 'Queda',
+    index: 'CDI',
+    origin: 'OWN',
+    deleted: false,
+    surveyDate: null,
+    usedFrom: null,
+    heldFrom: null,
+  },
+};
+
 const emptyList = {
   [`GET ${API}/simulations?page=1&pageSize=20`]: {
     items: [],
@@ -151,6 +166,26 @@ describe('useSimulationCreation', () => {
       principal: '10000',
       forecastId: 'cdi-market',
     });
+  });
+
+  it('duplicates a simulation on a forecast its options do not list yet', async () => {
+    const { result } = render(
+      fakeApi({
+        ...optionsRoute,
+        [`GET ${API}/simulation-workspaces/sim`]: createdElsewhere,
+      }),
+      '/simulacoes/nova?a-partir-de=sim',
+    );
+
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const setup = result.current.hook.setup;
+    expect(setup.status === 'ready' && setup.initialValues.forecastId).toBe(
+      'elsewhere',
+    );
+    expect(
+      setup.status === 'ready' &&
+        setup.options.remunerations[1].forecasts.map(({ name }) => name),
+    ).toEqual(['Do mercado', 'Queda lenta', 'Queda']);
   });
 
   it("duplicates a simulation's own terms as terms based on the same offer", async () => {

@@ -10,6 +10,7 @@ import {
 const MARKET: NonNullable<SimulationWorkspace['forecast']> = {
   id: 'market',
   name: 'Do mercado',
+  index: 'CDI',
   origin: 'SYSTEM',
   deleted: false,
   surveyDate: '2026-12-18',

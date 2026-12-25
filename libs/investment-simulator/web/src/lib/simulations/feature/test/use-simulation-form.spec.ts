@@ -4,6 +4,7 @@ import {
   cdiMarketForecast,
   cdiOffer,
   options,
+  remunerations,
   selicOffer,
 } from '../../../testing/simulator-fixtures';
 import type { SimulationFormValues } from '../../utils/simulation-form';
@@ -55,6 +56,13 @@ describe('useSimulationForm', () => {
   it('keeps the forecast chosen while the index stays the same', () => {
     const { result } = render({
       initialValues: { ...initialValues, forecastId: 'cdi-forecast' },
+      options: {
+        ...options,
+        remunerations: [
+          ...remunerations,
+          { ...remunerations[1], kind: 'CDI_PLUS' },
+        ],
+      },
     });
     expect(result.current.forecastOptions).toEqual([
       cdiMarketForecast,
@@ -63,6 +71,13 @@ describe('useSimulationForm', () => {
 
     act(() => result.current.chooseOffer(cdiOffer));
     expect(result.current.values.forecastId).toBe('cdi-forecast');
+    act(() => result.current.changeTitleType('LCI'));
+    expect(result.current.values.forecastId).toBe('cdi-forecast');
+    act(() => result.current.changeKind('CDI_PLUS'));
+    expect(result.current.values).toMatchObject({
+      rate: '',
+      forecastId: 'cdi-forecast',
+    });
     act(() => result.current.changeKind('SELIC_PERCENTAGE'));
     expect(result.current.values.forecastId).toBe('selic-market');
   });

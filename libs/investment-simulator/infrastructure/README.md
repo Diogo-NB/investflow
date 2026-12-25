@@ -206,6 +206,7 @@ What the result rests on is outside it, from the current premises:
   "forecast": {
     "id": "…",
     "name": "Do mercado",
+    "index": "IPCA",
     "origin": "SYSTEM",
     "deleted": false,
     "surveyDate": "2026-12-18",
