@@ -11,6 +11,8 @@ import {
   INDEX_VALUE_CONVENTIONS,
   type SurveyedIndexMedian,
 } from '../curves/index-value-convention.domain-service';
+import type { PublishedIndexValues } from '../index-values-used/index-values-used-builder.domain-service';
+import { IndexValuePublication } from '../index-values-used/index-value-publication.vo';
 import type { ForecastStep } from './forecast-step.vo';
 import {
   IndexForecastInUseError,
@@ -246,6 +248,29 @@ export class IndexForecast extends AggregateRoot {
         ),
       ),
     );
+  }
+
+  // Receives every value published for the index, and compares since the date
+  // valuesRevision last rose: that also covers a publication it was never told
+  // of. Days published as expected change nothing, whatever their number.
+  applyPublishedValues(
+    published: PublishedIndexValues,
+    occurredAt: UtcInstant,
+  ): this {
+    const { valuesRevisionPublishedThrough: since } = this.props;
+    if (
+      since &&
+      !IndexValuePublication.of(published, since).changesValuesOn(this)
+    ) {
+      return this;
+    }
+
+    this.revisionTracker.increment();
+    this.raiseValuesRevision(
+      published.intervals[published.intervals.length - 1].range.end,
+      occurredAt,
+    );
+    return this;
   }
 
   // Who may change it is checked first, or the refusal would tell a user how many

@@ -1,29 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  CheckForecastAgainstPublicationCommand,
+  CheckForecastAgainstPublicationUseCase,
   RecalculateCurveSimulationsCommand,
   RecalculateCurveSimulationsUseCase,
   RecalculateOfferSimulationsCommand,
   RecalculateOfferSimulationsUseCase,
   RecalculateForecastSimulationsCommand,
   RecalculateForecastSimulationsUseCase,
-  ReportForecastsChangedByPublicationCommand,
-  ReportForecastsChangedByPublicationUseCase,
+  RequestForecastPublicationChecksCommand,
+  RequestForecastPublicationChecksUseCase,
 } from '@investflow/investment-simulator-application';
 import { OnEvent } from '@investflow/shared-infrastructure';
-import { z } from 'zod';
-import type { CurvePublishedValuesApplied } from '@investflow/investment-simulator-domain';
 import { aggregateIdOf } from './simulation-calculation.consumer';
-
-const curvePublishedValuesApplied = z.object({
-  previousPublishedThrough: z.iso.date(),
-}) satisfies z.ZodType<
-  Pick<CurvePublishedValuesApplied, 'previousPublishedThrough'>
->;
 
 // Every change a calculation reads, to an offer, a curve, or a forecast.
 // Throwing leaves the message in the queue, which retries it and finally
 // dead-letters it; no consumer reads that dead-letter queue, since a failed
-// fan-out wrote nothing.
+// fan-out wrote nothing. A check of a forecast that is lost there is covered by
+// the one of the next publication.
 @Injectable()
 export class SimulationRecalculationConsumer {
   private readonly logger = new Logger(SimulationRecalculationConsumer.name);
@@ -32,7 +27,8 @@ export class SimulationRecalculationConsumer {
     private readonly recalculateOfferSimulations: RecalculateOfferSimulationsUseCase,
     private readonly recalculateCurveSimulations: RecalculateCurveSimulationsUseCase,
     private readonly recalculateForecastSimulations: RecalculateForecastSimulationsUseCase,
-    private readonly reportForecastsChangedByPublication: ReportForecastsChangedByPublicationUseCase,
+    private readonly requestForecastPublicationChecks: RequestForecastPublicationChecksUseCase,
+    private readonly checkForecastAgainstPublication: CheckForecastAgainstPublicationUseCase,
   ) {}
 
   @OnEvent('OfferTermsChanged')
@@ -60,18 +56,23 @@ export class SimulationRecalculationConsumer {
     payload: Record<string, unknown>,
   ): Promise<void> {
     const curveId = aggregateIdOf(payload);
-    const { previousPublishedThrough } =
-      curvePublishedValuesApplied.parse(payload);
-    const result = await this.reportForecastsChangedByPublication.execute(
-      ReportForecastsChangedByPublicationCommand.fromRequest({
-        curveId,
-        previousPublishedThrough,
-      }),
+    const result = await this.requestForecastPublicationChecks.execute(
+      RequestForecastPublicationChecksCommand.of(curveId),
     );
     if (result.isErr()) throw result.error;
     this.logger.log(
-      `${result.value} forecast(s) changed values for CurvePublishedValuesApplied curveId=${curveId}`,
+      `Requested ${result.value} forecast check(s) for CurvePublishedValuesApplied curveId=${curveId}`,
     );
+  }
+
+  @OnEvent('IndexForecastPublicationCheckRequested')
+  async onIndexForecastPublicationCheckRequested(
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await this.checkForecastAgainstPublication.execute(
+      CheckForecastAgainstPublicationCommand.of(aggregateIdOf(payload)),
+    );
+    if (result.isErr()) throw result.error;
   }
 
   @OnEvent('IndexForecastValuesChanged')

@@ -841,31 +841,12 @@ describe('Simulation PostgreSQL persistence', () => {
     );
     expect((await simulations.save(simulation)).isOk()).toBe(true);
     const found = async (index: EEconomicIndex) =>
-      (await forecasts.findInUseByIndex(index)).value.filter(({ id }) =>
+      (await forecasts.findIdsInUseByIndex(index)).value.filter((id) =>
         [inUse.id, unused.id].includes(id),
       );
 
-    const [forecast, ...others] = await found(EEconomicIndex.CDI);
-    expect(others).toEqual([]);
-    expect(forecast.id).toBe(inUse.id);
-    expect(
-      forecast.steps.map(({ startDate, value }) => [
-        startDate.toIsoString(),
-        value.value.toNumber(),
-      ]),
-    ).toEqual([
-      ['2027-07-01', 0.12],
-      ['2028-07-01', 0.1],
-    ]);
+    expect(await found(EEconomicIndex.CDI)).toEqual([inUse.id]);
     expect(await found(EEconomicIndex.SELIC)).toEqual([]);
-    forecast.edit(
-      ownerId,
-      { name: 'Outro nome' },
-      PUBLISHED_THROUGH,
-      at('2026-10-10'),
-    );
-    expect((await forecasts.save(forecast)).isOk()).toBe(true);
-
     const saved = (await simulations.findById(simulation.id)).value;
     expect(
       (await simulations.save(saved.delete(at('2026-10-10')))).isOk(),

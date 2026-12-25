@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import {
   BuildSimulationComparisonUseCase,
+  CheckForecastAgainstPublicationUseCase,
   ComparedSimulationReader,
   CreateSimulationUseCase,
   DeleteSimulationUseCase,
@@ -8,10 +9,10 @@ import {
   CalculateSimulationUseCase,
   FailSimulationCalculationUseCase,
   RecalculateCurveSimulationsUseCase,
-  ReportForecastsChangedByPublicationUseCase,
   RecalculateOfferSimulationsUseCase,
   RecalculateSimulationUseCase,
   RecalculateForecastSimulationsUseCase,
+  RequestForecastPublicationChecksUseCase,
   SimulationAssumptionsReader,
   SimulationCalculationPremisesLoader,
   SimulationResultValidityReader,
@@ -81,7 +82,8 @@ import { IndexForecastsModule } from './index-forecasts/index-forecasts.module';
     RecalculateOfferSimulationsUseCase,
     RecalculateCurveSimulationsUseCase,
     RecalculateForecastSimulationsUseCase,
-    ReportForecastsChangedByPublicationUseCase,
+    RequestForecastPublicationChecksUseCase,
+    CheckForecastAgainstPublicationUseCase,
     SimulationRecalculationConsumer,
     {
       provide: SimulationAssumptionsReader,

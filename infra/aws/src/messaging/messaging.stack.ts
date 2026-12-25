@@ -93,6 +93,7 @@ export class InvestflowMessagingStack extends Stack {
         'CurveValuesChanged',
         'CurveDeleted',
         'CurvePublishedValuesApplied',
+        'IndexForecastPublicationCheckRequested',
         'IndexForecastValuesChanged',
       ],
     });

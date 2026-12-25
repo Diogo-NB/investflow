@@ -4,6 +4,7 @@ import {
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
+import { CurveInterval } from '../../curves/curve-interval.vo';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
 import { ForecastStep } from '../forecast-step.vo';
@@ -383,6 +384,87 @@ describe('IndexForecast.applySurvey', () => {
     // The IPCA needs a month surveyed on its own.
     expect(refusal(IPCA, [SURVEY[1]])).toBe(
       EAppErrorCode.INVALID_INDEX_FORECAST,
+    );
+  });
+});
+
+describe('IndexForecast.applyPublishedValues', () => {
+  // The CDI at 13.65% through 22 December, then one rate per day published.
+  const publishedCdi = (...rates: readonly string[]) => ({
+    index: CDI,
+    intervals: [
+      CurveInterval.create(
+        CalendarDateRange.of(
+          CalendarDate.of('2026-01-02'),
+          CalendarDate.of('2026-12-22'),
+        ),
+        IndexValue.of('0.1365'),
+      ),
+      ...rates.map((rate, i) => {
+        const date = CalendarDate.of('2026-12-23').addDays(i);
+        return CurveInterval.create(
+          CalendarDateRange.of(date, date),
+          IndexValue.of(rate),
+        );
+      }),
+    ],
+  });
+  const forecastOf = (...steps: readonly ForecastStep[]) =>
+    create({ steps }).value.markPersisted();
+
+  it.each([
+    ['the rate goes on until the next change', '0.1365', '2027-07-01'],
+    ['the change expected comes', '0.134', '2026-12-23'],
+  ])('changes nothing when %s', (_case, rate, startDate) => {
+    const forecast = forecastOf(step(startDate, '0.134'));
+
+    forecast.applyPublishedValues(publishedCdi(rate), AT);
+
+    expect(forecast.revision).toBe(1);
+    expect(forecast.valuesRevision).toBe(1);
+    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+      '2026-12-22',
+    );
+    expect(forecast.getDomainEvents()).toEqual([]);
+  });
+
+  it.each([
+    ['another rate is published', '0.13', '2027-07-01'],
+    ['the change expected does not come', '0.1365', '2026-12-23'],
+  ])('raises both revisions once when %s', (_case, rate, startDate) => {
+    const forecast = forecastOf(step(startDate, '0.134'));
+
+    forecast.applyPublishedValues(publishedCdi(rate), AT);
+    forecast.applyPublishedValues(publishedCdi(rate), AT);
+
+    expect(forecast.revision).toBe(2);
+    expect(forecast.valuesRevision).toBe(2);
+    expect(forecast.valuesRevisionPublishedThrough).toEqual(PUBLISHED_THROUGH);
+    expect(forecast.steps).toEqual([step(startDate, '0.134')]);
+    expect(forecast.getDomainEvents()).toEqual([
+      expect.any(IndexForecastValuesChanged),
+    ]);
+  });
+
+  it('notices with the next value one it was never told of', () => {
+    const forecast = forecastOf(step('2027-07-01', '0.12'));
+
+    forecast.applyPublishedValues(publishedCdi('0.13', '0.13'), AT);
+
+    expect(forecast.valuesRevision).toBe(2);
+    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+      '2026-12-24',
+    );
+  });
+
+  it('takes the first values of an index that had none as a change', () => {
+    const market = unsurveyedMarketForecast(CDI);
+
+    market.applyPublishedValues(publishedCdi(), AT);
+
+    expect(market.valuesRevision).toBe(2);
+    expect(market.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+      '2026-12-22',
     );
   });
 });

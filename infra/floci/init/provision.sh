@@ -58,7 +58,7 @@ consumer_queue simulation-calculations \
   '{"source":["investflow.investment-simulator"],"detail-type":["SimulationCreated","SimulationEdited","SimulationCalculationRequested"]}'
 
 consumer_queue simulation-recalculations \
-  '{"source":["investflow.investment-simulator"],"detail-type":["OfferTermsChanged","OfferDeleted","CurveValuesChanged","CurveDeleted","CurvePublishedValuesApplied","IndexForecastValuesChanged"]}'
+  '{"source":["investflow.investment-simulator"],"detail-type":["OfferTermsChanged","OfferDeleted","CurveValuesChanged","CurveDeleted","CurvePublishedValuesApplied","IndexForecastPublicationCheckRequested","IndexForecastValuesChanged"]}'
 
 consumer_queue curve-published-index-values \
   '{"source":["investflow.market-data","investflow.investment-simulator"],"detail-type":["PublishedIndexValuesImported","IndexForecastSurveyImported","IndexForecastSurveyApplied"]}'

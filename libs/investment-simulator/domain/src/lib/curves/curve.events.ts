@@ -1,4 +1,4 @@
-import { CalendarDate, UtcInstant } from '@investflow/shared-domain';
+import { UtcInstant } from '@investflow/shared-domain';
 import { InvestmentSimulatorEvent } from '../investment-simulator.event';
 
 export class CurveCreated extends InvestmentSimulatorEvent {
@@ -19,20 +19,13 @@ export class CurveValuesChanged extends InvestmentSimulatorEvent {
   }
 }
 
-// The curve took values published after its last one. Carries where it ended,
-// which nothing says afterwards, to tell what those values changed.
+// The curve took values published after its last one.
 export class CurvePublishedValuesApplied extends InvestmentSimulatorEvent {
   readonly eventType = 'CurvePublishedValuesApplied';
   readonly aggregateType = 'Curve';
-  readonly previousPublishedThrough: string;
 
-  constructor(
-    curveId: string,
-    previousPublishedThrough: CalendarDate,
-    occurredAt: UtcInstant,
-  ) {
+  constructor(curveId: string, occurredAt: UtcInstant) {
     super(curveId, occurredAt);
-    this.previousPublishedThrough = previousPublishedThrough.toIsoString();
   }
 }
 

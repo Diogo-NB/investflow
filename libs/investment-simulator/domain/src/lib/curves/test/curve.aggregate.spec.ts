@@ -518,7 +518,7 @@ describe('Curve.applyPublishedValues', () => {
     expect(rangesOf(curve)[1]).toEqual(['2026-11-03', '2026-11-03', '0.13']);
   });
 
-  it('raises where it ended, which nothing says afterwards', () => {
+  it('raises one event for all the values applied', () => {
     const curve = systemCurve();
 
     curve.applyPublishedValues(
@@ -529,10 +529,7 @@ describe('Curve.applyPublishedValues', () => {
     expect(curve.revision).toBe(2);
     expect(curve.valuesRevision).toBe(1);
     const [event, ...others] = curve.getDomainEvents();
-    expect(event).toMatchObject({
-      eventType: 'CurvePublishedValuesApplied',
-      previousPublishedThrough: '2026-10-30',
-    });
+    expect(event.eventType).toBe('CurvePublishedValuesApplied');
     expect(others).toEqual([]);
   });
 

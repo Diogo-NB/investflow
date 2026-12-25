@@ -1,9 +1,4 @@
-import {
-  AppError,
-  CalendarDate,
-  EAppErrorCode,
-  Result,
-} from '@investflow/shared-domain';
+import { AppError, EAppErrorCode, Result } from '@investflow/shared-domain';
 import { SimulationRecalculationConsumer } from '../simulation-recalculation.consumer';
 
 vi.mock('@investflow/shared-infrastructure', () => ({
@@ -20,13 +15,15 @@ function setup(result: Result<void, AppError> = Result.ok(undefined)) {
   const curve = { execute: vi.fn().mockResolvedValue(result) };
   const forecast = { execute: vi.fn().mockResolvedValue(result) };
   const publication = { execute: vi.fn().mockResolvedValue(result) };
+  const check = { execute: vi.fn().mockResolvedValue(result) };
   const consumer = new SimulationRecalculationConsumer(
     offer as never,
     curve as never,
     forecast as never,
     publication as never,
+    check as never,
   );
-  return { offer, curve, forecast, publication, consumer };
+  return { offer, curve, forecast, publication, check, consumer };
 }
 
 describe('SimulationRecalculationConsumer', () => {
@@ -66,28 +63,24 @@ describe('SimulationRecalculationConsumer', () => {
     });
   });
 
-  it('looks for the forecasts that changed when values are published', async () => {
+  it('requests the checks of the forecasts when values are published', async () => {
     const { curve, publication, consumer } = setup();
 
-    await consumer.onCurvePublishedValuesApplied({
-      aggregateId: 'curve-id',
-      previousPublishedThrough: '2026-12-22',
-    });
+    await consumer.onCurvePublishedValuesApplied({ aggregateId: 'curve-id' });
 
-    expect(publication.execute).toHaveBeenCalledWith({
-      curveId: 'curve-id',
-      previousPublishedThrough: CalendarDate.of('2026-12-22'),
-    });
+    expect(publication.execute).toHaveBeenCalledWith({ curveId: 'curve-id' });
     expect(curve.execute).not.toHaveBeenCalled();
   });
 
-  it('throws on published values without the date the curve had', async () => {
-    const { publication, consumer } = setup();
+  it('checks the forecast of a requested check, recalculating nothing yet', async () => {
+    const { forecast, check, consumer } = setup();
 
-    await expect(
-      consumer.onCurvePublishedValuesApplied({ aggregateId: 'curve-id' }),
-    ).rejects.toThrow();
-    expect(publication.execute).not.toHaveBeenCalled();
+    await consumer.onIndexForecastPublicationCheckRequested({
+      aggregateId: 'forecast-id',
+    });
+
+    expect(check.execute).toHaveBeenCalledWith({ forecastId: 'forecast-id' });
+    expect(forecast.execute).not.toHaveBeenCalled();
   });
 
   it('throws a failure so the queue retries the message', async () => {

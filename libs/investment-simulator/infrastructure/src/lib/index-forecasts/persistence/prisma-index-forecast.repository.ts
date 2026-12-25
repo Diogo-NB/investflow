@@ -57,9 +57,9 @@ export class PrismaIndexForecastRepository
     );
   }
 
-  findInUseByIndex(
+  findIdsInUseByIndex(
     index: EEconomicIndex,
-  ): Promise<Result<readonly IndexForecast[], RepositoryFindError>> {
+  ): Promise<Result<readonly string[], RepositoryFindError>> {
     return Result.fromPromise(
       async () => {
         const records = await this.prisma.client.indexForecast.findMany({
@@ -68,9 +68,9 @@ export class PrismaIndexForecastRepository
             deletedAt: null,
             simulations: { some: { deletedAt: null } },
           },
-          include: indexForecastInclude,
+          select: { id: true },
         });
-        return records.map((record) => this.restore(record));
+        return records.map(({ id }) => id);
       },
       (error) => new RepositoryFindError('IndexForecast', index, error),
     );

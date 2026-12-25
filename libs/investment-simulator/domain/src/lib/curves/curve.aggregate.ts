@@ -216,9 +216,8 @@ export class Curve extends AggregateRoot {
     values: readonly PublishedCurveValue[],
     occurredAt: UtcInstant,
   ): Result<this, CurveContentError> {
-    const { end: previousPublishedThrough } = this.lastInterval.range;
     const newer = values.filter(({ referenceDate }) =>
-      referenceDate.isAfter(previousPublishedThrough),
+      referenceDate.isAfter(this.lastInterval.range.end),
     );
     if (newer.length === 0) return Result.ok(this);
 
@@ -237,13 +236,7 @@ export class Curve extends AggregateRoot {
     this.props.intervals = intervals;
     this.revisionTracker.increment();
     return Result.ok(
-      this.apply(
-        new CurvePublishedValuesApplied(
-          this.id,
-          previousPublishedThrough,
-          occurredAt,
-        ),
-      ),
+      this.apply(new CurvePublishedValuesApplied(this.id, occurredAt)),
     );
   }
 
