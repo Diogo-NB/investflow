@@ -34,11 +34,7 @@ import {
   type TitleType,
 } from '../models/offer-terms';
 import type { OfferSummary } from '../models/offer.types';
-import {
-  changesOfferTerms,
-  offerFormSchema,
-  type OfferFormValues,
-} from '../utils/offer-form';
+import { offerFormSchema, type OfferFormValues } from '../utils/offer-form';
 import {
   maturityDayHint,
   termsForTitleType,
@@ -56,8 +52,8 @@ function ImpactNotice({ state }: { readonly state: OfferSimulationsState }) {
   if (state.status !== 'ready' || state.total === 0) return null;
   const count =
     state.total === 1
-      ? 'A simulação que usa esta oferta será recalculada.'
-      : `As ${state.total} simulações que usam esta oferta serão recalculadas.`;
+      ? 'Se os termos mudarem, a simulação que usa esta oferta será recalculada.'
+      : `Se os termos mudarem, as ${state.total} simulações que usam esta oferta serão recalculadas.`;
   return (
     <p className="m-0 flex items-start gap-2 rounded-control border border-warning/40 bg-warning-soft p-3 text-sm text-warning motion-safe:animate-fade-in">
       <AlertTriangleIcon className="size-5 shrink-0" />
@@ -91,12 +87,6 @@ function OfferEditorForm({
   const title = titleTypeOption(titleTypes, titleType);
   const maturityDay = titleRemuneration(title, kind)?.maturityDay ?? null;
   const rateReferenceHint = useRateReferenceHint(kind);
-  // Only changes a calculation reads recalculate the simulations.
-  const recalculates = useWatch({
-    control: form.control,
-    compute: (values) =>
-      baseline !== null && changesOfferTerms(baseline, values),
-  });
   const { errors, isDirty } = form.formState;
   const blocker = useUnsavedChangesGuard(isDirty && !save.pending);
   const pending = save.pending;
@@ -308,7 +298,9 @@ function OfferEditorForm({
           </div>
         </fieldset>
 
-        {recalculates && <ImpactNotice state={editor.simulations} />}
+        {baseline !== null && isDirty && (
+          <ImpactNotice state={editor.simulations} />
+        )}
 
         <div aria-live="polite">
           {problem && !problem.field && (

@@ -10,7 +10,6 @@ import {
 import { toOfferInput } from '../../../offers/utils/offer-form';
 import {
   blankSimulationValues,
-  startsBeforeCurve,
   defaultIndexValues,
   offerTermValues,
   changesOfferTerms,
@@ -298,14 +297,5 @@ describe('simulation form', () => {
         remunerations,
       ).forecastId,
     ).toBe('cdi-market');
-  });
-
-  it('warns only when the investment date precedes the curve', () => {
-    expect(startsBeforeCurve('2026-01-02', cdi)).toBe(false);
-    // After the curve's end its last value holds.
-    expect(startsBeforeCurve('2029-01-03', cdi)).toBe(false);
-    expect(startsBeforeCurve('2025-12-31', cdi)).toBe(true);
-    expect(startsBeforeCurve('', cdi)).toBe(false);
-    expect(startsBeforeCurve('2025-12-31', undefined)).toBe(false);
   });
 });

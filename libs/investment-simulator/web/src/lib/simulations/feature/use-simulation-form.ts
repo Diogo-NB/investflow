@@ -17,7 +17,6 @@ import {
   offerTermValues,
   remunerationOption,
   simulationFormSchema,
-  startsBeforeCurve,
   type SimulationFormValues,
 } from '../utils/simulation-form';
 
@@ -149,8 +148,6 @@ export function useSimulationForm({
     surveyDate: publishedCurve?.marketForecast?.survey?.date ?? null,
     // The curve chosen, or the one whose published values a forecast follows.
     curve,
-    // Curve dates that may not cover the period; the API has the final word.
-    startsBeforeCurve: startsBeforeCurve(values.investmentDate, curve),
     changeKind,
     changeTitleType,
     chooseIndexValues,

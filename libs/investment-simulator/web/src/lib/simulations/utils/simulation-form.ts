@@ -292,16 +292,3 @@ export function offerTermValues(
     ...indexValuesFor(kind, current, remunerations),
   };
 }
-
-// The first rate is referenced on the investment date; after the curve's
-// end, its last value holds onwards.
-export function startsBeforeCurve(
-  investmentDate: string,
-  curve: CurveOption | undefined,
-): boolean {
-  return (
-    curve !== undefined &&
-    isIsoDate(investmentDate) &&
-    investmentDate < curve.coverage.startDate
-  );
-}

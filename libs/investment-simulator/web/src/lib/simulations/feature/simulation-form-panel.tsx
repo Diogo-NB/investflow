@@ -50,6 +50,7 @@ import type {
   SimulationOffer,
   SimulationOptions,
   SimulationWorkspace,
+  TaxRules,
   TitleTypeOption,
 } from '../models/simulation.types';
 import type { useSimulationForm } from './use-simulation-form';
@@ -85,13 +86,14 @@ function custodyFeeFact({ annualRate, exemptBalance }: CustodyFeeRule): string {
 function titleTypeHint(
   option: TitleTypeOption | undefined,
   kind: RemunerationKind,
+  { incomeTax: { brackets } }: TaxRules,
 ): string | undefined {
   if (!option) return undefined;
   const { incomeTax } = option;
   const custodyFee = titleRemuneration(option, kind)?.custodyFee;
   const facts = [
     incomeTax.kind === 'REGRESSIVE'
-      ? 'IR regressivo de 22,5% a 15%'
+      ? `IR regressivo de ${formatPercentOf(brackets[0].rate)}% a ${formatPercentOf(brackets[brackets.length - 1].rate)}%`
       : `IR de ${formatPercentOf(incomeTax.rate)}% em aplicações a partir de ${formatIsoDate(incomeTax.taxedFromInvestmentDate)}; isento antes`,
     minimumTermFact(option),
     custodyFee && custodyFeeFact(custodyFee),
@@ -173,7 +175,7 @@ function TitleTypeField({
       render={({ field, fieldState }) => (
         <FormField
           label="Título"
-          hint={titleTypeHint(title, values.remunerationKind)}
+          hint={titleTypeHint(title, values.remunerationKind, options.taxRules)}
           error={fieldState.error?.message}
         >
           {(control) =>
@@ -548,7 +550,7 @@ function OfferTermFields({
 const newTabLink = 'text-accent underline';
 
 function IndexForecastHint({
-  simulation: { index, values, curve, forecastOptions, startsBeforeCurve },
+  simulation: { index, values, curve, forecastOptions },
 }: {
   readonly simulation: SimulationForm;
 }) {
@@ -560,11 +562,6 @@ function IndexForecastHint({
   );
   const survey = curve.marketForecast?.survey;
   const text = (() => {
-    if (startsBeforeCurve) {
-      return isPublished
-        ? `Os valores publicados começam em ${formatIsoDate(startDate)} e não cobrem a data da aplicação.`
-        : `A curva começa em ${formatIsoDate(startDate)} e não cobre a data da aplicação.`;
-    }
     if (isOwnForecast) {
       return `Publicados até ${formatIsoDate(endDate)}; depois, a sua previsão.`;
     }

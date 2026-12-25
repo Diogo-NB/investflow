@@ -34,7 +34,10 @@ import type {
 } from '../models/curve.types';
 import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
 import { IndexUserForecasts } from '../../index-forecasts/feature/index-user-forecasts';
-import type { IndexForecastDetail } from '../../index-forecasts/models/index-forecast.types';
+import type {
+  ExpectedInterval,
+  IndexForecastDetail,
+} from '../../index-forecasts/models/index-forecast.types';
 import {
   surveyedIntervals,
   newIndexForecastPath,
@@ -148,12 +151,16 @@ function IntervalRow({
   interval,
 }: {
   readonly curve: CurveDetail;
-  readonly interval: CurveInterval;
+  readonly interval: ExpectedInterval;
 }) {
   return (
     <tr className="border-t border-border first:border-t-0">
       <td className="px-4 py-2">{formatBoundary(curve, interval.startDate)}</td>
-      <td className="px-4 py-2">{formatBoundary(curve, interval.endDate)}</td>
+      <td className="px-4 py-2">
+        {interval.endDate === null
+          ? 'vale em diante'
+          : formatBoundary(curve, interval.endDate)}
+      </td>
       <td className="px-4 py-2 text-right">
         {formatCurveValue(curve.index, interval.value)}
       </td>
@@ -163,7 +170,8 @@ function IntervalRow({
 
 function CurveIntervals({ curve, marketForecast }: CurveContent) {
   const monthly = isMonthly(curve.index);
-  const expected = marketForecast ? surveyedIntervals(marketForecast) : [];
+  const { repeated = null, expected = [] } = marketForecast?.valuesUsed ?? {};
+  const assumed = [...(repeated ? [repeated] : []), ...expected];
   const Chart = monthly ? MonthlyCurveChart : CurveChart;
   return (
     <section aria-labelledby="curve-intervals-title" className="grid gap-3">
@@ -186,7 +194,9 @@ function CurveIntervals({ curve, marketForecast }: CurveContent) {
             index={curve.index}
             labels={CHART_LABELS}
             intervals={curve.intervals}
-            forecastIntervals={expected}
+            forecastIntervals={
+              marketForecast ? surveyedIntervals(marketForecast) : []
+            }
           />
         </Suspense>
         <div className="max-h-128 overflow-auto border-t border-border">
@@ -213,7 +223,7 @@ function CurveIntervals({ curve, marketForecast }: CurveContent) {
                 />
               ))}
             </tbody>
-            {marketForecast?.survey && expected.length > 0 && (
+            {marketForecast?.survey && assumed.length > 0 && (
               <tbody>
                 <tr className="border-t border-border bg-accent-soft">
                   <th
@@ -225,7 +235,7 @@ function CurveIntervals({ curve, marketForecast }: CurveContent) {
                     {formatIsoDate(marketForecast.survey.date)}
                   </th>
                 </tr>
-                {expected.map((interval) => (
+                {assumed.map((interval) => (
                   <IntervalRow
                     key={interval.startDate}
                     curve={curve}

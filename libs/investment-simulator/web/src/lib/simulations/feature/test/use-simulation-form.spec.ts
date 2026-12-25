@@ -192,18 +192,6 @@ describe('useSimulationForm', () => {
     expect(result.current.offer).toBeUndefined();
   });
 
-  it('warns when the investment date precedes the chosen curve', () => {
-    const { result } = render();
-    expect(result.current.startsBeforeCurve).toBe(false);
-
-    // After the curve's end its last value holds.
-    act(() => result.current.form.setValue('maturityDate', '2029-06-01'));
-    expect(result.current.startsBeforeCurve).toBe(false);
-
-    act(() => result.current.form.setValue('investmentDate', '2025-12-31'));
-    expect(result.current.startsBeforeCurve).toBe(true);
-  });
-
   it('shows rejections on their field', () => {
     const { result } = render();
     // Read once, as the form panel does, so React Hook Form tracks errors.
