@@ -22,8 +22,16 @@ const TODAY = '2026-12-24';
 
 const step = (start: string, value: string): StepRow => ({ start, value });
 
-function problems(index: EconomicIndex, values: IndexForecastFormValues) {
-  const parsed = indexForecastFormSchema(index, TODAY).safeParse(values);
+function problems(
+  index: EconomicIndex,
+  values: IndexForecastFormValues,
+  baseline: IndexForecastDetail | null = null,
+) {
+  const parsed = indexForecastFormSchema({
+    index,
+    baseline,
+    today: TODAY,
+  }).safeParse(values);
   return parsed.success
     ? {}
     : Object.fromEntries(
@@ -101,6 +109,27 @@ describe('indexForecastFormSchema', () => {
       steps: 'Uma previsão tem no máximo 120 mudanças.',
     });
     expect(problems('CDI', { name: 'x', steps: steps.slice(1) })).toEqual({});
+  });
+
+  it('lets a longer forecast be renamed, but not changed', () => {
+    const longer: IndexForecastDetail = {
+      ...saved,
+      steps: Array.from({ length: STEP_LIMIT + 1 }, (_, i) => ({
+        startDate: `${2027 + Math.floor(i / 12)}-${`${(i % 12) + 1}`.padStart(2, '0')}-01`,
+        value: '0.09',
+      })),
+    };
+    const renamed = { ...indexForecastValues(longer), name: 'Outro nome' };
+    expect(problems('CDI', renamed, longer)).toEqual({});
+
+    const [first, ...others] = renamed.steps;
+    expect(
+      problems(
+        'CDI',
+        { ...renamed, steps: [{ ...first, value: '8' }, ...others] },
+        longer,
+      ),
+    ).toHaveProperty('steps');
   });
 });
 
