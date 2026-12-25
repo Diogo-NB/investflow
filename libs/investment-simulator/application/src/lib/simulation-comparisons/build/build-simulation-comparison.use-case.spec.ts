@@ -18,16 +18,23 @@ import { BuildSimulationComparisonQuery } from './build-simulation-comparison.qu
 import { BuildSimulationComparisonUseCase } from './build-simulation-comparison.use-case';
 
 const OWNER = 'owner';
-const INPUT_FINGERPRINT = SimulationResult.inputFingerprintFor({
-  simulationRevision: 1,
-  offer: {
-    titleType: ETitleType.CDB,
-    termsRevision: 1,
-    maturityDate: CalendarDate.of('2030-01-02'),
+const INPUT_FINGERPRINT = SimulationResult.inputFingerprintFor(
+  {
+    revision: 1,
+    investmentDate: CalendarDate.of('2026-01-02'),
+    curveId: null,
+    forecastId: null,
   },
-  indexValues: null,
-  investmentDate: CalendarDate.of('2026-01-02'),
-});
+  {
+    offer: {
+      titleType: ETitleType.CDB,
+      termsRevision: 1,
+      maturityDate: CalendarDate.of('2030-01-02'),
+    },
+    curve: null,
+    forecast: null,
+  },
+);
 
 function compared(id: string, netAnnualReturn: string): ComparedSimulation {
   return ComparedSimulation.create({

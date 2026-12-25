@@ -12,7 +12,6 @@ import {
 import { Curve } from '../../curves/curve.aggregate';
 import { Offer } from '../../offers/offer.aggregate';
 import { ETitleType } from '../../offers/title-type.enum';
-import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import type { IndexForecast } from '../../index-forecasts/index-forecast.aggregate';
 import { InvestmentInputs } from '../investment-inputs.vo';
 import { SimulationCalculationService } from '../simulation-calculation.domain-service';
@@ -124,19 +123,23 @@ describe('SimulationCalculationService', () => {
       expect(outcome.simulationRevision).toBe(1);
       expect(
         outcome.result.inputFingerprint.equals(
-          SimulationResult.inputFingerprintFor({
-            simulationRevision: 1,
-            offer: {
-              titleType: ETitleType.CDB,
-              termsRevision: 1,
-              maturityDate: CalendarDate.of('2030-01-02'),
+          SimulationResult.inputFingerprintFor(
+            {
+              revision: 1,
+              investmentDate: CalendarDate.of('2026-01-02'),
+              curveId: curve.id,
+              forecastId: null,
             },
-            indexValues: {
-              kind: 'CURVE',
-              valuesRevision: curve.valuesRevision,
+            {
+              offer: {
+                titleType: ETitleType.CDB,
+                termsRevision: 1,
+                maturityDate: CalendarDate.of('2030-01-02'),
+              },
+              curve,
+              forecast: null,
             },
-            investmentDate: CalendarDate.of('2026-01-02'),
-          }),
+          ),
         ),
       ).toBe(true);
       expect(outcome.result.calculatedAt).toBe(CALCULATED_AT);
@@ -153,16 +156,23 @@ describe('SimulationCalculationService', () => {
       expect(outcome.reason.code).toBe(EAppErrorCode.INVESTMENT_CURVE_REQUIRED);
       expect(
         outcome.inputFingerprint.equals(
-          SimulationResult.inputFingerprintFor({
-            simulationRevision: 1,
-            offer: {
-              titleType: ETitleType.CDB,
-              termsRevision: 1,
-              maturityDate: CalendarDate.of('2030-01-02'),
+          SimulationResult.inputFingerprintFor(
+            {
+              revision: 1,
+              investmentDate: CalendarDate.of('2026-01-02'),
+              curveId: null,
+              forecastId: null,
             },
-            indexValues: null,
-            investmentDate: CalendarDate.of('2026-01-02'),
-          }),
+            {
+              offer: {
+                titleType: ETitleType.CDB,
+                termsRevision: 1,
+                maturityDate: CalendarDate.of('2030-01-02'),
+              },
+              curve: null,
+              forecast: null,
+            },
+          ),
         ),
       ).toBe(true);
     });
@@ -203,19 +213,23 @@ describe('SimulationCalculationService', () => {
       ).toBe('0.0016122705');
       expect(
         outcome.result.inputFingerprint.equals(
-          SimulationResult.inputFingerprintFor({
-            simulationRevision: 1,
-            offer: {
-              titleType: ETitleType.CDB,
-              termsRevision: 1,
-              maturityDate: CalendarDate.of('2026-01-06'),
+          SimulationResult.inputFingerprintFor(
+            {
+              revision: 1,
+              investmentDate: CalendarDate.of('2026-01-02'),
+              curveId: null,
+              forecastId: forecast.id,
             },
-            indexValues: {
-              kind: 'FORECAST',
-              path: IndexValuePathBuilder.build(curve, forecast),
+            {
+              offer: {
+                titleType: ETitleType.CDB,
+                termsRevision: 1,
+                maturityDate: CalendarDate.of('2026-01-06'),
+              },
+              curve,
+              forecast,
             },
-            investmentDate: CalendarDate.of('2026-01-02'),
-          }),
+          ),
         ),
       ).toBe(true);
     });

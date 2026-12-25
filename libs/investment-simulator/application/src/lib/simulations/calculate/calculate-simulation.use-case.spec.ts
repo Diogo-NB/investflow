@@ -6,7 +6,8 @@ import {
   InvestmentCalculator,
   SimulationCalculationService,
   SimulationCalculationStaleError,
-  SimulationPremiseVersions,
+  FoundPremises,
+  Simulation,
   SimulationResult,
 } from '@investflow/investment-simulator-domain';
 import { Clock } from '@investflow/shared-application';
@@ -42,8 +43,15 @@ const FAILURE = new AppError('Falhou.', {
   kind: 'unexpected',
 });
 
-const recordedFrom = (premises: SimulationPremiseVersions) =>
-  SimulationResult.inputFingerprintFor(premises).toString();
+// What the first revision of a simulation records, given what was found.
+const recordedFrom = (
+  { investment: { investmentDate, curveId, forecastId } }: Simulation,
+  found: Partial<FoundPremises>,
+) =>
+  SimulationResult.inputFingerprintFor(
+    { revision: 1, investmentDate, curveId, forecastId },
+    { offer: null, curve: null, forecast: null, ...found },
+  ).toString();
 
 function setup(
   curveId: string | null = null,
@@ -98,12 +106,7 @@ describe('CalculateSimulationUseCase', () => {
       ESimulationCalculationCauseKind.CREATED,
     );
     expect(simulation.result?.inputFingerprint.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer,
-        indexValues: null,
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
+      recordedFrom(simulation, { offer }),
     );
     expect(simulation.result?.calculatedAt).toBe(NOW);
   });
@@ -146,12 +149,7 @@ describe('CalculateSimulationUseCase', () => {
       EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
     );
     expect(simulation.calculation.inputFingerprint?.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer: cdiOffer(),
-        indexValues: { kind: 'CURVE', valuesRevision: curve.valuesRevision },
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
+      recordedFrom(simulation, { offer: cdiOffer(), curve }),
     );
     expect(simulations.save).toHaveBeenCalledWith(simulation);
   });
@@ -197,12 +195,7 @@ describe('CalculateSimulationUseCase', () => {
       );
       expect(deps.simulation.calculation.reason?.code).toBe(code);
       expect(deps.simulation.calculation.inputFingerprint?.toString()).toBe(
-        recordedFrom({
-          simulationRevision: 1,
-          offer: null,
-          indexValues: null,
-          investmentDate: CalendarDate.of('2026-01-02'),
-        }),
+        recordedFrom(deps.simulation, {}),
       );
     },
   );
@@ -241,12 +234,7 @@ describe('CalculateSimulationUseCase', () => {
     expect(simulations.save).toHaveBeenCalledTimes(2);
     expect(offer.termsRevision).toBe(2);
     expect(simulation.calculation.inputFingerprint?.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer,
-        indexValues: null,
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
+      recordedFrom(simulation, { offer }),
     );
   });
 

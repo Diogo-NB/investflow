@@ -56,16 +56,23 @@ function invalid(simulationRevision: number): SimulationCalculationOutcome {
   return {
     kind: 'INVALID',
     simulationRevision,
-    inputFingerprint: SimulationResult.inputFingerprintFor({
-      simulationRevision,
-      offer: {
-        titleType: ETitleType.CDB,
-        termsRevision: 1,
-        maturityDate: CalendarDate.of('2030-01-02'),
+    inputFingerprint: SimulationResult.inputFingerprintFor(
+      {
+        revision: simulationRevision,
+        investmentDate: CalendarDate.of('2026-01-02'),
+        curveId: null,
+        forecastId: null,
       },
-      indexValues: { kind: 'CURVE', valuesRevision: 1 },
-      investmentDate: CalendarDate.of('2026-01-02'),
-    }),
+      {
+        offer: {
+          titleType: ETitleType.CDB,
+          termsRevision: 1,
+          maturityDate: CalendarDate.of('2030-01-02'),
+        },
+        curve: null,
+        forecast: null,
+      },
+    ),
     reason: new InvestmentCalculationError(
       EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
       'Sem cobertura.',
@@ -172,16 +179,23 @@ describe('Simulation', () => {
     expect(simulation.calculation.simulationRevision).toBe(1);
     expect(
       simulation.calculation.inputFingerprint?.equals(
-        SimulationResult.inputFingerprintFor({
-          simulationRevision: 1,
-          offer: {
-            titleType: ETitleType.CDB,
-            termsRevision: 1,
-            maturityDate: CalendarDate.of('2030-01-02'),
+        SimulationResult.inputFingerprintFor(
+          {
+            revision: 1,
+            investmentDate: CalendarDate.of('2026-01-02'),
+            curveId: null,
+            forecastId: null,
           },
-          indexValues: null,
-          investmentDate: CalendarDate.of('2026-01-02'),
-        }),
+          {
+            offer: {
+              titleType: ETitleType.CDB,
+              termsRevision: 1,
+              maturityDate: CalendarDate.of('2030-01-02'),
+            },
+            curve: null,
+            forecast: null,
+          },
+        ),
       ),
     ).toBe(true);
     expect(outcome.kind === 'CALCULATED' && simulation.result).toBe(

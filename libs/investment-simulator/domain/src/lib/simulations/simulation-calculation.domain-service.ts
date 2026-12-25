@@ -17,10 +17,7 @@ import type {
   InvestmentInputs,
 } from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
-import {
-  type IndexValuesVersion,
-  SimulationResult,
-} from './simulation-result.vo';
+import { SimulationResult } from './simulation-result.vo';
 import type { Simulation } from './simulation.aggregate';
 
 // What a calculation reads besides the simulation; null when one of them was
@@ -143,25 +140,10 @@ export class SimulationCalculationService {
     simulation: Simulation,
     premises: SimulationCalculationPremises | null,
   ): InputFingerprint {
-    return SimulationResult.inputFingerprintFor({
-      simulationRevision: simulation.revision,
-      offer: premises?.offer ?? null,
-      indexValues:
-        premises && SimulationCalculationService.indexValuesVersionOf(premises),
-      investmentDate: simulation.investment.investmentDate,
-    });
-  }
-
-  private static indexValuesVersionOf({
-    curve,
-    forecast,
-  }: SimulationCalculationPremises): IndexValuesVersion | null {
-    if (!curve) return null;
-    return forecast
-      ? {
-          kind: 'FORECAST',
-          path: IndexValuePathBuilder.build(curve, forecast),
-        }
-      : { kind: 'CURVE', valuesRevision: curve.valuesRevision };
+    const { investmentDate, curveId, forecastId } = simulation.investment;
+    return SimulationResult.inputFingerprintFor(
+      { revision: simulation.revision, investmentDate, curveId, forecastId },
+      premises ?? { offer: null, curve: null, forecast: null },
+    );
   }
 }

@@ -3,63 +3,85 @@ import { CurveInterval } from '../../curves/curve-interval.vo';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
 import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
-import { IndexValuePathBuilder } from '../../index-value-paths/index-value-path-builder.domain-service';
 import { ETitleType } from '../../offers/title-type.enum';
 import {
-  SimulationPremiseVersions,
+  FoundPremises,
+  SimulationReferences,
   SimulationResult,
 } from '../simulation-result.vo';
 
 describe('SimulationResult', () => {
-  const premises: SimulationPremiseVersions = {
-    simulationRevision: 2,
-    offer: {
-      titleType: ETitleType.CDB,
-      termsRevision: 3,
-      maturityDate: CalendarDate.of('2030-01-02'),
-    },
-    indexValues: { kind: 'CURVE', valuesRevision: 1 },
-    investmentDate: CalendarDate.of('2026-01-02'),
+  const CDB = {
+    titleType: ETitleType.CDB,
+    termsRevision: 3,
+    maturityDate: CalendarDate.of('2030-01-02'),
   };
-  const recorded = SimulationResult.inputFingerprintFor(premises);
+  const curve = {
+    index: EEconomicIndex.CDI,
+    intervals: [
+      CurveInterval.create(
+        CalendarDateRange.of(
+          CalendarDate.of('2026-01-02'),
+          CalendarDate.of('2026-12-23'),
+        ),
+        IndexValue.of('0.1365'),
+      ),
+    ],
+    valuesRevision: 1,
+  };
+  const onCurve: SimulationReferences = {
+    revision: 2,
+    investmentDate: CalendarDate.of('2026-01-02'),
+    curveId: 'curve',
+    forecastId: null,
+  };
+  const found: FoundPremises = { offer: CDB, curve, forecast: null };
+  const recorded = SimulationResult.inputFingerprintFor(onCurve, found);
 
   it('has the same input fingerprint for the same premises', () => {
     expect(
-      recorded.equals(SimulationResult.inputFingerprintFor({ ...premises })),
+      recorded.equals(
+        SimulationResult.inputFingerprintFor({ ...onCurve }, { ...found }),
+      ),
     ).toBe(true);
   });
 
-  it.each<[string, Partial<SimulationPremiseVersions>]>([
-    ['the simulation', { simulationRevision: 3 }],
-    [
-      'the offer terms',
-      {
-        offer: {
-          titleType: ETitleType.CDB,
-          termsRevision: 4,
-          maturityDate: CalendarDate.of('2030-01-02'),
-        },
-      },
-    ],
-    ['the curve values', { indexValues: { kind: 'CURVE', valuesRevision: 2 } }],
-    ['the curve', { indexValues: null }],
+  it.each<[string, Partial<SimulationReferences>, Partial<FoundPremises>]>([
+    ['the simulation', { revision: 3 }, {}],
+    ['the offer terms', {}, { offer: { ...CDB, termsRevision: 4 } }],
+    ['the curve values', {}, { curve: { ...curve, valuesRevision: 2 } }],
     [
       'the methodology of the title type',
-      {
-        offer: {
-          titleType: ETitleType.LCA,
-          termsRevision: 3,
-          maturityDate: CalendarDate.of('2030-01-02'),
-        },
-      },
+      {},
+      { offer: { ...CDB, titleType: ETitleType.LCA } },
     ],
-    ['a missing offer', { offer: null }],
-  ])('has another input fingerprint after %s changed', (_, change) => {
+  ])('has another input fingerprint after %s changed', (_, change, now) => {
     expect(
       recorded.equals(
-        SimulationResult.inputFingerprintFor({ ...premises, ...change }),
+        SimulationResult.inputFingerprintFor(
+          { ...onCurve, ...change },
+          { ...found, ...now },
+        ),
       ),
     ).toBe(false);
+  });
+
+  const onAForecast = { ...onCurve, curveId: null, forecastId: 'forecast' };
+  const forecast = { index: EEconomicIndex.CDI, steps: [] };
+
+  it.each<[string, SimulationReferences, FoundPremises]>([
+    ['the offer', onCurve, { ...found, offer: null }],
+    ['the curve', onCurve, { ...found, curve: null }],
+    ['the forecast', onAForecast, found],
+    [
+      'the published values of a forecast',
+      onAForecast,
+      { ...found, curve: null, forecast },
+    ],
+  ])('counts no premise without %s', (_, simulation, premises) => {
+    expect(
+      SimulationResult.inputFingerprintFor(simulation, premises).toString(),
+    ).toBe('v1|simulation:2|offerTerms:null|curveValues:null|methodology:null');
   });
 
   // The CDI at 13.65% since 2 January 2026, or a month of the IPCA at 0.18%.
@@ -75,37 +97,25 @@ describe('SimulationResult', () => {
     ...steps: readonly (readonly [string, string])[]
   ) => {
     const [start, value] = PUBLISHED[index];
-    return SimulationResult.inputFingerprintFor({
-      ...premises,
-      offer: {
-        titleType: ETitleType.CDB,
-        termsRevision: 3,
-        maturityDate: CalendarDate.of(maturityDate),
-      },
-      indexValues: {
-        kind: 'FORECAST',
-        path: IndexValuePathBuilder.build(
-          {
-            index,
-            intervals: [
-              CurveInterval.create(
-                CalendarDateRange.of(
-                  CalendarDate.of(start),
-                  CalendarDate.of(publishedThrough),
-                ),
-                IndexValue.of(value),
-              ),
-            ],
-          },
-          {
-            index,
-            steps: steps.map(([startDate, expected]) =>
-              ForecastStep.of(
-                CalendarDate.of(startDate),
-                IndexValue.of(expected),
-              ),
+    return SimulationResult.inputFingerprintFor(onAForecast, {
+      offer: { ...CDB, maturityDate: CalendarDate.of(maturityDate) },
+      curve: {
+        index,
+        intervals: [
+          CurveInterval.create(
+            CalendarDateRange.of(
+              CalendarDate.of(start),
+              CalendarDate.of(publishedThrough),
             ),
-          },
+            IndexValue.of(value),
+          ),
+        ],
+        valuesRevision: 1,
+      },
+      forecast: {
+        index,
+        steps: steps.map(([startDate, expected]) =>
+          ForecastStep.of(CalendarDate.of(startDate), IndexValue.of(expected)),
         ),
       },
     }).toString();
@@ -118,10 +128,10 @@ describe('SimulationResult', () => {
       'v1|simulation:2|offerTerms:3|curveValues:1|methodology:"cdb-252-v1"',
     );
     expect(
-      SimulationResult.inputFingerprintFor({
-        ...premises,
-        indexValues: null,
-      }).toString(),
+      SimulationResult.inputFingerprintFor(
+        { ...onCurve, curveId: null },
+        { ...found, curve: null },
+      ).toString(),
     ).toBe(
       'v1|simulation:2|offerTerms:3|curveValues:null|methodology:"cdb-252-v1"',
     );
@@ -188,15 +198,10 @@ describe('SimulationResult', () => {
   ])(
     'records for %s invested on %s the methodology %s',
     (titleType, day, version) => {
-      const fingerprint = SimulationResult.inputFingerprintFor({
-        ...premises,
-        offer: {
-          titleType,
-          termsRevision: 3,
-          maturityDate: CalendarDate.of('2030-01-02'),
-        },
-        investmentDate: CalendarDate.of(day),
-      });
+      const fingerprint = SimulationResult.inputFingerprintFor(
+        { ...onCurve, investmentDate: CalendarDate.of(day) },
+        { ...found, offer: { ...CDB, titleType } },
+      );
       expect(fingerprint.toString()).toContain(`methodology:"${version}"`);
     },
   );

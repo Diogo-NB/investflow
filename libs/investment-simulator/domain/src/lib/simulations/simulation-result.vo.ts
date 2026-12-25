@@ -5,32 +5,44 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 import { InvestmentProjection } from '../calculations/investment-projection.vo';
+import {
+  type ExpectedIndexSteps,
+  IndexValuePathBuilder,
+  type PublishedIndexValues,
+} from '../index-value-paths/index-value-path-builder.domain-service';
 import type { IndexValuePath } from '../index-value-paths/index-value-path.vo';
 import { Indexation } from '../offers/terms/indexation/indexation.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { ETitleType } from '../offers/title-type.enum';
 
-// The versions a simulation's calculation depends on, as read sides hold them
-// without loading the aggregates.
-export interface SimulationPremiseVersions {
-  readonly simulationRevision: number;
-  // Null when the offer could not be read.
+// What a simulation says it is calculated from.
+export interface SimulationReferences {
+  readonly revision: number;
+  readonly investmentDate: CalendarDate;
+  readonly curveId: string | null;
+  readonly forecastId: string | null;
+}
+
+// What was found of it, as aggregates or as read sides select it; null for what
+// was deleted and for what the simulation does not refer to.
+export interface FoundPremises {
   readonly offer: {
     readonly titleType: ETitleType;
     readonly termsRevision: number;
     readonly maturityDate: CalendarDate;
   } | null;
-  // Null without an index, or when its values could not be read.
-  readonly indexValues: IndexValuesVersion | null;
-  readonly investmentDate: CalendarDate;
+  // With a forecast, the curve with the published values of its index.
+  readonly curve:
+    | (PublishedIndexValues & { readonly valuesRevision: number })
+    | null;
+  readonly forecast: ExpectedIndexSteps | null;
 }
 
-// A user's own curve has a revision for all its values. On a forecast they come
-// from two aggregates that change without changing what a title reads, so the
-// values themselves tell.
-export type IndexValuesVersion =
-  | { readonly kind: 'CURVE'; readonly valuesRevision: number }
-  | { readonly kind: 'FORECAST'; readonly path: IndexValuePath };
+const NOTHING_FOUND: FoundPremises = {
+  offer: null,
+  curve: null,
+  forecast: null,
+};
 
 export interface SimulationResultProps {
   readonly inputFingerprint: InputFingerprint;
@@ -48,26 +60,33 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     return new SimulationResult({ ...props });
   }
 
-  // The only place that says what a simulation's calculation depends on.
+  // The only place that says what a simulation's calculation depends on. With
+  // one premise missing, none counts.
   static inputFingerprintFor(
-    premises: SimulationPremiseVersions,
+    { revision, investmentDate, curveId, forecastId }: SimulationReferences,
+    found: FoundPremises,
   ): InputFingerprint {
-    const { simulationRevision, offer, indexValues, investmentDate } = premises;
+    const readsIndex = curveId !== null || forecastId !== null;
+    const isComplete =
+      found.offer !== null &&
+      (found.curve !== null || !readsIndex) &&
+      (found.forecast !== null || forecastId === null);
+    const { offer, curve, forecast } = isComplete ? found : NOTHING_FOUND;
     return InputFingerprint.of(1, {
-      simulation: simulationRevision,
+      simulation: revision,
       offerTerms: offer?.termsRevision ?? null,
-      ...(offer && indexValues?.kind === 'FORECAST'
+      // A user's own curve has a revision for all its values. On a forecast they
+      // come from two aggregates that change without changing what a title
+      // reads, so the values themselves tell.
+      ...(offer && curve && forecast
         ? {
             indexValues: SimulationResult.valuesRead(
-              indexValues.path,
+              IndexValuePathBuilder.build(curve, forecast),
               investmentDate,
               offer.maturityDate,
             ),
           }
-        : {
-            curveValues:
-              indexValues?.kind === 'CURVE' ? indexValues.valuesRevision : null,
-          }),
+        : { curveValues: curve?.valuesRevision ?? null }),
       methodology: offer
         ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
             investmentDate,

@@ -1,22 +1,36 @@
 import {
   EEconomicIndex,
   ETitleType,
-  IndexValuePath,
-  IndexValuePathBuilder,
+  FoundPremises,
   SimulationResult,
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate, InputFingerprint } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  EconomicIndex as PersistedEconomicIndex,
+  Prisma,
+} from '@prisma/client';
 import { CurveMapper } from '../../curves/persistence/curve.mapper';
 import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
 import { IndexForecastMapper } from '../../index-forecasts/persistence/index-forecast.mapper';
+
+const curveValuesSelect = {
+  index: true,
+  valuesRevision: true,
+  deletedAt: true,
+  intervals: {
+    select: { startDate: true, endDate: true, value: true },
+    orderBy: { startDate: 'asc' },
+  },
+} satisfies Prisma.CurveSelect;
 
 export const inputFingerprintSelect = {
   id: true,
   revision: true,
   investmentDate: true,
+  curveId: true,
+  forecastId: true,
   offer: {
     select: {
       titleType: true,
@@ -25,116 +39,97 @@ export const inputFingerprintSelect = {
       deletedAt: true,
     },
   },
-  curve: { select: { valuesRevision: true, deletedAt: true } },
-  forecastId: true,
+  curve: { select: curveValuesSelect },
+  forecast: {
+    select: {
+      index: true,
+      deletedAt: true,
+      steps: {
+        select: { startDate: true, value: true },
+        orderBy: { startDate: 'asc' },
+      },
+    },
+  },
 } satisfies Prisma.SimulationSelect;
 
 type InputFingerprintRecord = Prisma.SimulationGetPayload<{
   select: typeof inputFingerprintSelect;
 }>;
 
+type CurveValuesRecord = Prisma.CurveGetPayload<{
+  select: typeof curveValuesSelect;
+}>;
+
 // The fingerprint of the premises simulations are at now, for every reader that
-// says whether their results are current.
+// says whether their results are current. It only finds them;
+// SimulationResult decides what they mean.
 @Injectable()
 export class PrismaSimulationInputFingerprintReader {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Keyed by simulation id. Whatever the number of simulations, it reads the
-  // forecasts they are on and the published values of their indexes once.
+  // Keyed by simulation id.
   async readFor(
     simulations: readonly InputFingerprintRecord[],
   ): Promise<ReadonlyMap<string, InputFingerprint>> {
-    const paths = await this.pathsByForecastId(simulations);
+    const published = await this.publishedCurves(
+      new Set(simulations.flatMap(({ forecast }) => forecast?.index ?? [])),
+    );
     return new Map(
       simulations.map((simulation) => [
         simulation.id,
-        this.toFingerprint(simulation, paths),
+        SimulationResult.inputFingerprintFor(
+          {
+            revision: simulation.revision,
+            investmentDate: CalendarDate.fromUtcDate(simulation.investmentDate)
+              .value,
+            curveId: simulation.curveId,
+            forecastId: simulation.forecastId,
+          },
+          this.toFoundPremises(simulation, published),
+        ),
       ]),
     );
   }
 
-  private async pathsByForecastId(
-    simulations: readonly InputFingerprintRecord[],
-  ): Promise<ReadonlyMap<string, IndexValuePath>> {
-    const forecastIds = new Set(
-      simulations.flatMap(({ forecastId }) => forecastId ?? []),
-    );
-    if (forecastIds.size === 0) return new Map();
-    const forecasts = await this.prisma.client.indexForecast.findMany({
-      where: { id: { in: [...forecastIds] }, deletedAt: null },
-      select: {
-        id: true,
-        index: true,
-        steps: {
-          select: { startDate: true, value: true },
-          orderBy: { startDate: 'asc' },
-        },
-      },
-    });
+  private async publishedCurves(
+    indexes: ReadonlySet<PersistedEconomicIndex>,
+  ): Promise<ReadonlyMap<PersistedEconomicIndex, CurveValuesRecord>> {
+    if (indexes.size === 0) return new Map();
     const curves = await this.prisma.client.curve.findMany({
-      where: PrismaCurveRepository.publishedCurvesWhere([
-        ...new Set(forecasts.map(({ index }) => index)),
-      ]),
-      select: {
-        index: true,
-        intervals: {
-          select: { startDate: true, endDate: true, value: true },
-          orderBy: { startDate: 'asc' },
-        },
-      },
+      where: PrismaCurveRepository.publishedCurvesWhere([...indexes]),
+      select: curveValuesSelect,
     });
-    const published = new Map(
-      curves.map(({ index, intervals }) => [
-        index,
-        intervals.map(CurveMapper.intervalToDomain),
-      ]),
-    );
-    return new Map(
-      forecasts.flatMap(({ id, index: persisted, steps }) => {
-        const index = persisted as EEconomicIndex;
-        const intervals = published.get(persisted);
-        if (!intervals) return [];
-        const path = IndexValuePathBuilder.build(
-          { index, intervals },
-          { index, steps: steps.map(IndexForecastMapper.stepToDomain) },
-        );
-        return [[id, path] as const];
-      }),
-    );
+    return new Map(curves.map((curve) => [curve.index, curve]));
   }
 
-  private toFingerprint(
-    {
-      revision,
-      investmentDate: storedDate,
-      offer,
-      curve,
-      forecastId,
-    }: InputFingerprintRecord,
-    paths: ReadonlyMap<string, IndexValuePath>,
-  ): InputFingerprint {
-    const investmentDate = CalendarDate.fromUtcDate(storedDate).value;
-    const path = forecastId ? paths.get(forecastId) : undefined;
-    // As the calculation records it: with one premise missing, none counts.
-    if (offer.deletedAt || curve?.deletedAt || (forecastId && !path)) {
-      return SimulationResult.inputFingerprintFor({
-        simulationRevision: revision,
-        offer: null,
-        indexValues: null,
-        investmentDate,
-      });
-    }
-    return SimulationResult.inputFingerprintFor({
-      simulationRevision: revision,
-      offer: {
-        titleType: offer.titleType as ETitleType,
-        termsRevision: offer.termsRevision,
-        maturityDate: CalendarDate.fromUtcDate(offer.maturityDate).value,
-      },
-      indexValues: path
-        ? { kind: 'FORECAST', path }
-        : curve && { kind: 'CURVE', valuesRevision: curve.valuesRevision },
-      investmentDate,
-    });
+  private toFoundPremises(
+    { offer, curve: ownCurve, forecast }: InputFingerprintRecord,
+    published: ReadonlyMap<PersistedEconomicIndex, CurveValuesRecord>,
+  ): FoundPremises {
+    const curve = forecast ? published.get(forecast.index) : ownCurve;
+    return {
+      offer: offer.deletedAt
+        ? null
+        : {
+            titleType: offer.titleType as ETitleType,
+            termsRevision: offer.termsRevision,
+            maturityDate: CalendarDate.fromUtcDate(offer.maturityDate).value,
+          },
+      curve:
+        curve && !curve.deletedAt
+          ? {
+              index: curve.index as EEconomicIndex,
+              intervals: curve.intervals.map(CurveMapper.intervalToDomain),
+              valuesRevision: curve.valuesRevision,
+            }
+          : null,
+      forecast:
+        forecast && !forecast.deletedAt
+          ? {
+              index: forecast.index as EEconomicIndex,
+              steps: forecast.steps.map(IndexForecastMapper.stepToDomain),
+            }
+          : null,
+    };
   }
 }

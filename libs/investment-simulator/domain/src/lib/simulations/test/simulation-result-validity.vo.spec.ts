@@ -8,16 +8,23 @@ import {
 } from '../simulation-result-validity.vo';
 
 const fingerprint = (simulationRevision: number) =>
-  SimulationResult.inputFingerprintFor({
-    simulationRevision,
-    offer: {
-      titleType: ETitleType.CDB,
-      termsRevision: 1,
-      maturityDate: CalendarDate.of('2030-01-02'),
+  SimulationResult.inputFingerprintFor(
+    {
+      revision: simulationRevision,
+      investmentDate: CalendarDate.of('2026-01-02'),
+      curveId: null,
+      forecastId: null,
     },
-    indexValues: null,
-    investmentDate: CalendarDate.of('2026-01-02'),
-  });
+    {
+      offer: {
+        titleType: ETitleType.CDB,
+        termsRevision: 1,
+        maturityDate: CalendarDate.of('2030-01-02'),
+      },
+      curve: null,
+      forecast: null,
+    },
+  );
 
 // Calculated from its current premises unless overridden.
 const validity = (overrides: Partial<SimulationResultValidityProps> = {}) =>
