@@ -1,5 +1,5 @@
 import { Select } from '@base-ui/react/select';
-import type { Ref } from 'react';
+import { useState, type Ref } from 'react';
 import type { ControlProps } from './form-field';
 
 export interface SelectOption {
@@ -47,8 +47,17 @@ export function SelectField({
     ...(options ?? []),
     ...(groups ?? []).flatMap((group) => group.options),
   ];
+  const offered = all.map((option) => option.value).join();
+  const [open, setOpen] = useState(false);
+  // When the options change in a closed popup that was already opened, Base UI puts back
+  // the first value or none, with the same reason as a choice typed on the closed field.
+  // A new popup has nothing to put back. An open one stays, or it would close on the user.
+  const [popup, setPopup] = useState(offered);
+  if (!open && popup !== offered) setPopup(offered);
   return (
     <Select.Root
+      open={open}
+      onOpenChange={setOpen}
       items={all.map(({ value, label }) => ({ value, label }))}
       value={value || null}
       onValueChange={(next) => onValueChange(next ?? '')}
@@ -71,7 +80,7 @@ export function SelectField({
           ▾
         </Select.Icon>
       </Select.Trigger>
-      <Select.Portal>
+      <Select.Portal key={popup}>
         <Select.Positioner sideOffset={4} className="z-20 outline-none">
           <Select.Popup className="max-h-(--available-height) min-w-(--anchor-width) origin-(--transform-origin) overflow-y-auto rounded-control border border-border bg-surface py-1 text-fg outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             <Select.List>

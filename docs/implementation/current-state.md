@@ -14,15 +14,15 @@ this file in the same change that ships or changes a built behavior.
   [Production Deployment](../architecture/deployment.md); follow-ups are in
   [Production Hardening](./planned/production-hardening.md).
 - **Post-migration scripts:** the deploy runs data changes that need the app's code, once
-  each, after the SQL migrations. The list is empty: the first script comes with
-  [User Index Forecasts](./planned/user-index-forecasts.md). How they work is in
+  each, after the SQL migrations. The first one, not released, calculates again every simulation on the market, whose results
+  now record the values they read. How they work is in
   [Production Deployment](../architecture/deployment.md#post-migration-scripts).
 - **Configuration:** each backend capability declares its environment
   variables in a zod schema, checked when the host starts; providers get
   typed config objects. How it works is in
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
-  compare simulations, also with their own terms, manage offers, curves, and
+  compare simulations, also with their own terms, manage offers, curves, index forecasts, and
   investment plans, and read the latest published CDI and Selic. In production since
   `v1.0.0` (2026-12-22), used from Claude on the web and on mobile. How and
   why is in [MCP Server](../architecture/mcp-server.md).
@@ -57,6 +57,17 @@ this file in the same change that ships or changes a built behavior.
   business-day pickers and months for IPCA, and a curve's page lists the
   user's simulations that use it. A simulation missing curve values links to
   its curve.
+- **Index forecasts** (2026-12-24, not released)**:** an `IndexForecast` holds what is expected of the CDI, the SELIC, or the
+  IPCA after its published values, as dated steps. The market's, one per index, takes the Focus surveys and is read-only; a user's
+  has up to 120 steps and is private to them. The API under
+  `investment-simulator/index-forecasts` lists and reads both, creates, edits (revision check, `409` on mismatch), and
+  deletes the user's, and refuses to delete one in use. A simulation follows one forecast, the market's unless the user chooses
+  another, or a user's curve. It reads the published values, then the steps that still count (`IndexValuesUsed`), and
+  is recalculated only when the forecast's values change: its steps, or a published value it did not expect. The published curve's page lists the user's forecasts of its index, and
+  `/previsoes` creates, shows, and edits them, starting from the Focus values
+  ([screens/index-forecasts.md](../product/screens/index-forecasts.md)). Users' curves still work beside
+  them; converting them is the second pull request of
+  [User Index Forecasts](./planned/user-index-forecasts.md).
 - **Offers:** independent, revisioned `Offer` aggregates on the same model as
   curves: title type (fixed), optional issuer, remuneration and rate,
   maturity, liquidity, and an optional name, with an owner (`null` is the
@@ -73,8 +84,8 @@ this file in the same change that ships or changes a built behavior.
   through the use case. The `/ofertas` screens list, search, show, create,
   edit, duplicate, and delete offers; an offer's page lists the user's
   simulations that use it, and its delete dialog and editor state how many.
-- **Simulations:** reference a visible offer and, for indexed remuneration, a
-  curve of its index, plus the principal and investment date; all are
+- **Simulations:** reference a visible offer and, for indexed remuneration, the values of
+  its index (the market's when none is chosen, a user's forecast, or a curve), plus the principal and investment date; all are
   editable and the simulation has its own revision (`PATCH` with the revision,
   `409` on mismatch). The workspace's terms are always editable: terms that
   differ from the chosen offer are saved first as the simulation's own
@@ -112,7 +123,7 @@ this file in the same change that ships or changes a built behavior.
   `SimulationEdited`; `PATCH` answers the new revision. The
   `simulation-calculations` consumer calculates through
   `SimulationCalculationService` and records `CALCULATED` or `INVALID` (an
-  uncovered period, a deleted offer or curve) with a write conditional on the
+  uncovered period, a deleted offer, curve, or forecast) with a write conditional on the
   simulation revision, discarding stale outcomes. Its dead-letter consumer
   records `FAILED` unless the outcome is current for the premises, also
   after a premise recalculation, and
@@ -120,11 +131,11 @@ this file in the same change that ships or changes a built behavior.
   with `SimulationCalculationRequested`. The consumer handles all three
   events.
 - **Results:** one current result per simulation, recording the input
-  fingerprint of what it was calculated from (the simulation, offer, and curve
-  revisions and the methodology version, which for LCI and LCA depends on the
-  investment date). Reads flag it "Desatualizado" when
-  the current fingerprint differs, including a deleted offer or
-  curve: the workspace and the list read `SimulationResultValidity` through
+  fingerprint of what it was calculated from (the revision of the simulation, of the
+  offer's terms, and of the values of the forecast or curve, and the methodology version, which for LCI and LCA
+  depends on the investment date). Reads flag it "Desatualizado" when
+  the current fingerprint differs, including a deleted offer, curve, or
+  forecast: the workspace and the list read `SimulationResultValidity` through
   `SimulationResultValidityReader` and answer its `isSettled`; saving queues a calculation from the current premises. The workspace
   polls every 3 seconds and shows the status and its cause ("Calculando",
   "Atualizado", "Requer ação" with the reason, "Falha técnica" with "Tentar
@@ -139,7 +150,8 @@ this file in the same change that ships or changes a built behavior.
   `simulation_result` also stores the rates and business days as a read model
   for sorting and aggregation. The workspace query returns the result in the
   same shape (term, gross, net, taxes), the curve with its `lastIntervalEnd`
-  (its last declared date) and the values the result assumes after it, when a price
+  (its last declared date) and the values the result assumes after it, or the user's forecast with the
+  first date it decides, when a price
   index corrects the balance, and the remaining
   term (phase,
   calendar days, and their years, months, and days) computed at read time
@@ -152,14 +164,14 @@ this file in the same change that ships or changes a built behavior.
   kept in the URL.
 - **Simulation list filters:** `GET simulations` filters the owner's
   simulations by `q` (part of the offer's name or issuer, ignoring case,
-  up to 100 characters), `offerId`, `curveId`, `investmentPlanId` (the live members
+  up to 100 characters), `offerId`, `curveId`, `forecastId`, `investmentPlanId` (the live members
   of a live plan), `titleType`, `remunerationKind`, and
   `calculationStatus`, combined with AND; there is no index filter because
   the remuneration kind fixes the index. `/simulacoes` filters with the same
   URL parameters, carried to a simulation and back; the investment plan's
   "Adicionar simulações" dialog reuses the filter bar with the filters held
-  in memory, and the offer and curve
-  screens count affected simulations from the `offerId` and `curveId`
+  in memory, and the offer, curve, and forecast
+  screens count affected simulations from the `offerId`, `curveId`, and `forecastId`
   filters' totals.
 
 - **Simulation comparison:** `GET simulation-comparisons?ids=a,b` reads 2 to 6
@@ -235,10 +247,9 @@ this file in the same change that ships or changes a built behavior.
   [Messaging Transport](../architecture/messaging.md).
   Once a month, the importer's second command stores the latest Focus survey
   of the IPCA and that of the target SELIC (`IndexForecastSurvey`) and records
-  `IndexForecastSurveyImported`; the same consumer keeps the first on the `IPCA`
-  curve as its forecast, and the second on the `SELIC` curve, after the published
-  values. The `CDI` curve takes the survey the `SELIC` one took, through
-  `CurveForecastSurveyApplied`. The curve screens and the MCP curve tools mark it.
+  `IndexForecastSurveyImported`; the same consumer applies the first to the market's forecast of the IPCA
+  and the second to that of the SELIC. The CDI's takes the survey the SELIC's took, through
+  `IndexForecastSurveyApplied`. The published curve's page shows it, and so do the MCP forecast tools.
   It also stores the target SELIC (SGS 432) from its first production run
   onwards, with no earlier history; its published values feed no curve. The dollar's closing
   PTAX sell rate (`USD_PTAX_SELL`, SGS 1, in reais) is stored the same way, from

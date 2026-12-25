@@ -9,17 +9,26 @@ import { InvestmentCalculationError } from '../calculations/investment-calculati
 import type { InvestmentCalculator } from '../calculations/investment-calculator.domain-service';
 import { InvestmentScenario } from '../calculations/investment-scenario.vo';
 import type { Curve } from '../curves/curve.aggregate';
+import { IndexValuesUsedBuilder } from '../index-values-used/index-values-used-builder.domain-service';
 import type { Offer } from '../offers/offer.aggregate';
-import type { InvestmentInputs } from './investment-inputs.vo';
+import type { IndexForecast } from '../index-forecasts/index-forecast.aggregate';
+import type {
+  IndexValuesSource,
+  InvestmentInputs,
+} from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
 import { SimulationResult } from './simulation-result.vo';
 import type { Simulation } from './simulation.aggregate';
 
-// What a calculation reads besides the simulation; null when the offer or the
-// curve was deleted.
+// What a calculation reads besides the simulation; null when one of them was
+// deleted.
 export interface SimulationCalculationPremises {
   readonly offer: Offer;
+  // With a forecast, the system curve with the published values of its index.
+  // Null for a fixed rate.
   readonly curve: Curve | null;
+  // Null for a fixed rate, and when the curve is read alone.
+  readonly forecast: IndexForecast | null;
 }
 
 export class SimulationCalculationService {
@@ -29,8 +38,7 @@ export class SimulationCalculationService {
   // whole calculation and is found only by calculate().
   validate(
     investment: InvestmentInputs,
-    offer: Offer,
-    curve: Curve | null,
+    { offer, curve, forecast }: SimulationCalculationPremises,
   ): Result<InvestmentScenario, InvestmentCalculationError> {
     return InvestmentScenario.create({
       principal: investment.principal,
@@ -38,8 +46,18 @@ export class SimulationCalculationService {
       maturityDate: offer.maturityDate,
       titleType: offer.titleType,
       remuneration: offer.remunerationTerms,
-      curve,
+      indexValues: curve && IndexValuesUsedBuilder.build(curve, forecast),
     });
+  }
+
+  // What an investment on these premises refers to.
+  static indexValuesSourceOf({
+    curve,
+    forecast,
+  }: SimulationCalculationPremises): IndexValuesSource {
+    return forecast
+      ? { forecastId: forecast.id, curveId: null }
+      : { forecastId: null, curveId: curve?.id ?? null };
   }
 
   // Whether the recorded outcome already applies to the current premises, so
@@ -56,30 +74,43 @@ export class SimulationCalculationService {
 
   // A broken business rule is an INVALID outcome; a technical failure throws
   // so the calculation is retried.
-  calculate(
-    simulation: Simulation,
-    offer: Offer,
-    curve: Curve | null,
-    at: UtcInstant,
-  ): SimulationCalculationOutcome {
+  calculate({
+    simulation,
+    premises,
+    calculatedAt,
+  }: {
+    readonly simulation: Simulation;
+    readonly premises: SimulationCalculationPremises;
+    readonly calculatedAt: UtcInstant;
+  }): SimulationCalculationOutcome {
     const { investment } = simulation;
-    if ((curve?.id ?? null) !== investment.curveId) {
-      throw new DomainError('A curva não corresponde ao investimento.', {
-        code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
-        kind: 'unexpected',
-        metadata: {
-          expectedCurveId: investment.curveId,
-          actualCurveId: curve?.id ?? null,
+    const { curveId, forecastId } =
+      SimulationCalculationService.indexValuesSourceOf(premises);
+    if (
+      curveId !== investment.curveId ||
+      forecastId !== investment.forecastId
+    ) {
+      throw new DomainError(
+        'Os valores do índice não são os escolhidos no investimento.',
+        {
+          code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
+          kind: 'unexpected',
+          metadata: {
+            expectedCurveId: investment.curveId,
+            actualCurveId: curveId,
+            expectedForecastId: investment.forecastId,
+            actualForecastId: forecastId,
+          },
         },
-      });
+      );
     }
     const simulationRevision = simulation.revision;
     const inputFingerprint = SimulationCalculationService.inputFingerprintOf(
       simulation,
-      { offer, curve },
+      premises,
     );
 
-    const scenario = this.validate(investment, offer, curve);
+    const scenario = this.validate(investment, premises);
     if (scenario.isErr()) {
       return {
         kind: 'INVALID',
@@ -104,7 +135,7 @@ export class SimulationCalculationService {
       result: SimulationResult.create({
         inputFingerprint,
         projection: projection.value,
-        calculatedAt: at,
+        calculatedAt,
       }),
     };
   }
@@ -113,11 +144,10 @@ export class SimulationCalculationService {
     simulation: Simulation,
     premises: SimulationCalculationPremises | null,
   ): InputFingerprint {
-    return SimulationResult.inputFingerprintFor({
-      simulationRevision: simulation.revision,
-      offer: premises?.offer ?? null,
-      curveValuesRevision: premises?.curve?.valuesRevision ?? null,
-      investmentDate: simulation.investment.investmentDate,
-    });
+    const { investmentDate, curveId, forecastId } = simulation.investment;
+    return SimulationResult.inputFingerprintFor(
+      { revision: simulation.revision, investmentDate, curveId, forecastId },
+      premises ?? { offer: null, curve: null, forecast: null },
+    );
   }
 }

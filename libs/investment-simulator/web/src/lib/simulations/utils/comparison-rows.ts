@@ -63,9 +63,13 @@ const ROW_GROUPS: readonly ComparisonRowGroup[] = [
     // Each column's heading already names the offer by its terms and issuer.
     rows: [
       {
-        label: 'Curva',
-        value: ({ curve }) =>
-          curve ? `${curve.name}${curve.deleted ? ' (excluída)' : ''}` : NONE,
+        label: 'Previsão',
+        value: ({ curve, forecast }) => {
+          const chosen = forecast ?? curve;
+          return chosen
+            ? `${chosen.name}${chosen.deleted ? ' (excluída)' : ''}`
+            : NONE;
+        },
       },
       {
         label: 'Liquidez',

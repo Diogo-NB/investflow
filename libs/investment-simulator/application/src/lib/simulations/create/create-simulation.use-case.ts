@@ -29,25 +29,24 @@ export class CreateSimulationUseCase
   async execute(
     command: CreateSimulationCommand,
   ): Promise<Result<CreateSimulationOutput, AppError>> {
-    const premises = await this.premises.resolve(
-      command.ownerId,
-      command.offerId,
-      command.investment.curveId,
-      null,
-    );
+    const premises = await this.premises.resolve({
+      ownerId: command.ownerId,
+      offerId: command.offerId,
+      indexValuesSource: command.investment,
+      simulationId: null,
+    });
     if (premises.isErr()) return premises;
-    const valid = this.calculation.validate(
-      command.investment,
-      premises.value.offer,
-      premises.value.curve,
+    const investment = command.investment.withIndexValuesFrom(
+      SimulationCalculationService.indexValuesSourceOf(premises.value),
     );
+    const valid = this.calculation.validate(investment, premises.value);
     if (valid.isErr()) return valid;
 
     const simulation = Simulation.create(
       {
         ownerId: command.ownerId,
         offerId: premises.value.offer.id,
-        investment: command.investment,
+        investment,
       },
       {
         kind: ESimulationCalculationCauseKind.CREATED,

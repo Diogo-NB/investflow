@@ -10,12 +10,19 @@ import {
 import { CalendarDate, Money, Result } from '@investflow/shared-domain';
 import { InvestmentPlanMemberReader } from '../investment-plan-member-reader.port';
 
-const INPUT_FINGERPRINT = SimulationResult.inputFingerprintFor({
-  simulationRevision: 1,
-  offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-  curveValuesRevision: null,
-  investmentDate: CalendarDate.of('2026-01-02'),
-});
+const INPUT_FINGERPRINT = SimulationResult.inputFingerprintFor(
+  {
+    revision: 1,
+    investmentDate: CalendarDate.of('2026-01-02'),
+    curveId: null,
+    forecastId: null,
+  },
+  {
+    offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+    curve: null,
+    forecast: null,
+  },
+);
 
 export function planMember({
   calculationStatus = ESimulationCalculationStatus.CALCULATED,

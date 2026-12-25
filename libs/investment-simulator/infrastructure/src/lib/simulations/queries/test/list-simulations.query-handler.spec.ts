@@ -19,12 +19,19 @@ const OFFER_ID = 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c';
 const CURVE_ID = '3bdb3c5d-fb4d-4a52-82a3-8122493ffc7e';
 
 const fingerprint = (simulationRevision: number) =>
-  SimulationResult.inputFingerprintFor({
-    simulationRevision,
-    offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-    curveValuesRevision: null,
-    investmentDate: CalendarDate.of('2026-01-02'),
-  });
+  SimulationResult.inputFingerprintFor(
+    {
+      revision: simulationRevision,
+      investmentDate: CalendarDate.of('2026-01-02'),
+      curveId: null,
+      forecastId: null,
+    },
+    {
+      offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+      curve: null,
+      forecast: null,
+    },
+  );
 
 const validity = (
   calculationStatus: ESimulationCalculationStatus,
@@ -94,6 +101,7 @@ describe('ListSimulationsQueryHandler', () => {
   it.each([
     [{ offerId: OFFER_ID }, { offerId: OFFER_ID }],
     [{ curveId: CURVE_ID }, { curveId: CURVE_ID }],
+    [{ forecastId: CURVE_ID }, { forecastId: CURVE_ID }],
     [{ titleType: 'LCI' }, { offer: { titleType: 'LCI' } }],
     [
       { remunerationKind: 'SELIC_PERCENTAGE' },

@@ -95,21 +95,33 @@ its source.
 Every change increments the revision once and raises past-tense events
 (`CurveCreated`, `CurveValuesChanged` for the intervals,
 `CurveDetailsChanged` for the name and description, `CurveDeleted`) carrying
-only the curve's identity; an edit of both raises both. `CurveForecastSurveyApplied`
-also carries the survey. `valuesRevision`
-rises only with the intervals, so results stay current when a curve is
+only the curve's identity; an edit of both raises both. `valuesRevision`
+rises only with the intervals a user edits, so results stay current when a curve is
 renamed. An edit that changes nothing keeps the revisions and raises nothing.
-Published values and forecasts raise the revision alone, with no `CurveValuesChanged`, when every
-date keeps the value the curve already assumed for it.
 
-`CurveForecast` holds what a market survey expects after the last interval, apart
-from the intervals. `Curve.valueOver(period)` answers from the intervals, then the
-forecast, then the last value, which holds onwards. `applyPublishedValues()`
-keeps what is left of the forecast after them; `applyForecastSurvey()` replaces
-it with a newer survey, only on a system curve, and raises
-`CurveForecastSurveyApplied` even when no value changes. Both follow the index's convention. Duplicating turns it into intervals of the copy.
+On a system curve, `applyPublishedValues()` continues the last interval as the index's convention says, raises the revision
+alone, and raises `CurvePublishedValuesApplied`. What is expected afterwards is not in the curve.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
+
+## Index forecasts
+
+`IndexForecast` is what is expected of one index: the index (fixed), a name, and `ForecastStep`s, each a start date and
+the value from then on, never two on the same date. A `null` owner is the market's, one per index, which `applySurvey()` changes with
+a newer Focus survey and which may have no steps yet; a user's has 1 to `STEP_LIMIT`. `edit()` and `delete()` receive who
+asks and refuse anyone but the owner, so nobody changes the market's; `delete()` then refuses while simulations use it. It says
+nothing about the past. `valuesRevision` is what results on it record, and rises with `IndexForecastValuesChanged` when the values
+read on it change: when its steps do, or when `applyPublishedValues()` finds that a published value is not the one it expected.
+That one never changes a step, and compares since `valuesRevisionPublishedThrough`, the last date published when the
+revision last rose, so it also notices a publication it was not told of. A survey also raises `IndexForecastSurveyApplied`, even when none does. `INDEX_FOLLOWING_SURVEY_OF`, beside the
+conventions below, says which index's forecast takes the same survey next: the CDI's, after the SELIC's.
+
+`IndexValuesUsed` is the values of one index that a calculation reads: the `published` ones, the last of them
+`repeated` until something else is expected, and the `expected` ones. The last value holds onwards.
+`valueOver(period)` and `checkCoverage(periods)` answer from it, and `changesFrom()` lists its values without equal
+neighbours, so two can be compared. `IndexValuesUsedBuilder` builds it for each
+calculation from a curve and the forecast that continues it, or from a user's curve alone.
+`IndexValuePublication` compares it before and after a publication, to tell whether it contradicts a forecast.
 
 ## Index value conventions
 
@@ -118,24 +130,25 @@ the single place that says what a value of each index means, keyed exhaustively 
 `EEconomicIndex` so a new index does not compile until it has one. An
 `IndexValueConvention` decides which intervals are valid, which dates between two
 intervals are missing a value, how a published value continues the last
-interval, how a survey's medians become values, what a published value leaves of
-a forecast, whether a value is an annual rate, and what it amounts to in a year. `Curve` delegates to it and never branches on the index.
+interval, how a survey's medians become steps, which steps still count after the last
+published value (`expectedAfter()`), whether a value is an annual rate, and what it amounts to in a year. `Curve` delegates to it and never branches on the index.
 It knows nothing of the titles that read it.
 
 - `AnnualRateConvention` (CDI and SELIC): an effective annual rate, base 252,
   never negative. Only business days need a value, and a rate stays in force over
-  the days with nothing published. Its medians are of the target SELIC: the curve
-  stays 0.10 points below them, and reaches those after the last meeting surveyed in
-  equal steps, one per Copom meeting. A published rate replaces the forecast until the next
-  change expected.
+  the days with nothing published. Its medians are of the target SELIC: the steps
+  stay 0.10 points below them, and reach those after the last meeting surveyed in
+  equal steps, one per Copom meeting. A published rate holds until the next
+  step to come; with none to come, the last step holds.
 - `MonthlyVariationConvention` (IPCA): the change over each calendar month, which
   can be negative. Intervals cover whole months, and a month with nothing
   published is a gap. A year's median is spread evenly over the months after the last
-  one surveyed on its own. A published month replaces only its own forecast.
+  one surveyed on its own. A published month says nothing of the next, so the step in force goes on after it.
 
-`AssumedCurveValues` says which of the values read from a curve are not declared in it:
-the dates on the market forecast, and the first one that holds the last known value.
-`SimulationAssumptions` joins it to the title's `Indexation` and `CustodyFeePolicy`, as what calculating a simulation's
+`AssumedIndexValues` says where the values read stop being known: `usedFrom`, the first date that reads an expected value, and
+`heldFrom`, the first that holds the last one onwards.
+`SimulationAssumptions` joins it to the title's `Indexation` and
+`CustodyFeePolicy`, as what calculating a simulation's
 current terms takes for granted.
 
 Technical creation and update timestamps remain in persistence. Offers do not
@@ -147,7 +160,8 @@ from lookups and report them as not found.
 ## Simulation inputs
 
 `InvestmentInputs` is what a simulation invests: the principal, the investment
-date, and the chosen curve ID (null for fixed rates). The terms come from the
+date, and the ID of the forecast that says the index's values, or that of a user's curve; never both, and neither for a fixed
+rate. The terms come from the
 offer the simulation references.
 
 ## Investment calculation domain service
@@ -156,7 +170,7 @@ offer the simulation references.
 `src/lib/calculations/investment-calculator.domain-service.ts`. It calculates an
 `InvestmentScenario`: principal, investment and maturity dates, title type,
 and what the investment earns (`InvestmentAccrual`): a fixed rate, or an indexed
-remuneration with its indexation and curve. It does not know aggregates, persistence, or clocks.
+remuneration with its indexation and `IndexValuesUsed`. It does not know aggregates, persistence, or clocks.
 
 ```typescript
 const calculator = new InvestmentCalculator();
@@ -165,15 +179,15 @@ if (scenario.isErr()) return scenario;
 const result = calculator.calculate(scenario.value);
 ```
 
-`InvestmentScenario.create()` validates everything but the values of the curve: the
+`InvestmentScenario.create()` validates everything but the coverage of the index values: the
 investment date precedes maturity, the title's minimum term
-(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), a curve is
+(`INVESTMENT_TERM_TOO_SHORT`, measured with `CalendarDate.addMonths()`), index values are
 present exactly when the remuneration requires one, matches its index, and is not
 deleted, and both dates are business days (only the investment date for a title that
 can mature on another day). The calculator then runs a linear pipeline:
 
 1. Growth: `Indexation.periodsFrom()` says which values of the index the title earns,
-   and `Curve.checkCoverage()` reports every one it lacks at once; gaps are never
+   and `IndexValuesUsed.checkCoverage()` reports every one it lacks at once; gaps are never
    filled. `IndexedRemuneration.dailyGrowth()` applies the rate to each, calculated once
    per distinct value. A fixed rate has a single growth and reads no index.
 2. Balances compound the growth of each business day, which shows on the next one.
@@ -245,8 +259,8 @@ too. `assertRevision()` reports a stale client revision as
 Calculation is asynchronous. `Simulation.create()`, `edit()`, and
 `requestCalculation()` set the calculation `PENDING` with its cause (kind, actor) and raise `SimulationCreated`, `SimulationEdited`,
 and `SimulationCalculationRequested` respectively, all handled by the
-calculation consumer; `edit()` does so even when nothing changed, so saving picks up changes to the offer and
-curve. Deleted simulations reject both. `recordCalculation()` accepts a
+calculation consumer; `edit()` does so even when nothing changed, so saving picks up changes to the
+premises. Deleted simulations reject both. `recordCalculation()` accepts a
 `CALCULATED` or `INVALID` outcome only for the current revision of a
 simulation that is not deleted, keeps the cause, and keeps the last result when
 the outcome is invalid. `markCalculationFailed()` applies only while the
@@ -256,7 +270,7 @@ calculation is pending. `SimulationCalculation.appliesTo()` tells whether a
 `SimulationCalculationService` combines the offer's terms with the investment
 into the calculable `InvestmentScenario`. `validate()` returns the first rule
 that breaks: principal positive BRL, investment before maturity, minimum term,
-a curve exactly when the remuneration requires one, of its index and not
+index values exactly when the remuneration requires them, of its index and not
 deleted, and business days.
 `calculate()` also checks curve coverage and returns a `CALCULATED` outcome with
 the result or an `INVALID` one with the broken rule; a numeric failure throws
@@ -267,11 +281,10 @@ methodology), so the worker can skip the calculation.
 
 `SimulationResult` is the single current result: the whole
 `InvestmentProjection` (whose term is the period it covered), the
-`calculatedAt` instant, and the inputs it was calculated from (the simulation
-revision, the offer's `termsRevision`, the curve's `valuesRevision`, and the
-methodology version). A new successful calculation replaces
-it. `SimulationResult.targetFor()` and `isCurrent()` take plain values, so read
-models can flag a result whose premises or methodology changed since.
+`calculatedAt` instant, and the `InputFingerprint` of what it was calculated from, built by
+`SimulationResult.inputFingerprintFor()` (see "Input fingerprint" in
+[Recalculation](../../../docs/architecture/recalculation.md)). A new successful calculation replaces
+it. `SimulationResultValidity` tells whether it is still current.
 
 `RemainingTerm.at(today, investmentDate, maturityDate)` is computed at read time
 from the current dates, not the result. It counts calendar days from today, or

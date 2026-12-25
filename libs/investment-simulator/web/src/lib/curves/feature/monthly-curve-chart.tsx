@@ -20,6 +20,7 @@ import type { CurveInterval } from '../models/curve.types';
 import { ChartReadout } from '../ui/chart-readout';
 import {
   monthlyCurveChartData,
+  type CurveChartLabels,
   type MonthlyCurveChartPoint,
 } from '../utils/curve-chart-data';
 
@@ -72,10 +73,12 @@ function HeldValueLine({
 
 export function MonthlyCurveChart({
   index,
+  labels: series,
   intervals,
   forecastIntervals,
 }: {
   readonly index: EconomicIndex;
+  readonly labels: CurveChartLabels;
   readonly intervals: readonly CurveInterval[];
   readonly forecastIntervals: readonly CurveInterval[];
 }) {
@@ -90,10 +93,11 @@ export function MonthlyCurveChart({
   return (
     <figure className="m-0 px-3 pt-4 pb-2 sm:px-6">
       <figcaption className="sr-only">
-        Gráfico de barras da variação de cada mês da curva
-        {hasForecast && ', com a previsão do mercado em barras listradas'}, e
-        uma linha tracejada para o último valor, que vale em diante; os valores
-        exatos estão na tabela a seguir
+        Gráfico de barras da variação de cada mês
+        {hasForecast &&
+          `, com ${series.forecast.toLowerCase()} em barras listradas`}
+        , e uma linha tracejada para o último valor, que vale em diante; os
+        valores exatos estão na tabela a seguir
       </figcaption>
       <BarChart
         responsive
@@ -154,11 +158,11 @@ export function MonthlyCurveChart({
         />
       </BarChart>
       <ChartLegend>
-        <ChartLegendKey label="Curva">
+        <ChartLegendKey label={series.values}>
           <rect x="4" width="8" height="12" fill="var(--color-accent)" />
         </ChartLegendKey>
         {hasForecast && (
-          <ChartLegendKey label="Previsão do mercado">
+          <ChartLegendKey label={series.forecast}>
             <rect x="4" width="8" height="12" fill={hatch} />
           </ChartLegendKey>
         )}

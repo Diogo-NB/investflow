@@ -95,7 +95,7 @@ export function SimulationListPage() {
       <SimulationListFilterBar
         filters={list.filters}
         sort={list.sort}
-        onChange={list.setFilter}
+        onChange={list.setFilters}
         onSortChange={list.setSort}
         onClear={clearFilters}
       />

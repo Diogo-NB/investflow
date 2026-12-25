@@ -1,7 +1,5 @@
-import { CalendarDate, UtcInstant } from '@investflow/shared-domain';
+import { UtcInstant } from '@investflow/shared-domain';
 import { InvestmentSimulatorEvent } from '../investment-simulator.event';
-import { EEconomicIndex } from './economic-index.enum';
-import type { SurveyedIndexMedian } from './index-value-convention.domain-service';
 
 export class CurveCreated extends InvestmentSimulatorEvent {
   readonly eventType = 'CurveCreated';
@@ -21,35 +19,13 @@ export class CurveValuesChanged extends InvestmentSimulatorEvent {
   }
 }
 
-// The curve took a newer survey, even when no date's value changed. Carries the
-// medians as surveyed, because a curve that follows this one applies them after
-// its own last published value.
-export class CurveForecastSurveyApplied extends InvestmentSimulatorEvent {
-  readonly eventType = 'CurveForecastSurveyApplied';
+// The curve took values published after its last one.
+export class CurvePublishedValuesApplied extends InvestmentSimulatorEvent {
+  readonly eventType = 'CurvePublishedValuesApplied';
   readonly aggregateType = 'Curve';
-  readonly index: `${EEconomicIndex}`;
-  readonly surveyDate: string;
-  readonly medians: readonly {
-    readonly startDate: string;
-    readonly endDate: string;
-    readonly value: string;
-  }[];
 
-  constructor(
-    curveId: string,
-    index: EEconomicIndex,
-    surveyDate: CalendarDate,
-    medians: readonly SurveyedIndexMedian[],
-    occurredAt: UtcInstant,
-  ) {
+  constructor(curveId: string, occurredAt: UtcInstant) {
     super(curveId, occurredAt);
-    this.index = index;
-    this.surveyDate = surveyDate.toIsoString();
-    this.medians = medians.map(({ period, value }) => ({
-      startDate: period.start.toIsoString(),
-      endDate: period.end.toIsoString(),
-      value: value.value.toFixed(),
-    }));
   }
 }
 

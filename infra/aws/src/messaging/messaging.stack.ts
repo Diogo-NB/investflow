@@ -92,6 +92,9 @@ export class InvestflowMessagingStack extends Stack {
         'OfferDeleted',
         'CurveValuesChanged',
         'CurveDeleted',
+        'CurvePublishedValuesApplied',
+        'IndexForecastPublicationCheckRequested',
+        'IndexForecastValuesChanged',
       ],
     });
     const publishedIndexValues = this.consumerQueue(
@@ -103,7 +106,7 @@ export class InvestflowMessagingStack extends Stack {
         detailType: [
           'PublishedIndexValuesImported',
           'IndexForecastSurveyImported',
-          'CurveForecastSurveyApplied',
+          'IndexForecastSurveyApplied',
         ],
       },
     );

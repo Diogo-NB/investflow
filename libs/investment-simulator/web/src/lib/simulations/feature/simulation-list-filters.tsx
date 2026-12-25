@@ -6,10 +6,7 @@ import {
   TITLE_TYPE_LABELS,
   TITLE_TYPES,
 } from '../../offers/models/offer-terms';
-import {
-  offerSelectGroups,
-  ORIGIN_LABELS,
-} from '../../offers/utils/offer-groups';
+import { offerSelectGroups } from '../../offers/utils/offer-groups';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
 import { FormField } from '../../ui/form-field';
 import {
@@ -32,14 +29,12 @@ import {
   secondaryButton,
 } from '../../ui/styles';
 import { simulationOptionsQuery } from '../api/simulation-api';
-import type { OfferSummary } from '../../offers/models/offer.types';
 import type {
   CalculationStatus,
-  CurveOption,
   SimulationOptions,
 } from '../models/simulation.types';
 import type {
-  SimulationListFilter,
+  SimulationListFilterChange,
   SimulationListFilters,
   SimulationListSort,
 } from '../utils/simulation-list-search';
@@ -111,7 +106,7 @@ const STATUS_OPTIONS: SelectOption[] = [
   })),
 ];
 
-// A filter from a link may name an offer or curve no longer listed.
+// A filter from a link may name an offer or forecast no longer listed.
 function withUnlisted(
   groups: SelectGroup[],
   value: string | undefined,
@@ -125,20 +120,35 @@ function withUnlisted(
     : groups;
 }
 
-// A curve is listed under each kind of its index, so it is kept once.
-function curveGroups(options: SimulationOptions): SelectGroup[] {
-  const curves = new Map<string, CurveOption>();
-  for (const remuneration of options.remunerations) {
-    for (const curve of remuneration.curves) curves.set(curve.id, curve);
+// Each kind of an index lists the same values, so they are kept once.
+function indexForecastGroups({
+  remunerations,
+}: SimulationOptions): SelectGroup[] {
+  const market = new Map<string, SelectOption>();
+  const ownForecasts = new Map<string, SelectOption>();
+  const own = new Map<string, SelectOption>();
+  const others = new Map<string, SelectOption>();
+  for (const { index, curves, forecasts } of remunerations) {
+    if (!index) continue;
+    for (const { id, name, origin } of forecasts) {
+      if (origin === 'SYSTEM') {
+        market.set(id, { value: id, label: `${name}, ${index}` });
+      } else {
+        ownForecasts.set(id, { value: id, label: name, detail: index });
+      }
+    }
+    for (const { id, name, origin, marketForecast } of curves) {
+      if (marketForecast) continue;
+      const group = origin === 'OWN' ? own : others;
+      group.set(id, { value: id, label: name });
+    }
   }
-  return (['SYSTEM', 'OWN'] as const)
-    .map((origin) => ({
-      label: ORIGIN_LABELS[origin],
-      options: [...curves.values()]
-        .filter((curve) => curve.origin === origin)
-        .map((curve) => ({ value: curve.id, label: curve.name })),
-    }))
-    .filter((group) => group.options.length > 0);
+  return [
+    { label: 'Do mercado', options: [...market.values()] },
+    { label: 'Minhas previsões', options: [...ownForecasts.values()] },
+    { label: 'Minhas curvas', options: [...own.values()] },
+    { label: 'Outras curvas', options: [...others.values()] },
+  ].filter(({ options }) => options.length > 0);
 }
 
 function FilterSelect({
@@ -189,7 +199,7 @@ export function SimulationListFilterBar({
 }: {
   readonly filters: SimulationListFilters;
   readonly sort: SimulationListSort | undefined;
-  readonly onChange: (name: SimulationListFilter, value: string | null) => void;
+  readonly onChange: (change: SimulationListFilterChange) => void;
   readonly onSortChange: (sort: SimulationListSort | null) => void;
   readonly onClear: () => void;
 }) {
@@ -242,7 +252,7 @@ export function SimulationListFilterBar({
           onSubmit={(event) => {
             event.preventDefault();
             const q = String(new FormData(event.currentTarget).get('q') ?? '');
-            onChange('q', q.trim() || null);
+            onChange({ q: q.trim() || null });
           }}
         >
           <div className="min-w-0 flex-1">
@@ -281,42 +291,50 @@ export function SimulationListFilterBar({
               : []
           }
           disabled={!options.data}
-          onChange={(value) => onChange('offerId', value)}
+          onChange={(value) => onChange({ offerId: value })}
         />
         <FilterSelect
-          label="Curva"
+          label="Previsão"
           icon={CurveIcon}
-          value={filters.curveId}
+          value={filters.forecastId ?? filters.curveId}
           groups={
             options.data
               ? withUnlisted(
-                  curveGroups(options.data),
-                  filters.curveId,
-                  'Curva excluída',
+                  indexForecastGroups(options.data),
+                  filters.forecastId ?? filters.curveId,
+                  'Previsão excluída',
                 )
               : []
           }
           disabled={!options.data}
-          onChange={(value) => onChange('curveId', value)}
+          onChange={(value) => {
+            const isForecast = options.data?.remunerations.some(
+              ({ forecasts }) => forecasts.some(({ id }) => id === value),
+            );
+            onChange({
+              curveId: isForecast ? null : value,
+              forecastId: isForecast ? value : null,
+            });
+          }}
         />
         <FilterSelect
           label="Título"
           value={filters.titleType}
           allLabel="Todos"
           options={TITLE_TYPE_OPTIONS}
-          onChange={(value) => onChange('titleType', value)}
+          onChange={(value) => onChange({ titleType: value })}
         />
         <FilterSelect
           label="Remuneração"
           value={filters.remunerationKind}
           options={KIND_OPTIONS}
-          onChange={(value) => onChange('remunerationKind', value)}
+          onChange={(value) => onChange({ remunerationKind: value })}
         />
         <FilterSelect
           label="Situação"
           value={filters.calculationStatus}
           options={STATUS_OPTIONS}
-          onChange={(value) => onChange('calculationStatus', value)}
+          onChange={(value) => onChange({ calculationStatus: value })}
         />
         <button
           type="button"
@@ -330,7 +348,7 @@ export function SimulationListFilterBar({
       </div>
       {options.isError && (
         <p className="m-0 text-sm text-muted">
-          Não foi possível carregar as ofertas e curvas para filtrar.{' '}
+          Não foi possível carregar as ofertas e previsões para filtrar.{' '}
           <button
             type="button"
             className="cursor-pointer border-0 bg-transparent p-0 text-accent underline"

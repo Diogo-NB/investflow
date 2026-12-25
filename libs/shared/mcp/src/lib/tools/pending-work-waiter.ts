@@ -14,7 +14,7 @@ export function pendingWorkAnswer<Outcome extends z.ZodObject>(
     state: z
       .enum(['DONE', 'PENDING', 'UNREADABLE'])
       .describe(
-        'DONE: outcome is final. PENDING: still being worked on, and outcome is ' +
+        'DONE: outcome is final. PENDING: it is not final yet, and outcome is ' +
           'provisional. UNREADABLE: it was saved, but its outcome could not be read',
       ),
     reference: z
@@ -60,7 +60,7 @@ export class PendingWorkWaiter {
       state: isPending ? 'PENDING' : 'DONE',
       reference: { ...work.reference },
       nextStep: isPending
-        ? `Tell the user it is still being worked on, and call ${work.readLaterWith} later.`
+        ? `Tell the user it is not final yet, and call ${work.readLaterWith} again in a moment.`
         : null,
       outcome: await work.toOutcome(reading),
     };

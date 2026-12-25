@@ -1,4 +1,4 @@
-import { formatIsoDate } from '../../dates/calendar-date';
+import { formatIsoDate, previousDay } from '../../dates/calendar-date';
 import type { RemunerationKind } from '../../offers/models/offer-terms';
 import { isPositiveDecimal } from '../../decimals/decimal-string';
 import { formatMoney, formatPercentOf } from '../../decimals/format-decimal';
@@ -8,12 +8,10 @@ import type {
   SimulationWorkspace,
 } from '../models/simulation.types';
 
-type WorkspaceCurve = NonNullable<SimulationWorkspace['curve']>;
-
 const percentageNote = (index: string) =>
-  `Num pós-fixado, ela acompanha os valores da curva de ${index} multiplicados pelo percentual contratado.`;
+  `Num pós-fixado, ela acompanha os valores do ${index}, multiplicados pelo percentual contratado.`;
 const plusRateNote = (index: string) =>
-  `Num pós-fixado, ela acompanha os valores da curva de ${index}, somados à taxa contratada.`;
+  `Num pós-fixado, ela acompanha os valores do ${index}, somados à taxa contratada.`;
 
 const ANNUAL_RETURN_NOTES: Record<RemunerationKind, string> = {
   PREFIXED:
@@ -23,7 +21,7 @@ const ANNUAL_RETURN_NOTES: Record<RemunerationKind, string> = {
   CDI_PLUS: plusRateNote('CDI'),
   SELIC_PLUS: plusRateNote('SELIC'),
   IPCA_PLUS:
-    'Com o IPCA, ela junta a inflação da curva e a taxa contratada. O ganho acima da inflação é menor.',
+    'Com o IPCA, ela junta a inflação do período e a taxa contratada. O ganho acima da inflação é menor.',
 };
 
 // A workspace describes its current terms, and a result that is not current may
@@ -32,11 +30,17 @@ export function describeResultBasis({
   isSettled,
   offer,
   curve,
+  forecast,
   priceIndexUpdate,
   custodyFeeRule,
 }: Pick<
   SimulationWorkspace,
-  'isSettled' | 'offer' | 'curve' | 'priceIndexUpdate' | 'custodyFeeRule'
+  | 'isSettled'
+  | 'offer'
+  | 'curve'
+  | 'forecast'
+  | 'priceIndexUpdate'
+  | 'custodyFeeRule'
 >): {
   readonly notes: readonly string[];
   readonly annualReturnNote: string | null;
@@ -50,7 +54,8 @@ export function describeResultBasis({
         (offer.titleType === 'TREASURY_BOND'
           ? `${describePriceIndexUpdate(priceIndexUpdate)}.`
           : `${describePriceIndexUpdate(priceIndexUpdate)}, a regra padrão da B3. Confira a do seu título.`),
-      curve && describeAssumedValues(curve),
+      curve && describeCurveValues(curve),
+      forecast && describeForecastValues(forecast),
     ].filter((note) => note !== null),
     annualReturnNote: ANNUAL_RETURN_NOTES[offer.remunerationTerms.kind],
   };
@@ -66,34 +71,55 @@ export function describeCustodyFee({
     : `${fee} sobre o saldo de cada dia, descontados no vencimento.`;
 }
 
-// What the current result assumes after the values its curve declares; null
+// What the current result assumes after the values published or declared; null
 // when it assumes nothing, or is not current.
-export function curveAssumption({
+export function indexValuesAssumption({
   isSettled,
   curve,
-}: Pick<SimulationWorkspace, 'isSettled' | 'curve'>):
+  forecast,
+}: Pick<SimulationWorkspace, 'isSettled' | 'curve' | 'forecast'>):
+  | 'MARKET_FORECAST'
   | 'FORECAST'
   | 'HELD_VALUE'
   | null {
-  if (!isSettled || !curve) return null;
-  const { forecast, heldFrom } = curve.assumedValues;
-  if (forecast) return 'FORECAST';
-  return heldFrom ? 'HELD_VALUE' : null;
+  if (!isSettled) return null;
+  if (forecast?.usedFrom) {
+    return forecast.origin === 'SYSTEM' ? 'MARKET_FORECAST' : 'FORECAST';
+  }
+  return (forecast ?? curve)?.heldFrom ? 'HELD_VALUE' : null;
 }
 
-/** Where the values after the curve's declared ones come from; null when none is read. */
-export function describeAssumedValues({
+/** What a result on a curve assumes after its values; null when nothing. */
+export function describeCurveValues({
   lastIntervalEnd,
-  assumedValues: { forecast, heldFrom },
-}: Pick<WorkspaceCurve, 'lastIntervalEnd' | 'assumedValues'>): string | null {
-  const declared = `A curva tem valores até ${formatIsoDate(lastIntervalEnd)}`;
-  if (forecast) {
-    const held = heldFrom
-      ? ` A partir de ${formatIsoDate(heldFrom)}, o último valor é mantido.`
-      : '';
-    return `${declared}; depois, o resultado usa a previsão do mercado de ${formatIsoDate(forecast.surveyDate)}, que pode não se confirmar.${held}`;
-  }
-  return heldFrom ? `${declared}; depois, o último valor é mantido.` : null;
+  heldFrom,
+}: NonNullable<SimulationWorkspace['curve']>): string | null {
+  return (
+    heldFrom &&
+    `A curva tem valores até ${formatIsoDate(lastIntervalEnd)}; depois, o último valor é mantido.`
+  );
+}
+
+/** What a result on a forecast assumes after the published values; null when nothing. */
+export function describeForecastValues({
+  name,
+  origin,
+  surveyDate,
+  usedFrom,
+  heldFrom,
+}: NonNullable<SimulationWorkspace['forecast']>): string | null {
+  const firstAssumed = usedFrom ?? heldFrom;
+  if (!firstAssumed) return null;
+  const published = `Valores publicados até ${formatIsoDate(previousDay(firstAssumed))}`;
+  if (!usedFrom) return `${published}; depois, o último valor é mantido.`;
+  const source =
+    origin === 'OWN'
+      ? `a sua previsão “${name}”`
+      : `a previsão do mercado${surveyDate ? ` de ${formatIsoDate(surveyDate)}` : ''}, que pode não se confirmar`;
+  const held = heldFrom
+    ? ` A partir de ${formatIsoDate(heldFrom)}, o último valor é mantido.`
+    : '';
+  return `${published}; depois, o resultado usa ${source}.${held}`;
 }
 
 export function describePriceIndexUpdate({

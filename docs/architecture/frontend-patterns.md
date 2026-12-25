@@ -69,7 +69,7 @@ InvestFlow's frontend is a client-rendered authenticated SPA. Opening `/`
 requires Keycloak login and then shows a Portuguese welcome page, the
 authenticated identity, and logout. Unmatched browser routes redirect to `/`.
 The header links to each mounted context feature (`/simulacoes`, `/planos`,
-`/ofertas`, and `/curvas`); below its greeting, the welcome page renders the
+`/ofertas`, and `/curvas`, which is also current on `/previsoes`); below its greeting, the welcome page renders the
 context's home. The bounded context owns its
 business requests and presentation.
 
@@ -142,8 +142,8 @@ screen needs (the business calendar) without blocking the first render. The libr
 renders, so the context owns how its sections are named and drawn, and
 `investmentSimulatorHomeRoute(deps)`, a pathless route with the context's
 lazy home as its index. The app nests it under its welcome page, which keeps
-the greeting and renders the home through an `Outlet`. The factory returns top-level paths (`simulacoes`, later
-`ofertas` and `curvas`), and each page module loads through route `lazy`. The library puts `deps` in its own internal
+the greeting and renders the home through an `Outlet`. The factory returns top-level paths (`simulacoes`,
+`planos`, `ofertas`, `curvas`, and `previsoes`), and each page module loads through route `lazy`. The library puts `deps` in its own internal
 context, which its API adapters read. Features never import Keycloak or app
 modules, and they use relative `/api` URLs.
 
@@ -201,7 +201,7 @@ pt-BR. How the screens do it lives here.
   dialogs load on demand. Each navigation moves focus to the main landmark
   without scrolling.
 - **Lists in the URL:** list filters, sort, page, and selection are URL
-  parameters under the API's names (`q`, `offerId`, `curveId`, `titleType`,
+  parameters under the API's names (`q`, `offerId`, `curveId`, `forecastId`, `titleType`,
   `remunerationKind`, `calculationStatus`, `origin`, `index`, `sort`,
   `page`, and `comparar` for the comparison selection), carried to detail and
   editor links and back. An invalid value, a malformed page, or a page past
@@ -218,9 +218,12 @@ pt-BR. How the screens do it lives here.
   fresh detail read, and a failed read after a save is a read failure, not
   permission to repeat the write. Unsaved edits are guarded by `useBlocker`
   and `beforeunload`. The impact notice counts the user's simulations from
-  the total of the simulation list filtered by `offerId` or `curveId`, the
+  the total of the simulation list filtered by `offerId`, `curveId`, or `forecastId`, the
   same read as the details' "Simulações com…" block (first page, 20 per
   page).
+- **Editor forms:** every editor uses `EditForm`, whose buttons and links do not take the
+  focus when pressed. Fields are validated on blur, and an error that appears or
+  disappears moves the buttons below it, which could lose the click.
 - **Decimals and dates:** pure helpers shift decimal strings to convert
   percentages and fractions, rejecting zero, invalid input, and values outside
   `Decimal(65,30)` storage. Calendar validation and `dd/mm/aaaa` display never
@@ -233,12 +236,13 @@ pt-BR. How the screens do it lives here.
   error are re-checked.
 - **Simulation reads:** the workspace reads the options query (title types,
   remuneration kinds with their index, visible offers with their origin and
-  calculability, visible curves with their origin and coverage), the
+  calculability, visible curves with their origin and coverage, and the market's and the user's forecasts), the
   workspace query (references, investment, status with any reason, remaining
   term, and the last successful result with its return rates and inputs), and
   the monthly balances of the current result; the list and the comparison
   have their own queries (see [Queries](./queries.md)). The list's offer and
-  curve filters reuse the options query.
+  forecast filters reuse the options query, which refetches when the window gets focus, so a forecast
+  created in another tab is there on return.
 - **Polling:** a simulation's page polls its workspace query about every 3
   seconds whatever the status; TanStack Query pauses it while the tab is
   hidden and refetches on focus. A refetch updates the status and result

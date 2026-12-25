@@ -68,9 +68,6 @@ describe('Curve PostgreSQL persistence', () => {
       await prisma.client.curveInterval.deleteMany({
         where: { curveId: { in: curveIds } },
       });
-      await prisma.client.curveForecastInterval.deleteMany({
-        where: { curveId: { in: curveIds } },
-      });
       await prisma.client.curve.deleteMany({ where: { id: { in: curveIds } } });
       await prisma.client.outboxEvent.deleteMany({
         where: { aggregateId: { in: curveIds } },
@@ -206,7 +203,7 @@ describe('Curve PostgreSQL persistence', () => {
     expect(otherIndex.error.code).toBe(EAppErrorCode.CURVE_NOT_FOUND);
   });
 
-  it('saves a moved end from unchanged published values with no event', async () => {
+  it('saves a moved end from unchanged published values in the same interval', async () => {
     const repository = new PrismaCurveRepository(prisma, events);
     const curve = Curve.create(
       {
@@ -236,12 +233,12 @@ describe('Curve PostgreSQL persistence', () => {
     expect(stored.intervals).toHaveLength(1);
     expect(stored.lastInterval.range.end.toIsoString()).toBe('2026-11-03');
     expect(stored.revision).toBe(2);
-    expect(stored.valuesRevision).toBe(1);
     const outboxEvents = await prisma.client.outboxEvent.findMany({
       where: { aggregateId: curve.id },
     });
-    expect(outboxEvents.map(({ eventType }) => eventType)).toEqual([
+    expect(outboxEvents.map(({ eventType }) => eventType).sort()).toEqual([
       'CurveCreated',
+      'CurvePublishedValuesApplied',
     ]);
   });
 
@@ -260,69 +257,16 @@ describe('Curve PostgreSQL persistence', () => {
     );
   });
 
-  it('stores a forecast apart from the intervals, shows it, and shortens it as months are published', async () => {
-    const repository = new PrismaCurveRepository(prisma, events);
-    const queryHandler = new GetCurveQueryHandler(prisma);
-    const curve = Curve.create(
-      {
-        ownerId: null,
-        index: EEconomicIndex.IPCA,
-        name: `IPCA ${generateUuid()}`,
-        intervals: [interval('2026-11-01', '2026-11-30', '0.0036')],
-      },
-      AT,
+  it("shows the last value of a user's own curve held, in a year's terms", async () => {
+    const curve = await savedCurve();
+    const shown = (
+      await new GetCurveQueryHandler(prisma).execute({
+        viewerId: 'user-id',
+        curveId: curve.id,
+      })
     ).value;
-    curveIds.push(curve.id);
-    await inUnitOfWork(unitOfWork, repository).save(curve);
-    const show = async () =>
-      (await queryHandler.execute({ viewerId: 'user-id', curveId: curve.id }))
-        .value;
-    expect(await show()).toMatchObject({
-      forecast: null,
-      heldValue: { value: '0.0036' },
-    });
 
-    const surveyed = (await repository.findById(curve.id)).value;
-    surveyed.applyForecastSurvey(
-      CalendarDate.of('2026-12-18'),
-      ['2026-12', '2027-01'].map((month, i) => ({
-        period: CalendarDateRange.of(
-          CalendarDate.of(`${month}-01`),
-          CalendarDate.of(`${month}-31`),
-        ),
-        value: IndexValue.of(['0.0041', '0.005'][i]),
-      })),
-      AT,
-    );
-    await inUnitOfWork(unitOfWork, repository).save(surveyed);
-    expect(await show()).toMatchObject({
-      intervals: [{ startDate: '2026-11-01', endDate: '2026-11-30' }],
-      forecast: {
-        surveyDate: '2026-12-18',
-        intervals: [
-          { startDate: '2026-12-01', endDate: '2026-12-31', value: '0.0041' },
-          { startDate: '2027-01-01', endDate: '2027-01-31', value: '0.005' },
-        ],
-      },
-      heldValue: { value: '0.005' },
-    });
-
-    const published = (await repository.findById(curve.id)).value;
-    published.applyPublishedValues(
-      [
-        {
-          referenceDate: CalendarDate.of('2026-12-01'),
-          value: IndexValue.of('0.0052'),
-        },
-      ],
-      AT,
-    );
-    await inUnitOfWork(unitOfWork, repository).save(published);
-
-    const stored = (await repository.findById(curve.id)).value;
-    expect(stored.intervals).toHaveLength(2);
-    expect(stored.forecast?.intervals).toHaveLength(1);
-    expect(stored.forecast?.surveyDate.toIsoString()).toBe('2026-12-18');
-    expect(stored.valuesRevision).toBe(3);
+    expect(shown.marketForecast).toBeNull();
+    expect(shown.heldValue?.value).toBe('0.123456789012345678901234567891');
   });
 });

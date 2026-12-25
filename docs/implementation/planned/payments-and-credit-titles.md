@@ -47,6 +47,12 @@ because an RDB is simulated today as a CDB.
 - **Comparison and plans:** amounts in reais compare only between simulations
   with one payment; the maturity schedule counts each payment in its month.
 
+## Terms with one owner
+
+Giving an offer's terms (title, maturity, and remuneration) one owner, an `OfferTerms` value object, was designed on
+2026-12-24 and postponed until a payment schedule is added, because until then no user benefits. The branch
+`refactor/offer-terms` holds its first commit.
+
 ## Rules by title
 
 | Title                            | Income tax                          | Limits found                                                                                                                                                                                                                                                                                                                  |

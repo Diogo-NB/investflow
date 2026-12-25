@@ -1,25 +1,22 @@
 import {
   Curve,
-  CurveForecast,
   CurveInterval,
   EEconomicIndex,
   IndexValue,
 } from '@investflow/investment-simulator-domain';
 import {
-  AppError,
   CalendarDate,
   CalendarDateRange,
-  EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
   EconomicIndex as PersistedEconomicIndex,
   Prisma,
 } from '@prisma/client';
+import { IndexValueMapper } from './index-value.mapper';
 
 export const curveInclude = {
   intervals: { orderBy: { startDate: 'asc' } },
-  forecastIntervals: { orderBy: { startDate: 'asc' } },
 } satisfies Prisma.CurveInclude;
 
 export type CurveRecord = Prisma.CurveGetPayload<{
@@ -40,21 +37,12 @@ export class CurveMapper {
         ? UtcInstant.fromDate(record.deletedAt).value
         : null,
       intervals: record.intervals.map(CurveMapper.intervalToDomain),
-      forecast: record.forecastSurveyDate
-        ? CurveForecast.of(
-            CalendarDate.fromUtcDate(record.forecastSurveyDate).value,
-            record.forecastIntervals.map(CurveMapper.intervalToDomain),
-          )
-        : null,
     });
   }
 
   static toPersistence(
     curve: Curve,
-  ): Omit<
-    Prisma.CurveUncheckedCreateInput,
-    'intervals' | 'forecastIntervals' | 'simulations'
-  > {
+  ): Omit<Prisma.CurveUncheckedCreateInput, 'intervals' | 'simulations'> {
     return {
       id: curve.id,
       ownerId: curve.ownerId,
@@ -63,13 +51,15 @@ export class CurveMapper {
       description: curve.description,
       revision: curve.revision,
       valuesRevision: curve.valuesRevision,
-      forecastSurveyDate: curve.forecast?.surveyDate.toUtcDate() ?? null,
       deletedAt: curve.deletedAt?.date ?? null,
     };
   }
 
-  private static intervalToDomain(
-    record: CurveRecord['intervals'][number],
+  static intervalToDomain(
+    record: Pick<
+      CurveRecord['intervals'][number],
+      'startDate' | 'endDate' | 'value'
+    >,
   ): CurveInterval {
     return CurveInterval.create(
       CalendarDateRange.of(
@@ -80,30 +70,15 @@ export class CurveMapper {
     );
   }
 
-  // A curve's own intervals or its forecast's, whose rows have the same shape.
-  static intervalsToPersistence(
-    curveId: string,
-    intervals: readonly CurveInterval[],
-  ): Prisma.CurveIntervalCreateManyInput[] {
-    return intervals.map((interval) => {
-      const value = interval.value.value;
-      // DECIMAL(65, 30) would round silently.
-      if (value.decimalPlaces() > 30 || value.abs().gte('1e35')) {
-        throw new AppError(
-          'O valor do índice não pode ser armazenado sem arredondamento.',
-          {
-            code: EAppErrorCode.CURVE_VALUE_NOT_REPRESENTABLE,
-            kind: 'validation',
-            metadata: { curveId, value: value.toString() },
-          },
-        );
-      }
-      return {
-        curveId,
-        startDate: interval.range.start.toUtcDate(),
-        endDate: interval.range.end.toUtcDate(),
-        value: value.toString(),
-      };
-    });
+  static intervalsToPersistence({
+    id,
+    intervals,
+  }: Curve): Prisma.CurveIntervalCreateManyInput[] {
+    return intervals.map((interval) => ({
+      curveId: id,
+      startDate: interval.range.start.toUtcDate(),
+      endDate: interval.range.end.toUtcDate(),
+      value: IndexValueMapper.toPersistence(interval.value),
+    }));
   }
 }

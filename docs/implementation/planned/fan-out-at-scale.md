@@ -18,14 +18,14 @@ events per second per instance at a 30 ms round trip, bounded by the
 `PutEvents` quota), but the relay takes at most 5,000 rows of a burst; the
 poller publishes the rest after the grace period, 100 rows per claim.
 
-The IPCA curve changes about twice a month, when a month is published and when the
-forecast is refreshed. The CDI and SELIC curves change about 13 times a year, once
-for each monthly survey and after a Copom surprise. Each change recalculates every
-simulation on the curve. That
-includes matured ones whose values are all published, which nothing can change.
-
-[User Index Forecasts](./user-index-forecasts.md) will add a daily fan-out: each business day's CDI and SELIC values
-recalculate every simulation on a user's forecast of them that has not matured.
+After a publication, one transaction records a check for each forecast of the
+index that a live simulation refers to, the market's and the users' together, so
+the limit counts forecasts in use, not only those the value contradicts. About
+10,000 events fit ([Deployment](../../architecture/deployment.md)). Above that the
+message is dead-lettered and no forecast is checked, not even the market's: every
+result on the index looks current until the next publication, which fails the same
+way. Each check is a message of its own, so the comparisons do not add to that
+transaction.
 
 ## Decisions needed first
 

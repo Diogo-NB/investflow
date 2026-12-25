@@ -8,18 +8,30 @@ import { InvestmentProjection } from '../calculations/investment-projection.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { ETitleType } from '../offers/title-type.enum';
 
-// The versions a simulation's calculation depends on, as read sides hold them
-// without loading the aggregates.
-export interface SimulationPremiseVersions {
-  readonly simulationRevision: number;
-  // Null when the offer could not be read.
+// What a simulation says it is calculated from.
+export interface SimulationReferences {
+  readonly revision: number;
+  readonly investmentDate: CalendarDate;
+  readonly curveId: string | null;
+  readonly forecastId: string | null;
+}
+
+// What was found of it, as aggregates or as read sides select it; null for what
+// was deleted and for what the simulation does not refer to.
+export interface FoundPremises {
   readonly offer: {
     readonly titleType: ETitleType;
     readonly termsRevision: number;
   } | null;
-  readonly curveValuesRevision: number | null;
-  readonly investmentDate: CalendarDate;
+  readonly curve: { readonly valuesRevision: number } | null;
+  readonly forecast: { readonly valuesRevision: number } | null;
 }
+
+const NOTHING_FOUND: FoundPremises = {
+  offer: null,
+  curve: null,
+  forecast: null,
+};
 
 export interface SimulationResultProps {
   readonly inputFingerprint: InputFingerprint;
@@ -37,16 +49,25 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     return new SimulationResult({ ...props });
   }
 
-  // The only place that says what a simulation's calculation depends on.
+  // The only place that says what a simulation's calculation depends on. With
+  // one premise missing, none counts.
   static inputFingerprintFor(
-    premises: SimulationPremiseVersions,
+    { revision, investmentDate, curveId, forecastId }: SimulationReferences,
+    found: FoundPremises,
   ): InputFingerprint {
-    const { simulationRevision, offer, curveValuesRevision, investmentDate } =
-      premises;
+    const isComplete =
+      found.offer !== null &&
+      (found.curve !== null || curveId === null) &&
+      (found.forecast !== null || forecastId === null);
+    const { offer, curve, forecast } = isComplete ? found : NOTHING_FOUND;
     return InputFingerprint.of(1, {
-      simulation: simulationRevision,
+      simulation: revision,
       offerTerms: offer?.termsRevision ?? null,
-      curveValues: curveValuesRevision,
+      // A forecast is read with the published values of its index, and its
+      // revision rises when either changes a value, so that curve is left out.
+      ...(forecast
+        ? { forecastValues: forecast.valuesRevision }
+        : { curveValues: curve?.valuesRevision ?? null }),
       methodology: offer
         ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
             investmentDate,

@@ -14,8 +14,8 @@ export interface SaveProblem {
 const FIELD_BY_CODE: Readonly<Record<string, SimulationField>> = {
   INVESTMENT_CURVE_REQUIRED: 'curveId',
   INVESTMENT_CURVE_INCOMPATIBLE: 'curveId',
-  INVESTMENT_CURVE_UNAVAILABLE: 'curveId',
   CURVE_NOT_FOUND: 'curveId',
+  INDEX_FORECAST_NOT_FOUND: 'curveId',
   OFFER_NOT_FOUND: 'offerId',
   INVESTMENT_PRINCIPAL_INVALID: 'principal',
 };

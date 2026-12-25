@@ -15,12 +15,19 @@ const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 function result(overrides: Partial<Record<string, unknown>> = {}) {
   return {
-    inputFingerprint: SimulationResult.inputFingerprintFor({
-      simulationRevision: 2,
-      offer: { titleType: ETitleType.CDB, termsRevision: 3 },
-      curveValuesRevision: null,
-      investmentDate: CalendarDate.of('2026-01-02'),
-    }).toString(),
+    inputFingerprint: SimulationResult.inputFingerprintFor(
+      {
+        revision: 2,
+        investmentDate: CalendarDate.of('2026-01-02'),
+        curveId: null,
+        forecastId: null,
+      },
+      {
+        offer: { titleType: ETitleType.CDB, termsRevision: 3 },
+        curve: null,
+        forecast: null,
+      },
+    ).toString(),
     calculatedAt: new Date('2026-10-10T12:00:00.000Z'),
     investmentDate: date('2026-01-02'),
     maturityDate: date('2028-01-03'),
@@ -62,6 +69,7 @@ function simulation(
     principal: new Prisma.Decimal('10000'),
     investmentDate: date('2026-01-02'),
     curveId: null,
+    forecastId: null,
     offer: {
       id: `offer-${id}`,
       titleType: 'CDB',
@@ -77,6 +85,7 @@ function simulation(
       deletedAt: null,
     },
     curve: null,
+    forecast: null,
     calculation: {
       status: overrides.status ?? 'CALCULATED',
       changedAt: new Date('2026-10-10T12:00:00.000Z'),

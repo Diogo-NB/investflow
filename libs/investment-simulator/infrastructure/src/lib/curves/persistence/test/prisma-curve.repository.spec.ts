@@ -29,19 +29,16 @@ function fixture() {
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const interval = { deleteMany: vi.fn(), createMany: vi.fn() };
-  const forecastInterval = { deleteMany: vi.fn(), createMany: vi.fn() };
   const events = { record: vi.fn() };
   return {
     curve,
     interval,
-    forecastInterval,
     events,
     repository: new PrismaCurveRepository(
       {
         client: {
           curve,
           curveInterval: interval,
-          curveForecastInterval: forecastInterval,
         },
       } as unknown as PrismaService,
       events as unknown as DomainEventRecorder,
@@ -69,8 +66,6 @@ function record(value = '0.12'): CurveRecord {
         value: new Prisma.Decimal(value),
       },
     ],
-    forecastSurveyDate: null,
-    forecastIntervals: [],
   };
 }
 
@@ -199,7 +194,7 @@ describe('PrismaCurveRepository', () => {
       const result = await test.repository.save(curve);
 
       expect(result.error.code).toBe(
-        EAppErrorCode.CURVE_VALUE_NOT_REPRESENTABLE,
+        EAppErrorCode.INDEX_VALUE_NOT_REPRESENTABLE,
       );
       expect(result.error.kind).toBe('validation');
       expect(test.curve.updateMany).not.toHaveBeenCalled();

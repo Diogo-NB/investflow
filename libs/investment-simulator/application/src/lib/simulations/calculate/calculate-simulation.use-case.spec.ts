@@ -1,11 +1,14 @@
 import type { Mocked } from 'vitest';
 import {
+  EEconomicIndex,
   ESimulationCalculationCauseKind,
   ESimulationCalculationStatus,
   InvestmentCalculator,
   SimulationCalculationService,
   SimulationCalculationStaleError,
-  SimulationPremiseVersions,
+  FoundPremises,
+  IndexForecast,
+  Simulation,
   SimulationResult,
 } from '@investflow/investment-simulator-domain';
 import { Clock } from '@investflow/shared-application';
@@ -14,13 +17,15 @@ import {
   EAppErrorCode,
   Result,
   UtcInstant,
-  CalendarDate,
 } from '@investflow/shared-domain';
 import { CurveNotFoundError } from '../../curves/curve-not-found.error';
 import { CurveRepository } from '../../curves/curve.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
+import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
+import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
+import { SimulationCalculationPremisesLoader } from '../shared/simulation-calculation-premises-loader.service';
 import { SimulationRepository } from '../simulation.repository';
 import {
   catalogOffer,
@@ -28,6 +33,7 @@ import {
   ownedSimulation,
   cdiOffer,
 } from '../shared/simulation-fixture';
+import { marketForecast } from '../../index-forecasts/shared/index-forecast-fixture';
 import { CalculateSimulationCommand } from './calculate-simulation.command';
 import { CalculateSimulationUseCase } from './calculate-simulation.use-case';
 
@@ -37,12 +43,26 @@ const FAILURE = new AppError('Falhou.', {
   kind: 'unexpected',
 });
 
-const recordedFrom = (premises: SimulationPremiseVersions) =>
-  SimulationResult.inputFingerprintFor(premises).toString();
+// What the first revision of a simulation records, given what was found.
+const recordedFrom = (
+  { investment: { investmentDate, curveId, forecastId } }: Simulation,
+  found: Partial<FoundPremises>,
+) =>
+  SimulationResult.inputFingerprintFor(
+    { revision: 1, investmentDate, curveId, forecastId },
+    { offer: null, curve: null, forecast: null, ...found },
+  ).toString();
 
-function setup(curveId: string | null = null) {
+function setup(
+  curveId: string | null = null,
+  forecastId: string | null = null,
+) {
   const offer = catalogOffer();
-  const simulation = ownedSimulation(offer.id, curveId);
+  const simulation = ownedSimulation({
+    offerId: offer.id,
+    curveId,
+    forecastId,
+  });
   const simulations = {
     findById: vi.fn().mockResolvedValue(Result.ok(simulation)),
     save: vi.fn().mockResolvedValue(Result.ok(undefined)),
@@ -52,17 +72,28 @@ function setup(curveId: string | null = null) {
   } as unknown as Mocked<OfferRepository>;
   const curves = {
     findById: vi.fn(),
+    findSystemCurve: vi.fn(),
   } as unknown as Mocked<CurveRepository>;
+  const forecasts = {
+    findById: vi.fn(),
+  } as unknown as Mocked<IndexForecastRepository>;
   const useCase = new CalculateSimulationUseCase(
     simulations,
-    offers,
-    curves,
+    new SimulationCalculationPremisesLoader(offers, curves, forecasts),
     new SimulationCalculationService(new InvestmentCalculator()),
     { now: () => NOW } as unknown as Clock,
   );
   const execute = () =>
     useCase.execute(CalculateSimulationCommand.of(simulation.id));
-  return { offer, simulation, simulations, offers, curves, execute };
+  return {
+    offer,
+    simulation,
+    simulations,
+    offers,
+    curves,
+    forecasts,
+    execute,
+  };
 }
 
 describe('CalculateSimulationUseCase', () => {
@@ -79,18 +110,80 @@ describe('CalculateSimulationUseCase', () => {
       ESimulationCalculationCauseKind.CREATED,
     );
     expect(simulation.result?.inputFingerprint.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer,
-        curveValuesRevision: null,
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
+      recordedFrom(simulation, { offer }),
     );
     expect(simulation.result?.calculatedAt).toBe(NOW);
   });
 
+  it('reads the published values of the index of a forecast', async () => {
+    const forecast = marketForecast();
+    const { simulation, offers, curves, forecasts, execute } = setup(
+      null,
+      forecast.id,
+    );
+    offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
+    forecasts.findById.mockResolvedValue(Result.ok(forecast));
+    curves.findSystemCurve.mockResolvedValue(Result.ok(cdiCurve()));
+
+    expect((await execute()).isOk()).toBe(true);
+
+    expect(curves.findSystemCurve).toHaveBeenCalledWith(
+      EEconomicIndex.CDI,
+      'CDI',
+    );
+    expect(simulation.calculation.status).toBe(
+      ESimulationCalculationStatus.CALCULATED,
+    );
+  });
+
+  it('outdates a result when values that contradict its forecast are published while it is read', async () => {
+    const market = (valuesRevision: number) =>
+      IndexForecast.reconstitute({
+        id: 'market-cdi',
+        ownerId: null,
+        index: EEconomicIndex.CDI,
+        name: 'Do mercado',
+        steps: [],
+        survey: null,
+        revision: valuesRevision,
+        valuesRevision,
+        valuesRevisionPublishedThrough: null,
+        deletedAt: null,
+      });
+    const { simulation, offers, curves, forecasts, execute } = setup(
+      null,
+      'market-cdi',
+    );
+    const offer = cdiOffer();
+    offers.findById.mockResolvedValue(Result.ok(offer));
+    let stored = { curve: cdiCurve(), forecast: market(1) };
+    // The publication is committed between the two reads, whichever comes first.
+    const readThenPublish = <T>(value: T) => {
+      stored = {
+        curve: cdiCurve({ startDate: '2025-12-01' }),
+        forecast: market(2),
+      };
+      return Promise.resolve(Result.ok(value));
+    };
+    forecasts.findById.mockImplementation(() =>
+      readThenPublish(stored.forecast),
+    );
+    curves.findSystemCurve.mockImplementation(() =>
+      readThenPublish(stored.curve),
+    );
+
+    expect((await execute()).isOk()).toBe(true);
+
+    expect(simulation.result?.inputFingerprint.toString()).toBe(
+      recordedFrom(simulation, { offer, forecast: market(1) }),
+    );
+    expect(
+      SimulationCalculationService.isCurrent(simulation, { offer, ...stored }),
+    ).toBe(false);
+  });
+
   it('records an uncovered period as invalid without retrying', async () => {
-    const curve = cdiCurve(null, '2026-01-05');
+    const curve = cdiCurve({ startDate: '2026-01-05' });
     const { simulation, simulations, offers, curves, execute } = setup(
       curve.id,
     );
@@ -106,12 +199,7 @@ describe('CalculateSimulationUseCase', () => {
       EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
     );
     expect(simulation.calculation.inputFingerprint?.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer: cdiOffer(),
-        curveValuesRevision: curve.valuesRevision,
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
+      recordedFrom(simulation, { offer: cdiOffer(), curve }),
     );
     expect(simulations.save).toHaveBeenCalledWith(simulation);
   });
@@ -119,6 +207,7 @@ describe('CalculateSimulationUseCase', () => {
   it.each([
     [
       'offer',
+      null,
       (deps: ReturnType<typeof setup>) =>
         deps.offers.findById.mockResolvedValue(
           Result.err(new OfferNotFoundError('offer-id')),
@@ -127,31 +216,39 @@ describe('CalculateSimulationUseCase', () => {
     ],
     [
       'curve',
+      null,
       (deps: ReturnType<typeof setup>) =>
         deps.curves.findById.mockResolvedValue(
           Result.err(new CurveNotFoundError('curve-id')),
         ),
       EAppErrorCode.CURVE_NOT_FOUND,
     ],
-  ])('records a deleted %s as invalid', async (_, arrange, code) => {
-    const deps = setup('curve-id');
-    arrange(deps);
+    [
+      'forecast',
+      'forecast-id',
+      (deps: ReturnType<typeof setup>) =>
+        deps.forecasts.findById.mockResolvedValue(
+          Result.err(new IndexForecastNotFoundError('forecast-id')),
+        ),
+      EAppErrorCode.INDEX_FORECAST_NOT_FOUND,
+    ],
+  ])(
+    'records a deleted %s as invalid',
+    async (_, forecastId, arrange, code) => {
+      const deps = setup(forecastId ? null : 'curve-id', forecastId);
+      arrange(deps);
 
-    expect((await deps.execute()).isOk()).toBe(true);
+      expect((await deps.execute()).isOk()).toBe(true);
 
-    expect(deps.simulation.calculation.status).toBe(
-      ESimulationCalculationStatus.INVALID,
-    );
-    expect(deps.simulation.calculation.reason?.code).toBe(code);
-    expect(deps.simulation.calculation.inputFingerprint?.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer: null,
-        curveValuesRevision: null,
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
-    );
-  });
+      expect(deps.simulation.calculation.status).toBe(
+        ESimulationCalculationStatus.INVALID,
+      );
+      expect(deps.simulation.calculation.reason?.code).toBe(code);
+      expect(deps.simulation.calculation.inputFingerprint?.toString()).toBe(
+        recordedFrom(deps.simulation, {}),
+      );
+    },
+  );
 
   it.each([
     ['a replayed message', () => undefined],
@@ -187,17 +284,12 @@ describe('CalculateSimulationUseCase', () => {
     expect(simulations.save).toHaveBeenCalledTimes(2);
     expect(offer.termsRevision).toBe(2);
     expect(simulation.calculation.inputFingerprint?.toString()).toBe(
-      recordedFrom({
-        simulationRevision: 1,
-        offer,
-        curveValuesRevision: null,
-        investmentDate: CalendarDate.of('2026-01-02'),
-      }),
+      recordedFrom(simulation, { offer }),
     );
   });
 
   it('skips an invalid outcome recorded for the current inputs', async () => {
-    const curve = cdiCurve(null, '2026-01-05');
+    const curve = cdiCurve({ startDate: '2026-01-05' });
     const deps = setup(curve.id);
     deps.offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     deps.curves.findById.mockResolvedValue(Result.ok(curve));

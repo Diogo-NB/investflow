@@ -2,12 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../http/api-error';
+import { indexForecastDetailQuery } from '../../index-forecasts/api/index-forecast-api';
+import type { IndexForecastDetail } from '../../index-forecasts/models/index-forecast.types';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
-import {
-  simulationKeys,
-  simulationListQuery,
-} from '../../simulations/api/simulation-api';
-import type { SimulationListItem } from '../../simulations/models/simulation.types';
+import { simulationKeys } from '../../simulations/api/simulation-api';
+import { useLinkedSimulations } from '../../simulations/feature/use-linked-simulations';
 import {
   curveDetailQuery,
   curveKeys,
@@ -21,37 +20,13 @@ export type CurveDetailsState =
   | { readonly status: 'loading' }
   | { readonly status: 'missing' }
   | { readonly status: 'error'; readonly retrying: boolean }
-  | { readonly status: 'ready'; readonly curve: CurveDetail };
-
-// The user's simulations that use the curve; total also says how many a
-// change or deletion affects.
-export type CurveSimulationsState =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly retrying: boolean }
   | {
       readonly status: 'ready';
-      readonly items: readonly SimulationListItem[];
-      readonly total: number;
+      readonly curve: CurveDetail;
+      // What the market expects after an index's published values; null for the
+      // other curves.
+      readonly marketForecast: IndexForecastDetail | null;
     };
-
-/** The first page of the user's simulations that use a curve. */
-export function useCurveSimulations(curveId: string | undefined) {
-  const fetchFn = useApiFetch();
-  const query = useQuery({
-    ...simulationListQuery(fetchFn, { curveId: curveId ?? '', page: 1 }),
-    enabled: curveId !== undefined,
-  });
-  const state: CurveSimulationsState = query.data
-    ? {
-        status: 'ready',
-        items: query.data.items,
-        total: query.data.total,
-      }
-    : query.isError
-      ? { status: 'error', retrying: query.isFetching }
-      : { status: 'loading' };
-  return { state, retry: () => void query.refetch() };
-}
 
 export function useCurveDetails(curveId: string) {
   const fetchFn = useApiFetch();
@@ -60,7 +35,14 @@ export function useCurveDetails(curveId: string) {
   const [searchParams] = useSearchParams();
   const listSearch = curveListSearch(searchParams);
   const query = useQuery(curveDetailQuery(fetchFn, curveId));
-  const simulations = useCurveSimulations(curveId);
+  const forecastId = query.data?.marketForecast?.id;
+  const forecast = useQuery({
+    ...indexForecastDetailQuery(fetchFn, forecastId ?? ''),
+    enabled: forecastId !== undefined,
+  });
+  // Those on an index's published values are on the market's forecast.
+  const link = forecastId ? { forecastId } : { curveId };
+  const simulations = useLinkedSimulations(query.data ? link : {});
 
   const duplicate = useMutation({
     retry: 0,
@@ -94,19 +76,30 @@ export function useCurveDetails(curveId: string) {
   // click creates one copy.
   const duplicating = useRef(false);
 
-  const state: CurveDetailsState = query.data
-    ? { status: 'ready', curve: query.data }
-    : query.isError
-      ? query.error instanceof ApiError && query.error.status === 404
-        ? { status: 'missing' }
-        : { status: 'error', retrying: query.isFetching }
+  const state = ((): CurveDetailsState => {
+    if (query.data && (forecast.data || forecastId === undefined)) {
+      return {
+        status: 'ready',
+        curve: query.data,
+        marketForecast: forecast.data ?? null,
+      };
+    }
+    if (query.error instanceof ApiError && query.error.status === 404) {
+      return { status: 'missing' };
+    }
+    return query.isError || forecast.isError
+      ? { status: 'error', retrying: query.isFetching || forecast.isFetching }
       : { status: 'loading' };
+  })();
 
   return {
     state,
     listSearch,
-    retry: () => void query.refetch(),
+    retry: () => void (query.data ? forecast : query).refetch(),
     simulations,
+    simulationsSearch: forecastId
+      ? `forecastId=${forecastId}`
+      : `curveId=${curveId}`,
     duplicate: {
       run: () => {
         if (duplicating.current) return;

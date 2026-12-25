@@ -23,7 +23,7 @@ const assumptionsOf = (
     titleType,
     remuneration,
     maturityDate: CalendarDate.of(maturityDate),
-    curve: curve && {
+    indexValues: curve && {
       index: curve.index,
       lastDeclaredDate: CalendarDate.of(curve.lastDeclaredDate),
       forecast: null,

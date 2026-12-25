@@ -107,7 +107,7 @@ describe('PublishedIndexValuesConsumer', () => {
       expect(command.medians[0].value.value.toFixed()).toBe('0.0041');
     });
 
-    it('of the target SELIC is applied only to the SELIC curve', async () => {
+    it('of the target SELIC is applied only to the forecast of the SELIC', async () => {
       const { applySurvey, consumer } = setup();
 
       await consumer.onIndexForecastSurveyImported({
@@ -121,10 +121,10 @@ describe('PublishedIndexValuesConsumer', () => {
       );
     });
 
-    it('is applied to the CDI curve once the SELIC curve took it', async () => {
+    it('is applied to the forecast of the CDI once that of the SELIC took it', async () => {
       const { applySurvey, consumer } = setup();
 
-      await consumer.onCurveForecastSurveyApplied({
+      await consumer.onIndexForecastSurveyApplied({
         ...survey,
         index: 'SELIC',
       });
@@ -137,31 +137,31 @@ describe('PublishedIndexValuesConsumer', () => {
     });
 
     it.each(['CDI', 'IPCA'])(
-      'is applied to no other curve once the %s curve took it',
+      'is applied to no other forecast once that of the %s took it',
       async (index) => {
         const { applySurvey, consumer } = setup();
 
-        await consumer.onCurveForecastSurveyApplied({ ...survey, index });
+        await consumer.onIndexForecastSurveyApplied({ ...survey, index });
 
         expect(applySurvey.execute).not.toHaveBeenCalled();
       },
     );
 
-    it('throws when the CDI curve could not take it, so the queue retries it', async () => {
+    it('throws when the forecast of the CDI could not take it, so the queue retries it', async () => {
       const failure = new AppError('Falhou.', {
-        code: EAppErrorCode.CURVE_REVISION_CONFLICT,
+        code: EAppErrorCode.INDEX_FORECAST_REVISION_CONFLICT,
         kind: 'conflict',
       });
       const { consumer } = setup(Result.err(failure));
 
       await expect(
-        consumer.onCurveForecastSurveyApplied({ ...survey, index: 'SELIC' }),
+        consumer.onIndexForecastSurveyApplied({ ...survey, index: 'SELIC' }),
       ).rejects.toBe(failure);
     });
 
     it('throws an unapplied one so the queue retries it', async () => {
       const failure = new AppError('Falhou.', {
-        code: EAppErrorCode.CURVE_INTERVAL_GAP,
+        code: EAppErrorCode.INVALID_INDEX_FORECAST,
         kind: 'validation',
       });
       const { consumer } = setup(Result.err(failure));

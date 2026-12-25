@@ -38,7 +38,7 @@ import {
   type ComparisonRow,
   type ComparisonRowGroup,
 } from '../utils/comparison-rows';
-import { curveAssumption } from '../utils/result-basis';
+import { indexValuesAssumption } from '../utils/result-basis';
 import { useSimulationComparison } from './use-simulation-comparison';
 
 const LIST = '/simulacoes';
@@ -66,13 +66,26 @@ function Verdict({
   const others = ranked.filter(({ standing }) => !standing?.isLeader);
   const unranked = comparison.simulations.filter(({ standing }) => !standing);
   const leader = leaders[0];
-  const onForecast = ranked.filter(
-    (simulation) => curveAssumption(simulation) === 'FORECAST',
-  );
-  const onHeldValue = ranked.filter(
-    (simulation) => curveAssumption(simulation) === 'HELD_VALUE',
-  );
+  const assuming = (assumption: ReturnType<typeof indexValuesAssumption>) =>
+    ranked.filter(
+      (simulation) => indexValuesAssumption(simulation) === assumption,
+    );
+  const onMarketForecast = assuming('MARKET_FORECAST');
+  const onForecast = assuming('FORECAST');
+  const onHeldValue = assuming('HELD_VALUE');
   const labels = comparisonLabels(comparison.simulations);
+  // Holding the last value is all that a result without a forecast can do.
+  const assumptions =
+    onMarketForecast.length + onForecast.length === 0
+      ? []
+      : [
+          onMarketForecast.length > 0 &&
+            `${names(onMarketForecast, labels)} ${onMarketForecast.length === 1 ? 'usa' : 'usam'} a previsão do mercado, que pode não se confirmar`,
+          onForecast.length > 0 &&
+            `${names(onForecast, labels)} ${onForecast.length === 1 ? 'usa' : 'usam'} uma previsão sua`,
+          onHeldValue.length > 0 &&
+            `${names(onHeldValue, labels)} ${onHeldValue.length === 1 ? 'mantém' : 'mantêm'} o último valor conhecido`,
+        ].filter((text) => text !== false);
   const name = ({ simulation }: ComparedSimulation) =>
     labels.get(simulation.id)?.name;
 
@@ -133,14 +146,10 @@ function Verdict({
           Sem resultado para comparar: {names(unranked, labels)}.
         </p>
       )}
-      {onForecast.length > 0 && (
+      {assumptions.length > 0 && (
         <p className="m-0 flex items-start gap-2 text-sm text-muted">
           <InfoIcon className="mt-px size-4 shrink-0" />
-          {names(onForecast, labels)} {onForecast.length === 1 ? 'usa' : 'usam'}{' '}
-          a previsão do mercado, que pode não se confirmar
-          {onHeldValue.length > 0 &&
-            `; ${names(onHeldValue, labels)} ${onHeldValue.length === 1 ? 'mantém' : 'mantêm'} o último valor da curva`}
-          .
+          {assumptions.join('; ')}.
         </p>
       )}
       {!comparison.isSettled && leader && (

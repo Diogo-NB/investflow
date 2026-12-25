@@ -81,8 +81,8 @@ are revisable; check that their premises still hold.
 - No `createdAt` or `updatedAt` on aggregates or entities only for technical
   auditing; temporal fields belong in the domain only when a rule, transition,
   or calculation uses them.
-- Offers and curves are mutable; simulations reference them and are
-  recalculated asynchronously when they change
+- Offers, curves, and index forecasts are mutable; simulations reference
+  them and are recalculated asynchronously when they change
   (`docs/architecture/recalculation.md`).
 - Events are recorded in the unit of work, published after commit through
   the outbox, and delivered over EventBridge to SQS FIFO queues grouped per
@@ -149,6 +149,11 @@ positive state the caller checks (`isUnchanged`, `isFixed`). Endpoint paths
 name the resource they return, not why the caller wants it (an offer's
 simulations are `/simulations?offerId=`, not `/offers/:id/impact`). When a
 name stops fitting after a change, rename it in the same change.
+
+A method or function that needs three or more arguments takes one object with
+named fields (`forecast.edit({ actorId, name, publishedThrough, occurredAt })`).
+Older code changes when it is touched. Decorated controller methods and
+`fromRequest(actor, params, request)` factories keep theirs.
 
 Use `unknown` for untrusted input and narrow it explicitly; use precise types
 for internal inputs. No `any` unless unavoidable framework typing requires

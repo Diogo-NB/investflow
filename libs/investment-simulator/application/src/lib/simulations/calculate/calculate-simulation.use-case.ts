@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import {
   Simulation,
   SimulationCalculationOutcome,
-  SimulationCalculationPremises,
   SimulationCalculationService,
   SimulationCalculationStaleError,
 } from '@investflow/investment-simulator-domain';
@@ -13,8 +12,7 @@ import {
   Result,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
-import { OfferRepository } from '../../offers/offer.repository';
+import { SimulationCalculationPremisesLoader } from '../shared/simulation-calculation-premises-loader.service';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
 import { SimulationRepository } from '../simulation.repository';
 import { CalculateSimulationCommand } from './calculate-simulation.command';
@@ -29,8 +27,7 @@ export class CalculateSimulationUseCase
 {
   constructor(
     private readonly simulationRepository: SimulationRepository,
-    private readonly offerRepository: OfferRepository,
-    private readonly curveRepository: CurveRepository,
+    private readonly premisesLoader: SimulationCalculationPremisesLoader,
     private readonly calculation: SimulationCalculationService,
     private readonly clock: Clock,
   ) {}
@@ -48,26 +45,28 @@ export class CalculateSimulationUseCase
     }
     const simulation = found.value;
 
-    const premises = await this.premises(simulation);
+    const premises = await this.premisesLoader.load(simulation);
     if (premises.isErr()) {
       return premises.error instanceof NotFoundError
         ? this.recordMissing(simulation, premises.error)
         : premises;
     }
-    const { offer, curve } = premises.value;
     if (SimulationCalculationService.isCurrent(simulation, premises.value)) {
       return Result.ok(undefined);
     }
     const now = this.clock.now();
     return this.record(
       simulation,
-      this.calculation.calculate(simulation, offer, curve, now),
+      this.calculation.calculate({
+        simulation,
+        premises: premises.value,
+        calculatedAt: now,
+      }),
       now,
     );
   }
 
-  // A deleted offer or curve makes the calculation INVALID, which no retry
-  // fixes.
+  // A deleted premise makes the calculation INVALID, which no retry fixes.
   private async recordMissing(
     simulation: Simulation,
     missing: NotFoundError,
@@ -102,16 +101,5 @@ export class CalculateSimulationUseCase
       saved.error instanceof SimulationCalculationStaleError
       ? Result.ok(undefined)
       : saved;
-  }
-
-  private async premises(
-    simulation: Simulation,
-  ): Promise<Result<SimulationCalculationPremises, AppError>> {
-    const offer = await this.offerRepository.findById(simulation.offerId);
-    if (offer.isErr()) return offer;
-    const { curveId } = simulation.investment;
-    if (!curveId) return Result.ok({ offer: offer.value, curve: null });
-    const curve = await this.curveRepository.findById(curveId);
-    return curve.map((value) => ({ offer: offer.value, curve: value }));
   }
 }

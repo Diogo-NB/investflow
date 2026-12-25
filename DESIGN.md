@@ -200,11 +200,11 @@ Each aggregate has one canonical icon, used wherever the aggregate appears
 (navigation, page titles, route labels, fields that choose it, list rows, and
 empty states) and never for anything else:
 
-| Aggregate  | Icon                          |
-| ---------- | ----------------------------- |
-| Simulation | calculator (`SimulationIcon`) |
-| Offer      | price tag (`OfferIcon`)       |
-| Curve      | chart curve (`CurveIcon`)     |
+| Aggregate                    | Icon                          |
+| ---------------------------- | ----------------------------- |
+| Simulation                   | calculator (`SimulationIcon`) |
+| Offer                        | price tag (`OfferIcon`)       |
+| Curve, and a user's forecast | chart curve (`CurveIcon`)     |
 
 A new aggregate (portfolios, for example) gets its own icon here before it
 ships. The other icons are state icons (refresh, check circle, alert

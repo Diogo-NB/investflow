@@ -203,8 +203,8 @@ accepts no later month before it (see "Published index values" in
 ## Import the IPCA forecast
 
 `import-index-forecast-survey.js`, in the importer's image, stores the latest
-Focus survey, and the API applies it to the `IPCA` curve after its last published
-month. For the release that adds it, in this order:
+Focus survey, and the API applies it to the market's forecast of the IPCA, which continues the `IPCA` curve after its last
+published month. For the release that adds it, in this order:
 
 1. **Deploy the AWS stack by hand, from `main`, before publishing the release:**
    `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: only the
@@ -220,14 +220,12 @@ month. For the release that adds it, in this order:
 
    It logs `IPCA: imported the survey of <date>`. Within about a minute, the
    details of the `IPCA` curve in `/curvas` show "Previsão do mercado" with that
-   date. If they do not, look at `curve-published-index-values-dlq.fifo`: a survey
-   is refused while a month before its first one is missing from the curve.
-   Import that month, then move the message back.
+   date. If they do not, look at `curve-published-index-values-dlq.fifo`.
 
 4. Last, add the **Compose** schedule job in Dokploy, on the service
    `investflow-index-values-importer`: `node import-index-forecast-survey.js
 --index=IPCA`, cron `30 11 15 * *`, São Paulo time. Once a month, because every
-   survey recalculates all simulations on the curve, and on the 15th, because the
+   survey recalculates all simulations on the market's IPCA, and on the 15th, because the
    month's IPCA is out by then.
 
 **An import before step 1 is lost with no error or alarm:** the event is published,
@@ -239,14 +237,14 @@ rollback to a version without this feature.
 ## Import the CDI and SELIC forecast
 
 The same command with `--index=SELIC_TARGET` stores the latest Focus survey of the
-target SELIC. The API applies it to the `SELIC` curve after its last published value,
-and then to the `CDI` curve, through an event the `SELIC` curve raises. For the
+target SELIC. The API applies it to the market's forecast of the SELIC,
+and then to that of the CDI, through an event the first one raises. For the
 release that adds it, in this order:
 
 1. **Deploy the AWS stack by hand, from `main`, before the first import:**
-   `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: only the
-   event pattern of the `curve-published-index-values` rule changes. It can be done
-   before the release, since the running version raises no event of the new type.
+   `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: the
+   event patterns of the `curve-published-index-values` and `simulation-recalculations` rules change (see below). It can be done
+   before the release, since the running version raises no event of the new types.
 2. Publish the release.
 3. In `/curvas`, check that the `CDI` and `SELIC` curves reach the last business
    day published.
@@ -267,30 +265,46 @@ release that adds it, in this order:
 
 If only the `SELIC` curve shows the new date:
 
-- **A message is in `curve-published-index-values-dlq.fifo`:** the update of the `CDI`
-  curve failed. Fix the cause and move the message back; the `SELIC` curve is not
+- **A message is in `curve-published-index-values-dlq.fifo`:** the update of the CDI's
+  forecast failed. Fix the cause and move the message back; the SELIC's is not
   touched again.
-- **The queue is empty:** the import ran before step 1. The event of the `SELIC` curve
+- **The queue is empty:** the import ran before step 1. The event of the SELIC's forecast
   matched no rule and was lost with no error or alarm, and running the command again
   answers that the survey is already stored. Do step 1, then run it again once the
   Banco Central publishes a newer survey, normally on the next Monday. Until then the
-  `CDI` curve keeps its earlier forecast, or its last rate if it has none.
+  CDI keeps its earlier forecast, or its last rate if it has none.
 
-If neither shows it, the `SELIC` curve's update failed, and its message is in the same
+If neither shows it, the update of the SELIC's forecast failed, and its message is in the same
 dead-letter queue. Moving it back updates both.
 
-**Rolling back to `v1.2.0`** is safe only while nobody has saved a Tesouro Direto
-title, which ships in the same release: that version cannot read one, so the user's
-list of simulations fails and theirs stop calculating. For the forecast itself:
+## Release the index forecasts
 
-- Pause this schedule job first. That importer does not know the index, and its API
-  dead-letters a survey of it still in the queue. Move it back after going forward
-  again.
-- It drops the event of the `SELIC` curve, with an error in the API's log, if one is
-  still in the queue. The `CDI` curve then keeps its earlier forecast until the next
-  survey. It raises no such event itself, so the AWS stack can stay as deployed.
-- It still shows and calculates the forecasts already stored, but after a Copom
-  surprise it recalculates every simulation on the two curves each business day.
+The release that adds "Minhas previsões" also moves the market's forecast out of the curves. In this order:
+
+1. **Check how many simulations are on the market**, because one script calculates them all again. Above 10,000 it does not fit
+   (see [Post-migration scripts](../../docs/architecture/deployment.md#post-migration-scripts)), so stop there:
+
+   ```sql
+   SELECT count(*) FROM simulation s JOIN curve c ON c.id = s.curve_id
+   WHERE s.deleted_at IS NULL AND c.owner_id IS NULL AND c.name = c.index::text;
+   ```
+
+2. **Deploy the AWS stack by hand, from `main`, before publishing the release:** `pnpm nx run infra-aws:deploy`, reviewed with
+   `infra-aws:diff`. The patterns of the `simulation-recalculations` and `curve-published-index-values` rules change. One
+   deploy covers this and the step above when both are pending.
+3. **Back up the database**, and check that the file is not empty. The migrations move the stored survey and the simulations on
+   the market to the market's forecasts, then drop `curve_forecast_interval` and `curve.forecast_survey_date`.
+4. Publish the release. The script `20261225-recalculate-market-simulations` then requests every calculation on the market;
+   the figures should not change.
+5. Create a forecast, simulate with it, and change a value of it: the simulation must be
+   recalculated within seconds.
+
+If the stack was not deployed first, the new events match no rule and are lost with no error or alarm. A simulation
+on a changed forecast then stays "Desatualizado". Deploy the stack; saving the simulation, changing the forecast
+again, or the next published value or survey that changes the forecast recalculates it.
+
+**Going back to `v1.2.0`** needs that backup, and loses what was saved since: that version reads the dropped table.
+Pause the `SELIC_TARGET` survey job first, since that version does not know the index.
 
 ## Set up the MCP server
 

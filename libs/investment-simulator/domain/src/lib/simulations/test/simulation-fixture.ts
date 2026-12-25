@@ -14,6 +14,8 @@ import { RedemptionTerms } from '../../offers/terms/redemption/redemption-terms.
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import { fixedRate } from '../../offers/terms/remuneration/test/remuneration-fixture';
 import { ETitleType } from '../../offers/title-type.enum';
+import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
+import { IndexForecast } from '../../index-forecasts/index-forecast.aggregate';
 import { InvestmentInputs } from '../investment-inputs.vo';
 import { SimulationCalculationService } from '../simulation-calculation.domain-service';
 import {
@@ -33,7 +35,7 @@ export function cause(
   return { kind, actorId: 'owner-id' };
 }
 
-export function cdiCurve(): Curve {
+export function cdiCurve(lastDate = '2026-01-31'): Curve {
   return Curve.create(
     {
       ownerId: null,
@@ -43,7 +45,7 @@ export function cdiCurve(): Curve {
         CurveInterval.create(
           CalendarDateRange.of(
             CalendarDate.of('2026-01-01'),
-            CalendarDate.of('2026-01-31'),
+            CalendarDate.of(lastDate),
           ),
           IndexValue.of('0.0005'),
         ),
@@ -72,9 +74,23 @@ export function offer(
   ).value;
 }
 
+// Repeats the last published value until 5 January, then expects another.
+export function cdiForecast(): IndexForecast {
+  return IndexForecast.create({
+    ownerId: 'owner-id',
+    index: EEconomicIndex.CDI,
+    name: 'Queda lenta',
+    steps: [
+      ForecastStep.of(CalendarDate.of('2026-01-05'), IndexValue.of('0.5')),
+    ],
+    publishedThrough: CalendarDate.of('2026-01-02'),
+  }).value;
+}
+
 export function investment(
   overrides: {
     curveId?: string | null;
+    forecastId?: string | null;
     principal?: Money;
     investmentDate?: string;
   } = {},
@@ -83,5 +99,6 @@ export function investment(
     principal: overrides.principal ?? Money.of('1000'),
     investmentDate: CalendarDate.of(overrides.investmentDate ?? '2026-01-02'),
     curveId: overrides.curveId ?? null,
+    forecastId: overrides.forecastId ?? null,
   });
 }

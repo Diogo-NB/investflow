@@ -111,7 +111,8 @@ diária e no vencimento.
 Ofertas e curvas do sistema são públicas e somente leitura; o usuário cria as
 suas ou duplica as do sistema. Uma curva é editada em uma tabela de intervalos
 que se mantém contígua, e o último valor vale em diante, sempre identificado no
-gráfico.
+gráfico. Para simular com o que espera de um índice, o usuário escreve só a sua
+previsão: os valores já publicados vêm do sistema.
 
 ![Curva de CDI em degraus, com o último valor mantido tracejado](docs/images/readme/curva.png)
 

@@ -66,25 +66,35 @@ function comparisonWarnings({
         'balances or earnings.',
     );
   }
-  // An outdated result may come from other terms than the curve shown.
+  // An outdated result may come from other terms than the curve or forecast shown.
   const current = simulations.filter((simulation) => simulation.isSettled);
-  const onForecast = current.filter(
-    ({ curve }) => curve?.assumedValues.forecast,
-  ).length;
-  // A fixed rate, or a curve that declares every value read, holds none.
+  const onForecast = current.filter(({ forecast }) => forecast?.usedFrom);
+  const onMarketForecast = onForecast.filter(
+    ({ forecast }) => forecast?.origin === 'SYSTEM',
+  );
+  const onOwnForecast = onForecast.filter(
+    ({ forecast }) => forecast?.origin === 'OWN',
+  );
   const onHeldValue = current.filter(
-    ({ curve }) =>
-      curve?.assumedValues.heldFrom && !curve.assumedValues.forecast,
-  ).length;
-  if (onForecast > 0) {
-    const held =
-      onHeldValue > 0
-        ? `, and ${onHeldValue} assume the last value of their curve holds ` +
-          '(curve.assumedValues.heldFrom)'
-        : '';
+    ({ curve, forecast }) =>
+      !forecast?.usedFrom && (forecast ?? curve)?.heldFrom,
+  );
+  if (onForecast.length > 0) {
+    const names = new Set(
+      onOwnForecast.map(({ forecast }) => `"${forecast?.name}"`),
+    );
+    const assumptions = [
+      onMarketForecast.length > 0 &&
+        `${onMarketForecast.length} follow what the market expects after the last published ` +
+          'value (forecast.origin SYSTEM)',
+      onOwnForecast.length > 0 &&
+        `${onOwnForecast.length} follow the user's own forecast after it ` +
+          `(${[...names].join(', ')})`,
+      onHeldValue.length > 0 &&
+        `${onHeldValue.length} assume the last value they have holds (heldFrom)`,
+    ].filter((assumption) => assumption !== false);
     warnings.push(
-      `Among the current results, ${onForecast} follow a market forecast after ` +
-        `the last published value (curve.assumedValues.forecast)${held}: the order can change ` +
+      `Among the current results, ${assumptions.join(', and ')}: the order can change ` +
         'if these assumptions do not come true.',
     );
   }

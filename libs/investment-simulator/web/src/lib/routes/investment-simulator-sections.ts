@@ -8,6 +8,8 @@ import {
 
 export interface InvestmentSimulatorSection {
   readonly path: string;
+  // Other screens found through this one, which the header shows as part of it.
+  readonly relatedPaths?: readonly string[];
   readonly label: string;
   readonly Icon: IconComponent;
 }
@@ -32,6 +34,7 @@ export const investmentSimulatorSections: readonly InvestmentSimulatorSection[] 
     },
     {
       path: '/curvas',
+      relatedPaths: ['/previsoes'],
       label: 'Curvas',
       Icon: CurveIcon,
     },

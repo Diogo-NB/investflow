@@ -23,7 +23,6 @@ import type {
   TitleType,
 } from '../../offers/models/offer-terms';
 import type {
-  CurveOption,
   RemunerationOption,
   SimulationInput,
   SimulationOptions,
@@ -50,8 +49,15 @@ export interface SimulationFormValues {
   rate: string;
   maturityDate: string;
   redemptionKind: RedemptionKind;
+  // Where the index's values come from: one of the two, or both blank.
   curveId: string;
+  forecastId: string;
 }
+
+export type IndexValuesChoice = Pick<
+  SimulationFormValues,
+  'curveId' | 'forecastId'
+>;
 
 export type SimulationField = keyof SimulationFormValues;
 
@@ -83,17 +89,19 @@ export function simulationFormSchema({
       investmentDate: requiredDate,
       ...offerTermFields,
       curveId: z.string(),
+      forecastId: z.string(),
     })
     .superRefine((values, context) => {
       refineOfferTerms(values, titleTypes, context);
       if (
         remunerationOption(remunerations, values.remunerationKind)?.index &&
-        !values.curveId
+        !values.curveId &&
+        !values.forecastId
       ) {
         context.addIssue({
           code: 'custom',
           path: ['curveId'],
-          message: 'Escolha a curva do índice.',
+          message: 'Escolha a previsão do índice.',
         });
       }
       if (
@@ -155,17 +163,40 @@ export function toSimulationInput(
       principal: validatedDecimal(values.principal),
       investmentDate: values.investmentDate,
       curveId: values.curveId || null,
+      forecastId: values.forecastId || null,
     },
   };
 }
 
-/** The only visible curve the kind accepts, chosen for the user. */
-export function defaultCurveId(
+/** The market's forecast, or nothing for a fixed rate. */
+export function defaultIndexValues(
   kind: RemunerationKind,
   remunerations: readonly RemunerationOption[],
-): string {
-  const curves = remunerationOption(remunerations, kind)?.curves ?? [];
-  return curves.length === 1 ? curves[0].id : '';
+): IndexValuesChoice {
+  const forecasts = remunerationOption(remunerations, kind)?.forecasts ?? [];
+  return {
+    curveId: '',
+    forecastId: forecasts.find(({ origin }) => origin === 'SYSTEM')?.id ?? '',
+  };
+}
+
+/** The choice while the kind's index accepts it, else that index's default. */
+export function indexValuesFor({
+  kind,
+  current: { curveId, forecastId },
+  remunerations,
+}: {
+  readonly kind: RemunerationKind;
+  readonly current: IndexValuesChoice;
+  readonly remunerations: readonly RemunerationOption[];
+}): IndexValuesChoice {
+  const option = remunerationOption(remunerations, kind);
+  const listed = forecastId
+    ? option?.forecasts.some(({ id }) => id === forecastId)
+    : option?.curves.some(({ id }) => id === curveId);
+  return listed
+    ? { curveId, forecastId }
+    : defaultIndexValues(kind, remunerations);
 }
 
 export function blankSimulationValues(
@@ -183,27 +214,26 @@ export function blankSimulationValues(
     rate: '',
     maturityDate: '',
     redemptionKind: 'AT_MATURITY',
-    curveId: defaultCurveId('CDI_PERCENTAGE', options.remunerations),
+    ...defaultIndexValues('CDI_PERCENTAGE', options.remunerations),
   };
 }
 
 /**
- * A saved simulation's choices, also the starting point of a duplicate. A
- * saved curve the offer's index no longer takes (the offer moved to another
- * index or became prefixed) gives way to that index's default, so saving fixes
- * the simulation; a deleted one stays, so the form names it as missing.
+ * A saved simulation's choices, also the starting point of a duplicate. The
+ * saved values the offer's index no longer takes (the offer moved to another
+ * index or became prefixed) give way to that index's default, so saving fixes
+ * the simulation; deleted ones stay, so the form names them as missing.
  */
 export function simulationValues(
-  { offer, simulation, curve }: SimulationWorkspace,
+  { offer, simulation, curve, forecast }: SimulationWorkspace,
   remunerations: readonly RemunerationOption[],
 ): SimulationFormValues {
   const { investment } = simulation;
   const kind = offer.remunerationTerms.kind;
-  const fitsOffer =
-    curve?.deleted === true ||
-    (remunerationOption(remunerations, kind)?.curves ?? []).some(
-      (option) => option.id === investment.curveId,
-    );
+  const saved: IndexValuesChoice = {
+    curveId: investment.curveId ?? '',
+    forecastId: investment.forecastId ?? '',
+  };
   return {
     offerId: offer.id,
     offerName: offer.name ?? '',
@@ -215,10 +245,9 @@ export function simulationValues(
     rate: toBrazilianInput(shiftDecimal(offer.remunerationTerms.rate, 2)),
     maturityDate: offer.maturityDate,
     redemptionKind: offer.redemptionTerms.kind,
-    curveId:
-      fitsOffer && investment.curveId
-        ? investment.curveId
-        : defaultCurveId(kind, remunerations),
+    ...(curve?.deleted || forecast?.deleted
+      ? saved
+      : indexValuesFor({ kind, current: saved, remunerations })),
   };
 }
 
@@ -238,11 +267,15 @@ export function duplicateValues(
 }
 
 /** The term fields an offer fills; the investment itself is kept. */
-export function offerTermValues(
-  offer: OfferSummary,
-  current: Pick<SimulationFormValues, 'curveId'>,
-  remunerations: readonly RemunerationOption[],
-): Pick<
+export function offerTermValues({
+  offer,
+  current,
+  remunerations,
+}: {
+  readonly offer: OfferSummary;
+  readonly current: IndexValuesChoice;
+  readonly remunerations: readonly RemunerationOption[];
+}): Pick<
   SimulationFormValues,
   | 'offerName'
   | 'titleType'
@@ -252,11 +285,9 @@ export function offerTermValues(
   | 'maturityDate'
   | 'redemptionKind'
   | 'curveId'
+  | 'forecastId'
 > {
   const kind = offer.remunerationTerms.kind;
-  const keepsCurve = (
-    remunerationOption(remunerations, kind)?.curves ?? []
-  ).some((curve) => curve.id === current.curveId);
   return {
     offerName: offer.name ?? '',
     titleType: offer.titleType,
@@ -265,19 +296,6 @@ export function offerTermValues(
     rate: toBrazilianInput(shiftDecimal(offer.remunerationTerms.rate, 2)),
     maturityDate: offer.maturityDate,
     redemptionKind: offer.redemptionTerms.kind,
-    curveId: keepsCurve ? current.curveId : defaultCurveId(kind, remunerations),
+    ...indexValuesFor({ kind, current, remunerations }),
   };
-}
-
-// The first rate is referenced on the investment date; after the curve's
-// end, its last value holds onwards.
-export function startsBeforeCurve(
-  investmentDate: string,
-  curve: CurveOption | undefined,
-): boolean {
-  return (
-    curve !== undefined &&
-    isIsoDate(investmentDate) &&
-    investmentDate < curve.coverage.startDate
-  );
 }

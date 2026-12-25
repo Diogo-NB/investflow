@@ -1,6 +1,6 @@
 # Version 2.0.0
 
-> **Status: agreed 2026-12-24; the first item is built, not released.** What the version contains, its order, and
+> **Status: agreed 2026-12-24; the first two items are built, not released.** What the version contains, its order, and
 > what holds across its features. Each feature's file owns its design. Delete this file once
 > the version is released.
 
@@ -10,21 +10,25 @@ expect it to be. That removes the curves users have today, so it is a breaking c
 ## Contents, in order
 
 1. [Post-migration scripts](../../architecture/deployment.md#post-migration-scripts), built: the deploy runs data changes that need the app's code.
-2. [User Index Forecasts](./user-index-forecasts.md), first pull request: forecasts work beside today's curves.
+2. [User Index Forecasts](./user-index-forecasts.md), first pull request, built: one forecast for the market and for users, beside the users' curves.
 3. User Index Forecasts, second pull request (`feat!`): converts the users' curves and removes them.
 4. [Curve Yearly Values](./curve-yearly-values.md).
-5. [Unlisted Simulations](./unlisted-simulations.md).
-6. [Return Above Inflation](./return-above-inflation.md).
-7. [Break-even Rate](./break-even-rate.md), after its `OfferTerms` refactor.
-8. [Investment Plan Report](./investment-plan-report.md). Last, so it can move to a later version
-   without holding the others.
+5. [Simulation Own Terms](./simulation-own-terms.md), in a pull request of its own, before the next one, which builds on them.
+6. [Unlisted Simulations](./unlisted-simulations.md).
+7. [Return Above Inflation](./return-above-inflation.md).
 
-The order avoids building on what the version removes: 4, 6, and 7 read index values through the type
-that 2 introduces, and 5 changes the same lists and tools as 2 and 3. Tesouro Direto and the market
+The order avoids building on what the version removes: 4 and 7 read index values through
+`IndexValuesUsed`, which 2 introduced, and 6 changes the same lists and tools as 2 and 3. Tesouro Direto and the market
 forecast of the CDI and SELIC curves are already on `main` and unreleased.
 
-**Dropped:** saved comparisons, a named set of alternatives. It needs an aggregate, screens, and
-tools of its own, and rules for simulations that expire or are deleted: more complexity than it is worth.
+**Moved out (2026-12-24):** [Investment Plan Report](./investment-plan-report.md), to the backlog with no version, and the
+`OfferTerms` refactor, postponed with [Payments Before Maturity](./payments-and-credit-titles.md#terms-with-one-owner).
+
+**Dropped:**
+
+- Saved comparisons, a named set of alternatives. It needs an aggregate, screens, and
+  tools of its own, and rules for simulations that expire or are deleted: more complexity than it is worth.
+- The break-even rate, "what percentage of the CDI matches IPCA + 7.4%?" (2026-12-24). It is of no use to the user.
 
 ## Decisions for the whole version
 

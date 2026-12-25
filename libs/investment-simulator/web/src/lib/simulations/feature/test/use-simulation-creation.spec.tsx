@@ -27,7 +27,8 @@ const values: SimulationFormValues = {
   rate: '105',
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
-  curveId: 'cdi',
+  curveId: '',
+  forecastId: 'cdi-market',
 };
 
 // Terms typed without choosing an offer.
@@ -132,7 +133,7 @@ describe('useSimulationCreation', () => {
     expect(setup.status === 'ready' && setup.templateId).toBeNull();
     expect(setup.status === 'ready' && setup.initialValues).toMatchObject({
       offerId: '',
-      curveId: 'cdi',
+      forecastId: 'cdi-market',
       investmentDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
   });
@@ -149,7 +150,7 @@ describe('useSimulationCreation', () => {
     expect(setup.status === 'ready' && setup.initialValues).toMatchObject({
       offerId: 'cdi-offer',
       principal: '10000',
-      curveId: 'cdi',
+      forecastId: 'cdi-market',
     });
   });
 
@@ -230,7 +231,8 @@ describe('useSimulationCreation', () => {
         investment: {
           principal: '10000',
           investmentDate: '2026-01-02',
-          curveId: 'cdi',
+          curveId: null,
+          forecastId: 'cdi-market',
         },
       },
     ]);

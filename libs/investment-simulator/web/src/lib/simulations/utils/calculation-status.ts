@@ -31,7 +31,7 @@ export function describeCause({ cause }: SimulationCalculation): string {
     case 'METHODOLOGY_CHANGED':
       return 'a metodologia de cálculo mudou';
     case 'PREMISES_CHANGED':
-      return 'oferta ou curva alterada';
+      return 'oferta ou valores do índice alterados';
   }
 }
 
@@ -57,19 +57,20 @@ export function describeReason(
     case 'OFFER_NOT_FOUND':
       return 'Sem oferta, escolha outra.';
     case 'CURVE_NOT_FOUND':
-    case 'INVESTMENT_CURVE_UNAVAILABLE':
       return 'Sem curva, escolha outra.';
+    case 'INDEX_FORECAST_NOT_FOUND':
+      return 'Sem previsão, escolha outra.';
     case 'INVESTMENT_CURVE_REQUIRED': {
       const index = reason.metadata['index'];
       return typeof index === 'string'
-        ? `A oferta usa o ${index}. Escolha uma curva do ${index} e salve.`
-        : 'Escolha a curva do índice e salve.';
+        ? `A oferta usa o ${index}. Escolha uma previsão do ${index} e salve.`
+        : 'Escolha a previsão do índice e salve.';
     }
     case 'INVESTMENT_CURVE_INCOMPATIBLE': {
       const index = reason.metadata['expectedIndex'];
       return typeof index === 'string'
-        ? `A curva não é do ${index}, o índice da oferta. Escolha uma curva do ${index} e salve.`
-        : 'A oferta é prefixada e não usa curva. Salve novamente para removê-la.';
+        ? `A previsão não é do ${index}, o índice da oferta. Escolha uma do ${index} e salve.`
+        : 'A oferta é prefixada e não usa previsão. Salve novamente para removê-la.';
     }
     case 'INVESTMENT_TERM_TOO_SHORT': {
       const minimum = reason.metadata['minimumMaturityDate'];
@@ -83,7 +84,7 @@ export function describeReason(
         ? ranges.filter(isMissingRange)
         : [];
       if (missing.length === 0) {
-        return 'A curva não tem valores para todo o período. Escolha outra curva ou ajuste o período.';
+        return 'Faltam valores do índice para o período. Escolha outra previsão ou ajuste o período.';
       }
       const [first] = missing;
       const more = missing.length - 1;
@@ -91,7 +92,7 @@ export function describeReason(
         more === 0
           ? ''
           : ` e em mais ${more} ${more === 1 ? 'período' : 'períodos'}`;
-      return `A curva não tem valores entre ${formatIsoDate(first.start)} e ${formatIsoDate(first.end)}${rest}. Escolha outra curva ou ajuste o período.`;
+      return `Faltam valores do índice entre ${formatIsoDate(first.start)} e ${formatIsoDate(first.end)}${rest}. Escolha outra previsão ou ajuste o período.`;
     }
     default:
       return 'Os dados da simulação não permitem o cálculo. Revise e salve novamente.';

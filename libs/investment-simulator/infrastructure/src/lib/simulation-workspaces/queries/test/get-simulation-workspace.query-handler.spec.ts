@@ -15,12 +15,19 @@ import { GetSimulationWorkspaceQueryHandler } from '../get-simulation-workspace.
 const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 const fingerprint = (simulationRevision: number) =>
-  SimulationResult.inputFingerprintFor({
-    simulationRevision,
-    offer: { titleType: ETitleType.CDB, termsRevision: 3 },
-    curveValuesRevision: 4,
-    investmentDate: CalendarDate.of('2026-01-02'),
-  });
+  SimulationResult.inputFingerprintFor(
+    {
+      revision: simulationRevision,
+      investmentDate: CalendarDate.of('2026-01-02'),
+      curveId: null,
+      forecastId: null,
+    },
+    {
+      offer: { titleType: ETitleType.CDB, termsRevision: 3 },
+      curve: null,
+      forecast: null,
+    },
+  );
 
 const settled = SimulationResultValidity.create({
   calculationStatus: ESimulationCalculationStatus.CALCULATED,
@@ -62,6 +69,8 @@ function setup(
   record: unknown,
   {
     today = '2026-02-27',
+    // The curve of published values that a forecast is read after.
+    published = [] as { index: string; intervals: { endDate: Date }[] }[],
     validity = settled as SimulationResultValidity | null,
   } = {},
 ) {
@@ -69,6 +78,7 @@ function setup(
   const prisma = {
     client: {
       simulation: { findFirst, findMany: async () => (record ? [record] : []) },
+      curve: { findMany: async () => published },
     },
   } as unknown as PrismaService;
   const clock = { today: () => CalendarDate.of(today) } as Clock;
@@ -92,6 +102,7 @@ function workspace(
     result?: unknown;
     offer?: Partial<Record<string, unknown>>;
     curve?: Partial<Record<string, unknown>>;
+    forecast?: Partial<Record<string, unknown>>;
     calculation?: Partial<Record<string, unknown>>;
   } = {},
 ) {
@@ -100,7 +111,20 @@ function workspace(
     revision: 2,
     principal: new Prisma.Decimal('1000.50'),
     investmentDate: date('2026-01-02'),
-    curveId: 'curve-id',
+    curveId: overrides.forecast ? null : 'curve-id',
+    forecastId: overrides.forecast ? 'forecast-id' : null,
+    forecast: overrides.forecast
+      ? {
+          id: 'forecast-id',
+          index: 'CDI',
+          ownerId: null,
+          name: 'Do mercado',
+          surveyDate: null,
+          surveyEndDate: null,
+          deletedAt: null,
+          ...overrides.forecast,
+        }
+      : null,
     offer: {
       id: 'offer-id',
       titleType: 'CDB',
@@ -115,16 +139,16 @@ function workspace(
       deletedAt: null,
       ...overrides.offer,
     },
-    curve: {
-      id: 'curve-id',
-      index: 'CDI',
-      name: 'CDI base',
-      deletedAt: null,
-      intervals: [{ endDate: date('2026-02-02') }],
-      forecastSurveyDate: null,
-      forecastIntervals: [],
-      ...overrides.curve,
-    },
+    curve: overrides.forecast
+      ? null
+      : {
+          id: 'curve-id',
+          index: 'CDI',
+          name: 'CDI base',
+          deletedAt: null,
+          intervals: [{ endDate: date('2026-02-02') }],
+          ...overrides.curve,
+        },
     calculation: {
       status: 'CALCULATED',
       changedAt: new Date('2026-10-10T12:00:00.000Z'),
@@ -175,6 +199,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
         principal: '1000.5',
         investmentDate: '2026-01-02',
         curveId: 'curve-id',
+        forecastId: null,
       },
     });
     expect(output.value.offer).toEqual({
@@ -194,8 +219,9 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       name: 'CDI base',
       deleted: false,
       lastIntervalEnd: '2026-02-02',
-      assumedValues: { forecast: null, heldFrom: '2026-02-03' },
+      heldFrom: '2026-02-03',
     });
+    expect(output.value.forecast).toBeNull();
     expect(output.value.priceIndexUpdate).toBeNull();
     expect(output.value.custodyFeeRule).toBeNull();
     expect(output.value.calculation).toEqual({
@@ -280,7 +306,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
     });
   });
 
-  it('says when the IPCA corrects the balance and which values are forecast', async () => {
+  it('says when the IPCA corrects the balance and from when values are assumed', async () => {
     const { value } = await setup(
       workspace({
         offer: {
@@ -288,13 +314,17 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
           rateValue: new Prisma.Decimal('0.06'),
           maturityDate: date('2032-03-10'),
         },
-        curve: {
+        forecast: {
           index: 'IPCA',
-          intervals: [{ endDate: date('2026-11-30') }],
-          forecastSurveyDate: date('2026-12-18'),
-          forecastIntervals: [{ endDate: date('2030-12-31') }],
+          surveyDate: date('2026-12-18'),
+          surveyEndDate: date('2030-12-31'),
         },
       }),
+      {
+        published: [
+          { index: 'IPCA', intervals: [{ endDate: date('2026-11-30') }] },
+        ],
+      },
     )();
 
     expect(value.priceIndexUpdate).toEqual({
@@ -302,14 +332,47 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       dayOfMonth: 10,
       indexLagMonths: 2,
     });
-    expect(value.curve?.assumedValues).toEqual({
-      forecast: {
-        surveyDate: '2026-12-18',
-        startDate: '2026-12-01',
-        endDate: '2030-12-31',
-      },
+    expect(value.curve).toBeNull();
+    expect(value.forecast).toEqual({
+      id: 'forecast-id',
+      name: 'Do mercado',
+      origin: 'SYSTEM',
+      deleted: false,
+      surveyDate: '2026-12-18',
+      usedFrom: '2026-12-01',
       heldFrom: '2031-01-01',
     });
+  });
+
+  it('says from which date the forecast of the user is read', async () => {
+    const record = workspace({
+      forecast: { ownerId: 'owner-id', name: 'Queda lenta' },
+    });
+    const readWith = async (publishedThrough: string) =>
+      (
+        await setup(record, {
+          published: [
+            { index: 'CDI', intervals: [{ endDate: date(publishedThrough) }] },
+          ],
+        })()
+      ).value;
+
+    const value = await readWith('2026-02-02');
+    expect(value.simulation.investment).toMatchObject({
+      curveId: null,
+      forecastId: 'forecast-id',
+    });
+    expect(value.forecast).toEqual({
+      id: 'forecast-id',
+      name: 'Queda lenta',
+      origin: 'OWN',
+      deleted: false,
+      surveyDate: null,
+      usedFrom: '2026-02-03',
+      heldFrom: null,
+    });
+
+    expect((await readWith('2026-03-31')).forecast?.usedFrom).toBeNull();
   });
 
   it.each([

@@ -1,4 +1,4 @@
-import { Outlet, type RouteObject } from 'react-router';
+import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { LatestPublishedIndexValuesStrip } from '../published-index-values/feature/latest-published-index-values-strip';
 import {
   InvestmentSimulatorDepsContext,
@@ -29,6 +29,11 @@ const curveEditor = () =>
   import('../curves/feature/curve-editor-page').then((module) => ({
     Component: module.CurveEditorPage,
   }));
+
+const indexForecastEditor = () =>
+  import('../index-forecasts/feature/index-forecast-editor-page').then(
+    (module) => ({ Component: module.IndexForecastEditorPage }),
+  );
 
 /** The latest index values, which the app's welcome places beside its greeting. */
 export function latestPublishedIndexValuesElement(
@@ -164,6 +169,25 @@ export function investmentSimulatorRoutes(
             })),
         },
         { path: ':curveId/editar', lazy: curveEditor },
+      ],
+    },
+    {
+      path: 'previsoes',
+      element: withDeps,
+      children: [
+        // Each index's page lists its forecasts.
+        { index: true, element: <Navigate replace to="/curvas" /> },
+        { path: 'nova', lazy: indexForecastEditor },
+        {
+          path: ':forecastId',
+          lazy: () =>
+            import(
+              '../index-forecasts/feature/index-forecast-details-page'
+            ).then((module) => ({
+              Component: module.IndexForecastDetailsPage,
+            })),
+        },
+        { path: ':forecastId/editar', lazy: indexForecastEditor },
       ],
     },
   ];

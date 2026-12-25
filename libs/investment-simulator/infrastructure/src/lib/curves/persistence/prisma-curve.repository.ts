@@ -1,6 +1,7 @@
 import {
   CurveNotFoundError,
   CurveRepository,
+  PUBLISHED_CURVE_NAMES,
 } from '@investflow/investment-simulator-application';
 import {
   Curve,
@@ -15,7 +16,10 @@ import {
   TransactionalPrismaClient,
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
-import { EconomicIndex as PersistedEconomicIndex } from '@prisma/client';
+import {
+  EconomicIndex as PersistedEconomicIndex,
+  Prisma,
+} from '@prisma/client';
 import { curveInclude, CurveMapper, CurveRecord } from './curve.mapper';
 
 @Injectable()
@@ -51,16 +55,37 @@ export class PrismaCurveRepository
     return this.findOne(
       () =>
         this.prisma.client.curve.findFirst({
-          where: {
-            ownerId: null,
-            index: index as PersistedEconomicIndex,
-            name,
-            deletedAt: null,
-          },
+          where: PrismaCurveRepository.systemCurveWhere(index, name),
           include: curveInclude,
         }),
       name,
     );
+  }
+
+  static systemCurveWhere(
+    index: EEconomicIndex,
+    name: string,
+  ): Prisma.CurveWhereInput {
+    return {
+      ownerId: null,
+      index: index as PersistedEconomicIndex,
+      name,
+      deletedAt: null,
+    };
+  }
+
+  // The curves with the values the Banco Central published for the indexes.
+  static publishedCurvesWhere(
+    indexes: readonly PersistedEconomicIndex[],
+  ): Prisma.CurveWhereInput {
+    return {
+      OR: indexes.map((index) =>
+        PrismaCurveRepository.systemCurveWhere(
+          index as EEconomicIndex,
+          PUBLISHED_CURVE_NAMES[index],
+        ),
+      ),
+    };
   }
 
   private async findOne(
@@ -88,14 +113,7 @@ export class PrismaCurveRepository
     if (stored === curve.revision) return;
 
     // Mapping first rejects an unrepresentable value before any write.
-    const intervals = CurveMapper.intervalsToPersistence(
-      curve.id,
-      curve.intervals,
-    );
-    const forecastIntervals = CurveMapper.intervalsToPersistence(
-      curve.id,
-      curve.forecast?.intervals ?? [],
-    );
+    const intervals = CurveMapper.intervalsToPersistence(curve);
     const data = CurveMapper.toPersistence(curve);
     if (stored === undefined) {
       await client.curve.create({ data });
@@ -106,12 +124,8 @@ export class PrismaCurveRepository
       });
       if (count === 0) throw new CurveRevisionConflictError(curve.id, stored);
       await client.curveInterval.deleteMany({ where: { curveId: curve.id } });
-      await client.curveForecastInterval.deleteMany({
-        where: { curveId: curve.id },
-      });
     }
     await client.curveInterval.createMany({ data: intervals });
-    await client.curveForecastInterval.createMany({ data: forecastIntervals });
     this.storedRevisions.set(curve, curve.revision);
   }
 }

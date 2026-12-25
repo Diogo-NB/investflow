@@ -2,7 +2,7 @@ import type { Simulation } from '../api/simulation.schema';
 
 type CalculationState = Pick<Simulation, 'isSettled' | 'calculation'>;
 
-// Calculations follow every save and every change to an offer or curve; an
+// Calculations follow every save and every change to an offer, curve, or forecast; an
 // INVALID or FAILED one lasts until the user changes something.
 export function isCalculationPending({
   isSettled,
@@ -33,9 +33,9 @@ export function outdatedResultWarning({
       // A premise change recalculates on its own; a change of calculation rules
       // does not, and the API does not say which it was.
       return (
-        'The result shown is from before a change to the offer, curve, or calculation ' +
-        'rules. If nothing was just changed, calling edit_simulation with the same values ' +
-        'recalculates it.'
+        'The result shown is from before a change to the offer, index values, or calculation ' +
+        'rules. The new one normally replaces it by itself in a moment; if this is still so ' +
+        'when read again, calling edit_simulation with the same values recalculates it.'
       );
   }
 }
@@ -48,6 +48,7 @@ export function resultBasisNotes({
   offer,
   result,
   curve,
+  forecast,
   priceIndexUpdate,
   custodyFeeRule,
 }: Pick<
@@ -56,6 +57,7 @@ export function resultBasisNotes({
   | 'offer'
   | 'result'
   | 'curve'
+  | 'forecast'
   | 'priceIndexUpdate'
   | 'custodyFeeRule'
 >): string[] {
@@ -93,17 +95,23 @@ export function resultBasisNotes({
             'be checked.'),
     );
   }
-  if (!curve) return notes;
-  const { lastIntervalEnd, assumedValues } = curve;
-  if (assumedValues.forecast) {
+  if (forecast?.usedFrom) {
     notes.push(
-      `After ${lastIntervalEnd} the curve follows the market forecast surveyed on ` +
-        `${assumedValues.forecast.surveyDate}, which may not come true.`,
+      forecast.origin === 'SYSTEM'
+        ? `From ${forecast.usedFrom} on, the values are not published yet, and the result uses ` +
+            'what the market expects' +
+            (forecast.surveyDate
+              ? `, surveyed on ${forecast.surveyDate}, which may not come true.`
+              : ', which may not come true.')
+        : `From ${forecast.usedFrom} on, the values are not published yet, and the result uses ` +
+            `the user's own forecast "${forecast.name}".`,
     );
   }
-  if (assumedValues.heldFrom) {
+  const heldFrom = (forecast ?? curve)?.heldFrom;
+  if (heldFrom) {
     notes.push(
-      `From ${assumedValues.heldFrom} on, the last value of the curve is assumed to hold.`,
+      `From ${heldFrom} on, the last value of the ` +
+        `${forecast ? 'forecast' : 'curve'} is assumed to hold.`,
     );
   }
   return notes;

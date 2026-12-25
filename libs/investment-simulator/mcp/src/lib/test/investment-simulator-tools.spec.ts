@@ -1,6 +1,7 @@
 import { ToolTestBench } from '@investflow/shared-mcp/testing';
 import { InvestmentSimulatorMcpModule } from '../investment-simulator-mcp.module';
 import {
+  forecastAnswer,
   OFFER_ID,
   PLAN_ID,
   resultAnswer,
@@ -10,10 +11,15 @@ import {
 
 const BASE = '/investment-simulator';
 const WORKSPACE = `GET ${BASE}/simulation-workspaces/${SIMULATION_ID}`;
-const investment = {
+const amountAndDate = {
   principal: '10000.00',
   investmentDate: '2026-12-21',
+};
+const investment = { ...amountAndDate, indexValues: null };
+const savedInvestment = {
+  ...amountAndDate,
   curveId: null,
+  forecastId: null,
 };
 
 describe('InvestmentSimulatorMcpModule', () => {
@@ -48,11 +54,61 @@ describe('InvestmentSimulatorMcpModule', () => {
     expect(tools.requests).toEqual([
       {
         route: `POST ${BASE}/simulations`,
-        body: { offerId: OFFER_ID, investment },
+        body: { offerId: OFFER_ID, investment: savedInvestment },
       },
       { route: WORKSPACE, body: null },
     ]);
   });
+
+  it.each([
+    ['MARKET', {}, {}],
+    ['FORECAST', { forecastId: PLAN_ID }, { forecastId: PLAN_ID }],
+    ['CURVE', { curveId: PLAN_ID }, { curveId: PLAN_ID }],
+  ])('simulates with the index values of %s', async (kind, chosen, sent) => {
+    const route = `POST ${BASE}/simulations`;
+    await bench({
+      [route]: { body: { simulationId: SIMULATION_ID } },
+      [WORKSPACE]: { body: simulationAnswer() },
+    });
+
+    await tools.call('create_simulation', {
+      terms: { kind: 'OFFER', offerId: OFFER_ID },
+      investment: { ...amountAndDate, indexValues: { kind, ...chosen } },
+    });
+
+    expect(tools.requests[0]).toEqual({
+      route,
+      body: { offerId: OFFER_ID, investment: { ...savedInvestment, ...sent } },
+    });
+  });
+
+  it.each([
+    ['2026-12-24', [expect.stringContaining('own forecast "Queda lenta"')]],
+    // It matured on published values alone.
+    [null, []],
+  ])(
+    "says when a result uses the user's forecast from %s",
+    async (usedFrom, notes) => {
+      await bench({
+        [WORKSPACE]: {
+          body: {
+            ...simulationAnswer(),
+            forecast: forecastAnswer({
+              origin: 'OWN',
+              name: 'Queda lenta',
+              usedFrom,
+            }),
+          },
+        },
+      });
+
+      const { answer } = await tools.call('get_simulation', {
+        simulationId: SIMULATION_ID,
+      });
+
+      expect(answer).toMatchObject({ outcome: { notes } });
+    },
+  );
 
   it.each(['INVALID', 'FAILED'])(
     'answers a calculation that is %s at once, with a warning',
@@ -92,20 +148,10 @@ describe('InvestmentSimulatorMcpModule', () => {
   it('says what a result with the IPCA rests on', async () => {
     const simulation = {
       ...simulationAnswer(),
-      curve: {
-        id: OFFER_ID,
-        name: 'IPCA',
-        deleted: false,
-        lastIntervalEnd: '2026-11-30',
-        assumedValues: {
-          forecast: {
-            surveyDate: '2026-12-18',
-            startDate: '2026-12-01',
-            endDate: '2030-12-31',
-          },
-          heldFrom: '2031-01-01',
-        },
-      },
+      forecast: forecastAnswer({
+        usedFrom: '2026-12-01',
+        heldFrom: '2031-01-01',
+      }),
       priceIndexUpdate: { index: 'IPCA', dayOfMonth: 15, indexLagMonths: 1 },
     };
     await bench({ [WORKSPACE]: { body: simulation } });
@@ -119,7 +165,7 @@ describe('InvestmentSimulatorMcpModule', () => {
         warning: null,
         notes: [
           expect.stringContaining('day 15 by the IPCA'),
-          expect.stringContaining('market forecast surveyed on 2026-12-18'),
+          expect.stringContaining('expects, surveyed on 2026-12-18'),
           expect.stringContaining('From 2031-01-01'),
         ],
       },
@@ -194,25 +240,7 @@ describe('InvestmentSimulatorMcpModule', () => {
   );
 
   describe('a result from before a change of index', () => {
-    const cdiCurve = {
-      id: OFFER_ID,
-      name: 'CDI',
-      deleted: false,
-      lastIntervalEnd: '2026-10-30',
-      assumedValues: { forecast: null, heldFrom: '2026-10-31' },
-    };
-    const ipcaCurve = {
-      ...cdiCurve,
-      name: 'IPCA',
-      assumedValues: {
-        forecast: {
-          surveyDate: '2026-12-18',
-          startDate: '2026-12-01',
-          endDate: '2030-12-31',
-        },
-        heldFrom: null,
-      },
-    };
+    const forecast = forecastAnswer({ usedFrom: '2026-12-01' });
     const priceIndexUpdate = {
       index: 'IPCA',
       dayOfMonth: 15,
@@ -220,13 +248,13 @@ describe('InvestmentSimulatorMcpModule', () => {
     };
 
     it.each([
-      ['CDI to IPCA', 'INVALID', { curve: cdiCurve, priceIndexUpdate }],
-      ['IPCA to CDI', 'INVALID', { curve: ipcaCurve }],
+      ['CDI to IPCA', 'INVALID', { forecast, priceIndexUpdate }],
+      ['IPCA to CDI', 'INVALID', { forecast }],
       [
         'a failed calculation',
         'FAILED',
         {
-          curve: ipcaCurve,
+          forecast,
           priceIndexUpdate,
           custodyFeeRule: { annualRate: '0.002', exemptBalance: '0' },
         },
@@ -274,7 +302,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     expect(tools.requests).toHaveLength(1);
   });
 
-  it('refuses an edit that omits the curve, which would clear it', async () => {
+  it('refuses an edit that omits the index values, which would reset them', async () => {
     await bench();
 
     const { isError, text } = await tools.call('edit_simulation', {
@@ -285,7 +313,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     });
 
     expect(isError).toBe(true);
-    expect(text).toContain('curveId');
+    expect(text).toContain('indexValues');
     expect(tools.requests).toHaveLength(0);
   });
 
@@ -349,42 +377,43 @@ describe('InvestmentSimulatorMcpModule', () => {
     expect(tools.requests).toHaveLength(1);
   });
 
-  describe('comparing on a market forecast', () => {
-    const forecast = {
-      surveyDate: '2026-12-18',
-      startDate: '2026-12-01',
-      endDate: '2030-12-31',
-    };
-    const reading = (assumedValues: {
-      forecast: typeof forecast | null;
-      heldFrom: string | null;
-    }) => ({
-      id: OFFER_ID,
-      name: 'Curve',
-      deleted: false,
-      lastIntervalEnd: '2026-11-30',
-      assumedValues,
+  describe('comparing on a forecast', () => {
+    const curveHeldFrom = (heldFrom: string | null) => ({
+      curve: {
+        id: OFFER_ID,
+        name: 'Curve',
+        deleted: false,
+        lastIntervalEnd: '2026-11-30',
+        heldFrom,
+      },
     });
-    const FIXED_RATE = null;
-    const DECLARED = reading({ forecast: null, heldFrom: null });
-    const HELD = reading({ forecast: null, heldFrom: '2026-12-01' });
-    const FORECAST = reading({ forecast, heldFrom: null });
-    const FORECAST_THEN_HELD = reading({ forecast, heldFrom: '2031-01-01' });
+    const usedFrom = '2026-12-01';
+    const FIXED_RATE = {};
+    const DECLARED = curveHeldFrom(null);
+    const HELD = curveHeldFrom(usedFrom);
+    const MARKET = { forecast: forecastAnswer({ usedFrom }) };
+    const MARKET_THEN_HELD = {
+      forecast: forecastAnswer({ usedFrom, heldFrom: '2031-01-01' }),
+    };
+    // Before the first survey, the last published value holds.
+    const MARKET_HELD = { forecast: forecastAnswer({ heldFrom: usedFrom }) };
+    const own = (name: string, from: string | null) => ({
+      forecast: forecastAnswer({ origin: 'OWN', name, usedFrom: from }),
+    });
 
-    const warningsOf = async (
-      ...curves: (ReturnType<typeof reading> | null)[]
-    ) => {
+    const warningsOf = async (...compared: object[]) => {
+      const simulations = compared.map((values) => ({
+        ...simulationAnswer(),
+        ...values,
+        standing: null,
+      }));
       await bench({
         [`GET ${BASE}/simulation-comparisons?ids=${SIMULATION_ID}%2C${OFFER_ID}`]:
           {
             body: {
-              isSettled: true,
+              isSettled: simulations.every(({ isSettled }) => isSettled),
               areAmountsComparable: true,
-              simulations: curves.map((curve) => ({
-                ...simulationAnswer(),
-                curve,
-                standing: null,
-              })),
+              simulations,
             },
           },
       });
@@ -395,50 +424,45 @@ describe('InvestmentSimulatorMcpModule', () => {
     };
 
     it.each([
-      ['a fixed rate', [FORECAST, FIXED_RATE]],
-      ['a curve that declares every value', [FORECAST, DECLARED]],
-      ['another forecast', [FORECAST, FORECAST_THEN_HELD]],
-    ])('says nothing of held values against %s', async (_, curves) => {
-      const [warning, ...others] = await warningsOf(...curves);
+      ['a fixed rate', [MARKET, FIXED_RATE]],
+      ['a curve that declares every value', [MARKET, DECLARED]],
+      ['a forecast whose last value holds', [MARKET, MARKET_THEN_HELD]],
+    ])('says nothing of held values against %s', async (_, compared) => {
+      const [warning, ...others] = await warningsOf(...compared);
 
-      expect(warning).toContain('follow a market forecast');
+      expect(warning).toContain('follow what the market expects');
       expect(warning).not.toContain('holds');
       expect(others).toEqual([]);
     });
 
     it('counts only the simulations that hold their last value', async () => {
-      const [warning] = await warningsOf(FORECAST, HELD, FIXED_RATE);
+      const [warning] = await warningsOf(MARKET, HELD, MARKET_HELD, FIXED_RATE);
 
       expect(warning).toContain('Among the current results, 1 follow');
-      expect(warning).toContain('1 assume the last value');
+      expect(warning).toContain('2 assume the last value');
+    });
+
+    it("names the user's forecasts, also with nobody on the market's", async () => {
+      const warnings = await warningsOf(
+        own('Queda', '2026-12-24'),
+        own('Queda', '2026-12-24'),
+        own('Já publicada', null),
+      );
+
+      expect(warnings).toEqual([
+        expect.stringMatching(/results, 2 follow the user's own .*\("Queda"\)/),
+      ]);
     });
 
     it('leaves out the outdated results, which it calls provisional', async () => {
-      const outdated = simulationAnswer({
-        status: 'INVALID',
-        isSettled: false,
-      });
-      await bench({
-        [`GET ${BASE}/simulation-comparisons?ids=${SIMULATION_ID}%2C${OFFER_ID}`]:
-          {
-            body: {
-              isSettled: false,
-              areAmountsComparable: true,
-              simulations: [
-                { ...simulationAnswer(), curve: HELD, standing: null },
-                { ...outdated, curve: FORECAST, standing: null },
-              ],
-            },
-          },
+      const outdated = { status: 'INVALID', isSettled: false };
+
+      const warnings = await warningsOf(HELD, {
+        ...simulationAnswer(outdated),
+        ...MARKET,
       });
 
-      const { answer } = await tools.call('compare_simulations', {
-        simulationIds: [SIMULATION_ID, OFFER_ID],
-      });
-
-      expect(answer).toMatchObject({
-        outcome: { warnings: [expect.stringContaining('provisional')] },
-      });
+      expect(warnings).toEqual([expect.stringContaining('provisional')]);
     });
 
     it('does not warn when no simulation follows a forecast', async () => {
@@ -471,7 +495,7 @@ describe('InvestmentSimulatorMcpModule', () => {
       { route: `POST ${BASE}/offers/simulation-scoped`, body: terms },
       {
         route: `POST ${BASE}/simulations`,
-        body: { offerId: OFFER_ID, investment },
+        body: { offerId: OFFER_ID, investment: savedInvestment },
       },
       { route: WORKSPACE, body: null },
     ]);
@@ -516,9 +540,9 @@ describe('InvestmentSimulatorMcpModule', () => {
       name: 'CDI',
       description: null,
       origin: 'SYSTEM',
+      marketForecast: { id: PLAN_ID, survey: null },
       revision: 1,
       coverage: { startDate: '2026-01-01', endDate: '2026-12-31' },
-      forecast: null,
     };
     await bench({ [`GET ${BASE}/curves`]: { body: [curve] } });
 
@@ -540,6 +564,115 @@ describe('InvestmentSimulatorMcpModule', () => {
     expect(tools.requests).toEqual([
       { route, body: { revision: 2, name: 'CDI pessimista' } },
     ]);
+  });
+
+  describe('index forecasts', () => {
+    const FORECASTS = `${BASE}/index-forecasts`;
+    const FORECAST = `${FORECASTS}/${PLAN_ID}`;
+    const steps = [{ startDate: '2027-03-01', value: '0.0045' }];
+    const repeated = {
+      startDate: '2026-12-01',
+      endDate: '2027-02-28',
+      value: '0.0018',
+    };
+    const forecast = ({
+      index,
+      held,
+      origin = 'OWN',
+    }: {
+      readonly index: string;
+      readonly held: typeof repeated | null;
+      readonly origin?: string;
+    }) => ({
+      id: PLAN_ID,
+      index,
+      name: 'Inflação teimosa',
+      origin,
+      survey: null,
+      revision: 1,
+      steps,
+      valuesUsed: {
+        publishedThrough: '2026-11-30',
+        published: [{ ...repeated, startDate: '2020-01-01' }],
+        repeated: held,
+        expected: [{ ...steps[0], endDate: null }],
+      },
+      heldValue: { value: '0.0045', annualEquivalent: '0.0554' },
+    });
+
+    it('creates one and warns about the IPCA months it repeats', async () => {
+      await bench({
+        [`POST ${FORECASTS}`]: { body: { forecastId: PLAN_ID } },
+        [`GET ${FORECAST}`]: {
+          body: forecast({ index: 'IPCA', held: repeated }),
+        },
+      });
+      const input = { index: 'IPCA', name: 'Inflação teimosa', steps };
+
+      const { answer } = await tools.call('create_index_forecast', input);
+
+      expect(answer).toMatchObject({
+        state: 'DONE',
+        reference: { forecastId: PLAN_ID },
+        outcome: { warning: expect.stringContaining('step from 2026-12-01') },
+      });
+      expect(JSON.stringify(answer)).not.toContain('2020-01-01');
+      expect(tools.requests[0]).toEqual({
+        route: `POST ${FORECASTS}`,
+        body: input,
+      });
+    });
+
+    it('does not repeat a creation it could not read back', async () => {
+      await bench({
+        [`POST ${FORECASTS}`]: { body: { forecastId: PLAN_ID } },
+        [`GET ${FORECAST}`]: { status: 500, body: {} },
+      });
+
+      const { isError, answer } = await tools.call('create_index_forecast', {
+        index: 'IPCA',
+        name: 'x',
+        steps,
+      });
+
+      expect(isError).toBe(false);
+      expect(answer).toMatchObject({
+        state: 'UNREADABLE',
+        reference: { forecastId: PLAN_ID },
+      });
+    });
+
+    it.each([
+      ['a rate held until it changes', 'CDI', repeated, 'OWN'],
+      ['an IPCA that starts right away', 'IPCA', null, 'OWN'],
+      ["the market's, which nobody can edit", 'IPCA', repeated, 'SYSTEM'],
+    ])('has no warning for %s', async (_, index, held, origin) => {
+      await bench({
+        [`GET ${FORECAST}`]: { body: forecast({ index, held, origin }) },
+      });
+
+      const { answer } = await tools.call('get_index_forecast', {
+        forecastId: PLAN_ID,
+      });
+
+      expect(answer).toMatchObject({ warning: null });
+    });
+
+    it('answers a deletion refused because simulations use it', async () => {
+      const inUse = {
+        code: 'INDEX_FORECAST_IN_USE',
+        message: '1 simulação usa esta previsão.',
+        details: { simulationCount: 1 },
+      };
+      await bench({ [`DELETE ${FORECAST}`]: { status: 409, body: inUse } });
+
+      const { isError, text } = await tools.call('delete_index_forecast', {
+        forecastId: PLAN_ID,
+      });
+
+      expect(isError).toBe(true);
+      expect(JSON.parse(text)).toEqual(inUse);
+    });
   });
 
   it('sends only the filters given', async () => {

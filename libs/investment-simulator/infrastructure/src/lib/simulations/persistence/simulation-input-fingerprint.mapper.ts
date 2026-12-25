@@ -8,8 +8,11 @@ import { Prisma } from '@prisma/client';
 export const inputFingerprintSelect = {
   revision: true,
   investmentDate: true,
+  curveId: true,
+  forecastId: true,
   offer: { select: { titleType: true, termsRevision: true, deletedAt: true } },
   curve: { select: { valuesRevision: true, deletedAt: true } },
+  forecast: { select: { valuesRevision: true, deletedAt: true } },
 } satisfies Prisma.SimulationSelect;
 
 type InputFingerprintRecord = Prisma.SimulationGetPayload<{
@@ -21,29 +24,30 @@ type InputFingerprintRecord = Prisma.SimulationGetPayload<{
 export class SimulationInputFingerprintMapper {
   static toDomain({
     revision,
-    investmentDate: storedDate,
+    investmentDate,
+    curveId,
+    forecastId,
     offer,
     curve,
+    forecast,
   }: InputFingerprintRecord): InputFingerprint {
-    const investmentDate = CalendarDate.fromUtcDate(storedDate).value;
-    // As the calculation records it: with either premise deleted, neither
-    // counts.
-    if (offer.deletedAt || curve?.deletedAt) {
-      return SimulationResult.inputFingerprintFor({
-        simulationRevision: revision,
-        offer: null,
-        curveValuesRevision: null,
-        investmentDate,
-      });
-    }
-    return SimulationResult.inputFingerprintFor({
-      simulationRevision: revision,
-      offer: {
-        titleType: offer.titleType as ETitleType,
-        termsRevision: offer.termsRevision,
+    return SimulationResult.inputFingerprintFor(
+      {
+        revision,
+        investmentDate: CalendarDate.fromUtcDate(investmentDate).value,
+        curveId,
+        forecastId,
       },
-      curveValuesRevision: curve?.valuesRevision ?? null,
-      investmentDate,
-    });
+      {
+        offer: offer.deletedAt
+          ? null
+          : {
+              titleType: offer.titleType as ETitleType,
+              termsRevision: offer.termsRevision,
+            },
+        curve: curve?.deletedAt ? null : curve,
+        forecast: forecast?.deletedAt ? null : forecast,
+      },
+    );
   }
 }

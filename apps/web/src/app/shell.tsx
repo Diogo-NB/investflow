@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Link, matchPath, Outlet, useLocation } from 'react-router';
 import { investmentSimulatorSections } from '@investflow/investment-simulator-web';
 import { useIdentity, useLogout } from './auth/auth-context';
 import { AppToasts } from './toasts';
@@ -49,12 +49,25 @@ export function Shell() {
             aria-label="Principal"
             className="order-last -mx-3 flex w-[calc(100%+1.5rem)] overflow-x-auto sm:order-0 sm:mx-0 sm:mr-auto sm:w-auto"
           >
-            {investmentSimulatorSections.map(({ path, label, Icon }) => (
-              <NavLink key={path} to={path} className={navLink}>
-                <Icon className="size-5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
-                {label}
-              </NavLink>
-            ))}
+            {investmentSimulatorSections.map(
+              ({ path, relatedPaths = [], label, Icon }) => (
+                <Link
+                  key={path}
+                  to={path}
+                  aria-current={
+                    [path, ...relatedPaths].some((section) =>
+                      matchPath({ path: section, end: false }, pathname),
+                    )
+                      ? 'page'
+                      : undefined
+                  }
+                  className={navLink}
+                >
+                  <Icon className="size-5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
+                  {label}
+                </Link>
+              ),
+            )}
           </nav>
 
           <div className="flex min-w-0 items-center gap-3 sm:gap-6">

@@ -21,9 +21,10 @@ function curve(
     name: id,
     description: null,
     origin,
+    marketForecast:
+      origin === 'SYSTEM' ? { id: 'market-forecast', survey: null } : null,
     revision: 1,
     coverage: { startDate: '2024-01-01', endDate: '2028-12-31' },
-    forecast: null,
   };
 }
 

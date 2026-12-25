@@ -10,10 +10,16 @@ export abstract class SimulationRepository extends Repository<Simulation> {
     ownerId: string,
   ): Promise<Result<Simulation, AppError>>;
 
-  // The live simulations whose calculation reads the offer or curve.
+  // The live simulations whose calculation changes with the offer, the curve, or
+  // the forecast. Those on a forecast do not refer to the curve that gives them
+  // the published values.
   abstract findIdsByOffer(offerId: string): Promise<Result<string[], AppError>>;
 
   abstract findIdsByCurve(curveId: string): Promise<Result<string[], AppError>>;
+
+  abstract findIdsByForecast(
+    forecastId: string,
+  ): Promise<Result<string[], AppError>>;
 
   // The live simulations among ids that the owner has.
   abstract findIdsOwnedBy(

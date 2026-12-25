@@ -83,4 +83,30 @@ describe('PublishedIndexValuesTools', () => {
       warning: expect.stringContaining(expected),
     });
   });
+
+  it.each(['CDI', 'SELIC'])(
+    'sends dates before the stored %s to its curve, which can start earlier',
+    async (index) => {
+      const day = { index, startDate: '2026-12-19', endDate: '2026-12-19' };
+      await bench({
+        [SATURDAY_VALUES.replace('USD_PTAX_SELL', index)]: {
+          body: {
+            index,
+            unit: 'FRACTION_PER_YEAR',
+            firstReferenceDate: '2026-12-21',
+            items: [],
+            total: 0,
+            page: 1,
+            pageSize: 20,
+          },
+        },
+      });
+
+      const { answer } = await tools.call('list_index_values', day);
+
+      expect(answer).toMatchObject({
+        warning: expect.stringContaining('get_curve'),
+      });
+    },
+  );
 });

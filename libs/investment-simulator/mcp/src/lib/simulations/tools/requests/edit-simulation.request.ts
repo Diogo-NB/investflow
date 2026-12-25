@@ -13,5 +13,9 @@ export class EditSimulationRequest extends ToolRequest({
     'OFFER with offer.id to keep the terms, with another offer to follow it instead, or with ' +
       'offer.basedOn.id to go back to the original one; OWN for new terms',
   ),
-  investment: InvestmentRequest.schema,
+  investment: InvestmentRequest.schema.describe(
+    'To keep the index values read with get_simulation: MARKET when forecast.origin is ' +
+      'SYSTEM, FORECAST with forecast.id when it is OWN, CURVE with curve.id when curve is not ' +
+      'null, null when both are null',
+  ),
 }) {}

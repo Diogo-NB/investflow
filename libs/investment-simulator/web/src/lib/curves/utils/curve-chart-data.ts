@@ -21,6 +21,12 @@ export interface CurveChartPoint {
   readonly basis: 'DECLARED' | 'FORECAST' | 'HELD';
 }
 
+// How the legend names the values before and after they are forecast.
+export interface CurveChartLabels {
+  readonly values: string;
+  readonly forecast: string;
+}
+
 export interface CurveChartTick {
   readonly day: number;
   readonly label: string;

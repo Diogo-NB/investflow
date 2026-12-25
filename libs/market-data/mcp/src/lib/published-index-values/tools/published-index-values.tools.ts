@@ -30,8 +30,8 @@ export class PublishedIndexValuesTools {
       'rate or the IPCA, and of 0.25% for the dollar. SELIC_TARGET is the target the Copom sets (Selic Meta), ' +
       'which people usually mean by "the Selic", and SELIC the effective rate (Selic Over). ' +
       'Always tell the referenceDate, which may be some days old, and say so ' +
-      'when an index the user asked for is absent. Simulations use the values of their ' +
-      'curve, not these.',
+      'when an index the user asked for is absent. A simulation also assumes values for the ' +
+      'dates ahead: its notes say which.',
     effect: 'read',
     output: latestIndexValues,
   })
@@ -66,10 +66,7 @@ export class PublishedIndexValuesTools {
     const values = await this.indexValues.list(request);
     return {
       ...values,
-      warning: missingValuesWarning(
-        request.startDate,
-        values.firstReferenceDate,
-      ),
+      warning: missingValuesWarning(request, values.firstReferenceDate),
     };
   }
 }
@@ -78,13 +75,15 @@ const NO_VALUE_FROM_MEMORY =
   'Tell the user so, and do not give a value you remember, not even an approximate one.';
 
 function missingValuesWarning(
-  startDate: string,
+  { index, startDate }: ListIndexValuesRequest,
   firstReferenceDate: string | null,
 ): string | null {
   if (!firstReferenceDate) {
     return `InvestFlow has no values of this index yet. ${NO_VALUE_FROM_MEMORY}`;
   }
-  return startDate < firstReferenceDate
-    ? `InvestFlow has no values of this index before ${firstReferenceDate}. ${NO_VALUE_FROM_MEMORY}`
-    : null;
+  if (startDate >= firstReferenceDate) return null;
+  return index === 'CDI' || index === 'SELIC'
+    ? `This list starts on ${firstReferenceDate}. The SYSTEM curve ${index} (list_curves, ` +
+        `get_curve) may have earlier values. If it does not: ${NO_VALUE_FROM_MEMORY}`
+    : `InvestFlow has no values of this index before ${firstReferenceDate}. ${NO_VALUE_FROM_MEMORY}`;
 }

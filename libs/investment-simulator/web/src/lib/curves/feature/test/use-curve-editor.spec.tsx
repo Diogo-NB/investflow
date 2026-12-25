@@ -18,11 +18,11 @@ const curve: CurveDetail = {
   name: 'CDI base',
   description: null,
   origin: 'OWN',
+  marketForecast: null,
   revision: 2,
   intervals: [
     { startDate: '2026-10-01', endDate: '2026-12-31', value: '0.12' },
   ],
-  forecast: null,
   heldValue: { value: '0.12', annualEquivalent: '0.12' },
 };
 

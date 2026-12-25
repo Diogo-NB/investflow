@@ -14,7 +14,7 @@ import {
 } from '../../simulations/api/simulation-api';
 import type { SimulationListItem } from '../../simulations/models/simulation.types';
 import type {
-  SimulationListFilter,
+  SimulationListFilterChange,
   SimulationListFilters,
   SimulationListSort,
 } from '../../simulations/utils/simulation-list-search';
@@ -107,15 +107,17 @@ export function useAddInvestmentPlanSimulations({
     filters,
     sort,
     filtered: Object.keys(filters).length > 0,
-    setFilter: (name: SimulationListFilter, value: string | null) =>
+    setFilters: (change: SimulationListFilterChange) =>
       updateList(() =>
-        setFilters((current) => {
-          // The bar only offers values each filter accepts.
-          const next: Record<string, string> = { ...current };
-          if (value) next[name] = value;
-          else delete next[name];
-          return next as SimulationListFilters;
-        }),
+        // The bar only offers values each filter accepts.
+        setFilters(
+          (current) =>
+            Object.fromEntries(
+              Object.entries({ ...current, ...change }).filter(
+                ([, value]) => value,
+              ),
+            ) as SimulationListFilters,
+        ),
       ),
     clearFilters: () => updateList(() => setFilters({})),
     setSort: (value: SimulationListSort | null) =>

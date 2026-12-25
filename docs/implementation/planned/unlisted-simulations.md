@@ -1,6 +1,6 @@
 # Unlisted Simulations
 
-> **Status: agreed 2026-12-24, not started.** Step 5 of [Version 2.0.0](./version-2.md). The model
+> **Status: agreed 2026-12-24, not started.** Step 6 of [Version 2.0.0](./version-2.md). The model
 > is settled; the expiry has an open decision. Delete this file once it ships.
 
 Every simulation is stored, but the lists show only the ones the user chose to keep.
@@ -17,7 +17,8 @@ the list, not what is in the database.
 - **One fact on `Simulation`:** whether it is listed (`isListed`, name to confirm). It
   follows simulation-scoped offers, which are stored and appear in no list until
   "Salvar como oferta" (see "Model" in
-  [Recalculation](../../architecture/recalculation.md)).
+  [Recalculation](../../architecture/recalculation.md)). [Simulation Own Terms](./simulation-own-terms.md) comes first and
+  may change that model.
 - **One path.** An unlisted simulation is validated, calculated, taxed, compared,
   and recalculated like any other. No rule is duplicated or gets a variant.
 - **Defaults:** the web app creates listed simulations, as today. The assistant
@@ -59,8 +60,9 @@ the list, not what is in the database.
 
 ## Rejected
 
-- **Temporary simulations calculated without being stored**, for these questions: see
-  [Break-even Rate](./break-even-rate.md) for what that costs.
+- **Temporary simulations calculated without being stored**, for these questions. The rules around the calculator are tied to
+  stored simulations: which terms a title accepts, who can use an offer or a forecast, how comparisons rank, and
+  the shape of a result. Calculating without storing would need each of them to have a second user, or a copy.
 - **The list as an aggregate, or one shared with `InvestmentPlan`.** They look alike, but a
   plan holds what is invested together, so it has totals and a limit of 50. A list of
   everything has no limit, would change two aggregates per creation, and would make

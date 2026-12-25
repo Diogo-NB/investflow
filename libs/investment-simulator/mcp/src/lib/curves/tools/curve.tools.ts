@@ -16,12 +16,14 @@ export class CurveTools {
     name: 'list_curves',
     title: 'Listar curvas',
     description:
-      'Lists the index curves the user can simulate with: their own and the read-only ones ' +
-      'everybody sees (SYSTEM). A curve is the values of one index that a simulation ' +
-      'assumes over time: a simulation of an offer that pays the CDI, the Selic, or the IPCA ' +
-      'needs one. coverage is the dates with values. After it, a curve with a forecast follows ' +
-      'what the market expects, from the Banco Central Focus survey of surveyDate, until its ' +
-      'endDate. The last value holds afterwards. Read the values with get_curve.',
+      'Lists index curves: the values of one index over time. SYSTEM ones are read-only and ' +
+      'the same for everybody, and OWN ones are values the user entered. The one whose ' +
+      'marketForecast is not null has the published values of its index, which simulations on ' +
+      "any forecast, the market's or the user's, read by themselves: listing curves is not " +
+      'needed before create_simulation. What is expected ' +
+      'after the published values, by the market or by the user, is in list_index_forecasts. ' +
+      'coverage is the dates with values; the last value of any other curve holds afterwards. ' +
+      'Read the values with get_curve.',
     effect: 'read',
     output: z.object({ items: z.array(curve) }),
   })
@@ -33,17 +35,12 @@ export class CurveTools {
     name: 'get_curve',
     title: 'Ver curva',
     description:
-      'Reads one index curve: its values by period, and the revision edit_curve needs. Use it ' +
-      'to tell the user what a simulation assumes. Values are decimal fractions: a rate per ' +
-      'year for CDI and SELIC, the change in each month for IPCA. intervals are published ' +
-      'values, or the ones the user entered. forecast is not published: it is what the ' +
-      'market expects, from the Banco Central Focus survey of surveyDate, so say which dates ' +
-      'rest on it. For CDI and SELIC it is the target Selic the market expects at each Copom ' +
-      'meeting, less 0.10 points; the first of its intervals is the current rate until the ' +
-      'next change expected. Copom meetings with no date announced yet are estimated, and in ' +
-      'later years the rate moves to each surveyed year end in equal steps, so do not present ' +
-      'those dates as Copom decisions. heldValue is the value of every later date, and ' +
-      'annualEquivalent what it amounts to in a year.',
+      'Reads one index curve: its values by period, and the revision edit_curve needs. Values ' +
+      'are decimal fractions: a rate per year for CDI and SELIC, the change in each month for ' +
+      'IPCA. intervals are the published values, or the ones the user entered, and hold ' +
+      'nothing expected: when marketForecast is not null, read what the market expects after ' +
+      'them with get_index_forecast and its id. On any other curve, heldValue is the value of ' +
+      'every later date, and annualEquivalent what it amounts to in a year.',
     effect: 'read',
     output: curveWithIntervals,
   })
@@ -55,13 +52,16 @@ export class CurveTools {
     name: 'create_curve',
     title: 'Criar curva',
     description:
-      'Saves an index curve with the values the user wants to assume, such as "Selic falling ' +
-      'to 10% in 2028", visible only to them, and returns its curveId for create_simulation. ' +
+      'For anything about the future, such as "the Selic falls to 10% in 2028", use ' +
+      'create_index_forecast instead, which keeps the published values up to date. Use ' +
+      'this only to assume values for dates before the published ones, for an older ' +
+      'investment. Saves an index curve visible only to the user, and returns its curveId for ' +
+      'create_simulation (CURVE). ' +
       'Intervals cannot overlap or leave a business day between them; those of IPCA cover ' +
       'whole months. The last value holds after the end, but dates before the first interval ' +
       'have no value, so start by the investment date. For a variation of an existing ' +
-      'curve, read it with get_curve and send its intervals, then those of its forecast, with ' +
-      'the changes. Tell the user the values assumed.',
+      'curve, read it with get_curve and send its intervals with the changes. Tell the user ' +
+      'the values assumed.',
     effect: 'create',
     output: z.object({ curveId: z.string() }),
   })
@@ -93,7 +93,7 @@ export class CurveTools {
     title: 'Excluir curva',
     description:
       "Permanently deletes one of the user's own curves. The simulations that use it stay, " +
-      'but cannot be calculated until edit_simulation gives them another curve, so check them ' +
+      'but cannot be calculated until edit_simulation gives them other index values, so check them ' +
       'first with list_simulations (curveId). It cannot be undone: confirm with the user, ' +
       'naming the curve and how many simulations use it.',
     effect: 'change',

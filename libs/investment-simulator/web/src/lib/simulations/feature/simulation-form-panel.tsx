@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Controller } from 'react-hook-form';
+import { Link } from 'react-router';
 import { formatIsoDate } from '../../dates/calendar-date';
 import { isPositiveDecimal } from '../../decimals/decimal-string';
 import { formatMoney, formatPercentOf } from '../../decimals/format-decimal';
@@ -18,13 +19,11 @@ import {
   type RemunerationKind,
   type TitleType,
 } from '../../offers/models/offer-terms';
-import {
-  offerSelectGroups,
-  ORIGIN_LABELS,
-} from '../../offers/utils/offer-groups';
+import { offerSelectGroups } from '../../offers/utils/offer-groups';
 import { useOfferSimulations } from '../../offers/feature/use-offer-details';
 import { BusinessDateField } from '../../business-calendar/business-date-field';
 import { DecimalInput } from '../../ui/decimal-input';
+import { EditForm } from '../../ui/edit-form';
 import { FormField } from '../../ui/form-field';
 import { SelectField, type SelectOption } from '../../ui/select-field';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
@@ -52,6 +51,7 @@ import type {
   SimulationOffer,
   SimulationOptions,
   SimulationWorkspace,
+  TaxRules,
   TitleTypeOption,
 } from '../models/simulation.types';
 import type { useSimulationForm } from './use-simulation-form';
@@ -84,16 +84,23 @@ function custodyFeeFact({ annualRate, exemptBalance }: CustodyFeeRule): string {
   return `taxa de custódia de ${formatPercentOf(annualRate)}% ao ano${above}`;
 }
 
-function titleTypeHint(
-  option: TitleTypeOption | undefined,
-  kind: RemunerationKind,
-): string | undefined {
+function titleTypeHint({
+  option,
+  kind,
+  taxRules: {
+    incomeTax: { brackets },
+  },
+}: {
+  readonly option: TitleTypeOption | undefined;
+  readonly kind: RemunerationKind;
+  readonly taxRules: TaxRules;
+}): string | undefined {
   if (!option) return undefined;
   const { incomeTax } = option;
   const custodyFee = titleRemuneration(option, kind)?.custodyFee;
   const facts = [
     incomeTax.kind === 'REGRESSIVE'
-      ? 'IR regressivo de 22,5% a 15%'
+      ? `IR regressivo de ${formatPercentOf(brackets[0].rate)}% a ${formatPercentOf(brackets[brackets.length - 1].rate)}%`
       : `IR de ${formatPercentOf(incomeTax.rate)}% em aplicações a partir de ${formatIsoDate(incomeTax.taxedFromInvestmentDate)}; isento antes`,
     minimumTermFact(option),
     custodyFee && custodyFeeFact(custodyFee),
@@ -175,7 +182,11 @@ function TitleTypeField({
       render={({ field, fieldState }) => (
         <FormField
           label="Título"
-          hint={titleTypeHint(title, values.remunerationKind)}
+          hint={titleTypeHint({
+            option: title,
+            kind: values.remunerationKind,
+            taxRules: options.taxRules,
+          })}
           error={fieldState.error?.message}
         >
           {(control) =>
@@ -547,42 +558,101 @@ function OfferTermFields({
   );
 }
 
+const newTabLink = 'text-accent underline';
+
+function IndexForecastHint({
+  simulation: { index, values, curve, forecastOptions },
+}: {
+  readonly simulation: SimulationForm;
+}) {
+  if (!index || !curve) return null;
+  const { startDate, endDate } = curve.coverage;
+  const isPublished = curve.marketForecast !== null;
+  const isOwnForecast = forecastOptions.some(
+    ({ id, origin }) => id === values.forecastId && origin === 'OWN',
+  );
+  const survey = curve.marketForecast?.survey;
+  const text = (() => {
+    if (isOwnForecast) {
+      return `Publicados até ${formatIsoDate(endDate)}; depois, a sua previsão.`;
+    }
+    if (!isPublished) {
+      return `Cobertura de ${formatIsoDate(startDate)} a ${formatIsoDate(endDate)}; o último valor vale em diante.`;
+    }
+    return survey
+      ? `Publicados até ${formatIsoDate(endDate)}; depois, o Focus até ${formatIsoDate(survey.endDate)}.`
+      : `Publicados até ${formatIsoDate(endDate)}; depois, o último valor é mantido.`;
+  })();
+  // In another tab, so what was typed here stays.
+  return (
+    <>
+      {text}{' '}
+      {isOwnForecast ? (
+        <Link
+          to={`/previsoes/${values.forecastId}`}
+          target="_blank"
+          className={newTabLink}
+        >
+          Ver previsão
+          <span className="sr-only"> (abre em outra aba)</span>
+        </Link>
+      ) : (
+        !forecastOptions.some(({ origin }) => origin === 'OWN') && (
+          <Link
+            to={`/previsoes/nova?indice=${index}`}
+            target="_blank"
+            className={newTabLink}
+          >
+            Criar previsão
+            <span className="sr-only"> (abre em outra aba)</span>
+          </Link>
+        )
+      )}
+    </>
+  );
+}
+
 function InvestmentFieldset({
   simulation,
-  savedCurve,
+  saved,
   pending,
 }: {
   readonly simulation: SimulationForm;
-  readonly savedCurve: SimulationWorkspace['curve'];
+  readonly saved: SimulationWorkspace | null;
   readonly pending: boolean;
 }) {
-  const { form, values, index, curveOptions, curve, startsBeforeCurve } =
+  const { form, values, index, curveOptions, forecastOptions, surveyDate } =
     simulation;
-  const curveDeleted =
-    savedCurve?.deleted === true && values.curveId === savedCurve.id;
+  const chosenId = values.forecastId || values.curveId;
+  const deletedMessage =
+    saved?.forecast?.deleted && chosenId === saved.forecast.id
+      ? 'Sem previsão, escolha outra.'
+      : saved?.curve?.deleted && chosenId === saved.curve.id
+        ? 'Sem curva, escolha outra.'
+        : undefined;
   const { errors } = form.formState;
-  const curveHint = (() => {
-    if (!curve) return undefined;
-    if (startsBeforeCurve) {
-      return `A curva começa em ${formatIsoDate(curve.coverage.startDate)} e não cobre a data da aplicação.`;
-    }
-    const forecast = curve.forecast
-      ? `, com previsão do mercado até ${formatIsoDate(curve.forecast.endDate)}`
-      : '';
-    return `Cobertura de ${formatIsoDate(curve.coverage.startDate)} a ${formatIsoDate(curve.coverage.endDate)}${forecast}; o último valor vale em diante.`;
-  })();
-  const curveGroups = (['SYSTEM', 'OWN'] as const)
-    .map((origin) => ({
-      label: ORIGIN_LABELS[origin],
-      options: curveOptions
-        .filter((option) => option.origin === origin)
-        .map((option) => ({
-          value: option.id,
-          label: option.name,
-          ...(option.description ? { detail: option.description } : {}),
-        })),
-    }))
-    .filter((group) => group.options.length > 0);
+  const curvesOf = (origin: 'OWN' | 'SYSTEM') =>
+    curveOptions
+      .filter((option) => option.origin === origin)
+      .map(({ id, name, description }) => ({
+        value: id,
+        label: name,
+        ...(description ? { detail: description } : {}),
+      }));
+  const forecastsOf = (origin: 'OWN' | 'SYSTEM') =>
+    forecastOptions
+      .filter((option) => option.origin === origin)
+      .map(({ id, name }) => ({ value: id, label: name }));
+  const marketOptions = forecastsOf('SYSTEM').map((option) => ({
+    ...option,
+    ...(surveyDate ? { detail: `Focus de ${formatIsoDate(surveyDate)}` } : {}),
+  }));
+  const groups = [
+    { label: 'Minhas previsões', options: forecastsOf('OWN') },
+    { label: 'Minhas curvas', options: curvesOf('OWN') },
+    { label: 'Outras curvas', options: curvesOf('SYSTEM') },
+  ].filter((group) => group.options.length > 0);
+  const hasOptions = marketOptions.length + groups.length > 0;
 
   return (
     <fieldset
@@ -632,27 +702,27 @@ function InvestmentFieldset({
           name="curveId"
           render={({ field, fieldState }) => (
             <FormField
-              label={`Curva do ${index}`}
+              label={`Previsão do ${index}`}
               icon={CurveIcon}
-              error={
-                fieldState.error?.message ??
-                (curveDeleted ? 'Sem curva, escolha outra.' : undefined)
-              }
+              error={fieldState.error?.message ?? deletedMessage}
               hint={
-                curveOptions.length === 0
-                  ? `Não há curvas de ${index} disponíveis.`
-                  : curveHint
+                hasOptions ? (
+                  <IndexForecastHint simulation={simulation} />
+                ) : (
+                  `Não há valores do ${index} disponíveis.`
+                )
               }
             >
               {(control) => (
                 <SelectField
                   {...control}
                   ref={field.ref}
-                  value={curveDeleted ? '' : field.value}
-                  placeholder="Escolha a curva"
-                  disabled={pending || curveOptions.length === 0}
-                  groups={curveGroups}
-                  onValueChange={field.onChange}
+                  value={deletedMessage ? '' : chosenId}
+                  placeholder="Escolha a previsão"
+                  disabled={pending || !hasOptions}
+                  options={marketOptions}
+                  groups={groups}
+                  onValueChange={simulation.chooseIndexValues}
                   onBlur={field.onBlur}
                 />
               )}
@@ -678,7 +748,7 @@ function SaveHint({
         : 'Salvar guarda estes termos só nesta simulação e calcula o resultado.';
     }
     return saved
-      ? 'Salvar recalcula o resultado com a oferta e a curva atuais.'
+      ? 'Salvar recalcula o resultado com a oferta e os valores atuais do índice.'
       : 'Salvar cria a simulação e calcula o resultado.';
   })();
   return <p className="m-0 text-sm text-muted">{text}</p>;
@@ -706,8 +776,7 @@ export function SimulationFormPanel({
   onSave,
 }: SimulationFormPanelProps) {
   return (
-    <form
-      noValidate
+    <EditForm
       aria-labelledby="inputs-title"
       className={`${surface} grid content-start gap-6 p-6 lg:sticky lg:top-6`}
       onSubmit={(event) => {
@@ -727,7 +796,7 @@ export function SimulationFormPanel({
       />
       <InvestmentFieldset
         simulation={simulation}
-        savedCurve={saved?.curve ?? null}
+        saved={saved}
         pending={pending}
       />
 
@@ -753,6 +822,6 @@ export function SimulationFormPanel({
         </button>
         <SaveHint simulation={simulation} saved={saved} />
       </div>
-    </form>
+    </EditForm>
   );
 }

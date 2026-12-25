@@ -8,6 +8,7 @@ import { Curve } from '../../curves/curve.aggregate';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValuesUsedBuilder } from '../../index-values-used/index-values-used-builder.domain-service';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import {
   fixedRate,
@@ -82,7 +83,7 @@ function calculate(
     maturityDate: CalendarDate.of(maturityDate),
     titleType,
     remuneration,
-    curve,
+    indexValues: curve && IndexValuesUsedBuilder.build(curve, null),
   });
   return new InvestmentCalculator().calculate(scenario.value).value;
 }

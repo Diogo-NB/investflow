@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
+import { EditForm } from '../../ui/edit-form';
 import { FormField } from '../../ui/form-field';
 import {
   CheckCircleIcon,
@@ -57,8 +58,7 @@ function InvestmentPlanEditorForm({
 
   return (
     <>
-      <form
-        noValidate
+      <EditForm
         className={`${surface} grid max-w-2xl gap-4 p-6`}
         onSubmit={(event) => void submit(event)}
       >
@@ -137,7 +137,7 @@ function InvestmentPlanEditorForm({
             Cancelar
           </Link>
         </div>
-      </form>
+      </EditForm>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         onOpenChange={(open) => {

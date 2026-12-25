@@ -173,7 +173,7 @@ projects plus optional `web` and `mcp` projects:
   imports the other layers.
 
 `apps/web` is the browser composition root. It owns authentication, the shell,
-and a welcome page. Simulation, offer, and curve screens belong in the
+and a welcome page. Simulation, offer, curve, and forecast screens belong in the
 lazy-loaded `libs/investment-simulator/web` project, which uses relative `/api`
 requests. The development server proxies
 those requests to `http://localhost:3000`; production hosting must route them

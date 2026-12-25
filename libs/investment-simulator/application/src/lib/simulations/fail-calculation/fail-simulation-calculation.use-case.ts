@@ -1,15 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
   ESimulationCalculationStatus,
-  Simulation,
-  SimulationCalculationPremises,
   SimulationCalculationService,
   SimulationCalculationStaleError,
 } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, NotFoundError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
-import { OfferRepository } from '../../offers/offer.repository';
+import { SimulationCalculationPremisesLoader } from '../shared/simulation-calculation-premises-loader.service';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
 import { SimulationRepository } from '../simulation.repository';
 import { FailSimulationCalculationCommand } from './fail-simulation-calculation.command';
@@ -17,16 +14,15 @@ import { FailSimulationCalculationCommand } from './fail-simulation-calculation.
 // Runs once the queue gave up on a calculation. A failure already recorded
 // stands, and so does an outcome recorded for the current premises: a newer
 // request may have succeeded while this one was retried. Anything else waits
-// for an outcome that will not come, also a result made stale by an offer or
-// curve change.
+// for an outcome that will not come, also a result made stale by a change to
+// one of its premises.
 @Injectable()
 export class FailSimulationCalculationUseCase
   implements CommandHandler<FailSimulationCalculationCommand, void>
 {
   constructor(
     private readonly simulationRepository: SimulationRepository,
-    private readonly offerRepository: OfferRepository,
-    private readonly curveRepository: CurveRepository,
+    private readonly premisesLoader: SimulationCalculationPremisesLoader,
     private readonly clock: Clock,
   ) {}
 
@@ -46,7 +42,7 @@ export class FailSimulationCalculationUseCase
       return Result.ok(undefined);
     }
 
-    const premises = await this.premises(simulation);
+    const premises = await this.premisesLoader.load(simulation);
     if (premises.isErr() && !(premises.error instanceof NotFoundError)) {
       return premises;
     }
@@ -63,16 +59,5 @@ export class FailSimulationCalculationUseCase
       saved.error instanceof SimulationCalculationStaleError
       ? Result.ok(undefined)
       : saved;
-  }
-
-  private async premises(
-    simulation: Simulation,
-  ): Promise<Result<SimulationCalculationPremises, AppError>> {
-    const offer = await this.offerRepository.findById(simulation.offerId);
-    if (offer.isErr()) return offer;
-    const { curveId } = simulation.investment;
-    if (!curveId) return Result.ok({ offer: offer.value, curve: null });
-    const curve = await this.curveRepository.findById(curveId);
-    return curve.map((value) => ({ offer: offer.value, curve: value }));
   }
 }

@@ -183,6 +183,7 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
           principal: Money.of(principal),
           investmentDate: CalendarDate.of('2026-01-02'),
           curveId: null,
+          forecastId: null,
         }),
       },
       cause,
@@ -195,7 +196,11 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
   async function calculated(simulation: Simulation, offer: Offer) {
     const loaded = (await simulations.findById(simulation.id)).value;
     loaded.recordCalculation(
-      calculation.calculate(loaded, offer, null, at('2026-10-02')),
+      calculation.calculate({
+        simulation: loaded,
+        premises: { offer, curve: null, forecast: null },
+        calculatedAt: at('2026-10-02'),
+      }),
       at('2026-10-02'),
     );
     expect((await simulations.save(loaded)).isOk()).toBe(true);

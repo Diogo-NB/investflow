@@ -26,6 +26,10 @@ const isSettled = z
   .boolean()
   .describe('False when the result is outdated or missing');
 
+const forecastOrigin = z
+  .enum(['SYSTEM', 'OWN'])
+  .describe("SYSTEM: what the market expects; OWN: the user's");
+
 export const simulationListItem = z.object({
   id: z.string(),
   offerName: z.string().nullable(),
@@ -36,7 +40,14 @@ export const simulationListItem = z.object({
   titleType,
   issuerName: z.string().nullable(),
   remunerationTerms,
-  curve: z.object({ name: z.string(), deleted: z.boolean() }).nullable(),
+  curve: z
+    .object({ name: z.string(), deleted: z.boolean() })
+    .nullable()
+    .describe('The curve it uses instead of a forecast'),
+  forecast: z
+    .object({ name: z.string(), origin: forecastOrigin, deleted: z.boolean() })
+    .nullable()
+    .describe('What it expects after the published values'),
   calculationStatus,
   isSettled,
   result: z
@@ -80,6 +91,7 @@ export const simulation = z.object({
       principal: amount,
       investmentDate: calendarDate,
       curveId: z.string().nullable(),
+      forecastId: z.string().nullable(),
     }),
   }),
   offer: offer.extend({
@@ -98,18 +110,32 @@ export const simulation = z.object({
       name: z.string(),
       deleted: z.boolean(),
       lastIntervalEnd: calendarDate,
-      assumedValues: z.object({
-        forecast: z
-          .object({
-            surveyDate: calendarDate,
-            startDate: calendarDate,
-            endDate: calendarDate,
-          })
-          .nullable(),
-        heldFrom: calendarDate.nullable(),
-      }),
+      heldFrom: calendarDate
+        .nullable()
+        .describe('First date that uses the last value of the curve'),
     })
-    .nullable(),
+    .nullable()
+    .describe('The curve it uses instead of a forecast'),
+  forecast: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      origin: forecastOrigin,
+      deleted: z.boolean(),
+      surveyDate: calendarDate
+        .nullable()
+        .describe("Of the market's survey; null on the user's"),
+      usedFrom: calendarDate
+        .nullable()
+        .describe(
+          'First date that uses an expected value; null when none does',
+        ),
+      heldFrom: calendarDate
+        .nullable()
+        .describe('First date that uses the last value, held onwards'),
+    })
+    .nullable()
+    .describe('What it expects after the published values'),
   priceIndexUpdate: z
     .object({
       index: economicIndex,

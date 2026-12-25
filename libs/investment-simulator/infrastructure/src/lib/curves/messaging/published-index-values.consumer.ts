@@ -6,7 +6,11 @@ import {
   ApplyPublishedIndexValuesCommand,
   ApplyPublishedIndexValuesUseCase,
 } from '@investflow/investment-simulator-application';
-import type { CurveForecastSurveyApplied } from '@investflow/investment-simulator-domain';
+import {
+  EEconomicIndex,
+  INDEX_FOLLOWING_SURVEY_OF,
+  type IndexForecastSurveyApplied,
+} from '@investflow/investment-simulator-domain';
 import {
   INDEX_FORECAST_SURVEY_IMPORTED,
   IndexForecastSurveyImportedContract,
@@ -42,14 +46,14 @@ const indexForecastSurveyImported = forecastSurvey.extend({
   Pick<IndexForecastSurveyImportedContract, 'index' | 'surveyDate' | 'medians'>
 >;
 
-const curveForecastSurveyApplied = forecastSurvey.extend({
+const indexForecastSurveyApplied = forecastSurvey.extend({
   index: z.enum(['CDI', 'SELIC', 'IPCA']),
 }) satisfies z.ZodType<
-  Pick<CurveForecastSurveyApplied, 'index' | 'surveyDate' | 'medians'>
+  Pick<IndexForecastSurveyApplied, 'index' | 'surveyDate' | 'medians'>
 >;
 
 // Throwing leaves the message in the queue, which retries it and finally
-// dead-letters it. A missing curve also throws: its absence is a deployment
+// dead-letters it. A missing curve or forecast also throws: its absence is a deployment
 // fault, and the dead-letter queue is where it shows.
 @Injectable()
 export class PublishedIndexValuesConsumer {
@@ -70,8 +74,6 @@ export class PublishedIndexValuesConsumer {
     if (result.isErr()) throw result.error;
   }
 
-  // A survey that arrives before the last published month fails with a gap and
-  // is retried until that month does.
   @OnEvent(INDEX_FORECAST_SURVEY_IMPORTED)
   async onIndexForecastSurveyImported(payload: unknown): Promise<void> {
     const { index, ...survey } = indexForecastSurveyImported.parse(payload);
@@ -81,14 +83,13 @@ export class PublishedIndexValuesConsumer {
     });
   }
 
-  // The CDI follows the SELIC: the market is not asked for it, and a
-  // transaction changes one curve, so it takes the survey the SELIC curve took.
-  @OnEvent('CurveForecastSurveyApplied')
-  async onCurveForecastSurveyApplied(payload: unknown): Promise<void> {
-    const { index, ...survey } = curveForecastSurveyApplied.parse(payload);
-    if (index !== 'SELIC') return;
+  @OnEvent('IndexForecastSurveyApplied')
+  async onIndexForecastSurveyApplied(payload: unknown): Promise<void> {
+    const { index, ...survey } = indexForecastSurveyApplied.parse(payload);
+    const following = INDEX_FOLLOWING_SURVEY_OF[EEconomicIndex[index]];
+    if (!following) return;
 
-    await this.applySurvey({ ...survey, index: 'CDI' });
+    await this.applySurvey({ ...survey, index: following });
   }
 
   private async applySurvey(

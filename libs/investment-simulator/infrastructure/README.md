@@ -38,7 +38,7 @@ Conventions shared by every route:
 - Edits send the `revision` they were based on and answer 409
   `*_REVISION_CONFLICT` when it is stale.
 - GET routes skip the global command transaction. Read handlers query Prisma
-  directly, without loading aggregates.
+  directly or call a read use case, and never load aggregates themselves.
 
 ### Offers and curves
 
@@ -73,9 +73,31 @@ The offer list takes:
 It is ordered by title type, system offers first, then name.
 An offer's `titleType` cannot change, and PATCH rejects it. The curve list is
 not paginated; it filters by `index` and is ordered by index, system curves
-first, then name. Curve intervals must be contiguous over business days (or
+first, then name. A curve with the published values of its index has `marketForecast`, with the `id` of the forecast that
+continues it and its `survey` (`date`, `endDate`), and a null `heldValue`; on the others it is null. Curve intervals must be contiguous over business days (or
 months for IPCA), otherwise `CURVE_INTERVAL_GAP`. Every change writes an
 identifier-only event to the outbox.
+
+### Index forecasts
+
+What is expected of an index: the market's (`origin` `SYSTEM`), one per index, and the user's (`OWN`). Another user's answers 404
+`INDEX_FORECAST_NOT_FOUND`, and changing the market's 403 `INDEX_FORECAST_READ_ONLY`.
+
+| Method | Path                           | Response                                          |
+| ------ | ------------------------------ | ------------------------------------------------- |
+| GET    | `/index-forecasts`             | summaries, the market's first; filters by `index` |
+| GET    | `/index-forecasts/:forecastId` | the forecast with the values a simulation reads   |
+| POST   | `/index-forecasts`             | 201 `{ forecastId }`                              |
+| PATCH  | `/index-forecasts/:forecastId` | 204                                               |
+| DELETE | `/index-forecasts/:forecastId` | 204, or 409 `INDEX_FORECAST_IN_USE`               |
+
+- `survey` (`date`, `endDate`) is the Focus survey of the market's, null on a user's and before the first one.
+- `steps` has 1 to 120 items on a user's forecast, each a `startDate` and the `value` from then on. For the IPCA, `startDate` is the first
+  day of a month. A PATCH with `steps` replaces them all.
+- `valuesUsed` joins the steps to what is published: `publishedThrough`, the `published` intervals, the last one
+  `repeated` until the first step that still counts (null when none is left between them), and the `expected` ones. The last
+  `endDate` is the survey's on the market's, and null on a user's.
+- `heldValue` is the value of every later date, with what it amounts to in a year.
 
 ### Simulations
 
@@ -95,12 +117,14 @@ Simulations belong to their owner only; another user's id answers 404
 
 **Creating and editing.**
 
-- POST and PATCH take an `offer` and an `investment` (`principal`,
-  `investmentDate`, `curveId`). PATCH also takes the `revision`.
-- `offer` is either `{ id }` of a visible offer or `{ new }` with an offer's
-  terms. A new offer is created in the same transaction, so a rejected request
-  creates nothing.
-- Every rule except curve coverage is checked on the request. The calculation
+- POST and PATCH take an `offerId` and an `investment` (`principal`,
+  `investmentDate`, and `curveId` or `forecastId`). PATCH also takes the `revision`.
+- With neither id, an indexed offer follows the market's forecast of its index. Sending both is
+  refused with 400, and the published curve's id counts as the market.
+- `offerId` is a visible offer or the simulation's own terms, which are saved first, with a request of
+  their own (see "Simulation-scoped offers" in
+  [Recalculation](../../../docs/architecture/recalculation.md)).
+- Every rule except the coverage of the index values is checked on the request. The calculation
   is then stored `PENDING` and runs asynchronously; see
   [Event Flow](../../../docs/architecture/event-flow.md).
 - `recalculate` queues a new calculation from the current premises in any
@@ -108,7 +132,7 @@ Simulations belong to their owner only; another user's id answers 404
 
 **List.**
 
-- Filters: `offerId`, `curveId`, `titleType`, `remunerationKind` and
+- Filters: `offerId`, `curveId`, `forecastId`, `titleType`, `remunerationKind` and
   `calculationStatus`, combined with AND. `page` and `pageSize` work as for
   offers.
 - Order: newest first by default. With `sort=netAnnualReturn`, simulations
@@ -120,17 +144,17 @@ Simulations belong to their owner only; another user's id answers 404
 
 **Simulation page** (`GET /simulation-workspaces/:simulationId`):
 
-- It returns the simulation and its investment, the offer and curve (also when
-  deleted), the calculation status with its cause and reason, and
+- It returns the simulation and its investment, the offer, and the `forecast` or the user's `curve` it follows (also when
+  deleted; at least one of them is null), the calculation status with its cause and reason, and
   `remainingTerm`.
 - `remainingTerm` is computed from today's UTC date and the current dates, in
   any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
   calendar days left, split into years, months and days. It is null without an
   offer.
-- `curve.assumedValues`, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
+- `usedFrom` and `heldFrom` of the forecast or curve, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
   answers the domain's `SimulationAssumptions`.
 - `result` is the last successful calculation, or null; `isSettled` is false
-  when the simulation, offer, curve or methodology changed since. Its shape:
+  when the simulation, its premises or the methodology changed since. Its shape:
 
 ```json
 {
@@ -176,21 +200,25 @@ What the result rests on is outside it, from the current premises:
 
 ```json
 {
-  "curve": {
-    "lastIntervalEnd": "2026-11-30",
-    "assumedValues": {
-      "forecast": { "surveyDate": "2026-12-18", "startDate": "2026-12-01", "endDate": "2030-12-31" },
-      "heldFrom": "2031-01-01"
-    }
+  "forecast": {
+    "id": "…",
+    "name": "Do mercado",
+    "origin": "SYSTEM",
+    "deleted": false,
+    "surveyDate": "2026-12-18",
+    "usedFrom": "2026-12-01",
+    "heldFrom": "2031-01-01"
   },
+  "curve": null,
   "priceIndexUpdate": { "index": "IPCA", "dayOfMonth": 15, "indexLagMonths": 1 },
   "custodyFeeRule": null
 }
 ```
 
-- `assumedValues` says which values read until maturity the curve does not declare:
-  `forecast` those of the market survey, and `heldFrom` the first date that holds the
-  last known one. Both are null when every value is declared.
+- `forecast.usedFrom` is the first date that reads an expected value, null when every value read is published, and `heldFrom`
+  the first that holds the last one onwards.
+- `surveyDate` is that of the market's Focus survey, null on a user's forecast.
+- On a user's curve, `curve` has its `id`, `name`, whether it is `deleted`, `lastIntervalEnd`, and `heldFrom`.
 - `priceIndexUpdate` is null unless a price index corrects the balance.
 - `custodyFeeRule` has the `annualRate` and the `exemptBalance` of the title's custody
   fee, null for a title without one. The exemption is for all an investor holds in the

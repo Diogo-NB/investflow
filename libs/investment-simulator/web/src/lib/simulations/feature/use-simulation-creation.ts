@@ -174,7 +174,7 @@ export function useSimulationCreation() {
       return { status: 'loading' } as const;
     }
     const initialValues = template.data
-      ? // A duplicate starts from the same offer, curve and investment.
+      ? // A duplicate starts from the same offer, forecast and investment.
         duplicateValues(template.data, options.data.remunerations)
       : blankSimulationValues(todayInSaoPaulo(), options.data);
     return {

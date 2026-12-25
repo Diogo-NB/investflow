@@ -1,19 +1,13 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatIsoDate } from '../../dates/calendar-date';
+import { formatReturnPercent } from '../../decimals/format-decimal';
 import {
-  formatMoney,
-  formatReturnPercent,
-} from '../../decimals/format-decimal';
-import { offerTermsLabel } from '../../offers/models/offer-terms';
-import { EmptyState } from '../../ui/empty-state';
-import {
-  ArrowRightIcon,
   CopyIcon,
   CurveIcon,
   LockIcon,
   PencilIcon,
-  SimulationIcon,
+  PlusIcon,
   SpinningRefreshIcon,
   TrashIcon,
 } from '../../ui/icons';
@@ -32,11 +26,19 @@ import {
   INDEX_LABELS,
   isMonthly,
 } from '../models/curve-terms';
-import type { CurveDetail, CurveInterval } from '../models/curve.types';
+import type { EconomicIndex } from '../../offers/models/offer-terms';
+import type { CurveDetail, HeldValue } from '../models/curve.types';
+import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
+import { IndexUserForecasts } from '../../index-forecasts/feature/index-user-forecasts';
+import type {
+  ExpectedInterval,
+  IndexForecastDetail,
+} from '../../index-forecasts/models/index-forecast.types';
 import {
-  useCurveDetails,
-  type CurveSimulationsState,
-} from './use-curve-details';
+  surveyedIntervals,
+  newIndexForecastPath,
+} from '../../index-forecasts/utils/index-forecast-form';
+import { useCurveDetails } from './use-curve-details';
 
 // Keeps the charting library out of the details chunk.
 const CurveChart = lazy(() =>
@@ -54,6 +56,17 @@ const ConfirmDialog = lazy(() =>
   })),
 );
 
+const CHART_LABELS = {
+  values: 'Curva',
+  forecast: 'Previsão do mercado',
+} as const;
+
+interface CurveContent {
+  readonly curve: CurveDetail;
+  // Null unless the curve has the published values of its index.
+  readonly marketForecast: IndexForecastDetail | null;
+}
+
 function simulationCount(total: number): string {
   return total === 1 ? '1 simulação' : `${total} simulações`;
 }
@@ -64,19 +77,21 @@ function formatBoundary(curve: CurveDetail, isoDate: string): string {
   return `${month}/${year}`;
 }
 
-function heldValueText(curve: CurveDetail): string {
-  const { value, annualEquivalent } = curve.heldValue;
-  const held = `${formatCurveValue(curve.index, value)} em diante`;
-  return isMonthly(curve.index)
+function heldValueText(
+  index: EconomicIndex,
+  { value, annualEquivalent }: HeldValue,
+): string {
+  const held = `${formatCurveValue(index, value)} em diante`;
+  return isMonthly(index)
     ? `${held}, ou ${formatReturnPercent(annualEquivalent)} ao ano`
     : held;
 }
 
-function CurveTerms({ curve }: { readonly curve: CurveDetail }) {
+function CurveTerms({ curve, marketForecast }: CurveContent) {
   const first = curve.intervals[0];
   const last = curve.intervals.at(-1);
-  const { forecast } = curve;
-  const forecastEnd = forecast?.intervals.at(-1)?.endDate;
+  const survey = marketForecast?.survey;
+  const heldValue = marketForecast?.heldValue ?? curve.heldValue;
   const terms: [string, string][] = [
     ['Índice', INDEX_LABELS[curve.index]],
     ['Convenção', CONVENTION_LABELS[curve.index]],
@@ -86,15 +101,22 @@ function CurveTerms({ curve }: { readonly curve: CurveDetail }) {
         ? `${formatIsoDate(first.startDate)} a ${formatIsoDate(last.endDate)}`
         : 'Sem intervalos',
     ],
-    ...(forecast && forecastEnd
+    ...(survey
       ? [
           [
             'Previsão do mercado',
-            `Até ${formatIsoDate(forecastEnd)}, pelo Focus de ${formatIsoDate(forecast.surveyDate)}`,
+            `Até ${formatIsoDate(survey.endDate)}, pelo Focus de ${formatIsoDate(survey.date)}`,
           ] satisfies [string, string],
         ]
       : []),
-    ['Depois', heldValueText(curve)],
+    ...(heldValue
+      ? [
+          ['Depois', heldValueText(curve.index, heldValue)] satisfies [
+            string,
+            string,
+          ],
+        ]
+      : []),
     [
       'Origem',
       curve.origin === 'SYSTEM' ? 'Do sistema, somente leitura' : 'Minha curva',
@@ -125,12 +147,16 @@ function IntervalRow({
   interval,
 }: {
   readonly curve: CurveDetail;
-  readonly interval: CurveInterval;
+  readonly interval: ExpectedInterval;
 }) {
   return (
     <tr className="border-t border-border first:border-t-0">
       <td className="px-4 py-2">{formatBoundary(curve, interval.startDate)}</td>
-      <td className="px-4 py-2">{formatBoundary(curve, interval.endDate)}</td>
+      <td className="px-4 py-2">
+        {interval.endDate === null
+          ? 'vale em diante'
+          : formatBoundary(curve, interval.endDate)}
+      </td>
       <td className="px-4 py-2 text-right">
         {formatCurveValue(curve.index, interval.value)}
       </td>
@@ -138,8 +164,10 @@ function IntervalRow({
   );
 }
 
-function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
+function CurveIntervals({ curve, marketForecast }: CurveContent) {
   const monthly = isMonthly(curve.index);
+  const { repeated = null, expected = [] } = marketForecast?.valuesUsed ?? {};
+  const assumed = [...(repeated ? [repeated] : []), ...expected];
   const Chart = monthly ? MonthlyCurveChart : CurveChart;
   return (
     <section aria-labelledby="curve-intervals-title" className="grid gap-3">
@@ -160,8 +188,11 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
         >
           <Chart
             index={curve.index}
+            labels={CHART_LABELS}
             intervals={curve.intervals}
-            forecastIntervals={curve.forecast?.intervals ?? []}
+            forecastIntervals={
+              marketForecast ? surveyedIntervals(marketForecast) : []
+            }
           />
         </Suspense>
         <div className="max-h-128 overflow-auto border-t border-border">
@@ -188,7 +219,7 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
                 />
               ))}
             </tbody>
-            {curve.forecast && (
+            {marketForecast?.survey && assumed.length > 0 && (
               <tbody>
                 <tr className="border-t border-border bg-accent-soft">
                   <th
@@ -197,10 +228,10 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
                     className="px-4 py-2 text-sm font-medium"
                   >
                     Previsão do mercado, pelo Focus de{' '}
-                    {formatIsoDate(curve.forecast.surveyDate)}
+                    {formatIsoDate(marketForecast.survey.date)}
                   </th>
                 </tr>
-                {curve.forecast.intervals.map((interval) => (
+                {assumed.map((interval) => (
                   <IntervalRow
                     key={interval.startDate}
                     curve={curve}
@@ -212,87 +243,6 @@ function CurveIntervals({ curve }: { readonly curve: CurveDetail }) {
           </table>
         </div>
       </div>
-    </section>
-  );
-}
-
-function CurveSimulations({
-  curveId,
-  state,
-  onRetry,
-}: {
-  readonly curveId: string;
-  readonly state: CurveSimulationsState;
-  readonly onRetry: () => void;
-}) {
-  return (
-    <section aria-labelledby="curve-simulations-title" className="grid gap-3">
-      <h2
-        id="curve-simulations-title"
-        className="m-0 flex items-center gap-2 text-lg font-semibold"
-      >
-        <SimulationIcon className="size-5 shrink-0 text-accent" />
-        Simulações com esta curva
-      </h2>
-      <div className={surface}>
-        {state.status === 'loading' && (
-          <ListSkeleton label="Carregando simulações…" />
-        )}
-        {state.status === 'error' && (
-          <div role="alert" className="grid justify-items-start gap-4 p-6">
-            <p className="m-0">Não foi possível carregar as simulações.</p>
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={state.retrying}
-              onClick={onRetry}
-            >
-              {state.retrying ? 'Tentando…' : 'Tentar novamente'}
-            </button>
-          </div>
-        )}
-        {state.status === 'ready' && state.total === 0 && (
-          <EmptyState icon={SimulationIcon}>
-            <p className="m-0 text-muted">
-              Nenhuma das suas simulações usa esta curva.
-            </p>
-          </EmptyState>
-        )}
-        {state.status === 'ready' && state.total > 0 && (
-          <ul className="m-0 grid list-none p-0 motion-safe:animate-fade-in">
-            {state.items.map((item) => (
-              <li
-                key={item.id}
-                className="border-b border-border last:border-b-0"
-              >
-                <Link
-                  to={`/simulacoes/${item.id}`}
-                  className="group flex flex-wrap items-center justify-between gap-2 p-4 text-fg no-underline transition-colors duration-150 hover:bg-accent-soft"
-                >
-                  <span className="flex items-center gap-3 font-medium text-accent tabular-nums">
-                    <SimulationIcon className="size-5 shrink-0 text-muted transition-colors duration-150 group-hover:text-accent" />
-                    {formatMoney(item.principal)}
-                  </span>
-                  <span className="text-sm text-muted">
-                    {offerTermsLabel(item)} ·{' '}
-                    {formatIsoDate(item.investmentDate)} a{' '}
-                    {formatIsoDate(item.maturityDate)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {state.status === 'ready' && state.total > 0 && (
-        <Link
-          to={`/simulacoes?curveId=${curveId}`}
-          className={`${quietButton} group gap-1 justify-self-start`}
-        >
-          Ver todas ({state.total})
-          <ArrowRightIcon className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
-        </Link>
-      )}
     </section>
   );
 }
@@ -364,6 +314,15 @@ export function CurveDetailsPage() {
               {state.curve.name}
             </PageTitle>
             <div className="flex flex-wrap gap-2">
+              {state.marketForecast && (
+                <Link
+                  to={newIndexForecastPath(state.curve.index)}
+                  className={primaryButton}
+                >
+                  <PlusIcon className="size-4 shrink-0" />
+                  Nova previsão
+                </Link>
+              )}
               {state.curve.origin === 'OWN' && (
                 <Link to={`editar${listSearch}`} className={primaryButton}>
                   <PencilIcon className="size-4 shrink-0" />
@@ -372,12 +331,7 @@ export function CurveDetailsPage() {
               )}
               <button
                 type="button"
-                // A system curve's only action.
-                className={
-                  state.curve.origin === 'SYSTEM'
-                    ? primaryButton
-                    : secondaryButton
-                }
+                className={secondaryButton}
                 disabled={duplicate.pending}
                 onClick={duplicate.run}
               >
@@ -414,17 +368,29 @@ export function CurveDetailsPage() {
                 </p>
                 <p className="m-0 text-sm text-muted">
                   Mantida pelo sistema para todos os usuários, ela não pode ser
-                  editada nem excluída. Duplique para ter uma cópia sua e
-                  alterar os intervalos
-                  {state.curve.forecast ? ', inclusive os da previsão' : ''}.
+                  editada nem excluída.{' '}
+                  {state.marketForecast
+                    ? 'Para simular com o que você espera do índice, crie uma previsão.'
+                    : 'Duplique para ter uma cópia sua e alterar os intervalos.'}
                 </p>
               </div>
             </div>
           )}
-          <CurveTerms curve={state.curve} />
-          <CurveIntervals curve={state.curve} />
-          <CurveSimulations
-            curveId={curveId}
+          <CurveTerms
+            curve={state.curve}
+            marketForecast={state.marketForecast}
+          />
+          {state.marketForecast && (
+            <IndexUserForecasts index={state.curve.index} />
+          )}
+          <CurveIntervals
+            curve={state.curve}
+            marketForecast={state.marketForecast}
+          />
+          <LinkedSimulations
+            title="Simulações com esta curva"
+            emptyText="Nenhuma das suas simulações usa esta curva."
+            listSearch={details.simulationsSearch}
             state={simulations.state}
             onRetry={simulations.retry}
           />

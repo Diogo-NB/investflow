@@ -127,11 +127,11 @@ screen reads.
 
 ## Query handlers
 
-- Query handlers live in infrastructure, query Prisma directly, and never
-  load aggregates. Each owns its input and output contracts in its
-  `*.query-handler.ts` file, named by operation (`GetOfferQuery`,
-  `GetOfferOutput`, `ListOffersOutput`, `OfferListItem`). The output is the
-  read model: no separate `*ReadModel` files.
+- Query handlers live in infrastructure, query Prisma directly or call a read
+  use case, and never load aggregates themselves. Each owns its input and
+  output contracts in its `*.query-handler.ts` file, named by operation
+  (`GetOfferQuery`, `GetOfferOutput`, `ListOffersOutput`, `OfferListItem`).
+  The output is the read model: no separate `*ReadModel` files.
 - Keep the Prisma selection and its inferred record type in the handler.
   Outputs are plain data: civil dates as ISO strings through `CalendarDate`,
   decimals as strings, no ORM types or enums, native `Date`, Decimal objects,
@@ -146,10 +146,12 @@ screen reads.
   compute business facts (eligibility, status, counts, derived dates) on the
   server; never layout, UI structures, labels, or formatted values.
 - A domain concept computed from several aggregates' state (a plan's status
-  and totals) is built by an application read use case from a read port in
-  domain terms; the handler calls the use case and serializes. Never select
-  fields to fill a value object's inputs in a handler: that handler is the
-  concept's domain service in disguise (`docs/architecture/queries.md`).
+  and totals) is built by an application read use case, from a read port in
+  domain terms or, for a page of one whole aggregate, from the repositories
+  (`BuildIndexForecastValuesUsedUseCase`); the handler calls the use case and
+  serializes. Never select fields to fill a value object's inputs in a handler:
+  that handler is the concept's domain service in disguise
+  (`docs/architecture/queries.md`).
 
 ## HTTP boundary
 
@@ -204,12 +206,12 @@ which side owns the knowledge, and say so in the plan:
 - Every port parameter or limit sits on the side that owns it.
 - No ORM type, native `Date`, or Decimal leaks out of a handler or
   repository.
-- No repository grew a list, count, or existence helper.
+- No repository grew a list for a screen, or a count or existence helper.
 - A boolean that reports success or failure is a `Result` instead.
 - A new or changed query handler that serves a screen computes its business
   facts, not its formatting.
 - No query handler builds domain value objects from records or decides which
-  records a domain rule counts; a read port and use case do.
+  records a domain rule counts; a read use case or read port does.
 
 ## Tests
 

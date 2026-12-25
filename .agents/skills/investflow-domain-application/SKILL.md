@@ -95,8 +95,11 @@ carries per-type variation and why it is the minimum.
   accepts an ID: the domain generates it with `generateUuid()`. Only
   `reconstitute()` takes an existing ID, and tests that need a known identity
   use it.
-- A behavior method receives the current instant only when it affects state
-  or an event.
+- A behavior method enforces its own rules, including who may make the change:
+  `IndexForecast.delete()` receives the actor's id and how many simulations use
+  the forecast, and refuses by itself. The use case does not check them first,
+  and a comment such as "callers check first" means the rule is in the wrong
+  place. It receives the current instant only when it affects state or an event.
 - Value objects extend `ValueObject<T>`, use private constructors and static
   factories, validate on creation, and compare by value. Immutability relies
   on readonly state: no `Object.freeze` and no tests that bypass TypeScript to
@@ -158,13 +161,17 @@ carries per-type variation and why it is the minimum.
   `@investflow/shared-domain` and declare only what it lacks, such as an
   owner-scoped `findOwned()` beside `findById()`. They do aggregate lookup
   and persistence only, no list, count, existence, or read-model helpers.
-  The one exception is a criteria
-  lookup returning the ids of the repository's own aggregates for a
-  command-side flow, such as a fan-out (`findIdsByOffer()`). Screens read
-  through query handlers in infrastructure, never by loading aggregates; a
-  domain concept they show that spans aggregates is built by a read use case
-  from a read port in domain terms (`BuildInvestmentPlanTotalsUseCase`,
-  `docs/architecture/queries.md`).
+  The one exception is a lookup by criteria, which are stored facts and never a
+  domain rule. It returns the ids of the repository's own aggregates for a
+  command-side flow (`findIdsByOffer()`, `findIdsInUseByIndex()`), each then
+  loaded in a transaction of its own, and never serves a screen.
+- Screens read through query handlers in infrastructure, which never load
+  aggregates. A domain concept a screen shows is built by a read use case. It
+  may load aggregates from their repositories when a page shows one whole
+  aggregate and what the domain calculates from it
+  (`BuildIndexForecastValuesUsedUseCase`); otherwise, as for lists and many
+  records, it uses a read port in domain terms
+  (`BuildInvestmentPlanTotalsUseCase`, `docs/architecture/queries.md`).
 - Prefer database constraints for simple uniqueness rules and map their
   failures to stable application errors.
 
@@ -211,8 +218,10 @@ Review your own diff for the mistakes this codebase has had to correct:
 - An aggregate method or value-object factory that takes other aggregates, a
   collection to aggregate, or another domain service (a domain service in
   disguise), or a query handler assembling a domain concept's inputs.
+- A rule checked by a use case or consumer before it calls the domain method
+  that should refuse by itself.
 - Two aggregates changed in one use case or transaction.
-- A list, count, or existence helper on a command repository.
+- A list for a screen, or a count or existence helper, on a command repository.
 - One operation hidden behind a `kind`, a mode flag, or several factories.
 - A stored field that could be derived, or a new aggregate or table where a
   column works.

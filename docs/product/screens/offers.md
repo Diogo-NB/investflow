@@ -38,12 +38,9 @@ nenhum agrupamento é guardado. As regras estão no
   em "% do CDI", "CDI + taxa" e "Prefixado", a SELIC em "% da SELIC" e "SELIC +
   taxa", e nada em "IPCA + taxa". É só
   informativo: não preenche nem valida a taxa, e não aparece se não puder ser
-  carregado. Enquanto a edição muda
-  os termos (vencimento ou remuneração; uma taxa ainda inválida conta como
-  mudança), o editor informa antes de salvar: "As N simulações que usam esta
-  oferta serão recalculadas." ("A simulação que usa esta oferta será
-  recalculada." para uma). Editar só apelido, emissor ou liquidez, ou uma
-  oferta que nenhuma simulação usa, não mostra o aviso. "Duplicar" mantém o
+  carregado. Enquanto há alterações não salvas, o editor informa o que elas podem recalcular: "Se os
+  termos mudarem, as N simulações que usam esta oferta serão recalculadas." ("Se os termos mudarem, a simulação que usa
+  esta oferta será recalculada." para uma). Uma oferta que nenhuma simulação usa não mostra o aviso. "Duplicar" mantém o
   apelido com "(cópia)"; uma oferta sem apelido gera uma cópia sem apelido.
 - Termos próprios de uma simulação não aparecem em Ofertas; "Salvar como
   oferta", na simulação, os traz para Minhas.

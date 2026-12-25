@@ -1,7 +1,8 @@
 # Telas de Simulações
 
-Uma simulação sempre usa uma oferta e, quando a remuneração é indexada, uma
-curva, e guarda o valor aplicado e a data da aplicação. Tudo isso é editável.
+Uma simulação sempre usa uma oferta e, quando a remuneração é indexada, os
+valores do índice (do mercado, de uma previsão do usuário ou de uma curva), e
+guarda o valor aplicado e a data da aplicação. Tudo isso é editável.
 Seu único resultado é recalculado de forma assíncrona sempre que algo muda. As
 regras estão no [PRD](../investment-simulator-prd.md).
 
@@ -10,10 +11,11 @@ regras estão no [PRD](../investment-simulator-prd.md).
 `/simulacoes` lista as simulações do usuário, 20 por página.
 
 - Uma barra de filtros restringe a lista por busca no apelido ou emissor da
-  oferta ("Buscar por oferta ou emissor") e por oferta, curva, tipo de título, tipo
-  de remuneração e situação do cálculo, com "Limpar filtros".
-  - Uma oferta ou curva que não existe mais aparece como "Oferta excluída" ou
-    "Curva excluída". Não há filtro por índice: o tipo de remuneração já o
+  oferta ("Buscar por oferta ou emissor") e por oferta, previsão, tipo de título, tipo
+  de remuneração e situação do cálculo, com "Limpar filtros". O filtro de previsão
+  oferece "Do mercado, CDI" (e os demais índices), "Minhas previsões" e as curvas.
+  - Uma oferta, curva ou previsão que não existe mais aparece como "Oferta
+    excluída", "Curva excluída" ou "Previsão excluída". Não há filtro por índice: o tipo de remuneração já o
     define. "Calculada" avisa que inclui resultados desatualizados.
   - A barra se organiza pela própria largura, pois o diálogo de planos a reusa:
     abaixo de 36rem (cerca de 656px nesta página), os filtros se recolhem em
@@ -35,8 +37,9 @@ regras estão no [PRD](../investment-simulator-prd.md).
 - Uma busca sem resultados diz "Nenhuma simulação corresponde aos filtros."
   com "Limpar filtros", diferente de não haver simulações.
 - Cada linha mostra a oferta pelos termos ("CDB 110% do CDI"), com o emissor
-  ("Sem emissor"), o apelido e "Termos próprios", quando for o caso, abaixo, a curva quando indexada ("Curva
-  excluída" depois de excluída, "—" sem curva), o valor aplicado, o período,
+  ("Sem emissor"), o apelido e "Termos próprios", quando for o caso, abaixo, a previsão quando indexada ("Do
+  mercado", o nome da previsão do usuário ou o da curva, "Previsão excluída" ou "Curva
+  excluída" depois de excluída, "—" num título prefixado), o valor aplicado, o período,
   o valor líquido do último resultado bem sucedido, sua rentabilidade líquida anual
   ("10,28% a.a.", ou "—" sem resultado) e um marcador em texto quando o
   resultado não está atualizado ("Calculando", "Requer ação", "Falha
@@ -63,9 +66,9 @@ regras estão no [PRD](../investment-simulator-prd.md).
   aplicação e data do pagamento), em R$. Ele diz quando só uma tem resultado, nomeia
   as que não têm e chama a comparação de provisória enquanto alguma não está
   atualizada. Resultados desatualizados continuam no ranking, marcados como
-  "Resultado anterior". Quando alguma atualizada usa a previsão do mercado,
-  nomeia, entre as atualizadas, as que a usam e as que mantêm o último valor da
-  curva, pois se apoiam em premissas diferentes.
+  "Resultado anterior". Quando alguma atualizada usa a previsão do mercado ou uma
+  previsão do usuário, nomeia, entre as atualizadas, as que usam cada uma e as que
+  mantêm o último valor, pois se apoiam em premissas diferentes.
 - No desktop, uma tabela com uma coluna por simulação, na ordem da seleção,
   para que as colunas não mudem de lugar enquanto os resultados chegam, com a
   coluna de rótulos fixa e os grupos Premissas, Líquido, "Tributos e taxas" (com a
@@ -134,16 +137,19 @@ valor aplicado, o período e a origem da oferta.
     de [ofertas](./offers.md).
 - O tipo de título mostra sua tributação e os prazos mínimos ("vencimento mínimo de
   6 meses, ou 36 meses com IPCA").
-- Mudar o tipo de remuneração limpa a taxa e a curva. A liquidez começa em
+- Mudar o tipo de remuneração limpa a taxa e volta a previsão para "Do mercado". A liquidez começa em
   "No vencimento", ou em "Diária" no Tesouro Direto, a única que ele tem. Nele, a data
   da aplicação avisa que é a da liquidação da compra.
-- "Investimento": valor aplicado, data da aplicação e a curva, nos tipos
-  indexados. As curvas são filtradas pelo índice da oferta e agrupadas por
-  origem ("Do sistema", "Minhas"); uma curva única é escolhida sozinha e
-  mostra sua cobertura, até quando há previsão do mercado, e que o último valor é
-  mantido em diante. Quando a data da
-  aplicação é anterior à curva, mostra um aviso ("A curva começa em 01/01/2024
-  e não cobre a data da aplicação.").
+- "Investimento": valor aplicado, data da aplicação e, nos tipos indexados, a
+  previsão do índice da oferta ("Previsão do CDI"). Uma simulação nova começa em
+  "Do mercado", que mostra a data da pesquisa ("Focus de 18/12/2026"). Depois dela
+  vêm "Minhas previsões", "Minhas curvas" e "Outras curvas", só do mesmo índice.
+  - Abaixo do campo, "Ver previsão" abre a escolhida e "Criar previsão" abre o
+    editor já com o índice, ambos em outra aba. Ao voltar, a nova previsão já está entre
+    as opções, sem perder o que foi digitado.
+  - O texto do campo diz até quando há valores publicados e o que vale depois ("Publicados até
+    30/11/2026; depois, o Focus até 31/12/2030."). Uma curva mostra sua cobertura e que o último valor vale em
+    diante. Valores que faltam são apontados pelo resultado, com os períodos.
 - Os calendários da aplicação e do vencimento apagam fins de semana e
   feriados. Datas digitadas não são bloqueadas pelo calendário: o formulário
   recusa uma fora dos anos aceitos, e o sistema recusa um dia não útil no seu
@@ -155,33 +161,33 @@ valor aplicado, o período e a origem da oferta.
   Uma simulação recusada
   não é salva: o formulário mantém as edições como não salvas e o motivo
   aparece no campo responsável (valor aplicado, dia não útil, prazo mínimo,
-  índice, oferta ou curva ausente). Se a simulação foi alterada em outro lugar,
+  índice, oferta, previsão ou curva ausente). Se a simulação foi alterada em outro lugar,
   salvar avisa e oferece recarregar. Uma simulação nova aceita abre sua
   própria página, já aguardando o cálculo.
 
 ### Situação do Cálculo
 
 - O painel de resultados sempre mostra a situação do cálculo e sua causa
-  ("Calculando · simulação alterada"; "oferta ou curva alterada" quando o
-  recálculo veio de uma mudança na oferta ou na curva), anunciada a leitores
+  ("Calculando · simulação alterada"; "oferta ou valores do índice alterados" quando o
+  recálculo veio de uma mudança na oferta, na curva ou na previsão), anunciada a leitores
   de tela. A página
   se atualiza sozinha, então cálculos concluídos, edições feitas em outra aba
   e mudanças nas premissas aparecem sem ação do usuário, sem nunca alterar o
   formulário. Uma versão mais nova da simulação oferece "Recarregar".
 - Até a situação ficar atualizada, o painel mostra o último resultado bem
   sucedido, marcado como anterior às mudanças; uma simulação que nunca teve
-  sucesso mostra só a situação.
-- "Requer ação" mostra o motivo e como resolver: escolher outra curva ou
-  oferta quando foi excluída ("Sem curva, escolha outra", "Sem oferta, escolha
-  outra") ou corrigir o campo. Um prazo abaixo do mínimo diz a partir de quando o
+  sucesso mostra só a situação. Quando algo de que o resultado depende mudou, o aviso diz
+  que o novo costuma aparecer em instantes e, se não aparecer, que basta salvar e calcular.
+- "Requer ação" mostra o motivo e como resolver: escolher outra curva, previsão ou
+  oferta quando foi excluída ("Sem curva, escolha outra", "Sem previsão, escolha outra",
+  "Sem oferta, escolha outra") ou corrigir o campo. Um prazo abaixo do mínimo diz a partir de quando o
   vencimento é aceito. A falta de cobertura, que só acontece antes do
-  início de uma curva, nomeia os períodos sem valor ("A curva não tem valores
-  entre 02/01/2023 e 29/12/2023") e leva à curva ("Ver curva <nome>").
-  Depois que a oferta muda de índice, o motivo nomeia o índice novo ("A curva
-  não é do SELIC, o índice da oferta. Escolha uma curva do SELIC e salve.";
-  "A oferta é prefixada e não usa curva." numa oferta prefixada), e o
-  formulário já troca a curva salva pela do índice novo quando há só uma, de
-  modo que salvar resolve.
+  primeiro valor publicado ou do início de uma curva, nomeia os períodos sem valor ("Faltam valores do índice
+  entre 02/01/2023 e 29/12/2023") e, com uma curva, leva a ela ("Ver curva <nome>").
+  Depois que a oferta muda de índice, o motivo nomeia o índice novo ("A previsão
+  não é do SELIC, o índice da oferta. Escolha uma do SELIC e salve.";
+  "A oferta é prefixada e não usa previsão." numa oferta prefixada), e o
+  formulário já passa a "Do mercado", ou a nenhuma, de modo que salvar resolve.
 - "Falha técnica" explica que as novas tentativas automáticas se esgotaram e
   oferece "Tentar novamente", que pede o cálculo de novo.
 
@@ -211,9 +217,10 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   - com o IPCA, a regra de correção: "Corrigido todo dia 15 pelo IPCA do mês
     anterior, a regra padrão da B3. Confira a do seu título." (no Tesouro IPCA+, que tem
     uma regra só, sem a segunda parte);
-  - depois do último valor da curva: "A curva tem valores até 30/11/2026; depois, o
-    resultado usa a previsão do mercado de 18/12/2026, que pode não se confirmar.",
-    ou "depois, o último valor é mantido".
+  - com uma previsão: "Valores publicados até 30/11/2026; depois, o resultado usa a previsão do mercado de
+    18/12/2026, que pode não se confirmar.", ou "a sua previsão “Queda lenta”.", e, quando o prazo passa do que ela
+    diz, "A partir de 01/01/2031, o último valor é mantido.";
+  - depois do último valor de uma curva: "A curva tem valores até 31/12/2027; depois, o último valor é mantido.".
 - "Rentabilidade" é uma pequena tabela com as linhas "Ao ano", "Ao mês" e "No
   período" e as colunas "Líquida" (primeiro) e "Bruta", com duas casas
   decimais. Quando as duas são iguais, como em LCI e LCA isentas, mostra uma só coluna,
@@ -256,7 +263,7 @@ civis do PRD. Uma simulação não salva não mostra prazo.
 
 - O cabeçalho de uma simulação salva oferece "Nova simulação" (um formulário em
   branco), "Duplicar" e "Excluir".
-- "Duplicar" abre uma nova simulação com a mesma oferta, curva e investimento,
+- "Duplicar" abre uma nova simulação com a mesma oferta, previsão e investimento,
   para comparar lado a lado. Termos próprios vêm como termos baseados na
   mesma oferta, e salvar dá à nova simulação os seus. "Excluir" pede confirmação, informa que a
   exclusão é definitiva e, quando a simulação está em planos, que "Ela sai de N

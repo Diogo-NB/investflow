@@ -13,8 +13,10 @@ import { useBusinessCalendar } from '../../business-calendar/use-business-calend
 import { formatIsoDate } from '../../dates/calendar-date';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import { ORIGIN_LABELS } from '../../offers/utils/offer-groups';
+import type { LinkedSimulationsState } from '../../simulations/feature/use-linked-simulations';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { DecimalInput } from '../../ui/decimal-input';
+import { EditForm } from '../../ui/edit-form';
 import type { ControlProps } from '../../ui/form-field';
 import { FormField } from '../../ui/form-field';
 import {
@@ -71,7 +73,6 @@ import {
   type CurveFormValues,
   type RowPatch,
 } from '../utils/curve-form';
-import type { CurveSimulationsState } from './use-curve-details';
 import { useCurveEditor } from './use-curve-editor';
 
 type Editor = ReturnType<typeof useCurveEditor>;
@@ -100,14 +101,14 @@ function baseGroups(
       {
         value: curve.id,
         label: curve.name,
-        detail: `${formatIsoDate(curve.coverage.startDate)} a ${formatIsoDate(curve.forecast?.endDate ?? curve.coverage.endDate)}`,
+        detail: `${formatIsoDate(curve.coverage.startDate)} a ${formatIsoDate(curve.marketForecast?.survey?.endDate ?? curve.coverage.endDate)}`,
       },
     ]);
   }
   return [...groups].map(([label, options]) => ({ label, options }));
 }
 
-function ImpactNotice({ state }: { readonly state: CurveSimulationsState }) {
+function ImpactNotice({ state }: { readonly state: LinkedSimulationsState }) {
   if (state.status !== 'ready' || state.total === 0) return null;
   const count =
     state.total === 1
@@ -685,10 +686,8 @@ function CurveEditorForm({
       form.setValue('intervals', [blankRow()], { shouldDirty: true });
       form.clearErrors('intervals');
     }
-    form.setValue('index', next, {
-      shouldDirty: true,
-      shouldValidate: form.formState.isSubmitted,
-    });
+    form.setValue('index', next, { shouldDirty: true });
+    form.clearErrors('index');
     const base = editor.bases.state;
     if (
       base.status === 'ready' &&
@@ -703,10 +702,7 @@ function CurveEditorForm({
     if (!id) return;
     const source = await editor.bases.read(id);
     if (!source) return;
-    const rows = intervalRows(source.index, [
-      ...source.intervals,
-      ...(source.forecast?.intervals ?? []),
-    ]);
+    const rows = intervalRows(source.index, source.intervals);
     if (hasRowContent(form.getValues('intervals'))) {
       remember(`Intervalos substituídos pelos de ${source.name}.`);
     } else {
@@ -728,8 +724,7 @@ function CurveEditorForm({
 
   return (
     <>
-      <form
-        noValidate
+      <EditForm
         className={`${surface} grid max-w-4xl gap-4 p-6`}
         onSubmit={(event) => void submit(event)}
       >
@@ -878,7 +873,7 @@ function CurveEditorForm({
             Cancelar
           </Link>
         </div>
-      </form>
+      </EditForm>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         onOpenChange={(open) => {

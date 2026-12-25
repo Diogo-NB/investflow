@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import {
   BuildSimulationComparisonUseCase,
+  CheckForecastAgainstPublicationUseCase,
   ComparedSimulationReader,
   CreateSimulationUseCase,
   DeleteSimulationUseCase,
@@ -10,7 +11,10 @@ import {
   RecalculateCurveSimulationsUseCase,
   RecalculateOfferSimulationsUseCase,
   RecalculateSimulationUseCase,
+  RecalculateForecastSimulationsUseCase,
+  RequestForecastPublicationChecksUseCase,
   SimulationAssumptionsReader,
+  SimulationCalculationPremisesLoader,
   SimulationResultValidityReader,
   SimulationPremisesService,
   SimulationRepository,
@@ -39,9 +43,15 @@ import { GetSimulationWorkspaceQueryHandler } from './simulation-workspaces/quer
 import { CurvesModule } from './curves/curves.module';
 import { InvestmentPlansModule } from './investment-plans/investment-plans.module';
 import { OffersModule } from './offers/offers.module';
+import { IndexForecastsModule } from './index-forecasts/index-forecasts.module';
 
 @Module({
-  imports: [CurvesModule, OffersModule, InvestmentPlansModule],
+  imports: [
+    CurvesModule,
+    OffersModule,
+    InvestmentPlansModule,
+    IndexForecastsModule,
+  ],
   controllers: [
     SimulationController,
     SimulationWorkspaceController,
@@ -59,6 +69,7 @@ import { OffersModule } from './offers/offers.module';
     GetBusinessCalendarQueryHandler,
     { provide: SimulationRepository, useClass: PrismaSimulationRepository },
     SimulationPremisesService,
+    SimulationCalculationPremisesLoader,
     CreateSimulationUseCase,
     EditSimulationUseCase,
     DeleteSimulationUseCase,
@@ -69,6 +80,9 @@ import { OffersModule } from './offers/offers.module';
     SimulationCalculationFailureConsumer,
     RecalculateOfferSimulationsUseCase,
     RecalculateCurveSimulationsUseCase,
+    RecalculateForecastSimulationsUseCase,
+    RequestForecastPublicationChecksUseCase,
+    CheckForecastAgainstPublicationUseCase,
     SimulationRecalculationConsumer,
     {
       provide: SimulationAssumptionsReader,
