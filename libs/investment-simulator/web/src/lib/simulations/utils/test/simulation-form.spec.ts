@@ -6,10 +6,18 @@ import {
   selicOffer,
   workspace,
 } from '../../../testing/simulator-fixtures';
+import type {
+  EconomicIndex,
+  RemunerationKind,
+} from '../../../offers/models/offer-terms';
 import { toOfferInput } from '../../../offers/utils/offer-form';
+import type {
+  SimulationOptions,
+  SimulationWorkspace,
+} from '../../models/simulation.types';
 import {
   blankSimulationValues,
-  defaultIndexValues,
+  forecastIdFor,
   offerTermValues,
   changesOfferTerms,
   duplicateValues,
@@ -17,6 +25,7 @@ import {
   simulationValues,
   toSimulationInput,
   offerFormValues,
+  withSavedForecast,
   type SimulationFormValues,
 } from '../simulation-form';
 
@@ -38,7 +47,6 @@ const valid: SimulationFormValues = {
   rate: '110',
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
-  curveId: '',
   forecastId: 'cdi-market',
 };
 
@@ -100,7 +108,7 @@ describe('simulation form', () => {
       forecastId: '',
     });
     expect(input.offerId).toBe('offer');
-    expect(input.investment).toMatchObject({ curveId: null, forecastId: null });
+    expect(input.investment).toMatchObject({ forecastId: null });
   });
 
   it('sends typed terms without an issuer', () => {
@@ -128,8 +136,15 @@ describe('simulation form', () => {
       rate: 'Use apenas números, como 10.000,50.',
       investmentDate: 'Informe uma data válida no formato DD/MM/AAAA.',
       maturityDate: 'Informe a data.',
-      curveId: 'Escolha a previsão do índice.',
+      forecastId: 'Escolha a previsão do índice.',
     });
+    expect(errors({ ...valid, forecastId: 'gone' })).toEqual({
+      forecastId: 'Sem previsão, escolha outra.',
+    });
+    // The market's of another index.
+    expect(errors({ ...valid, forecastId: 'selic-market' })).toHaveProperty(
+      'forecastId',
+    );
     expect(errors({ ...valid, maturityDate: '2026-01-02' })).toEqual({
       maturityDate: 'O vencimento deve ser depois da data da aplicação.',
     });
@@ -147,10 +162,6 @@ describe('simulation form', () => {
       remunerationKind: 'CDI_PERCENTAGE',
       redemptionKind: 'AT_MATURITY',
       forecastId: 'cdi-market',
-    });
-    expect(defaultIndexValues('PREFIXED', remunerations)).toEqual({
-      curveId: '',
-      forecastId: '',
     });
   });
 
@@ -193,112 +204,92 @@ describe('simulation form', () => {
     expect(duplicateValues(deletedBase, remunerations).offerId).toBe('');
   });
 
-  it("replaces a saved forecast the offer's index no longer takes", () => {
-    const movedTo = (kind: 'PREFIXED' | 'SELIC_PERCENTAGE') =>
-      simulationValues(
-        {
-          ...workspace,
-          offer: {
-            ...workspace.offer,
-            remunerationTerms: { kind, rate: '1' },
-          },
-        },
+  it.each<[string, RemunerationKind, EconomicIndex | null, string]>([
+    ['keeps one of the same index', 'CDI_PERCENTAGE', 'CDI', 'chosen'],
+    ['leaves one of another index', 'SELIC_PERCENTAGE', 'CDI', 'selic-market'],
+    ['takes none for a fixed rate', 'PREFIXED', 'CDI', ''],
+    ["starts from the market's", 'CDI_PERCENTAGE', null, 'cdi-market'],
+  ])('%s when terms are of a kind', (_, kind, index, expected) => {
+    expect(
+      forecastIdFor({
+        kind,
+        chosen: index && { id: 'chosen', index },
         remunerations,
-      ).forecastId;
-    // The form hides the forecast of a prefixed offer, so it must not send one.
-    expect(movedTo('PREFIXED')).toBe('');
-    // The market's of the new index is chosen, so saving fixes it.
-    expect(movedTo('SELIC_PERCENTAGE')).toBe('selic-market');
+      }),
+    ).toBe(expected);
   });
 
-  it('keeps a deleted saved curve so the form names it as missing', () => {
-    const values = simulationValues(
-      {
-        ...workspace,
-        curve: {
-          id: 'gone',
-          name: 'CDI 14,90%',
-          deleted: true,
-          lastIntervalEnd: '2028-12-31',
-          heldFrom: null,
-        },
-        forecast: null,
-        simulation: {
-          ...workspace.simulation,
-          investment: {
-            ...workspace.simulation.investment,
-            curveId: 'gone',
-            forecastId: null,
-          },
-        },
+  describe('with a saved forecast the options do not list', () => {
+    const savedOn = (
+      kind: RemunerationKind,
+      deleted = false,
+    ): SimulationWorkspace => ({
+      ...workspace,
+      offer: { ...workspace.offer, remunerationTerms: { kind, rate: '1' } },
+      forecast: {
+        id: 'elsewhere',
+        name: 'Queda',
+        index: 'CDI',
+        origin: 'OWN',
+        deleted,
+        surveyDate: null,
+        usedFrom: null,
+        heldFrom: null,
       },
-      remunerations,
-    );
-    expect(values).toMatchObject({ curveId: 'gone', forecastId: '' });
-  });
-
-  it('sends a forecast in place of a curve, and keeps a deleted one', () => {
-    const chosen = { ...valid, curveId: '', forecastId: 'cdi-forecast' };
-    expect(errors(chosen)).toEqual({});
-    expect(toSimulationInput(chosen).investment).toMatchObject({
-      curveId: null,
-      forecastId: 'cdi-forecast',
     });
 
-    const saved = (deleted: boolean) =>
-      simulationValues(
-        {
-          ...workspace,
-          forecast: {
-            id: 'gone',
-            name: 'Queda',
-            origin: 'OWN',
-            deleted,
-            surveyDate: null,
-            usedFrom: null,
-            heldFrom: null,
-          },
-          simulation: {
-            ...workspace.simulation,
-            investment: {
-              ...workspace.simulation.investment,
-              curveId: null,
-              forecastId: 'gone',
-            },
-          },
-        },
-        remunerations,
-      );
-    expect(saved(true)).toMatchObject({ curveId: '', forecastId: 'gone' });
-    // One the index no longer takes gives way to the market's.
-    expect(saved(false)).toMatchObject({
-      curveId: '',
-      forecastId: 'cdi-market',
+    it.each([simulationValues, duplicateValues])(
+      'keeps it, deleted or not, only while the offer pays its index',
+      (valuesOf) => {
+        const forecastIds = (deleted: boolean) =>
+          (['CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'PREFIXED'] as const).map(
+            (kind) =>
+              valuesOf(savedOn(kind, deleted), remunerations).forecastId,
+          );
+        expect(forecastIds(false)).toEqual(['elsewhere', 'selic-market', '']);
+        // The form asks for another in place of a deleted one of its index.
+        expect(forecastIds(true)).toEqual(['elsewhere', 'selic-market', '']);
+      },
+    );
+
+    it('offers it by name only until it is deleted', () => {
+      const listedIn = (
+        listed: SimulationOptions,
+        forecast: SimulationWorkspace['forecast'],
+      ) =>
+        withSavedForecast(listed, forecast).remunerations.map(
+          ({ index, forecasts }) => [index, forecasts.map(({ name }) => name)],
+        );
+      const { forecast } = savedOn('CDI_PERCENTAGE');
+      const unchanged = [
+        [null, []],
+        ['CDI', ['Do mercado', 'Queda lenta']],
+        ['SELIC', ['Do mercado']],
+        ['IPCA', []],
+      ];
+      const added = [
+        [null, []],
+        ['CDI', ['Do mercado', 'Queda lenta', 'Queda']],
+        ['SELIC', ['Do mercado']],
+        ['IPCA', []],
+      ];
+      const listing = withSavedForecast(options, forecast);
+
+      expect(listedIn(options, null)).toEqual(unchanged);
+      expect(listedIn(options, forecast)).toEqual(added);
+      expect(listedIn(listing, forecast)).toEqual(added);
+      expect(
+        listedIn(listing, savedOn('CDI_PERCENTAGE', true).forecast),
+      ).toEqual(unchanged);
     });
   });
 
   it('fills terms from an offer', () => {
-    const filled = {
-      ...valid,
-      ...offerTermValues({
-        offer,
-        current: { curveId: '', forecastId: '' },
-        remunerations,
-      }),
-    };
-    expect(filled).toMatchObject({
+    expect({ ...valid, ...offerTermValues(offer) }).toMatchObject({
       titleType: 'CDB',
       issuerName: 'Banco Local',
       rate: '110',
       maturityDate: '2028-12-29',
-      forecastId: 'cdi-market',
     });
-    expect(
-      offerTermValues({
-        offer,
-        current: { curveId: '', forecastId: 'selic-market' },
-        remunerations,
-      }).forecastId,
-    ).toBe('cdi-market');
   });
 });

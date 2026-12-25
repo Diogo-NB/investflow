@@ -22,12 +22,10 @@ const INPUT_FINGERPRINT = SimulationResult.inputFingerprintFor(
   {
     revision: 1,
     investmentDate: CalendarDate.of('2026-01-02'),
-    curveId: null,
     forecastId: null,
   },
   {
     offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-    curve: null,
     forecast: null,
   },
 );

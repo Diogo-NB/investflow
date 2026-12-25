@@ -27,7 +27,6 @@ export class CreateSimulationCommand {
     return InvestmentInputs.create({
       principal: Money.of(investment.principal),
       investmentDate: CalendarDate.of(investment.investmentDate),
-      curveId: investment.curveId ?? null,
       forecastId: investment.forecastId ?? null,
     });
   }

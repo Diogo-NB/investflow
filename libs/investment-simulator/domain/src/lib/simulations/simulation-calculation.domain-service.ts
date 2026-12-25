@@ -8,14 +8,11 @@ import {
 import { InvestmentCalculationError } from '../calculations/investment-calculation.error';
 import type { InvestmentCalculator } from '../calculations/investment-calculator.domain-service';
 import { InvestmentScenario } from '../calculations/investment-scenario.vo';
-import type { Curve } from '../curves/curve.aggregate';
+import type { IndexHistory } from '../index-histories/index-history.aggregate';
 import { IndexValuesUsedBuilder } from '../index-values-used/index-values-used-builder.domain-service';
 import type { Offer } from '../offers/offer.aggregate';
 import type { IndexForecast } from '../index-forecasts/index-forecast.aggregate';
-import type {
-  IndexValuesSource,
-  InvestmentInputs,
-} from './investment-inputs.vo';
+import type { InvestmentInputs } from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
 import { SimulationResult } from './simulation-result.vo';
 import type { Simulation } from './simulation.aggregate';
@@ -24,21 +21,21 @@ import type { Simulation } from './simulation.aggregate';
 // deleted.
 export interface SimulationCalculationPremises {
   readonly offer: Offer;
-  // With a forecast, the system curve with the published values of its index.
   // Null for a fixed rate.
-  readonly curve: Curve | null;
-  // Null for a fixed rate, and when the curve is read alone.
-  readonly forecast: IndexForecast | null;
+  readonly indexValues: {
+    readonly history: IndexHistory;
+    readonly forecast: IndexForecast;
+  } | null;
 }
 
 export class SimulationCalculationService {
   constructor(private readonly calculator: InvestmentCalculator) {}
 
-  // Every rule a request can reject before saving; curve coverage needs the
-  // whole calculation and is found only by calculate().
+  // Every rule a request can reject before saving. Whether every date has a value
+  // needs the whole calculation and is found only by calculate().
   validate(
     investment: InvestmentInputs,
-    { offer, curve, forecast }: SimulationCalculationPremises,
+    { offer, indexValues }: SimulationCalculationPremises,
   ): Result<InvestmentScenario, InvestmentCalculationError> {
     return InvestmentScenario.create({
       principal: investment.principal,
@@ -46,18 +43,10 @@ export class SimulationCalculationService {
       maturityDate: offer.maturityDate,
       titleType: offer.titleType,
       remuneration: offer.remunerationTerms,
-      indexValues: curve && IndexValuesUsedBuilder.build(curve, forecast),
+      indexValues:
+        indexValues &&
+        IndexValuesUsedBuilder.build(indexValues.history, indexValues.forecast),
     });
-  }
-
-  // What an investment on these premises refers to.
-  static indexValuesSourceOf({
-    curve,
-    forecast,
-  }: SimulationCalculationPremises): IndexValuesSource {
-    return forecast
-      ? { forecastId: forecast.id, curveId: null }
-      : { forecastId: null, curveId: curve?.id ?? null };
   }
 
   // Whether the recorded outcome already applies to the current premises, so
@@ -84,25 +73,16 @@ export class SimulationCalculationService {
     readonly calculatedAt: UtcInstant;
   }): SimulationCalculationOutcome {
     const { investment } = simulation;
-    const { curveId, forecastId } =
-      SimulationCalculationService.indexValuesSourceOf(premises);
-    if (
-      curveId !== investment.curveId ||
-      forecastId !== investment.forecastId
-    ) {
-      throw new DomainError(
-        'Os valores do índice não são os escolhidos no investimento.',
-        {
-          code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
-          kind: 'unexpected',
-          metadata: {
-            expectedCurveId: investment.curveId,
-            actualCurveId: curveId,
-            expectedForecastId: investment.forecastId,
-            actualForecastId: forecastId,
-          },
+    const forecastId = premises.indexValues?.forecast.id ?? null;
+    if (forecastId !== investment.forecastId) {
+      throw new DomainError('A previsão não é a escolhida no investimento.', {
+        code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
+        kind: 'unexpected',
+        metadata: {
+          expectedForecastId: investment.forecastId,
+          actualForecastId: forecastId,
         },
-      );
+      });
     }
     const simulationRevision = simulation.revision;
     const inputFingerprint = SimulationCalculationService.inputFingerprintOf(
@@ -144,10 +124,13 @@ export class SimulationCalculationService {
     simulation: Simulation,
     premises: SimulationCalculationPremises | null,
   ): InputFingerprint {
-    const { investmentDate, curveId, forecastId } = simulation.investment;
+    const { investmentDate, forecastId } = simulation.investment;
     return SimulationResult.inputFingerprintFor(
-      { revision: simulation.revision, investmentDate, curveId, forecastId },
-      premises ?? { offer: null, curve: null, forecast: null },
+      { revision: simulation.revision, investmentDate, forecastId },
+      {
+        offer: premises?.offer ?? null,
+        forecast: premises?.indexValues?.forecast ?? null,
+      },
     );
   }
 }

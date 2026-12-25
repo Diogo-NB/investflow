@@ -47,7 +47,7 @@ function create(
 function calculated(simulation: Simulation, chosen: Offer = offer()) {
   return calculationService.calculate({
     simulation,
-    premises: { offer: chosen, curve: null, forecast: null },
+    premises: { offer: chosen, indexValues: null },
     calculatedAt: LATER,
   });
 }
@@ -60,17 +60,15 @@ function invalid(simulationRevision: number): SimulationCalculationOutcome {
       {
         revision: simulationRevision,
         investmentDate: CalendarDate.of('2026-01-02'),
-        curveId: null,
         forecastId: null,
       },
       {
         offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-        curve: null,
         forecast: null,
       },
     ),
     reason: new InvestmentCalculationError(
-      EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
+      EAppErrorCode.INVESTMENT_INDEX_VALUES_MISSING,
       'Sem cobertura.',
       { missing: [] },
     ),
@@ -179,12 +177,10 @@ describe('Simulation', () => {
           {
             revision: 1,
             investmentDate: CalendarDate.of('2026-01-02'),
-            curveId: null,
             forecastId: null,
           },
           {
             offer: { titleType: ETitleType.CDB, termsRevision: 1 },
-            curve: null,
             forecast: null,
           },
         ),
@@ -195,11 +191,11 @@ describe('Simulation', () => {
     );
   });
 
-  it('records a changed offer or curve as the cause of an outcome nobody queued on the simulation', () => {
+  it('records a changed offer or forecast as the cause of an outcome nobody queued on the simulation', () => {
     const simulation = create();
     simulation.recordCalculation(calculated(simulation), LATER);
 
-    // The fan-out after an offer or curve change queues a calculation without
+    // The fan-out after an offer or forecast change queues a calculation without
     // marking the simulation pending.
     simulation.recordCalculation(invalid(1), LATER);
 
@@ -220,7 +216,7 @@ describe('Simulation', () => {
       ESimulationCalculationStatus.INVALID,
     );
     expect(simulation.calculation.reason).toEqual({
-      code: EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
+      code: EAppErrorCode.INVESTMENT_INDEX_VALUES_MISSING,
       metadata: { missing: [] },
     });
     expect(simulation.result).toBe(before);

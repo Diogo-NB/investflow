@@ -15,8 +15,6 @@ export interface SimulationListFilters {
   // Part of the offer's name or issuer.
   readonly q?: string;
   readonly offerId?: string;
-  // One of the two at most.
-  readonly curveId?: string;
   readonly forecastId?: string;
   readonly titleType?: TitleType;
   readonly remunerationKind?: RemunerationKind;
@@ -40,7 +38,6 @@ const FILTER_VALUES: Record<SimulationListFilter, (value: string) => boolean> =
   {
     q: (value) => value !== '' && value.trim() === value && value.length <= 100,
     offerId: (value) => UUID.test(value),
-    curveId: (value) => UUID.test(value),
     forecastId: (value) => UUID.test(value),
     titleType: (value) => (TITLE_TYPES as readonly string[]).includes(value),
     remunerationKind: (value) =>

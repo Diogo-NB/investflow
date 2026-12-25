@@ -92,7 +92,7 @@ describe('BaseRepository', () => {
     const { repository, record } = setup();
     const aggregate = new TestAggregate().change();
     const conflict = new ConflictError('Conflito.', {
-      code: EAppErrorCode.CURVE_REVISION_CONFLICT,
+      code: EAppErrorCode.INDEX_HISTORY_REVISION_CONFLICT,
     });
     repository.persistAggregateMock.mockRejectedValue(conflict);
 

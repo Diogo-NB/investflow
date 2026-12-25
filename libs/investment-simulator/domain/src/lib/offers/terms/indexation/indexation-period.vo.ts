@@ -4,7 +4,7 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
-import type { IndexValue } from '../../../curves/index-value.vo';
+import type { IndexValue } from '../../../index-histories/index-value.vo';
 
 export interface IndexationPeriodProps {
   // The business days that earn, in order.

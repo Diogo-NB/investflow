@@ -40,6 +40,8 @@ export function requestValidationException(
 export function createRequestValidationPipe(): ValidationPipe {
   return new ValidationPipe({
     whitelist: true,
+    // Dropping an unknown field would answer something else than what was asked.
+    forbidNonWhitelisted: true,
     transform: true,
     exceptionFactory: (errors) => requestValidationException(errors),
   });

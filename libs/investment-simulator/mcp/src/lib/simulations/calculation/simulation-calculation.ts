@@ -2,7 +2,7 @@ import type { Simulation } from '../api/simulation.schema';
 
 type CalculationState = Pick<Simulation, 'isSettled' | 'calculation'>;
 
-// Calculations follow every save and every change to an offer, curve, or forecast; an
+// Calculations follow every save and every change to an offer or forecast; an
 // INVALID or FAILED one lasts until the user changes something.
 export function isCalculationPending({
   isSettled,
@@ -47,7 +47,6 @@ export function resultBasisNotes({
   isSettled,
   offer,
   result,
-  curve,
   forecast,
   priceIndexUpdate,
   custodyFeeRule,
@@ -56,7 +55,6 @@ export function resultBasisNotes({
   | 'isSettled'
   | 'offer'
   | 'result'
-  | 'curve'
   | 'forecast'
   | 'priceIndexUpdate'
   | 'custodyFeeRule'
@@ -107,11 +105,9 @@ export function resultBasisNotes({
             `the user's own forecast "${forecast.name}".`,
     );
   }
-  const heldFrom = (forecast ?? curve)?.heldFrom;
-  if (heldFrom) {
+  if (forecast?.heldFrom) {
     notes.push(
-      `From ${heldFrom} on, the last value of the ` +
-        `${forecast ? 'forecast' : 'curve'} is assumed to hold.`,
+      `From ${forecast.heldFrom} on, the last value of the forecast is assumed to hold.`,
     );
   }
   return notes;

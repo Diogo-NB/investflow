@@ -12,42 +12,27 @@ const FAILURE = new AppError('Falhou.', {
 
 function setup(result: Result<void, AppError> = Result.ok(undefined)) {
   const offer = { execute: vi.fn().mockResolvedValue(result) };
-  const curve = { execute: vi.fn().mockResolvedValue(result) };
   const forecast = { execute: vi.fn().mockResolvedValue(result) };
   const publication = { execute: vi.fn().mockResolvedValue(result) };
   const check = { execute: vi.fn().mockResolvedValue(result) };
   const consumer = new SimulationRecalculationConsumer(
     offer as never,
-    curve as never,
     forecast as never,
     publication as never,
     check as never,
   );
-  return { offer, curve, forecast, publication, check, consumer };
+  return { offer, forecast, publication, check, consumer };
 }
 
 describe('SimulationRecalculationConsumer', () => {
   it.each(['onOfferTermsChanged', 'onOfferDeleted'] as const)(
     'recalculates the simulations of the offer on %s',
     async (handler) => {
-      const { offer, curve, consumer } = setup();
+      const { offer, consumer } = setup();
 
       await consumer[handler]({ aggregateId: 'offer-id' });
 
       expect(offer.execute).toHaveBeenCalledWith({ offerId: 'offer-id' });
-      expect(curve.execute).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(['onCurveValuesChanged', 'onCurveDeleted'] as const)(
-    'recalculates the simulations of the curve on %s',
-    async (handler) => {
-      const { offer, curve, consumer } = setup();
-
-      await consumer[handler]({ aggregateId: 'curve-id' });
-
-      expect(curve.execute).toHaveBeenCalledWith({ curveId: 'curve-id' });
-      expect(offer.execute).not.toHaveBeenCalled();
     },
   );
 
@@ -63,13 +48,15 @@ describe('SimulationRecalculationConsumer', () => {
     });
   });
 
-  it('requests the checks of the forecasts when values are published', async () => {
-    const { curve, publication, consumer } = setup();
+  it('requests the checks of the forecasts when values are published, recalculating nothing yet', async () => {
+    const { forecast, publication, consumer } = setup();
 
-    await consumer.onCurvePublishedValuesApplied({ aggregateId: 'curve-id' });
+    await consumer.onPublishedIndexValuesApplied({ aggregateId: 'history-id' });
 
-    expect(publication.execute).toHaveBeenCalledWith({ curveId: 'curve-id' });
-    expect(curve.execute).not.toHaveBeenCalled();
+    expect(publication.execute).toHaveBeenCalledWith({
+      indexHistoryId: 'history-id',
+    });
+    expect(forecast.execute).not.toHaveBeenCalled();
   });
 
   it('checks the forecast of a requested check, recalculating nothing yet', async () => {
@@ -87,7 +74,7 @@ describe('SimulationRecalculationConsumer', () => {
     const { consumer } = setup(Result.err(FAILURE));
 
     await expect(
-      consumer.onCurveValuesChanged({ aggregateId: 'curve-id' }),
+      consumer.onOfferTermsChanged({ aggregateId: 'offer-id' }),
     ).rejects.toBe(FAILURE);
   });
 

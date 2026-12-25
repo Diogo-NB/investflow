@@ -4,22 +4,22 @@ import {
   Result,
   ValueObject,
 } from '@investflow/shared-domain';
-import type { CurveInterval } from '../curves/curve-interval.vo';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../curves/index-value-convention.domain-service';
-import type { IndexValue } from '../curves/index-value.vo';
+import type { IndexValueInterval } from '../index-histories/index-value-interval.vo';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
+import { INDEX_VALUE_CONVENTIONS } from '../index-histories/index-value-convention.domain-service';
+import type { IndexValue } from '../index-histories/index-value.vo';
 import { IndexValueCoverageError } from './index-values-used.error';
 
 export interface IndexValuesUsedProps {
   readonly index: EEconomicIndex;
-  // Both sorted, with no overlaps. What a user's own curve declares counts as
-  // published.
-  readonly published: readonly CurveInterval[];
+  // Sorted, with no gaps.
+  readonly published: readonly IndexValueInterval[];
   // The last published value, over the dates until the first expected one; null
   // when no date is left between them, or nothing is expected.
-  readonly repeated: CurveInterval | null;
-  // After the dates above; empty when nothing is expected.
-  readonly expected: readonly CurveInterval[];
+  readonly repeated: IndexValueInterval | null;
+  // After the dates above; empty when nothing is expected, as on the market's
+  // forecast before its first survey.
+  readonly expected: readonly IndexValueInterval[];
 }
 
 // A value and the first date it is read on.
@@ -31,7 +31,7 @@ export interface IndexValueChange {
 // The values of one index that a calculation reads: the published ones, then
 // those expected after them. The last one holds onwards.
 export class IndexValuesUsed extends ValueObject<IndexValuesUsed> {
-  private readonly intervals: readonly CurveInterval[];
+  private readonly intervals: readonly IndexValueInterval[];
 
   private constructor(private readonly props: IndexValuesUsedProps) {
     super();
@@ -50,15 +50,15 @@ export class IndexValuesUsed extends ValueObject<IndexValuesUsed> {
     return this.props.index;
   }
 
-  get published(): readonly CurveInterval[] {
+  get published(): readonly IndexValueInterval[] {
     return this.props.published;
   }
 
-  get repeated(): CurveInterval | null {
+  get repeated(): IndexValueInterval | null {
     return this.props.repeated;
   }
 
-  get expected(): readonly CurveInterval[] {
+  get expected(): readonly IndexValueInterval[] {
     return this.props.expected;
   }
 
@@ -78,7 +78,7 @@ export class IndexValuesUsed extends ValueObject<IndexValuesUsed> {
   }
 
   // The values up to a date, as intervals; the last one holds until it.
-  intervalsUntil(date: CalendarDate): readonly CurveInterval[] {
+  intervalsUntil(date: CalendarDate): readonly IndexValueInterval[] {
     const intervals = this.intervals.filter(
       ({ range }) => !range.start.isAfter(date),
     );
@@ -145,7 +145,9 @@ export class IndexValuesUsed extends ValueObject<IndexValuesUsed> {
     );
   }
 
-  private findInterval(reference: CalendarDate): CurveInterval | undefined {
+  private findInterval(
+    reference: CalendarDate,
+  ): IndexValueInterval | undefined {
     const { intervals } = this;
     const last = intervals.at(-1);
     if (last && reference.isAfter(last.range.end)) return last;

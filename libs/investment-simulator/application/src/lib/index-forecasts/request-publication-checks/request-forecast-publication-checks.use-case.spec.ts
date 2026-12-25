@@ -10,7 +10,10 @@ import {
   EAppErrorCode,
   Result,
 } from '@investflow/shared-domain';
-import { curveFixture, NOW } from '../../curves/shared/curve-fixture';
+import {
+  indexHistoryFixture,
+  NOW,
+} from '../../index-histories/shared/index-history-fixture';
 import {
   indexForecast,
   indexForecastFixture,
@@ -20,11 +23,10 @@ import { RequestForecastPublicationChecksUseCase } from './request-forecast-publ
 
 function setup(...inUse: readonly IndexForecast[]) {
   const { forecastRepository } = indexForecastFixture(vi.fn, ...inUse);
-  const { curveRepository, clock, given } = curveFixture(vi.fn);
-  const curve = given(null);
+  const { history, historyRepository, clock } = indexHistoryFixture(vi.fn);
   const events = { record: vi.fn() } as Mocked<DomainEventRecorder>;
   const useCase = new RequestForecastPublicationChecksUseCase(
-    curveRepository,
+    historyRepository,
     forecastRepository,
     events,
     clock,
@@ -33,7 +35,7 @@ function setup(...inUse: readonly IndexForecast[]) {
     forecastRepository,
     events,
     execute: () =>
-      useCase.execute(RequestForecastPublicationChecksCommand.of(curve.id)),
+      useCase.execute(RequestForecastPublicationChecksCommand.of(history.id)),
   };
 }
 

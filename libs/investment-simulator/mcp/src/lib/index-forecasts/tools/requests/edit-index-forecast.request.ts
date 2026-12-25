@@ -7,7 +7,7 @@ export class EditIndexForecastRequest extends ToolRequest({
   revision: z.int().min(1).describe('As last read with get_index_forecast'),
   name: z.string().min(1).max(100).optional().describe('Omit to keep it'),
   steps: z
-    .array(forecastStep)
+    .array(forecastStep.strict())
     .min(1)
     .max(120)
     .optional()

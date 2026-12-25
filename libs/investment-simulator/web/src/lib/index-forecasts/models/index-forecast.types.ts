@@ -1,4 +1,4 @@
-import type { CurveInterval, HeldValue } from '../../curves/models/curve.types';
+import type { IndexValueInterval } from '../../index-values/models/index-value.types';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import type { ContentOrigin } from '../../offers/models/offer.types';
 
@@ -6,7 +6,7 @@ import type { ContentOrigin } from '../../offers/models/offer.types';
 export interface ForecastStep {
   // The first day of the month for monthly indexes.
   readonly startDate: string;
-  // Decimal fraction in the index's convention, as in CurveInterval.
+  // Decimal fraction in the index's convention, as in IndexValueInterval.
   readonly value: string;
 }
 
@@ -37,6 +37,11 @@ export interface ExpectedInterval {
   readonly value: string;
 }
 
+export interface HeldValue {
+  readonly value: string;
+  readonly annualEquivalent: string;
+}
+
 export interface IndexForecastDetail {
   readonly id: string;
   readonly index: EconomicIndex;
@@ -49,9 +54,9 @@ export interface IndexForecastDetail {
   // What a calculation on this forecast reads now.
   readonly valuesUsed: {
     readonly publishedThrough: string;
-    readonly published: readonly CurveInterval[];
+    readonly published: readonly IndexValueInterval[];
     // The last published value, over the dates until the next step.
-    readonly repeated: CurveInterval | null;
+    readonly repeated: IndexValueInterval | null;
     // Empty when nothing is expected; the last published value holds then. The
     // last one ends with the market's survey, and has no end on a user's.
     readonly expected: readonly ExpectedInterval[];

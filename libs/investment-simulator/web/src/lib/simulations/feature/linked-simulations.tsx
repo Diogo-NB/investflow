@@ -8,17 +8,17 @@ import { ListSkeleton } from '../../ui/list-skeleton';
 import { quietButton, secondaryButton, surface } from '../../ui/styles';
 import type { LinkedSimulationsState } from './use-linked-simulations';
 
-/** The user's simulations on a curve or a forecast, with a link to them all. */
+/** The user's simulations on a forecast, with a link to them all. */
 export function LinkedSimulations({
   title,
   emptyText,
-  listSearch,
+  forecastId,
   state,
   onRetry,
 }: {
   readonly title: string;
   readonly emptyText: string;
-  readonly listSearch: string;
+  readonly forecastId: string;
   readonly state: LinkedSimulationsState;
   readonly onRetry: () => void;
 }) {
@@ -81,7 +81,7 @@ export function LinkedSimulations({
       </div>
       {state.status === 'ready' && state.total > 0 && (
         <Link
-          to={`/simulacoes?${listSearch}`}
+          to={`/simulacoes?forecastId=${forecastId}`}
           className={`${quietButton} group gap-1 justify-self-start`}
         >
           Ver todas ({state.total})

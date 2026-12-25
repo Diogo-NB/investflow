@@ -26,7 +26,6 @@ export interface SimulationSearch {
   readonly remunerationKind?: z.infer<typeof remunerationKind>;
   readonly calculationStatus?: z.infer<typeof calculationStatus>;
   readonly offerId?: string;
-  readonly curveId?: string;
   readonly forecastId?: string;
   readonly investmentPlanId?: string;
   readonly sort?: 'netAnnualReturn';
@@ -37,7 +36,6 @@ export interface SimulationInput {
   readonly investment: {
     readonly principal: string;
     readonly investmentDate: string;
-    readonly curveId: string | null;
     readonly forecastId: string | null;
   };
 }
@@ -46,7 +44,7 @@ export interface SimulationInput {
 export class SimulationApi {
   constructor(private readonly api: InvestFlowApi) {}
 
-  // The offers and curves it also answers are left to their own tools, which
+  // The offers and forecasts it also answers are left to their own tools, which
   // can page and filter them.
   async getRules() {
     return simulationRules.parse(

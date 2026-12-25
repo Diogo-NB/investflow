@@ -77,11 +77,8 @@ model Simulation {
   id              String                     @id @db.Uuid
   ownerId         String                     @map("owner_id")
   offerId         String                     @map("offer_id") @db.Uuid
-  // Null when a curve is read alone, and for fixed rates.
+  // Null for fixed rates.
   forecastId      String?                    @map("forecast_id") @db.Uuid
-  // Null on a forecast, whose published values are those of the system curve of
-  // its index, and for fixed rates.
-  curveId         String?                    @map("curve_id") @db.Uuid
   principal       Decimal                    @db.Decimal(65, 30)
   investmentDate  DateTime                   @map("investment_date") @db.Date
   revision        Int
@@ -89,7 +86,6 @@ model Simulation {
   createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
   offer           Offer                      @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  curve           Curve?                     @relation(fields: [curveId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   forecast        IndexForecast?             @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   calculation     SimulationCalculation?
   result          SimulationResult?
@@ -97,7 +93,6 @@ model Simulation {
 
   @@index([ownerId])
   @@index([offerId])
-  @@index([curveId])
   @@index([forecastId])
   @@map("simulation")
 }
@@ -233,35 +228,27 @@ enum EconomicIndex {
   @@map("economic_index")
 }
 
-// A null owner means system content, visible to every user.
-model Curve {
-  id             String          @id @db.Uuid
-  ownerId        String?         @map("owner_id")
-  index          EconomicIndex
-  name           String
-  description    String?
-  revision       Int
-  // Raised only by changes to the intervals; results record it.
-  valuesRevision Int             @map("values_revision")
-  deletedAt      DateTime?       @map("deleted_at") @db.Timestamptz(3)
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
-  intervals      CurveInterval[]
-  simulations    Simulation[]
+// The published values of an index, one row per index.
+model IndexHistory {
+  id        String                 @id @db.Uuid
+  index     EconomicIndex          @unique
+  revision  Int
+  createdAt DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  intervals IndexHistoryInterval[]
 
-  @@index([ownerId])
-  @@map("curve")
+  @@map("index_history")
 }
 
-model CurveInterval {
-  curveId   String   @map("curve_id") @db.Uuid
-  startDate DateTime @map("start_date") @db.Date
-  endDate   DateTime @map("end_date") @db.Date
-  value     Decimal  @db.Decimal(65, 30)
-  curve     Curve    @relation(fields: [curveId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+model IndexHistoryInterval {
+  historyId String       @map("history_id") @db.Uuid
+  startDate DateTime     @map("start_date") @db.Date
+  endDate   DateTime     @map("end_date") @db.Date
+  value     Decimal      @db.Decimal(65, 30)
+  history   IndexHistory @relation(fields: [historyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@id([curveId, startDate])
-  @@map("curve_interval")
+  @@id([historyId, startDate])
+  @@map("index_history_interval")
 }
 
 // What the market or a user expects of an index, after its published values.
@@ -278,10 +265,10 @@ model IndexForecast {
   // The last date surveyed.
   surveyEndDate                  DateTime?           @map("survey_end_date") @db.Date
   revision                       Int
-  // Rises only when a calculation reads other values on it, like a curve's.
+  // Rises only when a calculation reads other values on it; results record it.
   valuesRevision                 Int                 @map("values_revision")
   // The last published date of its index when valuesRevision last rose.
-  valuesRevisionPublishedThrough DateTime?           @map("values_revision_published_through") @db.Date
+  valuesRevisionPublishedThrough DateTime            @map("values_revision_published_through") @db.Date
   deletedAt                      DateTime?           @map("deleted_at") @db.Timestamptz(3)
   createdAt                      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)

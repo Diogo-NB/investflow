@@ -8,7 +8,7 @@ the rules behind it, and the outbox's limits and timings, are in
 
 > **Status.** The event transport (outbox, EventBridge, SQS, consumers) and a
 > simulation's own asynchronous calculation are built, on FIFO queues
-> grouped per aggregate, and so is recalculation after offer, curve, and
+> grouped per aggregate, and so is recalculation after offer and
 > forecast changes (walkthroughs 5 and 6); see
 > [Current State](../implementation/current-state.md).
 
@@ -111,7 +111,7 @@ sequenceDiagram
 ## Part 2: Simulation Recalculation
 
 A simulation references an offer and, for indexed remuneration, a forecast
-of the index, the market's or the user's, or a curve of theirs. All of them are editable, so a simulation's result must follow them.
+of the index, the market's or the user's. Both are editable, so a simulation's result must follow them.
 Saving returns immediately and the result arrives a moment later.
 
 ### Statuses
@@ -157,7 +157,7 @@ Each simulation has one row in `simulation_calculation`, next to its
 | `reason_code`, `reason_metadata` | Only for `INVALID`: the stable error code and details, such as uncovered periods                                          |
 
 Causes: `CREATED`, `SIMULATION_EDITED`, `METHODOLOGY_CHANGED`,
-`RETRY_REQUESTED`. There are no offer or curve causes: fan-out writes no
+`RETRY_REQUESTED`. There are no offer or forecast causes: fan-out writes no
 calculation rows, so nothing would set them.
 
 The cause is set when the simulation is queued, and the worker keeps it when
@@ -179,7 +179,7 @@ Only the current state is kept; a calculation history is outside the MVP
 | -------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Domain         | `Simulation`                                | Sets `PENDING` with a cause and raises `SimulationCreated`, `SimulationEdited`, or `SimulationCalculationRequested`; accepts an outcome only for its current revision. |
 | Domain         | `SimulationCalculationService`              | `validate()`: the rules checked in the request. `calculate()`: a `CALCULATED` or `INVALID` outcome; throws on technical failure.                                       |
-| Domain         | `InvestmentCalculator`                      | `calculate()`: the numbers, including curve coverage. `InvestmentScenario` has checked every other rule.                                                               |
+| Domain         | `InvestmentCalculator`                      | `calculate()`: the numbers, including coverage. `InvestmentScenario` has checked every other rule.                                                                     |
 | Application    | Create, edit, retry use cases               | Check visibility, validate, save.                                                                                                                                      |
 | Application    | `CalculateSimulationUseCase`                | Load current state, calculate, record, save; a conflict is a discard.                                                                                                  |
 | Infrastructure | `SimulationCalculationConsumer`             | One `@OnEvent` per event above, all calculating; throws on technical failure so SQS retries.                                                                           |
@@ -205,15 +205,15 @@ sequenceDiagram
   A-->>B: 200 with the new revision (calculation PENDING)
   DB-->>Q: outbox relay and EventBridge deliver the event
   Q-->>W: receive (hidden from other workers for 30 s)
-  W->>DB: processed_events row, load simulation, offer, curve
+  W->>DB: processed_events row, load simulation, offer, forecast, history
   W->>W: calculate in memory
   W->>DB: save CALCULATED where simulation_revision = 3
   W->>Q: delete message
   B->>A: next poll returns CALCULATED
 ```
 
-Every rule except curve coverage is checked in the request: principal,
-period, minimum term, curve required, compatible and not deleted, and
+Every rule except coverage is checked in the request: principal,
+period, minimum term, forecast compatible and not deleted, and
 business days. Coverage needs the whole calculation, so
 only the worker finds it.
 
@@ -244,11 +244,11 @@ its inputs out of date queued its own message.
 
 ### Walkthrough 3: A Business Rule Blocks the Calculation
 
-The worker finds that the curve has no values for part of the period. That is
-an outcome, not an error: it saves `INVALID` with `INVESTMENT_CURVE_COVERAGE_MISSING`
+The worker finds that part of the period comes before the first published value. That is
+an outcome, not an error: it saves `INVALID` with `INVESTMENT_INDEX_VALUES_MISSING`
 and the uncovered periods, keeps the last successful result and the cause,
 and deletes the message. Retrying would give the same answer. Editing the
-simulation or the curve queues it again.
+simulation queues it again.
 
 ### Walkthrough 4: Technical Failure
 
@@ -304,43 +304,41 @@ sequenceDiagram
 
 Only facts that affect a calculation fan out, each to the simulations it can change:
 
-| Event                                | Simulations recalculated                         |
-| ------------------------------------ | ------------------------------------------------ |
-| `OfferTermsChanged`, `OfferDeleted`  | Those that use the offer                         |
-| `CurveValuesChanged`, `CurveDeleted` | Those on that user's curve                       |
-| `IndexForecastValuesChanged`         | Those on that forecast, the market's or a user's |
+| Event                               | Simulations recalculated                         |
+| ----------------------------------- | ------------------------------------------------ |
+| `OfferTermsChanged`, `OfferDeleted` | Those that use the offer                         |
+| `IndexForecastValuesChanged`        | Those on that forecast, the market's or a user's |
 
-A published value reaches them in two more steps. The system curve takes it and raises `CurvePublishedValuesApplied`; the same
+A published value reaches them in two more steps. The history of the index takes it and raises `PublishedIndexValuesApplied`; the same
 consumer records one `IndexForecastPublicationCheckRequested` for each forecast of the index in use. Each check is a message
 of its own: the forecast compares the values, and raises `IndexForecastValuesChanged` only when a value read is another. On a day
 that goes as expected the checks save nothing. An edit and a Focus survey raise it in the change itself.
 
 ```text
-value published ─> Curve ─ CurvePublishedValuesApplied ─> one check per forecast in use
-                                                                     │
-        IndexForecastPublicationCheckRequested <─────────────────────┘
+value published ─> IndexHistory ─ PublishedIndexValuesApplied ─> one check per forecast in use
+                                                                            │
+        IndexForecastPublicationCheckRequested <────────────────────────────┘
                           │
 check ─────────> IndexForecast ─┐
 steps edited ──> IndexForecast ─┼─ IndexForecastValuesChanged ─> its simulations
 survey arrived > IndexForecast ─┘
 ```
 
-Renaming an offer or
-describing a curve (`OfferDetailsChanged`, `CurveDetailsChanged`) reaches no
+Renaming an offer (`OfferDetailsChanged`) reaches no
 consumer and leaves its simulations up to date, and renaming a forecast raises no event. Fan-out never loads
 simulations and writes no calculation rows: until each result lands, the
 screen shows "Desatualizado", derived from the input fingerprint. It records
 all its requests in one transaction, a simplification covered by
 the planned [Fan-out at Scale](../implementation/planned/fan-out-at-scale.md).
 
-### Walkthrough 6: An Offer or Curve Is Deleted
+### Walkthrough 6: An Offer Is Deleted
 
 Deletion goes through the same path as walkthrough 5. The worker finds the
 premise missing and records `INVALID` with the reason ("Sem oferta, escolha
-outra" or "Sem curva, escolha outra"). Fan-out never writes `INVALID`
+outra"). Fan-out never writes `INVALID`
 itself: if a user switched a simulation to another premise meanwhile, the
-worker merely recalculates it from the new one. Choosing another offer or
-curve is an edit, which queues a calculation. A user's forecast in use cannot be deleted, so its
+worker merely recalculates it from the new one. Choosing another offer
+is an edit, which queues a calculation. A user's forecast in use cannot be deleted, so its
 deletion raises no event.
 
 ### The Guard: Three Rules
@@ -353,7 +351,7 @@ deletion raises no event.
    acknowledges the message; the newer change already queued a newer
    calculation.
 
-The guard does not check the revisions of the offer, the curve, or the forecast. It does not need to:
+The guard does not check the revisions of the offer or the forecast. It does not need to:
 messages are grouped by simulation, so the calculation queued by a premise
 change waits for the running one and then reads the latest premises. An
 outcome from an older premise may land first and show "Desatualizado" for a
@@ -417,11 +415,7 @@ it adds.
 | `OfferDetailsChanged`                    | `Offer`                                               | Its name or issuer changed                                                          | none                             | none                                                                                                                                                |
 | `OfferDeleted`                           | `Offer`                                               | An offer was deleted                                                                | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
 | `OfferMovedToCatalog`                    | `Offer`                                               | A simulation's own terms became an offer listed in Ofertas                          | none                             | none                                                                                                                                                |
-| `CurveCreated`                           | `Curve`                                               | A curve was created                                                                 | none                             | none                                                                                                                                                |
-| `CurveValuesChanged`                     | `Curve`                                               | A user changed the values of their curve                                            | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
-| `CurvePublishedValuesApplied`            | `Curve`                                               | A system curve took newly published values                                          | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`), which requests a check of each forecast in use                                     |
-| `CurveDetailsChanged`                    | `Curve`                                               | Its name or description changed                                                     | none                             | none                                                                                                                                                |
-| `CurveDeleted`                           | `Curve`                                               | A curve was deleted                                                                 | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
+| `PublishedIndexValuesApplied`            | `IndexHistory`                                        | The history of an index took newly published values                                 | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`), which requests a check of each forecast in use                                     |
 | `IndexForecastPublicationCheckRequested` | `IndexForecast`; a use case records it in bulk        | Values of its index were published, and it has yet to be checked against them       | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
 | `IndexForecastValuesChanged`             | `IndexForecast`                                       | The values read on it changed: its steps did, or a published value contradicts them | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
 | `IndexForecastSurveyApplied`             | `IndexForecast`                                       | The market's forecast took a newer survey, whether or not a step changed            | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which acts only on the SELIC's: the CDI's forecast takes the same survey           |
@@ -451,19 +445,19 @@ it adds.
 
 ## Where the Code Lives
 
-| Piece                                                          | Path                                                                                   |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Outbox writer, relay, publisher, poller, broker port, recorder | `libs/shared/infrastructure/src/lib/messaging/outbox`                                  |
-| Publishing latency benchmark (`pnpm bench:outbox`)             | `tools/benchmarks/outbox-latency.ts`                                                   |
-| `UnitOfWork` and its commit hooks                              | `libs/shared/infrastructure/src/lib/persistence`                                       |
-| EventBridge adapter                                            | `libs/shared/infrastructure/src/lib/messaging/eventbridge`                             |
-| `EventDispatcher`, `@OnEvent`                                  | `libs/shared/infrastructure/src/lib/messaging/consumers`                               |
-| `SqsEventListener`, `SqsConsumersModule`                       | `libs/shared/infrastructure/src/lib/messaging/sqs`                                     |
-| Queues, rules, dead-letter queues                              | `infra/floci/init/provision.sh`                                                        |
-| Offer, curve, and forecast events                              | `libs/investment-simulator/domain/src/lib/offers`, `.../curves`, `.../index-forecasts` |
-| Simulation, calculation service                                | `libs/investment-simulator/domain/src/lib/simulations`                                 |
-| Calculation, failure, retry, fan-out use cases                 | `libs/investment-simulator/application/src/lib/simulations`                            |
-| Calculation, dead-letter, fan-out consumers                    | `libs/investment-simulator/infrastructure/src/lib/simulations/messaging`               |
+| Piece                                                          | Path                                                                                            |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Outbox writer, relay, publisher, poller, broker port, recorder | `libs/shared/infrastructure/src/lib/messaging/outbox`                                           |
+| Publishing latency benchmark (`pnpm bench:outbox`)             | `tools/benchmarks/outbox-latency.ts`                                                            |
+| `UnitOfWork` and its commit hooks                              | `libs/shared/infrastructure/src/lib/persistence`                                                |
+| EventBridge adapter                                            | `libs/shared/infrastructure/src/lib/messaging/eventbridge`                                      |
+| `EventDispatcher`, `@OnEvent`                                  | `libs/shared/infrastructure/src/lib/messaging/consumers`                                        |
+| `SqsEventListener`, `SqsConsumersModule`                       | `libs/shared/infrastructure/src/lib/messaging/sqs`                                              |
+| Queues, rules, dead-letter queues                              | `infra/floci/init/provision.sh`                                                                 |
+| Offer, index history, and forecast events                      | `libs/investment-simulator/domain/src/lib/offers`, `.../index-histories`, `.../index-forecasts` |
+| Simulation, calculation service                                | `libs/investment-simulator/domain/src/lib/simulations`                                          |
+| Calculation, failure, retry, fan-out use cases                 | `libs/investment-simulator/application/src/lib/simulations`                                     |
+| Calculation, dead-letter, fan-out consumers                    | `libs/investment-simulator/infrastructure/src/lib/simulations/messaging`                        |
 
 ## Adding a New Consumer
 

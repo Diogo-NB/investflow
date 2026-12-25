@@ -28,7 +28,7 @@ and below it on narrower screens, the home shows a plain strip of the latest
 index values, with no surface. Under each value, an arrow and the size of the
 change use the accent for a rise and the error token for a fall, the market
 convention; an unchanged value stays muted. The home follows the greeting with the
-primary actions, then the user's simulations and plans; offers and curves
+primary actions, then the user's simulations and plans; offers and indexes
 are secondary text links at the end. No nested surfaces or gradients.
 
 - Container: 72rem maximum, with 24px mobile and 40px larger-screen gutters.
@@ -110,7 +110,7 @@ on them stays the foreground color.
   action button; the best return is a bordered surface with the rate at
   section-heading size; recent simulations and plans reuse their list rows
   under a 20px heading led by the aggregate icon, with "Ver todas" or "Ver
-  todos" and an arrow on the right. Offers and curves are quiet links with
+  todos" and an arrow on the right. Offers and indexes are quiet links with
   their icons.
 - Header navigation: each section link shows its aggregate icon beside the
   label; the current section sits on the accent container.
@@ -150,7 +150,7 @@ on them stays the foreground color.
   the terms, their three
   secondary actions; changed terms add one consequence line with the info
   icon in muted text. "Investimento" (principal,
-  investment date, curve) follows below a rule, with "Salvar e calcular"
+  investment date, forecast) follows below a rule, with "Salvar e calcular"
   and a hint saying what saving does last. Results lead with the net value,
   then a definition list of amounts; the balance evolution (stacked monthly
   bars and one row per month) is a native disclosure. Rejections use the error token and
@@ -204,7 +204,7 @@ empty states) and never for anything else:
 | ---------------------------- | ----------------------------- |
 | Simulation                   | calculator (`SimulationIcon`) |
 | Offer                        | price tag (`OfferIcon`)       |
-| Curve, and a user's forecast | chart curve (`CurveIcon`)     |
+| Index, and a user's forecast | chart curve (`IndexIcon`)     |
 
 A new aggregate (portfolios, for example) gets its own icon here before it
 ships. The other icons are state icons (refresh, check circle, alert
@@ -313,7 +313,7 @@ unverified until setup is completed.
 - 2026-11-03: the home becomes a workspace: greeting, "Nova simulação" and
   "Comparar simulações", the action-required notice, the best return, recent
   simulations with comparison, plans, and secondary links to offers and
-  curves. Removes the section cards that repeated the header.
+  indexes. Removes the section cards that repeated the header.
 
 - 2026-10-31: the workspace's "Oferta" section shows the terms as fields,
   with the own-terms line, a consequence line, and icons on its actions; the

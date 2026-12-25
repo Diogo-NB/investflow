@@ -46,20 +46,13 @@ function NetAnnualReturn({ item }: { readonly item: SimulationListItem }) {
   );
 }
 
-// Where the index's values come from; null for fixed rates.
-function indexForecastLabel({
-  curve,
-  forecast,
-}: SimulationListItem): string | null {
-  if (forecast) {
-    return forecast.deleted ? 'Previsão excluída' : forecast.name;
-  }
-  if (!curve) return null;
-  return curve.deleted ? 'Curva excluída' : curve.name;
+// Null for fixed rates.
+function forecastLabel({ forecast }: SimulationListItem): string | null {
+  return forecast && (forecast.deleted ? 'Previsão excluída' : forecast.name);
 }
 
 function IndexForecast({ item }: { readonly item: SimulationListItem }) {
-  const label = indexForecastLabel(item);
+  const label = forecastLabel(item);
   if (label) return label;
   return (
     <span className="text-muted">
@@ -254,7 +247,7 @@ export function SimulationRows({
                   ·{' '}
                 </>
               )}
-              {indexForecastLabel(item) && <>{indexForecastLabel(item)} · </>}
+              {item.forecast && <>{forecastLabel(item)} · </>}
               {formatMoney(item.principal)} ·{' '}
               <span className="whitespace-nowrap tabular-nums">
                 {formatIsoDate(item.investmentDate)} a{' '}

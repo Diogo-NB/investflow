@@ -2,7 +2,6 @@ import type { OfferSummary } from '../offers/models/offer.types';
 import type {
   SimulationResult,
   TaxRules,
-  CurveOption,
   RemunerationOption,
   SimulationOptions,
   SimulationWorkspace,
@@ -10,26 +9,11 @@ import type {
   ForecastOption,
 } from '../simulations/models/simulation.types';
 
-export const cdiCurve: CurveOption = {
-  id: 'cdi',
-  name: 'CDI Local',
-  description: null,
-  origin: 'SYSTEM',
-  marketForecast: { id: 'cdi-market', survey: null },
-  coverage: { startDate: '2026-01-01', endDate: '2028-12-31' },
-};
-
-export const selicCurve: CurveOption = {
-  ...cdiCurve,
-  id: 'selic',
-  name: 'SELIC Local',
-  marketForecast: { id: 'selic-market', survey: null },
-};
-
 export const cdiMarketForecast: ForecastOption = {
   id: 'cdi-market',
   name: 'Do mercado',
   origin: 'SYSTEM',
+  survey: null,
 };
 
 const selicMarketForecast: ForecastOption = {
@@ -41,26 +25,29 @@ export const cdiForecast: ForecastOption = {
   id: 'cdi-forecast',
   name: 'Queda lenta',
   origin: 'OWN',
+  survey: null,
 };
 
+const publishedCoverage = { startDate: '2024-01-02', endDate: '2026-10-09' };
+
 export const remunerations: RemunerationOption[] = [
-  { kind: 'PREFIXED', index: null, curves: [], forecasts: [] },
+  { kind: 'PREFIXED', index: null, publishedCoverage: null, forecasts: [] },
   {
     kind: 'CDI_PERCENTAGE',
     index: 'CDI',
-    curves: [cdiCurve],
+    publishedCoverage,
     forecasts: [cdiMarketForecast, cdiForecast],
   },
   {
     kind: 'SELIC_PERCENTAGE',
     index: 'SELIC',
-    curves: [selicCurve],
+    publishedCoverage,
     forecasts: [selicMarketForecast],
   },
   {
     kind: 'IPCA_PLUS',
     index: 'IPCA',
-    curves: [],
+    publishedCoverage,
     forecasts: [],
   },
 ];
@@ -249,7 +236,6 @@ export const workspace: SimulationWorkspace = {
     investment: {
       principal: '10000',
       investmentDate: '2026-01-02',
-      curveId: null,
       forecastId: 'cdi-market',
     },
   },
@@ -267,9 +253,11 @@ export const workspace: SimulationWorkspace = {
     scope: 'CATALOG',
     basedOn: null,
   },
-  curve: null,
   forecast: {
-    ...cdiMarketForecast,
+    id: cdiMarketForecast.id,
+    name: cdiMarketForecast.name,
+    index: 'CDI',
+    origin: cdiMarketForecast.origin,
     deleted: false,
     surveyDate: null,
     usedFrom: null,

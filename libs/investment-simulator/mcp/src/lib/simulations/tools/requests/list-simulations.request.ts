@@ -16,13 +16,6 @@ export class ListSimulationsRequest extends ToolRequest({
     .uuid()
     .optional()
     .describe('Only simulations of this offer, from list_offers'),
-  curveId: z
-    .uuid()
-    .optional()
-    .describe(
-      'Only simulations using this curve, from list_curves. None use the one with the ' +
-        'published values directly: send its marketForecast.id as forecastId instead',
-    ),
   forecastId: z
     .uuid()
     .optional()

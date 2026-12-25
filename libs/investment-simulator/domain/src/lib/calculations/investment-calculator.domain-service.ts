@@ -61,7 +61,7 @@ export class InvestmentCalculator {
     );
     if (covered.isErr()) {
       return Result.err(
-        InvestmentCalculationError.curveCoverageMissing(covered.error),
+        InvestmentCalculationError.indexValuesMissing(covered.error),
       );
     }
 

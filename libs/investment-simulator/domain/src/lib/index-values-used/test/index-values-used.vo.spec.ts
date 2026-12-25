@@ -4,13 +4,13 @@ import {
   CalendarMonth,
   EAppErrorCode,
 } from '@investflow/shared-domain';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import { IndexValuesUsed } from '../index-values-used.vo';
 
 function interval(start: string, end: string, value = '0.12') {
-  return CurveInterval.create(
+  return IndexValueInterval.create(
     CalendarDateRange.of(CalendarDate.of(start), CalendarDate.of(end)),
     IndexValue.of(value),
   );
@@ -21,8 +21,8 @@ const valuesUsedOf = ({
   expected = [],
   index = EEconomicIndex.CDI,
 }: {
-  readonly published: readonly CurveInterval[];
-  readonly expected?: readonly CurveInterval[];
+  readonly published: readonly IndexValueInterval[];
+  readonly expected?: readonly IndexValueInterval[];
   readonly index?: EEconomicIndex;
 }) => IndexValuesUsed.of({ index, published, repeated: null, expected });
 

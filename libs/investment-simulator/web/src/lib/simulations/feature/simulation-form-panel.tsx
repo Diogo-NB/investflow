@@ -31,7 +31,7 @@ import {
   ArrowRightIcon,
   CheckCircleIcon,
   ChevronLeftIcon,
-  CurveIcon,
+  IndexIcon,
   InfoIcon,
   OfferIcon,
   PlusIcon,
@@ -54,6 +54,7 @@ import type {
   TaxRules,
   TitleTypeOption,
 } from '../models/simulation.types';
+import { DELETED_FORECAST_MESSAGE } from '../utils/simulation-form';
 import type { useSimulationForm } from './use-simulation-form';
 import type { useSimulationTermsActions } from './use-simulation-terms-actions';
 import { useRateReferenceHint } from '../../published-index-values/feature/use-rate-reference-hint';
@@ -561,28 +562,20 @@ function OfferTermFields({
 const newTabLink = 'text-accent underline';
 
 function IndexForecastHint({
-  simulation: { index, values, curve, forecastOptions },
+  simulation: { index, values, publishedCoverage, forecastOptions },
 }: {
   readonly simulation: SimulationForm;
 }) {
-  if (!index || !curve) return null;
-  const { startDate, endDate } = curve.coverage;
-  const isPublished = curve.marketForecast !== null;
-  const isOwnForecast = forecastOptions.some(
-    ({ id, origin }) => id === values.forecastId && origin === 'OWN',
-  );
-  const survey = curve.marketForecast?.survey;
-  const text = (() => {
-    if (isOwnForecast) {
-      return `Publicados até ${formatIsoDate(endDate)}; depois, a sua previsão.`;
-    }
-    if (!isPublished) {
-      return `Cobertura de ${formatIsoDate(startDate)} a ${formatIsoDate(endDate)}; o último valor vale em diante.`;
-    }
-    return survey
-      ? `Publicados até ${formatIsoDate(endDate)}; depois, o Focus até ${formatIsoDate(survey.endDate)}.`
-      : `Publicados até ${formatIsoDate(endDate)}; depois, o último valor é mantido.`;
+  const forecast = forecastOptions.find(({ id }) => id === values.forecastId);
+  if (!index || !publishedCoverage || !forecast) return null;
+  const isOwnForecast = forecast.origin === 'OWN';
+  const after = (() => {
+    if (isOwnForecast) return 'a sua previsão';
+    return forecast.survey
+      ? `o Focus até ${formatIsoDate(forecast.survey.endDate)}`
+      : 'o último valor é mantido';
   })();
+  const text = `Publicados até ${formatIsoDate(publishedCoverage.endDate)}; depois, ${after}.`;
   // In another tab, so what was typed here stays.
   return (
     <>
@@ -614,45 +607,28 @@ function IndexForecastHint({
 
 function InvestmentFieldset({
   simulation,
-  saved,
   pending,
 }: {
   readonly simulation: SimulationForm;
-  readonly saved: SimulationWorkspace | null;
   readonly pending: boolean;
 }) {
-  const { form, values, index, curveOptions, forecastOptions, surveyDate } =
-    simulation;
-  const chosenId = values.forecastId || values.curveId;
+  const { form, values, index, forecastOptions } = simulation;
+  // The options list every forecast of the index the user can choose.
   const deletedMessage =
-    saved?.forecast?.deleted && chosenId === saved.forecast.id
-      ? 'Sem previsão, escolha outra.'
-      : saved?.curve?.deleted && chosenId === saved.curve.id
-        ? 'Sem curva, escolha outra.'
-        : undefined;
+    values.forecastId &&
+    !forecastOptions.some(({ id }) => id === values.forecastId)
+      ? DELETED_FORECAST_MESSAGE
+      : undefined;
   const { errors } = form.formState;
-  const curvesOf = (origin: 'OWN' | 'SYSTEM') =>
-    curveOptions
-      .filter((option) => option.origin === origin)
-      .map(({ id, name, description }) => ({
-        value: id,
-        label: name,
-        ...(description ? { detail: description } : {}),
-      }));
   const forecastsOf = (origin: 'OWN' | 'SYSTEM') =>
     forecastOptions
       .filter((option) => option.origin === origin)
-      .map(({ id, name }) => ({ value: id, label: name }));
-  const marketOptions = forecastsOf('SYSTEM').map((option) => ({
-    ...option,
-    ...(surveyDate ? { detail: `Focus de ${formatIsoDate(surveyDate)}` } : {}),
-  }));
-  const groups = [
-    { label: 'Minhas previsões', options: forecastsOf('OWN') },
-    { label: 'Minhas curvas', options: curvesOf('OWN') },
-    { label: 'Outras curvas', options: curvesOf('SYSTEM') },
-  ].filter((group) => group.options.length > 0);
-  const hasOptions = marketOptions.length + groups.length > 0;
+      .map(({ id, name, survey }) => ({
+        value: id,
+        label: name,
+        ...(survey ? { detail: `Focus de ${formatIsoDate(survey.date)}` } : {}),
+      }));
+  const ownOptions = forecastsOf('OWN');
 
   return (
     <fieldset
@@ -699,30 +675,28 @@ function InvestmentFieldset({
       {index && (
         <Controller
           control={form.control}
-          name="curveId"
+          name="forecastId"
           render={({ field, fieldState }) => (
             <FormField
               label={`Previsão do ${index}`}
-              icon={CurveIcon}
+              icon={IndexIcon}
               error={fieldState.error?.message ?? deletedMessage}
-              hint={
-                hasOptions ? (
-                  <IndexForecastHint simulation={simulation} />
-                ) : (
-                  `Não há valores do ${index} disponíveis.`
-                )
-              }
+              hint={<IndexForecastHint simulation={simulation} />}
             >
               {(control) => (
                 <SelectField
                   {...control}
                   ref={field.ref}
-                  value={deletedMessage ? '' : chosenId}
+                  value={deletedMessage ? '' : field.value}
                   placeholder="Escolha a previsão"
-                  disabled={pending || !hasOptions}
-                  options={marketOptions}
-                  groups={groups}
-                  onValueChange={simulation.chooseIndexValues}
+                  disabled={pending}
+                  options={forecastsOf('SYSTEM')}
+                  groups={
+                    ownOptions.length > 0
+                      ? [{ label: 'Minhas previsões', options: ownOptions }]
+                      : []
+                  }
+                  onValueChange={field.onChange}
                   onBlur={field.onBlur}
                 />
               )}
@@ -794,11 +768,7 @@ export function SimulationFormPanel({
         pending={pending}
         termsActions={termsActions}
       />
-      <InvestmentFieldset
-        simulation={simulation}
-        saved={saved}
-        pending={pending}
-      />
+      <InvestmentFieldset simulation={simulation} pending={pending} />
 
       <div className="grid gap-2 border-t border-border pt-6">
         <button

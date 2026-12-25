@@ -1,7 +1,5 @@
 import { BuildIndexForecastValuesUsedUseCase } from '@investflow/investment-simulator-application';
 import {
-  Curve,
-  CurveInterval,
   EEconomicIndex,
   ForecastStep,
   IndexValue,
@@ -20,7 +18,7 @@ import {
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
 import type { Prisma } from '@prisma/client';
-import { PrismaCurveRepository } from '../../curves/persistence/prisma-curve.repository';
+import { PrismaIndexHistoryRepository } from '../../index-histories/persistence/prisma-index-history.repository';
 import { GetIndexForecastQueryHandler } from '../queries/get-index-forecast.query-handler';
 import { ListIndexForecastsQueryHandler } from '../queries/list-index-forecasts.query-handler';
 import { PrismaIndexForecastRepository } from './prisma-index-forecast.repository';
@@ -47,7 +45,6 @@ describe('Index forecast PostgreSQL persistence', () => {
     today: () => CalendarDate.of('2026-12-24'),
   });
   const ownerId = generateUuid();
-  const createdCurveIds: string[] = [];
   // The market's forecasts come with the migrations, so this gives it back.
   let marketBefore: Prisma.IndexForecastGetPayload<{
     include: { steps: true };
@@ -57,35 +54,10 @@ describe('Index forecast PostgreSQL persistence', () => {
     prisma = new PrismaService({ url: connectionString });
     unitOfWork = new UnitOfWork(prisma);
     await prisma.onModuleInit();
-    const curves = new PrismaCurveRepository(prisma, events);
-    if ((await curves.findSystemCurve(EEconomicIndex.SELIC, 'SELIC')).isOk()) {
-      return;
-    }
-    const curve = Curve.create(
-      {
-        ownerId: null,
-        index: EEconomicIndex.SELIC,
-        name: 'SELIC',
-        intervals: [
-          CurveInterval.create(
-            CalendarDateRange.of(
-              CalendarDate.of('2026-01-02'),
-              CalendarDate.of('2026-12-23'),
-            ),
-            IndexValue.of('0.1365'),
-          ),
-        ],
-      },
-      AT,
-    ).value;
-    createdCurveIds.push(curve.id);
-    const saved = await unitOfWork.run(() => curves.save(curve));
-    if (saved.isErr()) throw saved.error;
   });
 
   afterAll(async () => {
     try {
-      const curveId = { in: createdCurveIds };
       if (marketBefore) {
         const { id, steps, ...data } = marketBefore;
         await prisma.client.indexForecastStep.deleteMany({
@@ -101,11 +73,6 @@ describe('Index forecast PostgreSQL persistence', () => {
         where: { forecast: { ownerId } },
       });
       await prisma.client.indexForecast.deleteMany({ where: { ownerId } });
-      await prisma.client.curveInterval.deleteMany({ where: { curveId } });
-      await prisma.client.curve.deleteMany({ where: { id: curveId } });
-      await prisma.client.outboxEvent.deleteMany({
-        where: { aggregateId: curveId },
-      });
     } finally {
       await prisma.onApplicationShutdown();
     }
@@ -137,7 +104,7 @@ describe('Index forecast PostgreSQL persistence', () => {
 
     const forecasts = repository();
     const edited = (await forecasts.findById(id)).value;
-    expect(edited.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(edited.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-12-22',
     );
     edited.edit({
@@ -207,7 +174,7 @@ describe('Index forecast PostgreSQL persistence', () => {
     const handler = new GetIndexForecastQueryHandler(
       new BuildIndexForecastValuesUsedUseCase(
         repository(),
-        new PrismaCurveRepository(prisma, events),
+        new PrismaIndexHistoryRepository(prisma, events),
       ),
     );
 
@@ -281,6 +248,7 @@ describe('Index forecast PostgreSQL persistence', () => {
           name: 'Outra',
           revision: 1,
           valuesRevision: 1,
+          valuesRevisionPublishedThrough: PUBLISHED_THROUGH.toUtcDate(),
         },
       }),
     ).rejects.toThrow();

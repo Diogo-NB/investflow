@@ -20,7 +20,6 @@ export interface ListSimulationsQuery {
   readonly page: number;
   readonly pageSize: number;
   readonly offerId?: string;
-  readonly curveId?: string;
   readonly forecastId?: string;
   // Part of the offer's name or issuer, ignoring case.
   readonly q?: string;
@@ -48,12 +47,7 @@ export interface SimulationListItem {
     readonly kind: RemunerationKind;
     readonly rate: string;
   };
-  // Both null for fixed rates, and one of them otherwise; kept after deletion
-  // so the row can say so.
-  readonly curve: {
-    readonly name: string;
-    readonly deleted: boolean;
-  } | null;
+  // Null for fixed rates; kept after deletion so the row can say so.
   readonly forecast: {
     readonly name: string;
     // SYSTEM for the market's.
@@ -90,7 +84,6 @@ const simulationSelect = {
       rateValue: true,
     },
   },
-  curve: { select: { name: true, deletedAt: true } },
   forecast: { select: { name: true, ownerId: true, deletedAt: true } },
   calculation: { select: { status: true } },
   result: {
@@ -128,13 +121,12 @@ export class ListSimulationsQueryHandler
   ): Promise<Result<ListSimulationsOutput, AppError>> {
     const page = await Result.fromPromise(
       async () => {
-        // A deleted offer or curve still matches its id, so the simulations
+        // A deleted offer or forecast still matches its id, so the simulations
         // left without it can be counted and listed.
         const where: Prisma.SimulationWhereInput = {
           AND: [
             { ownerId: query.ownerId, deletedAt: null },
             query.offerId ? { offerId: query.offerId } : {},
-            query.curveId ? { curveId: query.curveId } : {},
             query.forecastId ? { forecastId: query.forecastId } : {},
             query.q
               ? {
@@ -244,7 +236,7 @@ export class ListSimulationsQueryHandler
     record: SimulationRecord,
     validity: SimulationResultValidity,
   ): SimulationListItem {
-    const { offer, curve, forecast, result, calculation } = record;
+    const { offer, forecast, result, calculation } = record;
     if (!calculation) {
       throw new Error(`Simulation ${record.id} without a calculation row`);
     }
@@ -264,10 +256,6 @@ export class ListSimulationsQueryHandler
       remunerationTerms: {
         kind: offer.remunerationType,
         rate: offer.rateValue.toFixed(),
-      },
-      curve: curve && {
-        name: curve.name,
-        deleted: curve.deletedAt !== null,
       },
       forecast: forecast && {
         name: forecast.name,

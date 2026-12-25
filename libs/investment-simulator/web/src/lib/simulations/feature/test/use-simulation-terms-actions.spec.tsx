@@ -5,13 +5,17 @@ import {
   harness,
 } from '../../../testing/simulator-harness';
 import {
+  cdiForecast,
   cdiOffer,
   options,
   ownTermsWorkspace,
   selicOffer,
   workspace,
 } from '../../../testing/simulator-fixtures';
-import type { SimulationWorkspace } from '../../models/simulation.types';
+import type {
+  SimulationOptions,
+  SimulationWorkspace,
+} from '../../models/simulation.types';
 import { useSimulationTermsActions } from '../use-simulation-terms-actions';
 
 const API = '/api/investment-simulator';
@@ -19,6 +23,7 @@ const API = '/api/investment-simulator';
 function render(
   api: ReturnType<typeof fakeApi>,
   saved: SimulationWorkspace = ownTermsWorkspace,
+  offers: SimulationOptions['offers'] = options.offers,
 ) {
   const wrapper = harness(api);
   const onDone = vi.fn(async () => undefined);
@@ -26,13 +31,34 @@ function render(
     () =>
       useSimulationTermsActions({
         workspace: saved,
-        options,
+        options: { ...options, offers },
         revision: 3,
         onDone,
       }),
     wrapper,
   );
   return { ...rendered, onDone, added: vi.spyOn(wrapper.toasts, 'add') };
+}
+
+function onOwnForecast(deleted = false): SimulationWorkspace {
+  return {
+    ...ownTermsWorkspace,
+    simulation: {
+      ...ownTermsWorkspace.simulation,
+      investment: {
+        ...ownTermsWorkspace.simulation.investment,
+        forecastId: cdiForecast.id,
+      },
+    },
+    forecast: {
+      ...cdiForecast,
+      index: 'CDI',
+      deleted,
+      surveyDate: null,
+      usedFrom: null,
+      heldFrom: null,
+    },
+  };
 }
 
 describe('useSimulationTermsActions', () => {
@@ -45,7 +71,7 @@ describe('useSimulationTermsActions', () => {
       ...ownTermsWorkspace,
       offer: {
         ...ownTermsWorkspace.offer,
-        basedOn: { ...workspace.offer, id: selicOffer.id, deleted: false },
+        basedOn: { ...selicOffer, deleted: false },
       },
     });
     expect(systemBase.result.current.base).toBe(selicOffer);
@@ -65,50 +91,134 @@ describe('useSimulationTermsActions', () => {
     expect(following.result.current.base).toBeUndefined();
   });
 
-  it('returns to the offer with a curve its index accepts', async () => {
-    const api = fakeApi({
-      [`PATCH ${API}/simulations/sim`]: { revision: 4 },
+  describe('when the options and the workspace have the base at other revisions', () => {
+    const fixedRate = { kind: 'PREFIXED', rate: '0.12' } as const;
+    const { basedOn } = ownTermsWorkspace.offer;
+    const CASES = [
+      [
+        'options',
+        [{ ...cdiOffer, revision: 1, remunerationTerms: fixedRate }],
+        basedOn,
+      ],
+      [
+        'workspace',
+        [cdiOffer],
+        basedOn && { ...basedOn, revision: 1, remunerationTerms: fixedRate },
+      ],
+    ] as const;
+
+    it.each(CASES)(
+      'uses the newer one over stale %s',
+      async (_, offers, base) => {
+        const api = fakeApi({
+          [`PATCH ${API}/offers/cdi-offer`]: undefined,
+          [`PATCH ${API}/simulations/sim`]: { revision: 4 },
+        });
+        const saved = onOwnForecast();
+        const { result, onDone } = render(
+          api,
+          { ...saved, offer: { ...saved.offer, basedOn: base } },
+          offers,
+        );
+        const { base: target } = result.current;
+        expect(target).toMatchObject({
+          revision: 2,
+          remunerationTerms: { kind: 'CDI_PERCENTAGE' },
+        });
+        if (!target) return;
+
+        act(() => result.current.returnToOffer.run(target));
+        await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+        act(() => result.current.applyToOffer.run(target));
+        await waitFor(() => expect(onDone).toHaveBeenCalledTimes(2));
+
+        expect(api.bodies(`PATCH ${API}/simulations/sim`)).toMatchObject([
+          { investment: { forecastId: 'cdi-forecast' } },
+          { investment: { forecastId: 'cdi-forecast' } },
+        ]);
+        expect(api.bodies(`PATCH ${API}/offers/cdi-offer`)).toMatchObject([
+          { revision: 2 },
+        ]);
+      },
+    );
+
+    it('offers no base the options stopped listing', () => {
+      const { result } = render(fakeApi({}), ownTermsWorkspace, [selicOffer]);
+      expect(result.current.base).toBeUndefined();
     });
-    const { result, onDone } = render(api);
+  });
 
-    act(() => result.current.returnToOffer.run(cdiOffer));
+  // Own CDI terms on the user's forecast, over an offer of each kind.
+  const FORECASTS_BY_BASE = [
+    ['CDI_PERCENTAGE', false, 'cdi-forecast'],
+    ['SELIC_PERCENTAGE', false, 'selic-market'],
+    ['PREFIXED', false, null],
+    // Nothing here asks for another in place of a deleted one.
+    ['CDI_PERCENTAGE', true, 'cdi-market'],
+  ] as const;
 
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(api.bodies(`PATCH ${API}/simulations/sim`)).toEqual([
-      {
-        offerId: 'cdi-offer',
-        investment: {
-          principal: '10000',
-          investmentDate: '2026-01-02',
-          curveId: null,
-          forecastId: 'cdi-market',
+  it.each(FORECASTS_BY_BASE)(
+    'returns to a %s offer (forecast deleted: %s) with the forecast %s',
+    async (kind, deleted, forecastId) => {
+      const api = fakeApi({
+        [`PATCH ${API}/simulations/sim`]: { revision: 4 },
+      });
+      const { result, onDone } = render(api, onOwnForecast(deleted));
+
+      act(() =>
+        result.current.returnToOffer.run({
+          ...cdiOffer,
+          remunerationTerms: { kind, rate: '1.05' },
+        }),
+      );
+
+      await waitFor(() => expect(onDone).toHaveBeenCalled());
+      expect(api.bodies(`PATCH ${API}/simulations/sim`)).toEqual([
+        {
+          offerId: 'cdi-offer',
+          investment: {
+            principal: '10000',
+            investmentDate: '2026-01-02',
+            forecastId,
+          },
+          revision: 3,
         },
-        revision: 3,
-      },
-    ]);
-  });
+      ]);
+    },
+  );
 
-  it('applies the own terms to the offer, then follows it', async () => {
-    const api = fakeApi({
-      [`PATCH ${API}/offers/cdi-offer`]: undefined,
-      [`PATCH ${API}/simulations/sim`]: { revision: 4 },
-    });
-    const { result, onDone } = render(api);
+  it.each(['CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'PREFIXED'] as const)(
+    'applies the own terms to a %s offer, then follows it on the same forecast',
+    async (kind) => {
+      const api = fakeApi({
+        [`PATCH ${API}/offers/cdi-offer`]: undefined,
+        [`PATCH ${API}/simulations/sim`]: { revision: 4 },
+      });
+      const { result, onDone } = render(api, onOwnForecast());
 
-    act(() => result.current.applyToOffer.run(cdiOffer));
+      act(() =>
+        result.current.applyToOffer.run({
+          ...cdiOffer,
+          remunerationTerms: { kind, rate: '1.05' },
+        }),
+      );
 
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(api.bodies(`PATCH ${API}/offers/cdi-offer`)).toEqual([
-      {
-        revision: 2,
-        remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
-      },
-    ]);
-    expect(api.calls()).toEqual([
-      `PATCH ${API}/offers/cdi-offer`,
-      `PATCH ${API}/simulations/sim`,
-    ]);
-  });
+      await waitFor(() => expect(onDone).toHaveBeenCalled());
+      expect(api.bodies(`PATCH ${API}/offers/cdi-offer`)).toEqual([
+        {
+          revision: 2,
+          remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
+        },
+      ]);
+      expect(api.bodies(`PATCH ${API}/simulations/sim`)).toMatchObject([
+        { offerId: 'cdi-offer', investment: { forecastId: 'cdi-forecast' } },
+      ]);
+      expect(api.calls()).toEqual([
+        `PATCH ${API}/offers/cdi-offer`,
+        `PATCH ${API}/simulations/sim`,
+      ]);
+    },
+  );
 
   it('follows nothing when applying to the offer fails', async () => {
     const api = fakeApi({

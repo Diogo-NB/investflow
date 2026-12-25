@@ -61,7 +61,7 @@ function requestSchemaOf(
 ): z.ZodObject {
   const [request]: { schema?: unknown }[] =
     Reflect.getMetadata('design:paramtypes', target, methodName) ?? [];
-  if (!request) return z.object({});
+  if (!request) return z.strictObject({});
   if (request.schema instanceof z.ZodObject) return request.schema;
   throw new TypeError(
     `${target.constructor.name}.${String(methodName)} must take a ToolRequest class, ` +

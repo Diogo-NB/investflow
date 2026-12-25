@@ -22,9 +22,8 @@ import {
 export interface InvestmentOutput {
   readonly principal: string;
   readonly investmentDate: string;
-  // One of them, or neither for fixed rates.
+  // Null for fixed rates.
   readonly forecastId: string | null;
-  readonly curveId: string | null;
 }
 
 // Decimal fractions: 0.1028 is 10.28%.
@@ -93,7 +92,7 @@ export interface SimulationCalculationOutput {
       | 'PREMISES_CHANGED';
   };
   // Only for INVALID: the stable error code and its details, such as the
-  // uncovered curve ranges.
+  // dates without a value of the index.
   readonly reason: {
     readonly code: string;
     readonly metadata: Record<string, unknown>;
@@ -116,10 +115,12 @@ export interface SimulationWorkspaceProjection {
     readonly basedOn: (OfferSummary & { readonly deleted: boolean }) | null;
   };
   // What the title's index is expected to be after its published values: the
-  // market's forecast, or one of the user's. Null on a curve and for fixed rates.
+  // market's forecast, or one of the user's. Null for fixed rates.
   readonly forecast: {
     readonly id: string;
     readonly name: string;
+    // Differs from the offer's when the offer moved to another index.
+    readonly index: EEconomicIndex;
     readonly origin: IndexForecastOrigin;
     readonly deleted: boolean;
     // The date of the market survey it came from; null on a user's.
@@ -128,17 +129,6 @@ export interface SimulationWorkspaceProjection {
     // null when it reads none.
     readonly usedFrom: string | null;
     // The first date that only holds the last value known; null when none does.
-    readonly heldFrom: string | null;
-  } | null;
-  // A curve whose own values are read instead. Null on a forecast and for fixed
-  // rates.
-  readonly curve: {
-    readonly id: string;
-    readonly name: string;
-    readonly deleted: boolean;
-    // The curve's last declared date.
-    readonly lastIntervalEnd: string;
-    // As a forecast's.
     readonly heldFrom: string | null;
   } | null;
   // When a price index corrects the balance, by the market's usual contract:
@@ -231,7 +221,6 @@ export const simulationWorkspaceSelect = {
   revision: true,
   principal: true,
   investmentDate: true,
-  curveId: true,
   forecastId: true,
   offer: {
     select: {
@@ -246,20 +235,9 @@ export const simulationWorkspaceSelect = {
       id: true,
       ownerId: true,
       name: true,
+      index: true,
       surveyDate: true,
       deletedAt: true,
-    },
-  },
-  curve: {
-    select: {
-      id: true,
-      name: true,
-      deletedAt: true,
-      intervals: {
-        select: { endDate: true },
-        orderBy: { startDate: 'desc' },
-        take: 1,
-      },
     },
   },
   calculation: {
@@ -286,7 +264,7 @@ export function toSimulationWorkspace(
   { indexation, assumedValues, custodyFee }: SimulationAssumptions,
   today: CalendarDate,
 ): SimulationWorkspaceProjection {
-  const { offer, curve, forecast, calculation } = record;
+  const { offer, forecast, calculation } = record;
   if (!calculation) {
     throw new Error(`Simulation ${record.id} without a calculation row`);
   }
@@ -303,7 +281,6 @@ export function toSimulationWorkspace(
         principal: record.principal.toFixed(),
         investmentDate: investmentDate.toIsoString(),
         forecastId: record.forecastId,
-        curveId: record.curveId,
       },
     },
     offer: {
@@ -318,21 +295,13 @@ export function toSimulationWorkspace(
     forecast: forecast && {
       id: forecast.id,
       name: forecast.name,
+      index: forecast.index as EEconomicIndex,
       origin: forecast.ownerId ? 'OWN' : 'SYSTEM',
       deleted: forecast.deletedAt !== null,
       surveyDate:
         forecast.surveyDate &&
         CalendarDate.fromUtcDate(forecast.surveyDate).value.toIsoString(),
       usedFrom: assumedValues?.usedFrom?.toIsoString() ?? null,
-      heldFrom: assumedValues?.heldFrom?.toIsoString() ?? null,
-    },
-    curve: curve && {
-      id: curve.id,
-      name: curve.name,
-      deleted: curve.deletedAt !== null,
-      lastIntervalEnd: CalendarDate.fromUtcDate(
-        curve.intervals[0].endDate,
-      ).value.toIsoString(),
       heldFrom: assumedValues?.heldFrom?.toIsoString() ?? null,
     },
     priceIndexUpdate:

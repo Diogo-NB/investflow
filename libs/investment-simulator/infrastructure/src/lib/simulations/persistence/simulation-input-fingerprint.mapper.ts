@@ -8,10 +8,8 @@ import { Prisma } from '@prisma/client';
 export const inputFingerprintSelect = {
   revision: true,
   investmentDate: true,
-  curveId: true,
   forecastId: true,
   offer: { select: { titleType: true, termsRevision: true, deletedAt: true } },
-  curve: { select: { valuesRevision: true, deletedAt: true } },
   forecast: { select: { valuesRevision: true, deletedAt: true } },
 } satisfies Prisma.SimulationSelect;
 
@@ -25,17 +23,14 @@ export class SimulationInputFingerprintMapper {
   static toDomain({
     revision,
     investmentDate,
-    curveId,
     forecastId,
     offer,
-    curve,
     forecast,
   }: InputFingerprintRecord): InputFingerprint {
     return SimulationResult.inputFingerprintFor(
       {
         revision,
         investmentDate: CalendarDate.fromUtcDate(investmentDate).value,
-        curveId,
         forecastId,
       },
       {
@@ -45,7 +40,6 @@ export class SimulationInputFingerprintMapper {
               titleType: offer.titleType as ETitleType,
               termsRevision: offer.termsRevision,
             },
-        curve: curve?.deletedAt ? null : curve,
         forecast: forecast?.deletedAt ? null : forecast,
       },
     );

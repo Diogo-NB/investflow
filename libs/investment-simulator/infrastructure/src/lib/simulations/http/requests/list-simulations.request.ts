@@ -41,10 +41,6 @@ export class ListSimulationsRequest
 
   @IsOptional()
   @IsUUID()
-  curveId?: string;
-
-  @IsOptional()
-  @IsUUID()
   forecastId?: string;
 
   @Transform(({ value }: { value: unknown }) =>

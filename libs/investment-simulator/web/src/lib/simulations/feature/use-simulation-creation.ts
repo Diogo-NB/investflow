@@ -19,6 +19,7 @@ import {
   blankSimulationValues,
   duplicateValues,
   toSimulationInput,
+  withSavedForecast,
   type SimulationFormValues,
 } from '../utils/simulation-form';
 import {
@@ -181,7 +182,7 @@ export function useSimulationCreation() {
       status: 'ready',
       templateId,
       initialValues,
-      options: options.data,
+      options: withSavedForecast(options.data, template.data?.forecast ?? null),
     } as const;
   })();
 

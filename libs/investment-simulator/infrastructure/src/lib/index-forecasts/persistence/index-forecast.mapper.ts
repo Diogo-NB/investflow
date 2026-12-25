@@ -10,7 +10,7 @@ import {
   EconomicIndex as PersistedEconomicIndex,
   Prisma,
 } from '@prisma/client';
-import { IndexValueMapper } from '../../curves/persistence/index-value.mapper';
+import { IndexValueMapper } from '../../index-histories/persistence/index-value.mapper';
 
 export const indexForecastInclude = {
   steps: { orderBy: { startDate: 'asc' } },
@@ -29,9 +29,9 @@ export class IndexForecastMapper {
       name: record.name,
       revision: record.revision,
       valuesRevision: record.valuesRevision,
-      valuesRevisionPublishedThrough: record.valuesRevisionPublishedThrough
-        ? CalendarDate.fromUtcDate(record.valuesRevisionPublishedThrough).value
-        : null,
+      valuesRevisionPublishedThrough: CalendarDate.fromUtcDate(
+        record.valuesRevisionPublishedThrough,
+      ).value,
       deletedAt: record.deletedAt
         ? UtcInstant.fromDate(record.deletedAt).value
         : null,
@@ -81,7 +81,7 @@ export class IndexForecastMapper {
       revision: forecast.revision,
       valuesRevision: forecast.valuesRevision,
       valuesRevisionPublishedThrough:
-        forecast.valuesRevisionPublishedThrough?.toUtcDate() ?? null,
+        forecast.valuesRevisionPublishedThrough.toUtcDate(),
       deletedAt: forecast.deletedAt?.date ?? null,
     };
   }

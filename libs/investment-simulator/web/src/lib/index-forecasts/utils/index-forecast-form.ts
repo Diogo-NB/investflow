@@ -11,8 +11,8 @@ import {
   monthInput,
   parseIndexPercent,
   parseMonthInput,
-} from '../../curves/models/curve-terms';
-import type { CurveInterval } from '../../curves/models/curve.types';
+} from '../../index-values/models/index-value-terms';
+import type { IndexValueInterval } from '../../index-values/models/index-value.types';
 import { isIsoDate, nextDay, previousDay } from '../../dates/calendar-date';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import type {
@@ -139,7 +139,7 @@ export function expectedStepRows({
 /** What the market expects after the published values, until its survey's end. */
 export function surveyedIntervals({
   valuesUsed: { repeated, expected },
-}: IndexForecastDetail): CurveInterval[] {
+}: IndexForecastDetail): IndexValueInterval[] {
   return [
     ...(repeated ? [repeated] : []),
     ...expected.flatMap(({ endDate, ...interval }) =>

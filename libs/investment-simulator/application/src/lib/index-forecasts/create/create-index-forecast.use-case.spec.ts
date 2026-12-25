@@ -1,6 +1,6 @@
 import { EEconomicIndex } from '@investflow/investment-simulator-domain';
 import { EAppErrorCode } from '@investflow/shared-domain';
-import { curveFixture } from '../../curves/shared/curve-fixture';
+import { indexHistoryFixture } from '../../index-histories/shared/index-history-fixture';
 import { indexForecastFixture } from '../shared/index-forecast-fixture';
 import { CreateIndexForecastCommand } from './create-index-forecast.command';
 import { CreateIndexForecastUseCase } from './create-index-forecast.use-case';
@@ -14,15 +14,13 @@ const command = (value = '0.09') =>
 
 function setup() {
   const { forecasts, forecastRepository } = indexForecastFixture(vi.fn);
-  const { curveRepository, given } = curveFixture(vi.fn);
-  // The CDI published through 31 October 2026.
-  given(null);
+  const { historyRepository } = indexHistoryFixture(vi.fn);
   return {
     forecasts,
     forecastRepository,
     useCase: new CreateIndexForecastUseCase(
       forecastRepository,
-      curveRepository,
+      historyRepository,
     ),
   };
 }

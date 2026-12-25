@@ -1,11 +1,23 @@
-import { calendarDate } from '@investflow/shared-mcp';
+import {
+  calendarDate,
+  fraction,
+  roundedFraction,
+} from '@investflow/shared-mcp';
 import { z } from 'zod';
 import {
   economicIndex,
-  forecastSurvey,
-  heldValue,
   indexValue,
-} from '../../curves/api/curve.schema';
+} from '../../index-histories/api/index-history.schema';
+
+const forecastSurvey = z
+  .object({ date: calendarDate, endDate: calendarDate })
+  .describe(
+    'The Banco Central Focus survey it came from, and the last date surveyed',
+  );
+
+const heldValue = z
+  .object({ value: fraction, annualEquivalent: roundedFraction })
+  .describe('The value of every later date, and what it amounts to in a year');
 
 export const forecastStep = z.object({
   startDate: calendarDate.describe(

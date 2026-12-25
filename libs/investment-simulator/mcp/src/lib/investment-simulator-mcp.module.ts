@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { CurveApi } from './curves/api/curve-api';
-import { CurveTools } from './curves/tools/curve.tools';
 import { InvestmentPlanApi } from './investment-plans/api/investment-plan-api';
 import { InvestmentPlanTools } from './investment-plans/tools/investment-plan.tools';
 import { OfferApi } from './offers/api/offer-api';
@@ -12,11 +10,11 @@ import { SimulationResultReader } from './simulations/calculation/simulation-res
 import { SimulationTools } from './simulations/tools/simulation.tools';
 import { IndexForecastApi } from './index-forecasts/api/index-forecast-api';
 import { IndexForecastTools } from './index-forecasts/tools/index-forecast.tools';
+import { IndexHistoryApi } from './index-histories/api/index-history-api';
+import { IndexHistoryTools } from './index-histories/tools/index-history.tools';
 
 @Module({
   providers: [
-    CurveApi,
-    CurveTools,
     InvestmentPlanApi,
     InvestmentPlanTools,
     OfferApi,
@@ -28,6 +26,8 @@ import { IndexForecastTools } from './index-forecasts/tools/index-forecast.tools
     SimulationComparisonTools,
     IndexForecastApi,
     IndexForecastTools,
+    IndexHistoryApi,
+    IndexHistoryTools,
   ],
 })
 export class InvestmentSimulatorMcpModule {}

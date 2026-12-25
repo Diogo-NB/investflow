@@ -13,15 +13,8 @@ import {
   TITLE_TYPE_RULES,
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
-import { Result } from '@investflow/shared-domain';
+import { CalendarDate, Result } from '@investflow/shared-domain';
 import { PrismaService } from '@investflow/shared-infrastructure';
-import {
-  CurveSummary,
-  curveSummaryOrder,
-  curveSummarySelect,
-  toCurveSummary,
-  visibleCurveWhere,
-} from '../../curves/queries/curve-projection';
 import {
   OfferSummary,
   offerSummaryOrder,
@@ -30,8 +23,9 @@ import {
   catalogOfferWhere,
 } from '../../offers/queries/offer-projection';
 import {
-  findMarketForecasts,
+  type ForecastSurveyOutput,
   type IndexForecastOrigin,
+  toSurveyOutput,
   visibleForecastWhere,
 } from '../../index-forecasts/queries/index-forecast-projection';
 import { SimulationWorkspaceQueryError } from './simulation-workspace-query.error';
@@ -83,9 +77,14 @@ export interface GetSimulationOptionsOutput {
       readonly id: string;
       readonly name: string;
       readonly origin: IndexForecastOrigin;
+      // Null on a user's, and on the market's before the first one.
+      readonly survey: ForecastSurveyOutput | null;
     }[];
-    // Visible curves of the same index.
-    readonly curves: readonly CurveSummary[];
+    // The first and last dates with a published value of the index.
+    readonly publishedCoverage: {
+      readonly startDate: string;
+      readonly endDate: string;
+    } | null;
   }[];
   readonly taxRules: {
     readonly iof: {
@@ -167,28 +166,51 @@ export class GetSimulationOptionsQueryHandler
   > {
     return Result.fromPromise(
       async () => {
-        const [curves, forecasts, marketForecasts, offers] = await Promise.all([
-          this.prisma.client.curve.findMany({
-            where: visibleCurveWhere(query.viewerId),
-            select: curveSummarySelect,
-            orderBy: curveSummaryOrder,
+        const [histories, forecasts, offers] = await Promise.all([
+          this.prisma.client.indexHistory.findMany({
+            select: {
+              index: true,
+              intervals: {
+                select: { startDate: true, endDate: true },
+                orderBy: { startDate: 'asc' },
+              },
+            },
           }),
           this.prisma.client.indexForecast.findMany({
             where: visibleForecastWhere(query.viewerId),
-            select: { id: true, index: true, name: true, ownerId: true },
+            select: {
+              id: true,
+              index: true,
+              name: true,
+              ownerId: true,
+              surveyDate: true,
+              surveyEndDate: true,
+            },
             orderBy: [
               { ownerId: { sort: 'asc', nulls: 'first' } },
               { name: 'asc' },
               { id: 'asc' },
             ],
           }),
-          findMarketForecasts(this.prisma),
           this.prisma.client.offer.findMany({
             where: catalogOfferWhere(query.viewerId),
             select: offerSummarySelect,
             orderBy: offerSummaryOrder,
           }),
         ]);
+        const publishedCoverages = new Map(
+          histories.map(({ index, intervals }) => [
+            index,
+            {
+              startDate: CalendarDate.fromUtcDate(
+                intervals[0].startDate,
+              ).value.toIsoString(),
+              endDate: CalendarDate.fromUtcDate(
+                intervals[intervals.length - 1].endDate,
+              ).value.toIsoString(),
+            },
+          ]),
+        );
         return {
           titleTypes: TITLE_TYPES,
           remunerations: RemunerationCodec.KINDS.map((kind) => {
@@ -196,17 +218,15 @@ export class GetSimulationOptionsQueryHandler
             return {
               kind,
               index,
-              curves: index
-                ? curves
-                    .filter((curve) => curve.index === index)
-                    .map((curve) => toCurveSummary(curve, marketForecasts))
-                : [],
+              publishedCoverage:
+                (index && publishedCoverages.get(index)) ?? null,
               forecasts: forecasts
                 .filter((forecast) => forecast.index === index)
-                .map(({ id, name, ownerId }) => ({
+                .map(({ id, name, ownerId, ...survey }) => ({
                   id,
                   name,
                   origin: ownerId ? ('OWN' as const) : ('SYSTEM' as const),
+                  survey: toSurveyOutput(survey),
                 })),
             };
           }),

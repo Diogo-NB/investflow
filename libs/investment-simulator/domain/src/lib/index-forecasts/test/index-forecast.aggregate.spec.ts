@@ -4,9 +4,9 @@ import {
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import { ForecastStep } from '../forecast-step.vo';
 import {
   IndexForecastValuesChanged,
@@ -116,7 +116,7 @@ describe('IndexForecast.edit', () => {
     expect(forecast.name).toBe('Queda rápida');
     expect(forecast.revision).toBe(2);
     expect(forecast.valuesRevision).toBe(1);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-12-22',
     );
     expect(forecast.getDomainEvents()).toEqual([]);
@@ -197,32 +197,6 @@ describe('IndexForecast.edit', () => {
         occurredAt: AT,
       }).error.code,
     ).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
-  });
-
-  it('renames a stored forecast that has more steps than the limit', () => {
-    const forecast = IndexForecast.reconstitute({
-      id: 'forecast-1',
-      ownerId: 'user-1',
-      index: IPCA,
-      name: 'Longa',
-      steps: months(IndexForecast.STEP_LIMIT + 1),
-      revision: 1,
-      valuesRevision: 1,
-      valuesRevisionPublishedThrough: null,
-      survey: null,
-      deletedAt: null,
-    });
-
-    expect(
-      forecast
-        .edit({
-          actorId: 'user-1',
-          name: 'Mais longa',
-          publishedThrough: PUBLISHED_THROUGH,
-          occurredAt: AT,
-        })
-        .isOk(),
-    ).toBe(true);
   });
 });
 
@@ -427,7 +401,7 @@ describe('IndexForecast.applyPublishedValues', () => {
   const publishedCdi = (...rates: readonly string[]) => ({
     index: CDI,
     intervals: [
-      CurveInterval.create(
+      IndexValueInterval.create(
         CalendarDateRange.of(
           CalendarDate.of('2026-01-02'),
           CalendarDate.of('2026-12-22'),
@@ -436,7 +410,7 @@ describe('IndexForecast.applyPublishedValues', () => {
       ),
       ...rates.map((rate, i) => {
         const date = CalendarDate.of('2026-12-23').addDays(i);
-        return CurveInterval.create(
+        return IndexValueInterval.create(
           CalendarDateRange.of(date, date),
           IndexValue.of(rate),
         );
@@ -456,7 +430,7 @@ describe('IndexForecast.applyPublishedValues', () => {
 
     expect(forecast.revision).toBe(1);
     expect(forecast.valuesRevision).toBe(1);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-12-22',
     );
     expect(forecast.getDomainEvents()).toEqual([]);
@@ -486,19 +460,8 @@ describe('IndexForecast.applyPublishedValues', () => {
     forecast.applyPublishedValues(publishedCdi('0.13', '0.13'), AT);
 
     expect(forecast.valuesRevision).toBe(2);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-12-24',
-    );
-  });
-
-  it('takes the first values of an index that had none as a change', () => {
-    const market = unsurveyedMarketForecast(CDI);
-
-    market.applyPublishedValues(publishedCdi(), AT);
-
-    expect(market.valuesRevision).toBe(2);
-    expect(market.valuesRevisionPublishedThrough?.toIsoString()).toBe(
-      '2026-12-22',
     );
   });
 });

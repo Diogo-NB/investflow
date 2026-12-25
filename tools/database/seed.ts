@@ -3,17 +3,14 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import {
-  CreateCurveCommand,
-  CreateCurveUseCase,
+  ApplyPublishedIndexValuesCommand,
+  ApplyPublishedIndexValuesUseCase,
   CreateOfferCommand,
   CreateOfferUseCase,
 } from '@investflow/investment-simulator-application';
+import { ETitleType } from '@investflow/investment-simulator-domain';
 import {
-  EEconomicIndex,
-  ETitleType,
-} from '@investflow/investment-simulator-domain';
-import {
-  CurvesModule,
+  IndexHistoriesModule,
   OffersModule,
 } from '@investflow/investment-simulator-infrastructure';
 import { AppError, Result } from '@investflow/shared-domain';
@@ -23,7 +20,7 @@ import {
   PrismaService,
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
-import { curves, offers } from './investment-simulator/fixtures';
+import { offers, publishedAnnualRates } from './investment-simulator/fixtures';
 
 // Provides what the host normally makes global, without authentication,
 // HTTP, or the outbox poller.
@@ -38,23 +35,22 @@ import { curves, offers } from './investment-simulator/fixtures';
 })
 class SeedInfrastructureModule {}
 
-@Module({ imports: [SeedInfrastructureModule, CurvesModule, OffersModule] })
+@Module({
+  imports: [SeedInfrastructureModule, IndexHistoriesModule, OffersModule],
+})
 class SeedModule {}
 
-// System offers and curves go through the use cases with the system actor, so
-// they obey the domain rules and raise their events. Existing ones, matched by
-// the terms that identify an offer or by a curve's name, are left untouched.
-async function seedSystemContent(): Promise<{
-  offers: number;
-  curves: number;
-}> {
+// Goes through the use cases, so everything obeys the domain rules and raises its
+// events. Existing system offers, matched by the terms that identify them, and
+// dates that already have a published value are left untouched.
+async function seedSystemContent(): Promise<{ offersCreated: number }> {
   const app = await NestFactory.createApplicationContext(SeedModule, {
     logger: ['error', 'warn'],
   });
   try {
     const prisma = app.get(PrismaService);
     const createOffer = app.get(CreateOfferUseCase);
-    const createCurve = app.get(CreateCurveUseCase);
+    const applyPublishedValues = app.get(ApplyPublishedIndexValuesUseCase);
     const unitOfWork = app.get(UnitOfWork);
     const run = (execute: () => Promise<Result<unknown, AppError>>) =>
       unitOfWork.run(async () => {
@@ -85,37 +81,23 @@ async function seedSystemContent(): Promise<{
       offersCreated++;
     }
 
-    let curvesCreated = 0;
-    for (const curve of curves) {
-      const existing = await prisma.client.curve.findFirst({
-        where: {
-          ownerId: null,
-          index: curve.index,
-          name: curve.name,
-          deletedAt: null,
-        },
+    for (const index of ['CDI', 'SELIC'] as const) {
+      const command = ApplyPublishedIndexValuesCommand.fromRequest({
+        index,
+        values: publishedAnnualRates,
       });
-      if (existing) continue;
-
-      const command = CreateCurveCommand.fromRequest(null, {
-        index: curve.index as EEconomicIndex,
-        name: curve.name,
-        description: curve.description,
-        intervals: [{ ...curve.range, value: curve.value }],
-      });
-      await run(() => createCurve.execute(command));
-      curvesCreated++;
+      await run(() => applyPublishedValues.execute(command));
     }
-    return { offers: offersCreated, curves: curvesCreated };
+    return { offersCreated };
   } finally {
     await app.close();
   }
 }
 
 async function main(): Promise<void> {
-  const created = await seedSystemContent();
+  const { offersCreated } = await seedSystemContent();
   console.log(
-    `Seeded ${created.offers} of ${offers.length} system offers and ${created.curves} of ${curves.length} system curves.`,
+    `Seeded ${offersCreated} of ${offers.length} system offers, and the CDI and SELIC published until ${publishedAnnualRates.at(-1)?.referenceDate}.`,
   );
 }
 

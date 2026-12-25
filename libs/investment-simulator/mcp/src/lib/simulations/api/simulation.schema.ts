@@ -7,7 +7,7 @@ import {
   roundedFraction,
 } from '@investflow/shared-mcp';
 import { z } from 'zod';
-import { economicIndex } from '../../curves/api/curve.schema';
+import { economicIndex } from '../../index-histories/api/index-history.schema';
 import {
   offer,
   redemptionKind,
@@ -40,10 +40,6 @@ export const simulationListItem = z.object({
   titleType,
   issuerName: z.string().nullable(),
   remunerationTerms,
-  curve: z
-    .object({ name: z.string(), deleted: z.boolean() })
-    .nullable()
-    .describe('The curve it uses instead of a forecast'),
   forecast: z
     .object({ name: z.string(), origin: forecastOrigin, deleted: z.boolean() })
     .nullable()
@@ -90,7 +86,6 @@ export const simulation = z.object({
     investment: z.object({
       principal: amount,
       investmentDate: calendarDate,
-      curveId: z.string().nullable(),
       forecastId: z.string().nullable(),
     }),
   }),
@@ -104,18 +99,6 @@ export const simulation = z.object({
       .nullable()
       .describe('The offer its own terms came from'),
   }),
-  curve: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      deleted: z.boolean(),
-      lastIntervalEnd: calendarDate,
-      heldFrom: calendarDate
-        .nullable()
-        .describe('First date that uses the last value of the curve'),
-    })
-    .nullable()
-    .describe('The curve it uses instead of a forecast'),
   forecast: z
     .object({
       id: z.string(),

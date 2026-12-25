@@ -64,12 +64,10 @@ const ROW_GROUPS: readonly ComparisonRowGroup[] = [
     rows: [
       {
         label: 'Previsão',
-        value: ({ curve, forecast }) => {
-          const chosen = forecast ?? curve;
-          return chosen
-            ? `${chosen.name}${chosen.deleted ? ' (excluída)' : ''}`
-            : NONE;
-        },
+        value: ({ forecast }) =>
+          forecast
+            ? `${forecast.name}${forecast.deleted ? ' (excluída)' : ''}`
+            : NONE,
       },
       {
         label: 'Liquidez',

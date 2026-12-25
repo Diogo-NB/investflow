@@ -2,8 +2,8 @@
 import {
   EEconomicIndex,
   ETitleType,
-  CurveInterval,
-  Curve,
+  IndexValueInterval,
+  IndexHistory,
   IndexValue,
   Offer,
   RedemptionTerms,
@@ -78,43 +78,36 @@ export function cdiOffer() {
 }
 
 // A later start leaves the fixture simulation's investment date uncovered.
-export function cdiCurve({
-  ownerId = null,
-  startDate = '2026-01-01',
+export function publishedIndexHistory({
   index = EEconomicIndex.CDI,
+  startDate = '2026-01-01',
 }: {
-  readonly ownerId?: string | null;
-  readonly startDate?: string;
   readonly index?: EEconomicIndex;
+  readonly startDate?: string;
 } = {}) {
-  return Curve.create(
-    {
-      ownerId,
-      name: index,
-      index,
-      intervals: [
-        CurveInterval.create(
-          CalendarDateRange.of(
-            CalendarDate.of(startDate),
-            CalendarDate.of('2030-01-01'),
-          ),
-          IndexValue.of('0.12'),
+  return IndexHistory.reconstitute({
+    id: 'history-id',
+    revision: 1,
+    index,
+    intervals: [
+      IndexValueInterval.create(
+        CalendarDateRange.of(
+          CalendarDate.of(startDate),
+          CalendarDate.of('2030-01-01'),
         ),
-      ],
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+        IndexValue.of('0.12'),
+      ),
+    ],
+  });
 }
 
 // Reconstituted, as repositories return it, at revision 1 waiting for its
 // first calculation.
 export function ownedSimulation({
   offerId = 'offer-id',
-  curveId = null,
   forecastId = null,
 }: {
   readonly offerId?: string;
-  readonly curveId?: string | null;
   readonly forecastId?: string | null;
 } = {}) {
   return Simulation.reconstitute({
@@ -124,7 +117,6 @@ export function ownedSimulation({
     investment: InvestmentInputs.create({
       principal: Money.of('1000'),
       investmentDate: CalendarDate.of('2026-01-02'),
-      curveId,
       forecastId,
     }),
     revision: 1,

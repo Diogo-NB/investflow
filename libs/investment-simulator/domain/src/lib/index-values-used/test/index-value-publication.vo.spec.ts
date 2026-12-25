@@ -4,11 +4,11 @@ import {
   CalendarDateRange,
   CalendarMonth,
 } from '@investflow/shared-domain';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../../curves/index-value-convention.domain-service';
-import { IndexValue } from '../../curves/index-value.vo';
-import type { TargetSelicSurveyDate } from '../../curves/test/target-selic-survey-fixture';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { INDEX_VALUE_CONVENTIONS } from '../../index-histories/index-value-convention.domain-service';
+import { IndexValue } from '../../index-histories/index-value.vo';
+import type { TargetSelicSurveyDate } from '../../index-histories/test/target-selic-survey-fixture';
 import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
 import {
   focusForecast,
@@ -18,7 +18,7 @@ import {
 import {
   type ExpectedIndexSteps,
   IndexValuesUsedBuilder,
-  type PublishedIndexValues,
+  type PublishedIndexIntervals,
 } from '../index-values-used-builder.domain-service';
 import { IndexValuePublication } from '../index-value-publication.vo';
 
@@ -36,50 +36,50 @@ const publishedUntil = ({
   readonly start: string;
   readonly end: string;
   readonly value: string;
-}): PublishedIndexValues => ({
+}): PublishedIndexIntervals => ({
   index,
   intervals: [
-    CurveInterval.create(
+    IndexValueInterval.create(
       CalendarDateRange.of(day(start), day(end)),
       rate(value),
     ),
   ],
 });
 
-const lastDateOf = ({ intervals }: PublishedIndexValues) =>
+const lastDateOf = ({ intervals }: PublishedIndexIntervals) =>
   intervals[intervals.length - 1].range.end;
 
 function publish({
-  curve,
+  history,
   referenceDate,
   value,
 }: {
-  readonly curve: PublishedIndexValues;
+  readonly history: PublishedIndexIntervals;
   readonly referenceDate: CalendarDate;
   readonly value: IndexValue;
-}): PublishedIndexValues {
-  const last = curve.intervals[curve.intervals.length - 1];
+}): PublishedIndexIntervals {
+  const last = history.intervals[history.intervals.length - 1];
   return {
-    index: curve.index,
+    index: history.index,
     intervals: [
-      ...curve.intervals.slice(0, -1),
-      ...INDEX_VALUE_CONVENTIONS[curve.index].continueInterval(last, {
+      ...history.intervals.slice(0, -1),
+      ...INDEX_VALUE_CONVENTIONS[history.index].continueInterval(last, {
         referenceDate,
         value,
-      }),
+      }).value,
     ],
   };
 }
 
 const expectedOver = ({
-  curve,
+  history,
   forecast,
   period,
 }: {
-  readonly curve: PublishedIndexValues;
+  readonly history: PublishedIndexIntervals;
   readonly forecast: ExpectedIndexSteps;
   readonly period: CalendarDateRange;
-}) => IndexValuesUsedBuilder.build(curve, forecast).valueOver(period).value;
+}) => IndexValuesUsedBuilder.build(history, forecast).valueOver(period).value;
 
 const steps = (
   ...all: readonly (readonly [string, string])[]
@@ -104,7 +104,7 @@ function randomNumbers(seed: number) {
 
 describe('IndexValuePublication', () => {
   // Published through Wednesday, 23 December 2026.
-  const CURVE = publishedUntil({
+  const PUBLISHED = publishedUntil({
     index: CDI,
     start: '2026-01-02',
     end: '2026-12-23',
@@ -126,7 +126,7 @@ describe('IndexValuePublication', () => {
   ])('when it %s', (_case, published, startDate, isChanged) => {
     const publication = IndexValuePublication.of(
       publish({
-        curve: CURVE,
+        history: PUBLISHED,
         referenceDate: day('2026-12-24'),
         value: rate(published),
       }),
@@ -140,14 +140,18 @@ describe('IndexValuePublication', () => {
 
   it('compares rates by business day', () => {
     // 1 August 2027 is a Sunday.
-    const curve = publishedUntil({
+    const history = publishedUntil({
       index: CDI,
       start: '2026-01-02',
       end: '2027-07-30',
       value: '0.1365',
     });
     const publication = IndexValuePublication.of(
-      publish({ curve, referenceDate: day('2027-08-02'), value: rate('0.09') }),
+      publish({
+        history,
+        referenceDate: day('2027-08-02'),
+        value: rate('0.09'),
+      }),
       day('2027-07-30'),
     );
 
@@ -158,13 +162,13 @@ describe('IndexValuePublication', () => {
 
   it('takes several days at once, from the last date before them', () => {
     const later = ['2026-12-24', '2026-12-28', '2026-12-29'].reduce(
-      (curve, date) =>
+      (history, date) =>
         publish({
-          curve,
+          history,
           referenceDate: day(date),
           value: rate(date < '2026-12-28' ? '0.1365' : '0.13'),
         }),
-      CURVE,
+      PUBLISHED,
     );
     const publication = IndexValuePublication.of(later, day('2026-12-23'));
 
@@ -183,7 +187,7 @@ describe('IndexValuePublication', () => {
     const changes = (value: string) =>
       IndexValuePublication.of(
         publish({
-          curve: CURVE,
+          history: PUBLISHED,
           referenceDate: day('2026-12-24'),
           value: rate(value),
         }),
@@ -211,7 +215,7 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
   ) {
     const forecast = focusForecast(CDI, surveyDate);
     const [lastStep] = forecast.steps.slice(-1);
-    let curve = publishedUntil({
+    let history = publishedUntil({
       index: CDI,
       start: '2026-01-02',
       end: publishedThrough,
@@ -225,15 +229,15 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
     );
     return days.map((date) => {
       const expected = expectedOver({
-        curve,
+        history,
         forecast,
         period: CalendarDateRange.of(date, date),
       });
       const value = rateOn(date, expected);
-      const previous = lastDateOf(curve);
-      curve = publish({ curve, referenceDate: date, value });
+      const previous = lastDateOf(history);
+      history = publish({ history, referenceDate: date, value });
       const isChanged = IndexValuePublication.of(
-        curve,
+        history,
         previous,
       ).changesValuesOn(forecast);
       return { date, isExpected: value.equals(expected), isChanged };
@@ -294,7 +298,7 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
       ],
     });
     const random = randomNumbers(11);
-    let curve = publishedUntil({
+    let history = publishedUntil({
       index: IPCA,
       start: '2026-11-01',
       end: '2026-11-30',
@@ -305,13 +309,13 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
       const month = CalendarMonth.containing(
         day('2026-12-01').addMonths(i),
       ).days;
-      const expected = expectedOver({ curve, forecast, period: month });
+      const expected = expectedOver({ history, forecast, period: month });
       const value = random.next() < 0.7 ? expected : rate('-0.0011');
-      const previous = lastDateOf(curve);
-      curve = publish({ curve, referenceDate: month.start, value });
+      const previous = lastDateOf(history);
+      history = publish({ history, referenceDate: month.start, value });
 
       expect(
-        IndexValuePublication.of(curve, previous).changesValuesOn(forecast),
+        IndexValuePublication.of(history, previous).changesValuesOn(forecast),
       ).toBe(!value.equals(expected));
     }
   });
@@ -344,10 +348,10 @@ describe('IndexValuePublication, replayed over the Focus surveys', () => {
       let after = before;
       for (const date of days.slice(first + 1, first + 6)) {
         after = publish({
-          curve: after,
+          history: after,
           referenceDate: date,
           value: expectedOver({
-            curve: before,
+            history: before,
             forecast,
             period: CalendarDateRange.of(date, date),
           }),

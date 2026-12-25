@@ -3,15 +3,15 @@ import {
   CalculateSimulationUseCase,
   CheckForecastAgainstPublicationCommand,
   CheckForecastAgainstPublicationUseCase,
-  CurveRepository,
+  IndexHistoryRepository,
   RecalculateForecastSimulationsCommand,
   RecalculateForecastSimulationsUseCase,
   RemunerationCodec,
   SimulationCalculationPremisesLoader,
 } from '@investflow/investment-simulator-application';
 import {
-  Curve,
-  CurveInterval,
+  IndexHistory,
+  IndexValueInterval,
   EEconomicIndex,
   ESimulationCalculationCauseKind,
   ETitleType,
@@ -26,11 +26,13 @@ import {
   SimulationCalculationService,
 } from '@investflow/investment-simulator-domain';
 import {
+  AppError,
   CalendarDate,
   CalendarDateRange,
   EAppErrorCode,
   generateUuid,
   Money,
+  Result,
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
@@ -38,7 +40,6 @@ import {
   TransactionalDomainEventRecorder,
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
-import { PrismaCurveRepository } from '../../../curves/persistence/prisma-curve.repository';
 import { PrismaIndexForecastRepository } from '../../../index-forecasts/persistence/prisma-index-forecast.repository';
 import { PrismaOfferRepository } from '../../../offers/persistence/prisma-offer.repository';
 import { PrismaSimulationResultValidityReader } from '../../persistence/prisma-simulation-result-validity-reader';
@@ -59,35 +60,27 @@ const step = (startDate: string, value: string) =>
 describe('Check of a forecast against a publication', () => {
   let prisma: PrismaService;
   let unitOfWork: UnitOfWork;
-  let curves: PrismaCurveRepository;
   const clock = { now: () => NOW, today: () => day('2026-12-24') };
   const events = new TransactionalDomainEventRecorder(clock);
   const ownerId = `owner-${generateUuid()}`;
-  let curveId: string;
+  // The history of an index is one row that every spec shares, so this one
+  // publishes on its own, in memory.
+  const published = IndexHistory.reconstitute({
+    id: generateUuid(),
+    index: EEconomicIndex.IPCA,
+    revision: 1,
+    intervals: [
+      IndexValueInterval.create(
+        CalendarDateRange.of(day('2026-01-01'), day('2026-11-30')),
+        IndexValue.of('0.004'),
+      ),
+    ],
+  });
 
   beforeAll(async () => {
     prisma = new PrismaService({ url: connectionString });
     unitOfWork = new UnitOfWork(prisma);
     await prisma.onModuleInit();
-    curves = new PrismaCurveRepository(prisma, events);
-    // The system curve of an index is shared by every spec, so this one publishes
-    // on a curve of its own, which the checks read instead.
-    const curve = Curve.create(
-      {
-        ownerId: null,
-        index: EEconomicIndex.IPCA,
-        name: 'Integration IPCA',
-        intervals: [
-          CurveInterval.create(
-            CalendarDateRange.of(day('2026-01-01'), day('2026-11-30')),
-            IndexValue.of('0.004'),
-          ),
-        ],
-      },
-      NOW,
-    ).value;
-    curveId = curve.id;
-    await saved(() => curves.save(curve));
   });
 
   afterAll(async () => {
@@ -119,15 +112,10 @@ describe('Check of a forecast against a publication', () => {
       });
       await prisma.client.indexForecastStep.deleteMany({ where: { forecast } });
       await prisma.client.indexForecast.deleteMany({ where: forecast });
-      await prisma.client.curveInterval.deleteMany({ where: { curveId } });
-      await prisma.client.curve.deleteMany({ where: { id: curveId } });
       await prisma.client.outboxEvent.deleteMany({
         where: {
           aggregateId: {
-            in: [
-              curveId,
-              ...[...forecasts, ...offers, ...simulations].map(({ id }) => id),
-            ],
+            in: [...forecasts, ...offers, ...simulations].map(({ id }) => id),
           },
         },
       });
@@ -138,62 +126,57 @@ describe('Check of a forecast against a publication', () => {
 
   const forecasts = () => new PrismaIndexForecastRepository(prisma, events);
 
-  async function saved(save: () => ReturnType<CurveRepository['save']>) {
+  async function saved(save: () => Promise<Result<void, AppError>>) {
     const result = await unitOfWork.run(save);
     if (result.isErr()) throw result.error;
   }
 
   // Expects the last value published to go on, so any other contradicts it.
   async function savedForecast() {
-    const published = await publishedCurve();
-    const { end } = published.lastInterval.range;
     const forecast = IndexForecast.create({
       ownerId,
       index: EEconomicIndex.IPCA,
       name: 'Queda lenta',
       steps: [step('2040-01-01', '0.002')],
-      publishedThrough: end,
+      publishedThrough: published.lastInterval.range.end,
     }).value;
     await saved(() => forecasts().save(forecast));
     return forecast.id;
   }
 
-  const publishedCurve = async () => (await curves.findById(curveId)).value;
   const load = async (id: string) => (await forecasts().findById(id)).value;
 
-  async function publishNextMonth(value: IndexValue) {
-    const curve = await publishedCurve();
-    const referenceDate = curve.lastInterval.range.end.addDays(1);
-    const applied = curve.applyPublishedValues([{ referenceDate, value }], NOW);
+  function publishNextMonth(value: IndexValue) {
+    const referenceDate = published.lastInterval.range.end.addDays(1);
+    const applied = published.applyPublishedValues(
+      [{ referenceDate, value }],
+      NOW,
+    );
     if (applied.isErr()) throw applied.error;
-    await saved(() => curves.save(curve));
-    return curve.lastInterval.range.end;
+    return published.lastInterval.range.end;
   }
 
-  const lastValue = async () => (await publishedCurve()).lastInterval.value;
-
   // Contradicts the forecasts that repeat the last value.
-  async function publishAnotherValue() {
+  function publishAnotherValue() {
     const value = IndexValue.of('0.005');
     return publishNextMonth(
-      (await lastValue()).equals(value) ? IndexValue.of('0.006') : value,
+      published.lastInterval.value.equals(value)
+        ? IndexValue.of('0.006')
+        : value,
     );
   }
 
-  const findOwnCurve = (): ReturnType<CurveRepository['findSystemCurve']> =>
-    curves.findById(curveId);
+  const readPublished = async () => Result.ok(published);
 
-  const curvesWith = (findSystemCurve: typeof findOwnCurve): CurveRepository =>
-    Object.assign(new PrismaCurveRepository(prisma, events), {
-      findSystemCurve,
-    });
+  const historiesWith = (findByIndex: typeof readPublished) =>
+    ({ findByIndex }) as unknown as IndexHistoryRepository;
 
   // One message, in the transaction that a consumer gives it.
-  const check = (id: string, findSystemCurve = findOwnCurve) =>
+  const check = (id: string, findByIndex = readPublished) =>
     unitOfWork.run(() =>
       new CheckForecastAgainstPublicationUseCase(
         forecasts(),
-        curvesWith(findSystemCurve),
+        historiesWith(findByIndex),
         clock,
       ).execute(CheckForecastAgainstPublicationCommand.of(id)),
     );
@@ -205,7 +188,7 @@ describe('Check of a forecast against a publication', () => {
 
   it('raises the revision once when the check comes twice', async () => {
     const id = await savedForecast();
-    const publishedThrough = await publishAnotherValue();
+    const publishedThrough = publishAnotherValue();
 
     expect((await check(id)).isOk()).toBe(true);
     expect((await check(id)).isOk()).toBe(true);
@@ -219,7 +202,7 @@ describe('Check of a forecast against a publication', () => {
 
   it('loses to an edit saved meanwhile, and finds nothing to change on the retry', async () => {
     const id = await savedForecast();
-    const publishedThrough = await publishAnotherValue();
+    const publishedThrough = publishAnotherValue();
     let readByCheck = () => undefined as void;
     // Registered outside the check, so the edit has a transaction of its own.
     const editSaved = new Promise<void>(
@@ -237,10 +220,9 @@ describe('Check of a forecast against a publication', () => {
     });
 
     const refused = await check(id, async () => {
-      const curve = await curves.findById(curveId);
       readByCheck();
       await editSaved;
-      return curve;
+      return Result.ok(published);
     });
     expect(refused.error.code).toBe(
       EAppErrorCode.INDEX_FORECAST_REVISION_CONFLICT,
@@ -282,7 +264,6 @@ describe('Check of a forecast against a publication', () => {
         investment: InvestmentInputs.create({
           principal: Money.of('1000'),
           investmentDate: day('2026-12-24'),
-          curveId: null,
           forecastId,
         }),
       },
@@ -296,7 +277,7 @@ describe('Check of a forecast against a publication', () => {
           simulations(),
           new SimulationCalculationPremisesLoader(
             offers,
-            curvesWith(findOwnCurve),
+            historiesWith(readPublished),
             forecasts(),
           ),
           new SimulationCalculationService(new InvestmentCalculator()),
@@ -320,11 +301,11 @@ describe('Check of a forecast against a publication', () => {
     const before = await netFinalBalance();
 
     // Its check never arrives, so nothing says yet that the result is outdated.
-    await publishAnotherValue();
+    publishAnotherValue();
     expect(await isSettled()).toBe(true);
 
     // This one is what a forecast told of the last would expect.
-    await publishNextMonth(await lastValue());
+    publishNextMonth(published.lastInterval.value);
     expect((await check(forecastId)).isOk()).toBe(true);
 
     expect(await isSettled()).toBe(false);

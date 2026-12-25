@@ -1,7 +1,7 @@
 # Telas de Simulações
 
 Uma simulação sempre usa uma oferta e, quando a remuneração é indexada, os
-valores do índice (do mercado, de uma previsão do usuário ou de uma curva), e
+previsão do índice (a do mercado ou uma do usuário), e
 guarda o valor aplicado e a data da aplicação. Tudo isso é editável.
 Seu único resultado é recalculado de forma assíncrona sempre que algo muda. As
 regras estão no [PRD](../investment-simulator-prd.md).
@@ -13,9 +13,9 @@ regras estão no [PRD](../investment-simulator-prd.md).
 - Uma barra de filtros restringe a lista por busca no apelido ou emissor da
   oferta ("Buscar por oferta ou emissor") e por oferta, previsão, tipo de título, tipo
   de remuneração e situação do cálculo, com "Limpar filtros". O filtro de previsão
-  oferece "Do mercado, CDI" (e os demais índices), "Minhas previsões" e as curvas.
-  - Uma oferta, curva ou previsão que não existe mais aparece como "Oferta
-    excluída", "Curva excluída" ou "Previsão excluída". Não há filtro por índice: o tipo de remuneração já o
+  oferece "Do mercado, CDI" (e os demais índices) e "Minhas previsões".
+  - Uma oferta ou previsão que não existe mais aparece como "Oferta
+    excluída" ou "Previsão excluída". Não há filtro por índice: o tipo de remuneração já o
     define. "Calculada" avisa que inclui resultados desatualizados.
   - A barra se organiza pela própria largura, pois o diálogo de planos a reusa:
     abaixo de 36rem (cerca de 656px nesta página), os filtros se recolhem em
@@ -38,8 +38,7 @@ regras estão no [PRD](../investment-simulator-prd.md).
   com "Limpar filtros", diferente de não haver simulações.
 - Cada linha mostra a oferta pelos termos ("CDB 110% do CDI"), com o emissor
   ("Sem emissor"), o apelido e "Termos próprios", quando for o caso, abaixo, a previsão quando indexada ("Do
-  mercado", o nome da previsão do usuário ou o da curva, "Previsão excluída" ou "Curva
-  excluída" depois de excluída, "—" num título prefixado), o valor aplicado, o período,
+  mercado", o nome da previsão do usuário, "Previsão excluída" depois de excluída, "—" num título prefixado), o valor aplicado, o período,
   o valor líquido do último resultado bem sucedido, sua rentabilidade líquida anual
   ("10,28% a.a.", ou "—" sem resultado) e um marcador em texto quando o
   resultado não está atualizado ("Calculando", "Requer ação", "Falha
@@ -137,19 +136,22 @@ valor aplicado, o período e a origem da oferta.
     de [ofertas](./offers.md).
 - O tipo de título mostra sua tributação e os prazos mínimos ("vencimento mínimo de
   6 meses, ou 36 meses com IPCA").
-- Mudar o tipo de remuneração limpa a taxa e volta a previsão para "Do mercado". A liquidez começa em
+- Mudar o tipo de remuneração limpa a taxa. A liquidez começa em
   "No vencimento", ou em "Diária" no Tesouro Direto, a única que ele tem. Nele, a data
   da aplicação avisa que é a da liquidação da compra.
 - "Investimento": valor aplicado, data da aplicação e, nos tipos indexados, a
   previsão do índice da oferta ("Previsão do CDI"). Uma simulação nova começa em
   "Do mercado", que mostra a data da pesquisa ("Focus de 18/12/2026"). Depois dela
-  vêm "Minhas previsões", "Minhas curvas" e "Outras curvas", só do mesmo índice.
+  vem "Minhas previsões", só do mesmo índice.
+  - Mudar os termos, em qualquer campo ou escolhendo uma oferta, mantém a previsão escolhida enquanto o índice
+    é o mesmo ("110% do CDI" para "CDI + 1%"). Se o índice muda, ela volta para "Do mercado"; num título
+    prefixado, não há previsão. "Voltar à oferta" e "Aplicar à oferta" seguem a mesma regra.
+  - No lugar de uma previsão excluída, o campo fica vazio e pede outra ("Sem previsão, escolha outra.").
   - Abaixo do campo, "Ver previsão" abre a escolhida e "Criar previsão" abre o
     editor já com o índice, ambos em outra aba. Ao voltar, a nova previsão já está entre
     as opções, sem perder o que foi digitado.
   - O texto do campo diz até quando há valores publicados e o que vale depois ("Publicados até
-    30/11/2026; depois, o Focus até 31/12/2030."). Uma curva mostra sua cobertura e que o último valor vale em
-    diante. Valores que faltam são apontados pelo resultado, com os períodos.
+    30/11/2026; depois, o Focus até 31/12/2030."). Valores que faltam são apontados pelo resultado, com os períodos.
 - Os calendários da aplicação e do vencimento apagam fins de semana e
   feriados. Datas digitadas não são bloqueadas pelo calendário: o formulário
   recusa uma fora dos anos aceitos, e o sistema recusa um dia não útil no seu
@@ -161,7 +163,7 @@ valor aplicado, o período e a origem da oferta.
   Uma simulação recusada
   não é salva: o formulário mantém as edições como não salvas e o motivo
   aparece no campo responsável (valor aplicado, dia não útil, prazo mínimo,
-  índice, oferta, previsão ou curva ausente). Se a simulação foi alterada em outro lugar,
+  índice, oferta ou previsão ausente). Se a simulação foi alterada em outro lugar,
   salvar avisa e oferece recarregar. Uma simulação nova aceita abre sua
   própria página, já aguardando o cálculo.
 
@@ -169,7 +171,7 @@ valor aplicado, o período e a origem da oferta.
 
 - O painel de resultados sempre mostra a situação do cálculo e sua causa
   ("Calculando · simulação alterada"; "oferta ou valores do índice alterados" quando o
-  recálculo veio de uma mudança na oferta, na curva ou na previsão), anunciada a leitores
+  recálculo veio de uma mudança na oferta ou na previsão), anunciada a leitores
   de tela. A página
   se atualiza sozinha, então cálculos concluídos, edições feitas em outra aba
   e mudanças nas premissas aparecem sem ação do usuário, sem nunca alterar o
@@ -178,12 +180,12 @@ valor aplicado, o período e a origem da oferta.
   sucedido, marcado como anterior às mudanças; uma simulação que nunca teve
   sucesso mostra só a situação. Quando algo de que o resultado depende mudou, o aviso diz
   que o novo costuma aparecer em instantes e, se não aparecer, que basta salvar e calcular.
-- "Requer ação" mostra o motivo e como resolver: escolher outra curva, previsão ou
-  oferta quando foi excluída ("Sem curva, escolha outra", "Sem previsão, escolha outra",
+- "Requer ação" mostra o motivo e como resolver: escolher outra previsão ou
+  oferta quando foi excluída ("Sem previsão, escolha outra",
   "Sem oferta, escolha outra") ou corrigir o campo. Um prazo abaixo do mínimo diz a partir de quando o
   vencimento é aceito. A falta de cobertura, que só acontece antes do
-  primeiro valor publicado ou do início de uma curva, nomeia os períodos sem valor ("Faltam valores do índice
-  entre 02/01/2023 e 29/12/2023") e, com uma curva, leva a ela ("Ver curva <nome>").
+  primeiro valor publicado, nomeia os períodos sem valor e como resolver ("Faltam valores do índice
+  entre 02/01/2023 e 29/12/2023. Mude as datas da simulação.").
   Depois que a oferta muda de índice, o motivo nomeia o índice novo ("A previsão
   não é do SELIC, o índice da oferta. Escolha uma do SELIC e salve.";
   "A oferta é prefixada e não usa previsão." numa oferta prefixada), e o
@@ -219,8 +221,7 @@ civis do PRD. Uma simulação não salva não mostra prazo.
     uma regra só, sem a segunda parte);
   - com uma previsão: "Valores publicados até 30/11/2026; depois, o resultado usa a previsão do mercado de
     18/12/2026, que pode não se confirmar.", ou "a sua previsão “Queda lenta”.", e, quando o prazo passa do que ela
-    diz, "A partir de 01/01/2031, o último valor é mantido.";
-  - depois do último valor de uma curva: "A curva tem valores até 31/12/2027; depois, o último valor é mantido.".
+    diz, "A partir de 01/01/2031, o último valor é mantido.".
 - "Rentabilidade" é uma pequena tabela com as linhas "Ao ano", "Ao mês" e "No
   período" e as colunas "Líquida" (primeiro) e "Bruta", com duas casas
   decimais. Quando as duas são iguais, como em LCI e LCA isentas, mostra uma só coluna,
@@ -231,7 +232,7 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   - "ao ano" distribui o rendimento do período em 252 dias úteis por ano,
     nomeando os dias úteis usados; por isso, numa oferta prefixada, a
     rentabilidade bruta anual coincide com a taxa, no CDI ou na SELIC o
-    rendimento segue os valores da curva vezes o percentual contratado, ou somados
+    rendimento segue os valores do índice vezes o percentual contratado, ou somados
     à taxa, e no IPCA ele inclui a inflação. Num resultado desatualizado, essa parte
     sobre a remuneração não aparece;
   - "ao mês" é a taxa mensal constante equivalente, não o que cada mês civil

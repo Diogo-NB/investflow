@@ -15,7 +15,6 @@ export class EditSimulationRequest extends ToolRequest({
   ),
   investment: InvestmentRequest.schema.describe(
     'To keep the index values read with get_simulation: MARKET when forecast.origin is ' +
-      'SYSTEM, FORECAST with forecast.id when it is OWN, CURVE with curve.id when curve is not ' +
-      'null, null when both are null',
+      'SYSTEM, FORECAST with forecast.id when it is OWN, null when forecast is null',
   ),
 }) {}

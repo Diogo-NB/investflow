@@ -1,6 +1,6 @@
 import { IndexForecast } from '@investflow/investment-simulator-domain';
 import { EAppErrorCode } from '@investflow/shared-domain';
-import { curveFixture } from '../../curves/shared/curve-fixture';
+import { indexHistoryFixture } from '../../index-histories/shared/index-history-fixture';
 import {
   indexForecast,
   indexForecastFixture,
@@ -11,15 +11,13 @@ import { BuildIndexForecastValuesUsedUseCase } from './build-index-forecast-valu
 
 function setup(forecast: IndexForecast) {
   const { forecastRepository } = indexForecastFixture(vi.fn, forecast);
-  const { curveRepository, given } = curveFixture(vi.fn);
-  // The CDI published at 12% through 31 October 2026.
-  given(null);
+  const { historyRepository } = indexHistoryFixture(vi.fn);
   const useCase = new BuildIndexForecastValuesUsedUseCase(
     forecastRepository,
-    curveRepository,
+    historyRepository,
   );
   return {
-    curveRepository,
+    historyRepository,
     execute: (viewerId: string, forecastId = forecast.id) =>
       useCase.execute(
         BuildIndexForecastValuesUsedQuery.of(viewerId, forecastId),
@@ -54,7 +52,7 @@ describe('BuildIndexForecastValuesUsedUseCase', () => {
   });
 
   it("reports another user's and an unknown forecast as missing", async () => {
-    const { curveRepository, execute } = setup(indexForecast('user-1'));
+    const { historyRepository, execute } = setup(indexForecast('user-1'));
 
     expect((await execute('user-2')).error.code).toBe(
       EAppErrorCode.INDEX_FORECAST_NOT_FOUND,
@@ -62,6 +60,6 @@ describe('BuildIndexForecastValuesUsedUseCase', () => {
     expect((await execute('user-1', 'unknown')).error.code).toBe(
       EAppErrorCode.INDEX_FORECAST_NOT_FOUND,
     );
-    expect(curveRepository.findSystemCurve).not.toHaveBeenCalled();
+    expect(historyRepository.findByIndex).not.toHaveBeenCalled();
   });
 });

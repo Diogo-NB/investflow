@@ -5,13 +5,13 @@ import {
   CalendarMonth,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../../curves/index-value-convention.domain-service';
-import { IndexValue } from '../../curves/index-value.vo';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { INDEX_VALUE_CONVENTIONS } from '../../index-histories/index-value-convention.domain-service';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import {
   IndexValuesUsedBuilder,
-  type PublishedIndexValues,
+  type PublishedIndexIntervals,
 } from '../../index-values-used/index-values-used-builder.domain-service';
 import { ForecastStep } from '../forecast-step.vo';
 import { IndexForecast } from '../index-forecast.aggregate';
@@ -36,19 +36,22 @@ function randomNumbers(seed: number) {
   };
 }
 
-const lastDateOf = ({ intervals }: PublishedIndexValues) =>
+const lastDateOf = ({ intervals }: PublishedIndexIntervals) =>
   intervals[intervals.length - 1].range.end;
 
 // The next day of a rate, or month of a variation, to be published.
-function nextPeriod(curve: PublishedIndexValues): CalendarDateRange {
-  let date = lastDateOf(curve).addDays(1);
-  if (curve.index === IPCA) return CalendarMonth.containing(date).days;
+function nextPeriod(history: PublishedIndexIntervals): CalendarDateRange {
+  let date = lastDateOf(history).addDays(1);
+  if (history.index === IPCA) return CalendarMonth.containing(date).days;
   while (!BusinessDayCalendar.isBusinessDay(date)) date = date.addDays(1);
   return CalendarDateRange.of(date, date);
 }
 
-const valuesRead = (curve: PublishedIndexValues, forecast: IndexForecast) =>
-  IndexValuesUsedBuilder.build(curve, forecast)
+const valuesRead = (
+  history: PublishedIndexIntervals,
+  forecast: IndexForecast,
+) =>
+  IndexValuesUsedBuilder.build(history, forecast)
     .changesFrom(START)
     .map(({ date, value }) => `${date.toIsoString()}=${value.value}`)
     .join();
@@ -61,7 +64,7 @@ class PublicationHistory {
   handled = 0;
   raised = 0;
 
-  private curve: PublishedIndexValues;
+  private history: PublishedIndexIntervals;
   private readonly forecast: IndexForecast;
   private waitingChecks = 0;
   private readRevision = 1;
@@ -72,10 +75,10 @@ class PublicationHistory {
     index: SimulatedIndex,
     private readonly random: ReturnType<typeof randomNumbers>,
   ) {
-    this.curve = {
+    this.history = {
       index,
       intervals: [
-        CurveInterval.create(
+        IndexValueInterval.create(
           CalendarDateRange.of(START, CalendarDate.of('2026-01-31')),
           VALUES[0],
         ),
@@ -86,7 +89,7 @@ class PublicationHistory {
       index,
       name: 'Queda lenta',
       steps: this.randomSteps(),
-      publishedThrough: lastDateOf(this.curve),
+      publishedThrough: lastDateOf(this.history),
     }).value;
     this.save();
     this.recordResult();
@@ -94,22 +97,22 @@ class PublicationHistory {
 
   publish(): void {
     const { random } = this;
-    const period = nextPeriod(this.curve);
+    const period = nextPeriod(this.history);
     const value =
       random.next() < 0.85
-        ? IndexValuesUsedBuilder.build(this.curve, this.forecast).valueOver(
+        ? IndexValuesUsedBuilder.build(this.history, this.forecast).valueOver(
             period,
           ).value
         : random.pick(VALUES);
-    const { index, intervals } = this.curve;
-    this.curve = {
+    const { index, intervals } = this.history;
+    this.history = {
       index,
       intervals: [
         ...intervals.slice(0, -1),
         ...INDEX_VALUE_CONVENTIONS[index].continueInterval(
           intervals[intervals.length - 1],
           { referenceDate: period.start, value },
-        ),
+        ).value,
       ],
     };
     this.published++;
@@ -123,21 +126,21 @@ class PublicationHistory {
     this.forecast.edit({
       actorId: 'user-1',
       steps: this.randomSteps(),
-      publishedThrough: lastDateOf(this.curve),
+      publishedThrough: lastDateOf(this.history),
       occurredAt: AT,
     });
     this.save();
     this.recordResult();
   }
 
-  // Every check reads the curve and the forecast as they are, so a late one and
+  // Every check reads the history and the forecast as they are, so a late one and
   // the last one are the same.
   *handleWaitingChecks(): Generator<readonly string[]> {
     while (this.waitingChecks > 0) {
       this.waitingChecks--;
       for (let times = this.random.next() < 0.2 ? 2 : 1; times > 0; times--) {
         const before = this.forecast.valuesRevision;
-        this.forecast.applyPublishedValues(this.curve, AT);
+        this.forecast.applyPublishedValues(this.history, AT);
         this.save();
         this.handled++;
         this.raised += this.forecast.valuesRevision - before;
@@ -155,17 +158,17 @@ class PublicationHistory {
   private recordResult(): void {
     if (this.readRevision !== this.forecast.valuesRevision) this.read.clear();
     this.readRevision = this.forecast.valuesRevision;
-    this.read.add(valuesRead(this.curve, this.forecast));
+    this.read.add(valuesRead(this.history, this.forecast));
   }
 
   // On dates around the last one published, some already past.
   private randomSteps(): ForecastStep[] {
-    const { random, curve } = this;
-    const last = lastDateOf(curve);
+    const { random, history } = this;
+    const last = lastDateOf(history);
     const steps = new Map<string, ForecastStep>();
     for (let count = 1 + random.below(5); count > 0; count--) {
       const date =
-        curve.index === IPCA
+        history.index === IPCA
           ? CalendarMonth.containing(last).days.start.addMonths(
               random.below(9) - 3,
             )

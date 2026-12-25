@@ -1,7 +1,7 @@
 import { InvestFlowApi } from '@investflow/shared-mcp';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { economicIndex } from '../../curves/api/curve.schema';
+import type { economicIndex } from '../../index-histories/api/index-history.schema';
 import {
   indexForecast,
   indexForecastListItem,

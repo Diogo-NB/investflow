@@ -1,13 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import {
-  cdiCurve,
   cdiForecast,
   cdiMarketForecast,
   cdiOffer,
   options,
+  remunerations,
   selicOffer,
 } from '../../../testing/simulator-fixtures';
-import type { CurveOption } from '../../models/simulation.types';
 import type { SimulationFormValues } from '../../utils/simulation-form';
 import { useSimulationForm } from '../use-simulation-form';
 
@@ -22,7 +21,6 @@ const initialValues: SimulationFormValues = {
   rate: '105',
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
-  curveId: '',
   forecastId: 'cdi-market',
 };
 
@@ -37,13 +35,6 @@ function render(
     }),
   );
 }
-
-const ownCurve: CurveOption = {
-  ...cdiCurve,
-  id: 'own',
-  origin: 'OWN',
-  marketForecast: null,
-};
 
 describe('useSimulationForm', () => {
   it('moves the terms and the forecast to the title chosen', () => {
@@ -62,46 +53,33 @@ describe('useSimulationForm', () => {
     });
   });
 
-  it('takes any forecast of the index, or a curve in its place', () => {
+  it('keeps the forecast chosen while the index stays the same', () => {
     const { result } = render({
+      initialValues: { ...initialValues, forecastId: 'cdi-forecast' },
       options: {
         ...options,
-        remunerations: options.remunerations.map((option) =>
-          option.kind === 'CDI_PERCENTAGE'
-            ? { ...option, curves: [cdiCurve, ownCurve] }
-            : option,
-        ),
+        remunerations: [
+          ...remunerations,
+          { ...remunerations[1], kind: 'CDI_PLUS' },
+        ],
       },
     });
     expect(result.current.forecastOptions).toEqual([
       cdiMarketForecast,
       cdiForecast,
     ]);
-    expect(result.current.curveOptions).toEqual([ownCurve]);
 
-    act(() => result.current.chooseIndexValues('cdi-forecast'));
-    expect(result.current.values).toMatchObject({
-      curveId: '',
-      forecastId: 'cdi-forecast',
-    });
-    expect(result.current.curve).toBe(cdiCurve);
-
-    act(() => result.current.chooseIndexValues('own'));
-    expect(result.current.values).toMatchObject({
-      curveId: 'own',
-      forecastId: '',
-    });
-    expect(result.current.curve).toBe(ownCurve);
-    act(() => result.current.chooseIndexValues('cdi-forecast'));
-
-    // Another CDI offer keeps it; another index cannot use it.
     act(() => result.current.chooseOffer(cdiOffer));
     expect(result.current.values.forecastId).toBe('cdi-forecast');
-    act(() => result.current.changeKind('SELIC_PERCENTAGE'));
+    act(() => result.current.changeTitleType('LCI'));
+    expect(result.current.values.forecastId).toBe('cdi-forecast');
+    act(() => result.current.changeKind('CDI_PLUS'));
     expect(result.current.values).toMatchObject({
-      curveId: '',
-      forecastId: 'selic-market',
+      rate: '',
+      forecastId: 'cdi-forecast',
     });
+    act(() => result.current.changeKind('SELIC_PERCENTAGE'));
+    expect(result.current.values.forecastId).toBe('selic-market');
   });
 
   it('restarts the rate and the forecast when the remuneration kind changes', () => {
@@ -199,13 +177,13 @@ describe('useSimulationForm', () => {
 
     act(() =>
       result.current.showProblem({
-        field: 'curveId',
-        message: 'Curva excluída.',
+        field: 'forecastId',
+        message: 'Previsão excluída.',
         conflict: false,
       }),
     );
-    expect(result.current.form.formState.errors.curveId?.message).toBe(
-      'Curva excluída.',
+    expect(result.current.form.formState.errors.forecastId?.message).toBe(
+      'Previsão excluída.',
     );
   });
 });

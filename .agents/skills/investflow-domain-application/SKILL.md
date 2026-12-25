@@ -14,8 +14,8 @@ Inspect the affected `libs/<context>/domain` and `libs/<context>/application`
 projects, their `src/index.ts`, the shared domain and application primitives
 they use, and nearby tests. Read the PRD sections for the business rules you
 touch (`docs/README.md` lists the product docs), and
-`docs/architecture/recalculation.md` before changing offers, curves, or
-simulations.
+`docs/architecture/recalculation.md` before changing offers, index
+forecasts, or simulations.
 
 ## Model review
 
@@ -87,7 +87,7 @@ carries per-type variation and why it is the minimum.
 - Aggregates extend `AggregateRoot` and entities keep state in a
   `private readonly props` object with getters, changed only through behavior
   methods. Mark a props field `readonly` only when it never changes after
-  creation (an owner, a curve's index, an offer's title type); behavior
+  creation (an owner, a forecast's index, an offer's title type); behavior
   methods assign the other fields directly instead of rebuilding `props` with
   a spread. Factories hand the constructor a fresh object, never one the
   caller keeps.
@@ -147,7 +147,7 @@ carries per-type variation and why it is the minimum.
   an eventual step driven by an event; look for the user-visible step first.
 - Operations with different triggers or inputs are separate commands and use
   cases, even when their steps look alike. Do not merge them behind a
-  discriminated command (`{ kind: 'OFFER' | 'CURVE', id }`), several
+  discriminated command (`{ kind: 'OFFER' | 'FORECAST', id }`), several
   factories on one command, or a mode flag: the caller already knows which
   operation it wants.
 - Commands are immutable classes with `fromRequest()` factories that accept

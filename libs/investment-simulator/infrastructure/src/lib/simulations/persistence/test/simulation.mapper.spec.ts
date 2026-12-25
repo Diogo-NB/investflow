@@ -10,9 +10,9 @@ const id = 'a1d7a2a4-7c39-4b8e-9a8f-0d6c1f0b2f11';
 const decimal = (value: string) => new Prisma.Decimal(value);
 // Stored as is; the mapper never parses them.
 const CALCULATION_FINGERPRINT =
-  'v1|simulation:3|offerTerms:4|curveValues:6|methodology:"cdb-252-v1"';
+  'v1|simulation:3|offerTerms:4|forecastValues:6|methodology:"cdb-252-v1"';
 const RESULT_FINGERPRINT =
-  'v1|simulation:2|offerTerms:4|curveValues:5|methodology:"cdb-252-v1"';
+  'v1|simulation:2|offerTerms:4|forecastValues:5|methodology:"cdb-252-v1"';
 
 const calculation: NonNullable<SimulationRecord['calculation']> = {
   simulationId: id,
@@ -22,7 +22,7 @@ const calculation: NonNullable<SimulationRecord['calculation']> = {
   causeActorId: 'owner-id',
   simulationRevision: 3,
   inputFingerprint: CALCULATION_FINGERPRINT,
-  reasonCode: 'INVESTMENT_CURVE_COVERAGE_MISSING',
+  reasonCode: 'INVESTMENT_INDEX_VALUES_MISSING',
   reasonMetadata: {
     missingRanges: [{ start: '2026-01-05', end: '2026-01-05' }],
   },
@@ -32,7 +32,6 @@ const record: SimulationRecord = {
   id,
   ownerId: 'owner-id',
   offerId: 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c',
-  curveId: 'c51b8f16-2b90-4d24-a2f9-5923eb77c16c',
   forecastId: 'd51b8f16-2b90-4d24-a2f9-5923eb77c16c',
   principal: decimal('1000.123456789012345678901234567891'),
   investmentDate: new Date('2026-01-02T00:00:00.000Z'),
@@ -91,7 +90,6 @@ describe('SimulationMapper', () => {
       id,
       ownerId: 'owner-id',
       offerId: record.offerId,
-      curveId: record.curveId,
       forecastId: record.forecastId,
       principal: '1000.123456789012345678901234567891',
       investmentDate: record.investmentDate,
@@ -138,7 +136,7 @@ describe('SimulationMapper', () => {
       CALCULATION_FINGERPRINT,
     );
     expect(calculation.reason).toEqual({
-      code: EAppErrorCode.INVESTMENT_CURVE_COVERAGE_MISSING,
+      code: EAppErrorCode.INVESTMENT_INDEX_VALUES_MISSING,
       metadata: { missingRanges: [{ start: '2026-01-05', end: '2026-01-05' }] },
     });
   });

@@ -66,7 +66,7 @@ function comparisonWarnings({
         'balances or earnings.',
     );
   }
-  // An outdated result may come from other terms than the curve or forecast shown.
+  // An outdated result may come from other terms than the forecast shown.
   const current = simulations.filter((simulation) => simulation.isSettled);
   const onForecast = current.filter(({ forecast }) => forecast?.usedFrom);
   const onMarketForecast = onForecast.filter(
@@ -76,8 +76,7 @@ function comparisonWarnings({
     ({ forecast }) => forecast?.origin === 'OWN',
   );
   const onHeldValue = current.filter(
-    ({ curve, forecast }) =>
-      !forecast?.usedFrom && (forecast ?? curve)?.heldFrom,
+    ({ forecast }) => !forecast?.usedFrom && forecast?.heldFrom,
   );
   if (onForecast.length > 0) {
     const names = new Set(

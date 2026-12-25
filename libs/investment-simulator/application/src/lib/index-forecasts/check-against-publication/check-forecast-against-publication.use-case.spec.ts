@@ -10,7 +10,7 @@ import {
   EAppErrorCode,
   Result,
 } from '@investflow/shared-domain';
-import { curveFixture } from '../../curves/shared/curve-fixture';
+import { indexHistoryFixture } from '../../index-histories/shared/index-history-fixture';
 import { indexForecastFixture } from '../shared/index-forecast-fixture';
 import { CheckForecastAgainstPublicationCommand } from './check-forecast-against-publication.command';
 import { CheckForecastAgainstPublicationUseCase } from './check-forecast-against-publication.use-case';
@@ -29,17 +29,15 @@ const contradicted = () =>
 
 function setup(...stored: readonly IndexForecast[]) {
   const { forecastRepository } = indexForecastFixture(vi.fn, ...stored);
-  const { curveRepository, clock, given } = curveFixture(vi.fn);
-  // The CDI published at 12% through 31 October 2026.
-  given(null);
+  const { historyRepository, clock } = indexHistoryFixture(vi.fn);
   const useCase = new CheckForecastAgainstPublicationUseCase(
     forecastRepository,
-    curveRepository,
+    historyRepository,
     clock,
   );
   return {
     forecastRepository,
-    curveRepository,
+    historyRepository,
     execute: (forecastId: string) =>
       useCase.execute(CheckForecastAgainstPublicationCommand.of(forecastId)),
   };
@@ -53,7 +51,7 @@ describe('CheckForecastAgainstPublicationUseCase', () => {
     expect((await execute(forecast.id)).isOk()).toBe(true);
 
     expect(forecast.valuesRevision).toBe(2);
-    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+    expect(forecast.valuesRevisionPublishedThrough.toIsoString()).toBe(
       '2026-10-31',
     );
     expect(forecastRepository.save).toHaveBeenCalledWith(forecast);
@@ -72,8 +70,8 @@ describe('CheckForecastAgainstPublicationUseCase', () => {
       kind: 'infrastructure',
     });
     const forecast = contradicted();
-    const { forecastRepository, curveRepository, execute } = setup(forecast);
-    vi.spyOn(curveRepository, 'findSystemCurve').mockResolvedValueOnce(
+    const { forecastRepository, historyRepository, execute } = setup(forecast);
+    vi.spyOn(historyRepository, 'findByIndex').mockResolvedValueOnce(
       Result.err(failure) as never,
     );
     expect((await execute(forecast.id)).error).toBe(failure);

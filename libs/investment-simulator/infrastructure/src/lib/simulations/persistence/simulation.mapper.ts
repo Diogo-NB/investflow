@@ -60,7 +60,6 @@ export class SimulationMapper {
       investment: InvestmentInputs.create({
         principal: money(record.principal),
         investmentDate: CalendarDate.fromUtcDate(record.investmentDate).value,
-        curveId: record.curveId,
         forecastId: record.forecastId,
       }),
       revision: record.revision,
@@ -81,7 +80,6 @@ export class SimulationMapper {
         id: simulation.id,
         ownerId: simulation.ownerId,
         offerId: simulation.offerId,
-        curveId: investment.curveId,
         forecastId: investment.forecastId,
         principal: investment.principal.amount.toFixed(),
         investmentDate: investment.investmentDate.toUtcDate(),

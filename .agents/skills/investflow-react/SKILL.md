@@ -1,6 +1,6 @@
 ---
 name: investflow-react
-description: Implement, review, or refactor the React + Vite frontend in the InvestFlow Nx workspace, including the simulation, offer, and curve screens. Use for routes, pages, components, hooks, forms, browser API clients, TanStack Query, UI state, Base UI or Tailwind styling, Keycloak in the browser, accessibility, frontend tests, or screen design, and whenever a change edits files under apps/web or libs/*/web. Do not use for backend-only NestJS work.
+description: Implement, review, or refactor the React + Vite frontend in the InvestFlow Nx workspace, including the simulation, offer, and index screens. Use for routes, pages, components, hooks, forms, browser API clients, TanStack Query, UI state, Base UI or Tailwind styling, Keycloak in the browser, accessibility, frontend tests, or screen design, and whenever a change edits files under apps/web or libs/*/web. Do not use for backend-only NestJS work.
 ---
 
 # InvestFlow React
@@ -11,7 +11,7 @@ the boundaries that make it safe to grow.
 ## Start
 
 - Read the behavior file of the screen you change in `docs/product/screens/`
-  (`simulations.md`, `offers.md`, `curves.md`, `investment-plans.md`,
+  (`simulations.md`, `offers.md`, `indexes.md`, `index-forecasts.md`, `investment-plans.md`,
   `app-shell.md`; pt-BR, what the user sees) and "Screen mechanics" in
   `docs/architecture/frontend-patterns.md` (how the screens do it). Build
   from that recorded behavior as idiomatic React; never transliterate an
@@ -135,12 +135,12 @@ Next.js, loader, action, and fetcher guidance.
 ## Designing screens
 
 Good UX here means easy, fast, reliable, and clear for someone managing many
-simulations, offers, and curves, not decoration.
+simulations, offers, and forecasts, not decoration.
 
 - Design from the user's task and what they need to decide. For a new screen
   or a major redesign, present at least two layouts with a recommendation
   before building.
-- Keep copy short and direct. Explain business rules (taxes, missing curve
+- Keep copy short and direct. Explain business rules (taxes, missing index
   values) with the fact and the reason, not legal references or long text,
   and show detail on demand (dialog, expandable row).
 - Make errors actionable: say what is missing and link to where it is fixed.

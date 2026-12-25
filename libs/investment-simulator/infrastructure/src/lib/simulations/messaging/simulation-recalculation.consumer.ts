@@ -2,8 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   CheckForecastAgainstPublicationCommand,
   CheckForecastAgainstPublicationUseCase,
-  RecalculateCurveSimulationsCommand,
-  RecalculateCurveSimulationsUseCase,
   RecalculateOfferSimulationsCommand,
   RecalculateOfferSimulationsUseCase,
   RecalculateForecastSimulationsCommand,
@@ -14,7 +12,7 @@ import {
 import { OnEvent } from '@investflow/shared-infrastructure';
 import { aggregateIdOf } from './simulation-calculation.consumer';
 
-// Every change a calculation reads, to an offer, a curve, or a forecast.
+// Every change a calculation reads, to an offer or a forecast.
 // Throwing leaves the message in the queue, which retries it and finally
 // dead-letters it; no consumer reads that dead-letter queue, since a failed
 // fan-out wrote nothing. A check of a forecast that is lost there is covered by
@@ -25,7 +23,6 @@ export class SimulationRecalculationConsumer {
 
   constructor(
     private readonly recalculateOfferSimulations: RecalculateOfferSimulationsUseCase,
-    private readonly recalculateCurveSimulations: RecalculateCurveSimulationsUseCase,
     private readonly recalculateForecastSimulations: RecalculateForecastSimulationsUseCase,
     private readonly requestForecastPublicationChecks: RequestForecastPublicationChecksUseCase,
     private readonly checkForecastAgainstPublication: CheckForecastAgainstPublicationUseCase,
@@ -41,27 +38,17 @@ export class SimulationRecalculationConsumer {
     return this.recalculateOffer(payload);
   }
 
-  @OnEvent('CurveValuesChanged')
-  onCurveValuesChanged(payload: Record<string, unknown>): Promise<void> {
-    return this.recalculateCurve(payload);
-  }
-
-  @OnEvent('CurveDeleted')
-  onCurveDeleted(payload: Record<string, unknown>): Promise<void> {
-    return this.recalculateCurve(payload);
-  }
-
-  @OnEvent('CurvePublishedValuesApplied')
-  async onCurvePublishedValuesApplied(
+  @OnEvent('PublishedIndexValuesApplied')
+  async onPublishedIndexValuesApplied(
     payload: Record<string, unknown>,
   ): Promise<void> {
-    const curveId = aggregateIdOf(payload);
+    const indexHistoryId = aggregateIdOf(payload);
     const result = await this.requestForecastPublicationChecks.execute(
-      RequestForecastPublicationChecksCommand.of(curveId),
+      RequestForecastPublicationChecksCommand.of(indexHistoryId),
     );
     if (result.isErr()) throw result.error;
     this.logger.log(
-      `Requested ${result.value} forecast check(s) for CurvePublishedValuesApplied curveId=${curveId}`,
+      `Requested ${result.value} forecast check(s) for PublishedIndexValuesApplied indexHistoryId=${indexHistoryId}`,
     );
   }
 
@@ -99,19 +86,6 @@ export class SimulationRecalculationConsumer {
     if (result.isErr()) throw result.error;
     this.logger.log(
       `Requested ${result.value} calculation(s) for ${String(payload['eventType'])} offerId=${offerId}`,
-    );
-  }
-
-  private async recalculateCurve(
-    payload: Record<string, unknown>,
-  ): Promise<void> {
-    const curveId = aggregateIdOf(payload);
-    const result = await this.recalculateCurveSimulations.execute(
-      RecalculateCurveSimulationsCommand.of(curveId),
-    );
-    if (result.isErr()) throw result.error;
-    this.logger.log(
-      `Requested ${result.value} calculation(s) for ${String(payload['eventType'])} curveId=${curveId}`,
     );
   }
 }

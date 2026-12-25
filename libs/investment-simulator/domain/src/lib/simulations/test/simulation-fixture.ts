@@ -5,10 +5,10 @@ import {
   UtcInstant,
 } from '@investflow/shared-domain';
 import { InvestmentCalculator } from '../../calculations/investment-calculator.domain-service';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { Curve } from '../../curves/curve.aggregate';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { IndexValue } from '../../curves/index-value.vo';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexHistory } from '../../index-histories/index-history.aggregate';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { IndexValue } from '../../index-histories/index-value.vo';
 import { Offer } from '../../offers/offer.aggregate';
 import { RedemptionTerms } from '../../offers/terms/redemption/redemption-terms.vo';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
@@ -35,24 +35,21 @@ export function cause(
   return { kind, actorId: 'owner-id' };
 }
 
-export function cdiCurve(lastDate = '2026-01-31'): Curve {
-  return Curve.create(
-    {
-      ownerId: null,
-      name: 'CDI',
-      index: EEconomicIndex.CDI,
-      intervals: [
-        CurveInterval.create(
-          CalendarDateRange.of(
-            CalendarDate.of('2026-01-01'),
-            CalendarDate.of(lastDate),
-          ),
-          IndexValue.of('0.0005'),
+export function cdiIndexHistory(lastDate = '2026-01-31'): IndexHistory {
+  return IndexHistory.reconstitute({
+    id: 'cdi-history',
+    revision: 1,
+    index: EEconomicIndex.CDI,
+    intervals: [
+      IndexValueInterval.create(
+        CalendarDateRange.of(
+          CalendarDate.of('2026-01-01'),
+          CalendarDate.of(lastDate),
         ),
-      ],
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+        IndexValue.of('0.0005'),
+      ),
+    ],
+  });
 }
 
 export function offer(
@@ -89,7 +86,6 @@ export function cdiForecast(): IndexForecast {
 
 export function investment(
   overrides: {
-    curveId?: string | null;
     forecastId?: string | null;
     principal?: Money;
     investmentDate?: string;
@@ -98,7 +94,6 @@ export function investment(
   return InvestmentInputs.create({
     principal: overrides.principal ?? Money.of('1000'),
     investmentDate: CalendarDate.of(overrides.investmentDate ?? '2026-01-02'),
-    curveId: overrides.curveId ?? null,
     forecastId: overrides.forecastId ?? null,
   });
 }

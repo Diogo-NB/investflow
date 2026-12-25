@@ -1,5 +1,5 @@
 import { CalendarDate, Money, Rate } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../curves/economic-index.enum';
+import { EEconomicIndex } from '../index-histories/economic-index.enum';
 import { CustodyFeePolicy } from '../custody/custody-fee-policy.domain-service';
 import {
   FlatIncomeTaxFromInvestmentDatePolicy,

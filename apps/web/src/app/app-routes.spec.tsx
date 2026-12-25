@@ -23,12 +23,12 @@ describe('createAppRoutes', () => {
     expect(welcome?.children?.[0]?.children?.[0]?.index).toBe(true);
   });
 
-  it('mounts the investment simulator under /simulacoes, /planos, /ofertas, and /curvas', () => {
+  it('mounts the investment simulator under /simulacoes, /planos, /ofertas, and /indices', () => {
     const paths = pageRoutes().map((route) => route.path);
     expect(paths).toContain('simulacoes');
     expect(paths).toContain('planos');
     expect(paths).toContain('ofertas');
-    expect(paths).toContain('curvas');
+    expect(paths).toContain('indices');
   });
 
   it('redirects unknown paths to the root', () => {

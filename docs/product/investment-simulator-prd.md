@@ -3,8 +3,8 @@
 PRD condensado para consulta sob demanda. Descreve produto e regras de negócio;
 não define arquitetura de software.
 
-O contexto de negócio e as regras das curvas estão detalhados em
-[Curvas de Valores dos Índices](./index-value-curves.md).
+O contexto de negócio e as regras dos valores publicados e das previsões estão detalhados em
+[Valores dos Índices](./index-values.md).
 
 Este documento descreve o produto pretendido, não o que já está implementado.
 O estado atual da implementação está em [Current State](../implementation/current-state.md),
@@ -13,9 +13,9 @@ e as próximas entregas, em [planned/](../implementation/planned/).
 ## Visão
 
 Simulador educacional para planejar e comparar investimentos brasileiros de
-renda fixa. O MVP cobre CDB, LCI, LCA e Tesouro Direto e permite manter ofertas, curvas de
-índices, previsões, planos de investimento e simulações. Os resultados acompanham as premissas:
-quando uma oferta, uma curva ou uma previsão muda, as simulações que a usam são recalculadas.
+renda fixa. O MVP cobre CDB, LCI, LCA e Tesouro Direto e permite manter ofertas,
+previsões, planos de investimento e simulações. Os resultados acompanham as premissas:
+quando uma oferta ou uma previsão muda, as simulações que a usam são recalculadas.
 
 O produto não executa transações financeiras reais.
 
@@ -35,7 +35,7 @@ atualizarem quando as premissas mudam.
 - O usuário pode usar o sistema por um assistente de IA, em linguagem natural,
   depois de entrar com a própria conta no assistente. O assistente age em nome
   dele, com o mesmo acesso e as mesmas regras.
-- Ofertas e curvas são privadas ou do sistema:
+- Ofertas são privadas ou do sistema:
   - criadas por um usuário são visíveis somente para ele, que pode editá-las e
     excluí-las;
   - criadas pelo sistema (carga inicial ou processos automáticos) são visíveis
@@ -43,14 +43,14 @@ atualizarem quando as premissas mudam.
     por usuários.
 - A previsão do mercado de cada índice é visível para todos e mantida pelo sistema. As
   escritas por usuários são sempre privadas.
-- Uma simulação só pode usar ofertas, curvas e previsões visíveis para seu dono.
+- Uma simulação só pode usar ofertas e previsões visíveis para seu dono.
 
 ## Modelo de Atualização
 
-Ofertas, curvas, previsões e simulações são deliberadamente editáveis, e as
+Ofertas, previsões e simulações são deliberadamente editáveis, e as
 simulações reagem às mudanças do que usam:
 
-- Editar uma oferta, uma curva ou uma previsão recalcula todas as
+- Editar uma oferta ou uma previsão recalcula todas as
   simulações que usam o item editado. Não há cópia congelada das premissas.
 - O recálculo é assíncrono. Uma simulação pode estar calculando, atualizada,
   impedida por uma regra de negócio ou com falha técnica (ver
@@ -62,10 +62,10 @@ simulações reagem às mudanças do que usam:
   resultado atual; não há histórico de cálculos.
 - A interface deixa claro, antes de salvar ou excluir, que a mudança afeta as
   simulações que usam o item, e quantas são.
-- Quem quiser preservar uma oferta ou uma curva antes de alterá-la usa
+- Quem quiser preservar uma oferta antes de alterá-la usa
   "Duplicar" e edita a cópia.
 
-Cada oferta, curva e previsão tem um número de revisão,
+Cada oferta e previsão tem um número de revisão,
 incrementado a cada alteração salva. A revisão identifica quais premissas um
 resultado usou e revela quando ele ficou desatualizado. Uma alteração que muda
 algum cálculo gera um evento que identifica o item alterado e leva ao recálculo
@@ -92,29 +92,13 @@ seu dono.
 - A interface apresenta as ofertas agrupadas por título e por origem (do
   sistema ou minhas). O agrupamento é apenas apresentação.
 
-### Curvas
+### Índices
 
-Uma curva tem índice (CDI, SELIC efetiva ou IPCA), que determina a convenção
-dos valores, nome, descrição opcional e intervalos com valores. O índice não
-muda depois da criação. Alternativas do mesmo índice, como "CDI base" e "CDI
-otimista", são curvas distintas, cada uma independente e editável por seu
-dono.
-
-- Criar, consultar, editar e excluir curvas privadas.
-- "Duplicar" uma curva, inclusive do sistema, cria uma curva privada do
-  usuário com o mesmo conteúdo, para ser editada sem afetar a original.
-- Excluir uma curva não afeta suas cópias.
-- A interface apresenta as curvas agrupadas por índice e por origem (do
-  sistema ou minhas). O agrupamento é apenas apresentação.
-
-Valores de usuários são informados manualmente. As curvas do sistema são as
-de CDI, SELIC efetiva e IPCA, mantidas por um processo automático que importa, em
-uma frequência definida, os valores publicados pelo Banco Central. O último intervalo de uma curva pode não ter
-fim: seu valor é mantido em diante, e a interface sempre o identifica. As
-curvas do sistema têm só valores publicados; depois deles vale uma previsão, do mercado ou do usuário,
-identificada como tal, o que permite simular ofertas que ainda não venceram. A falta de cobertura necessária impede o
-cálculo. As regras dos intervalos, da taxa mantida e da importação estão na
-[especificação das curvas](./index-value-curves.md).
+O sistema mantém os valores publicados pelo Banco Central do CDI, da SELIC efetiva e do IPCA, importados por
+um processo automático em uma frequência definida. Eles são visíveis para todos e somente leitura: o usuário não
+informa o passado de um índice. Depois do último valor publicado vale uma previsão, do mercado ou do usuário,
+identificada como tal, o que permite simular ofertas que ainda não venceram. A falta de um valor necessário
+impede o cálculo. As regras estão em [Valores dos Índices](./index-values.md).
 
 ### Previsões
 
@@ -128,7 +112,7 @@ publicados vêm do sistema, e cada novo valor publicado substitui o que a previs
 - Uma previsão em uso não pode ser excluída: antes, o usuário escolhe outra nas
   simulações que a usam.
 
-As regras estão em [Previsão](./index-value-curves.md#previsão).
+As regras estão em [Previsão](./index-values.md#previsão).
 
 ### Planos de Investimento
 
@@ -152,7 +136,7 @@ contaria o mesmo dinheiro duas vezes.
   - em atualização: aguardando cálculo;
   - com pendência: impedidas ou com falha técnica;
   - com resultado desatualizado: com o último resultado anterior a uma
-    mudança de metodologia ou a uma oferta ou curva alterada, cujo
+    mudança de metodologia ou a uma oferta ou previsão alterada, cujo
     recálculo ainda não chegou ou não pôde ser agendado. Fica separado de
     "em atualização" porque, após uma mudança de metodologia ou um
     agendamento que falhou, nenhum recálculo virá sozinho.
@@ -174,9 +158,8 @@ contaria o mesmo dinheiro duas vezes.
 Uma simulação sempre usa uma oferta. Ela é composta por:
 
 - a oferta escolhida, ou termos próprios;
-- os valores do índice, quando a remuneração é indexada, do mesmo índice dela:
-  os do mercado, que valem quando o usuário não escolhe outros, uma previsão dele ou
-  uma curva;
+- a previsão, quando a remuneração é indexada, do mesmo índice dela:
+  a do mercado, que vale quando o usuário não escolhe outra, ou uma dele;
 - o valor inicial;
 - a data de aplicação.
 
@@ -216,10 +199,9 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de c
   cálculo; o resultado chega de forma assíncrona.
 - A validação imediata cobre o que depende apenas das entradas e das
   referências escolhidas: valor inicial positivo, dias úteis, prazo mínimo,
-  compatibilidade entre remuneração e índice, e oferta, curva e previsão
+  compatibilidade entre remuneração e índice, e oferta e previsão
   existentes e visíveis para o usuário.
-- Alterar uma oferta, uma curva ou uma previsão, ou excluir uma das duas
-  primeiras, agenda o recálculo de todas as simulações afetadas. Até o novo resultado chegar, em poucos segundos, elas
+- Alterar uma oferta ou uma previsão, ou excluir uma oferta, agenda o recálculo de todas as simulações afetadas. Até o novo resultado chegar, em poucos segundos, elas
   aparecem como desatualizadas, não como calculando. Depois de um valor publicado que contradiz a
   previsão, passam alguns instantes até aparecerem assim. Mudar a versão da
   metodologia de um título não agenda
@@ -227,7 +209,7 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de c
   de novo.
 - Cada simulação tem um único resultado atual: o investimento usado, a
   impressão das entradas de que foi calculado (revisões da simulação e da
-  oferta, dos valores da previsão ou da curva do usuário, e
+  oferta, dos valores da previsão, e
   versão da metodologia), o instante do
   cálculo, o resumo no vencimento, a apuração dos tributos (prazo em dias
   corridos, base, alíquota e valor do IOF ou isenção, base, alíquota e valor do
@@ -251,11 +233,11 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de c
   estados.
 
 - "Requer ação" exibe o motivo: falta de cobertura dos valores do índice (com os
-  períodos descobertos), curva excluída ("Sem curva, escolha outra"),
+  períodos descobertos),
   previsão excluída ("Sem previsão, escolha outra"), oferta excluída ("Sem oferta, escolha outra"), data que não é dia útil,
   prazo mínimo não atendido ou índice incompatível. Exceto a falta de cobertura,
   esses motivos também rejeitam a solicitação ao salvar; aparecem aqui quando
-  uma oferta ou uma curva muda ou é excluída depois de a simulação ter sido
+  uma oferta muda ou é excluída depois de a simulação ter sido
   salva. "Requer ação" vale para
   as entradas atuais: quando o usuário ou o dono da premissa a corrige, a
   simulação volta a calcular.
@@ -444,7 +426,7 @@ O Tesouro Direto não tem prazo mínimo.
 ### Anos Aceitos na Interface
 
 Decisão de 2026-10-14: a interface web aceita datas (aplicação, vencimento de
-oferta, intervalos de curva) entre 1º de janeiro de AA − 100 e 31 de dezembro
+oferta, mudanças de previsão) entre 1º de janeiro de AA − 100 e 31 de dezembro
 de AA + 100, sendo AA o ano corrente, porque seus calendários e verificações
 de data não alcançam todos os anos. É um limite da interface: o sistema aceita
 qualquer data. A interface carrega o calendário de dias úteis exatamente
@@ -481,7 +463,7 @@ Referência: [metodologia de cálculo acumulado do DI — B3](https://www.b3.com
 
 ### Pós-Fixado por SELIC Efetiva
 
-Usar a curva de SELIC efetiva em taxa anual base 252, convertendo a taxa anual
+Usar os valores da SELIC efetiva em taxa anual base 252, convertendo a taxa anual
 para a equivalente diária antes de aplicar o percentual contratado:
 
 ```text
@@ -490,8 +472,8 @@ fator_diario_aplicacao = 1 + taxa_diaria_SELIC * percentual_da_SELIC
 saldo_bruto = saldo_bruto_anterior * fator_diario_aplicacao
 ```
 
-Usar a mesma convenção de datas do CDI. A remuneração exige uma curva de SELIC;
-uma curva de CDI não pode substituí-la. Não há conversão implícita da meta SELIC, que o sistema guarda e mostra apenas como referência.
+Usar a mesma convenção de datas do CDI. A remuneração exige uma previsão da SELIC;
+uma do CDI não pode substituí-la. Não há conversão implícita da meta SELIC, que o sistema guarda e mostra apenas como referência.
 
 ### CDI ou SELIC Mais Taxa
 
@@ -501,7 +483,7 @@ A taxa anual contratada rende sobre o índice, dia a dia:
 fator_diario = (1 + indice_anual) ^ (1 / 252) * (1 + taxa_anual) ^ (1 / 252)
 ```
 
-A curva, as datas e a SELIC efetiva seguem as mesmas regras do percentual.
+Os valores do índice, as datas e a SELIC efetiva seguem as mesmas regras do percentual.
 
 ### IPCA Mais Taxa
 
@@ -520,7 +502,7 @@ fator_diario = (1 + IPCA_do_mes) ^ (1 / dias_uteis_do_periodo) * (1 + taxa_anual
 - **Primeiro período:** quando a aplicação cai entre dois aniversários, conta só os
   seus dias úteis, sobre todos os do período.
 - **Deflação** reduz o saldo; não há piso.
-- **Depois do último mês publicado**, vale a [previsão](./index-value-curves.md#previsão) que a simulação
+- **Depois do último mês publicado**, vale a [previsão](./index-values.md#previsão) que a simulação
   usa, do mercado ou do usuário, e o resultado diz isso.
 - Correção anual e outras defasagens não são modeladas. A outra defasagem mudaria o
   saldo em 0,36%, em média, em dois anos.
@@ -708,11 +690,11 @@ quando:
 
 ## Requisitos Não Funcionais
 
-- Persistir ofertas, curvas, previsões, planos de investimento, simulações e o resultado atual de
+- Persistir ofertas, valores publicados, previsões, planos de investimento, simulações e o resultado atual de
   cada simulação.
 - Recalcular de forma assíncrona e confiável: toda alteração aceita leva ao
   recálculo das simulações afetadas, mesmo após falhas temporárias.
-- Gerar um evento a cada criação, edição ou exclusão de ofertas e curvas, e a cada
+- Gerar um evento a cada criação, edição ou exclusão de ofertas, e a cada
   alteração do que uma previsão espera.
 - Exigir autenticação em todo acesso.
 - Interface em português, responsiva e acessível.
@@ -723,7 +705,7 @@ quando:
 - autocadastro;
 - saldo hoje: o valor de uma simulação antes do vencimento;
 - resgate antecipado e o que acontece com o investimento após o vencimento;
-- edição de ofertas e curvas do sistema por usuários;
+- edição de ofertas do sistema e de valores publicados por usuários;
 - indicar qual plano de investimento é melhor ou comparar planos entre si;
 - exportação PDF/CSV;
 - aportes recorrentes e reinvestimento automático;
@@ -733,9 +715,9 @@ quando:
 ## Evolução Futura
 
 - Notificar o usuário em tempo real quando resultados de suas simulações mudam,
-  por exemplo quando novos valores chegam a uma curva do sistema.
-- Importar outros índices e fontes, como ANBIMA ou BrasilAPI, para manter as
-  curvas do sistema.
+  por exemplo quando novos valores de um índice são publicados.
+- Importar outros índices e fontes, como ANBIMA ou BrasilAPI, para manter os
+  valores publicados.
 - Calcular o resgate antecipado das ofertas com liquidez diária, com
   rendimento, IR e IOF na data efetiva do resgate, e definir o que acontece
   com o investimento após o vencimento.

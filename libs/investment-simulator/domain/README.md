@@ -18,7 +18,7 @@ calculator domain service, taxes, and calculation results.
 ## Offer catalog
 
 `Offer` is one aggregate with the same ownership and revision rules as
-`Curve`: the title type (fixed, and through it the methodology and taxation),
+`IndexForecast`: the title type (fixed, and through it the methodology and taxation),
 the editable name, optional issuer name, maturity, redemption, and
 remuneration, an owner, a revision, and soft deletion. The issuer is a plain
 name, not a separate aggregate. Variants from one issuer are separate offers;
@@ -82,27 +82,11 @@ of the month it matures and its `CustodyFeePolicy`. Banks sell any
 `Offer` checks them, the redemption, and the issuer on creation and on edit, so a bond
 and its maturity change together.
 
-## Curves
+## Index histories
 
-`Curve` is one aggregate: the index (fixed, and through it the value
-convention), the editable name, description, and intervals, an owner, and a
-revision. Alternatives of one index are separate curves; grouping them is
-left to screens. A `null` owner is the system: a user sees system curves and
-their own, and changes only their own (`isVisibleTo()`, `canBeChangedBy()`).
-`duplicateFor()` creates a private copy with the same content and no link to
-its source.
-
-Every change increments the revision once and raises past-tense events
-(`CurveCreated`, `CurveValuesChanged` for the intervals,
-`CurveDetailsChanged` for the name and description, `CurveDeleted`) carrying
-only the curve's identity; an edit of both raises both. `valuesRevision`
-rises only with the intervals a user edits, so results stay current when a curve is
-renamed. An edit that changes nothing keeps the revisions and raises nothing.
-
-On a system curve, `applyPublishedValues()` continues the last interval as the index's convention says, raises the revision
-alone, and raises `CurvePublishedValuesApplied`. What is expected afterwards is not in the curve.
-`assertRevision()` reports a stale client revision as
-`CURVE_REVISION_CONFLICT`.
+`IndexHistory` is the published values of one index, the only aggregate with no owner and no `create()`: the database starts
+with one for each index. `applyPublishedValues()` ignores dates up to the last one it has, continues the last interval as the
+index's convention says, raises the revision, and raises `PublishedIndexValuesApplied`. What is expected afterwards is not in it.
 
 ## Index forecasts
 
@@ -120,18 +104,19 @@ conventions below, says which index's forecast takes the same survey next: the C
 `repeated` until something else is expected, and the `expected` ones. The last value holds onwards.
 `valueOver(period)` and `checkCoverage(periods)` answer from it, and `changesFrom()` lists its values without equal
 neighbours, so two can be compared. `IndexValuesUsedBuilder` builds it for each
-calculation from a curve and the forecast that continues it, or from a user's curve alone.
+calculation from the history of an index and a forecast of it.
 `IndexValuePublication` compares it before and after a publication, to tell whether it contradicts a forecast.
 
 ## Index value conventions
 
-`INDEX_VALUE_CONVENTIONS` (`curves/index-value-convention.domain-service.ts`) is
+`INDEX_VALUE_CONVENTIONS` (`index-histories/index-value-convention.domain-service.ts`) is
 the single place that says what a value of each index means, keyed exhaustively by
 `EEconomicIndex` so a new index does not compile until it has one. An
 `IndexValueConvention` decides which intervals are valid, which dates between two
 intervals are missing a value, how a published value continues the last
 interval, how a survey's medians become steps, which steps still count after the last
-published value (`expectedAfter()`), whether a value is an annual rate, and what it amounts to in a year. `Curve` delegates to it and never branches on the index.
+published value (`expectedAfter()`), whether a value is an annual rate, and what it amounts to in a year. `IndexHistory` and
+`IndexForecast` delegate to it and never branch on the index.
 It knows nothing of the titles that read it.
 
 - `AnnualRateConvention` (CDI and SELIC): an effective annual rate, base 252,
@@ -160,8 +145,7 @@ from lookups and report them as not found.
 ## Simulation inputs
 
 `InvestmentInputs` is what a simulation invests: the principal, the investment
-date, and the ID of the forecast that says the index's values, or that of a user's curve; never both, and neither for a fixed
-rate. The terms come from the
+date, and the ID of the forecast to follow, null for a fixed rate. The terms come from the
 offer the simulation references.
 
 ## Investment calculation domain service
@@ -272,10 +256,9 @@ into the calculable `InvestmentScenario`. `validate()` returns the first rule
 that breaks: principal positive BRL, investment before maturity, minimum term,
 index values exactly when the remuneration requires them, of its index and not
 deleted, and business days.
-`calculate()` also checks curve coverage and returns a `CALCULATED` outcome with
+`calculate()` also checks coverage and returns a `CALCULATED` outcome with
 the result or an `INVALID` one with the broken rule; a numeric failure throws
-so the calculation is retried, and passing a curve other than the referenced
-one is an invariant breach. `isCurrent()` tells whether the recorded outcome
+so the calculation is retried, and passing a forecast other than the referenced one is an invariant breach. `isCurrent()` tells whether the recorded outcome
 already applies to the current premises (and, for a result, the current
 methodology), so the worker can skip the calculation.
 

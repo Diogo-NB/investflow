@@ -1,5 +1,5 @@
 import {
-  CurveIcon,
+  IndexIcon,
   InvestmentPlanIcon,
   OfferIcon,
   SimulationIcon,
@@ -33,9 +33,9 @@ export const investmentSimulatorSections: readonly InvestmentSimulatorSection[] 
       Icon: OfferIcon,
     },
     {
-      path: '/curvas',
+      path: '/indices',
       relatedPaths: ['/previsoes'],
-      label: 'Curvas',
-      Icon: CurveIcon,
+      label: 'Índices',
+      Icon: IndexIcon,
     },
   ];

@@ -3,13 +3,14 @@ import {
   CalendarDateRange,
   EAppErrorCode,
   Money,
-  UtcInstant,
 } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../../curves/economic-index.enum';
-import { Curve } from '../../curves/curve.aggregate';
-import { CurveInterval } from '../../curves/curve-interval.vo';
-import { IndexValue } from '../../curves/index-value.vo';
-import { IndexValuesUsedBuilder } from '../../index-values-used/index-values-used-builder.domain-service';
+import { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
+import { IndexValue } from '../../index-histories/index-value.vo';
+import {
+  IndexValuesUsedBuilder,
+  type PublishedIndexIntervals,
+} from '../../index-values-used/index-values-used-builder.domain-service';
 import {
   fixedRate,
   indexPlus,
@@ -22,40 +23,46 @@ import { InvestmentScenario } from '../investment-scenario.vo';
 // Long enough for every remuneration of a CDB.
 const LONG_TERM = { end: '2027-01-04' };
 
-function curve(index: EEconomicIndex) {
-  return Curve.create(
-    {
-      ownerId: null,
-      name: 'Scenario',
-      index,
-      intervals: [
-        CurveInterval.create(
-          CalendarDateRange.of(
-            CalendarDate.of('2026-01-01'),
-            CalendarDate.of('2026-01-31'),
-          ),
-          IndexValue.of('0.01'),
+function publishedValues(index: EEconomicIndex): PublishedIndexIntervals {
+  return {
+    index,
+    intervals: [
+      IndexValueInterval.create(
+        CalendarDateRange.of(
+          CalendarDate.of('2026-01-01'),
+          CalendarDate.of('2026-01-31'),
         ),
-      ],
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+        IndexValue.of('0.01'),
+      ),
+    ],
+  };
 }
 
-function create(
-  remuneration: RemunerationTerms,
-  curve: Curve | null,
-  dates: { start?: string; end?: string } = {},
+function create({
+  remuneration,
+  published = null,
+  dates = {},
   principal = Money.of('1000'),
   titleType = ETitleType.CDB,
-) {
+}: {
+  remuneration: RemunerationTerms;
+  published?: PublishedIndexIntervals | null;
+  dates?: { start?: string; end?: string };
+  principal?: Money;
+  titleType?: ETitleType;
+}) {
   return InvestmentScenario.create({
     principal,
     investmentDate: CalendarDate.of(dates.start ?? '2026-01-02'),
     maturityDate: CalendarDate.of(dates.end ?? '2026-01-06'),
     titleType,
     remuneration,
-    indexValues: curve && IndexValuesUsedBuilder.build(curve, null),
+    indexValues:
+      published &&
+      IndexValuesUsedBuilder.build(published, {
+        index: published.index,
+        steps: [],
+      }),
   });
 }
 
@@ -71,7 +78,7 @@ describe('InvestmentScenario', () => {
     ],
     ['maturityDate', '2026-04-03', { start: '2026-04-02', end: '2026-04-03' }],
   ])('rejects a %s that is not a business day', (field, date, dates) => {
-    expect(create(fixedRate(), null, dates).error).toEqual(
+    expect(create({ remuneration: fixedRate(), dates }).error).toEqual(
       expect.objectContaining({
         code: EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY,
         metadata: { field, date },
@@ -81,20 +88,24 @@ describe('InvestmentScenario', () => {
 
   it('reports missing index values before a date that is not a business day', () => {
     expect(
-      create(percentageOf(EEconomicIndex.CDI), null, { start: '2026-01-03' })
-        .error.code,
-    ).toBe(EAppErrorCode.INVESTMENT_CURVE_REQUIRED);
+      create({
+        remuneration: percentageOf(EEconomicIndex.CDI),
+        dates: { start: '2026-01-03' },
+      }).error.code,
+    ).toBe(EAppErrorCode.INVESTMENT_INDEX_FORECAST_REQUIRED);
   });
 
   it.each(['0', '-1'])('rejects a principal of %s', (amount) => {
-    expect(create(fixedRate(), null, {}, Money.of(amount)).error.code).toBe(
-      EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID,
-    );
+    expect(
+      create({ remuneration: fixedRate(), principal: Money.of(amount) }).error
+        .code,
+    ).toBe(EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID);
   });
 
   it('rejects a principal outside BRL', () => {
     expect(
-      create(fixedRate(), null, {}, Money.of('1000', 'USD')).error.code,
+      create({ remuneration: fixedRate(), principal: Money.of('1000', 'USD') })
+        .error.code,
     ).toBe(EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID);
   });
 
@@ -102,13 +113,11 @@ describe('InvestmentScenario', () => {
     'requires %s to mature at least six months after the investment',
     (titleType) => {
       const at = (end: string) =>
-        create(
-          fixedRate(),
-          null,
-          { start: '2026-09-01', end },
-          undefined,
+        create({
+          remuneration: fixedRate(),
+          dates: { start: '2026-09-01', end },
           titleType,
-        );
+        });
       const error = at('2027-02-28').error;
       expect(error.code).toBe(EAppErrorCode.INVESTMENT_TERM_TOO_SHORT);
       expect(error.metadata).toEqual({
@@ -120,16 +129,21 @@ describe('InvestmentScenario', () => {
   );
 
   it('has no minimum term for a CDB', () => {
-    expect(create(fixedRate(), null, { end: '2026-01-05' }).isOk()).toBe(true);
+    expect(
+      create({
+        remuneration: fixedRate(),
+        dates: { end: '2026-01-05' },
+      }).isOk(),
+    ).toBe(true);
   });
 
   it.each([
     ['2026-01-06', '2026-01-06'],
     ['2026-01-07', '2026-01-06'],
   ])('rejects investing on %s for maturity %s', (start, end) => {
-    expect(create(fixedRate(), null, { start, end }).error.code).toBe(
-      EAppErrorCode.INVESTMENT_PERIOD_INVALID,
-    );
+    expect(
+      create({ remuneration: fixedRate(), dates: { start, end } }).error.code,
+    ).toBe(EAppErrorCode.INVESTMENT_PERIOD_INVALID);
   });
 
   it('pairs each remuneration with the values of its own index only', () => {
@@ -140,16 +154,26 @@ describe('InvestmentScenario', () => {
     ];
     for (const remuneration of remunerations) {
       const { index } = remuneration;
-      expect(create(remuneration, curve(index), LONG_TERM).isOk()).toBe(true);
-      expect(create(remuneration, null, LONG_TERM).error.code).toBe(
-        EAppErrorCode.INVESTMENT_CURVE_REQUIRED,
+      expect(
+        create({
+          remuneration,
+          published: publishedValues(index),
+          dates: LONG_TERM,
+        }).isOk(),
+      ).toBe(true);
+      expect(create({ remuneration, dates: LONG_TERM }).error.code).toBe(
+        EAppErrorCode.INVESTMENT_INDEX_FORECAST_REQUIRED,
       );
       for (const { index: otherIndex } of remunerations.filter(
         (other) => other.index !== index,
       )) {
         expect(
-          create(remuneration, curve(otherIndex), LONG_TERM).error.code,
-        ).toBe(EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE);
+          create({
+            remuneration,
+            published: publishedValues(otherIndex),
+            dates: LONG_TERM,
+          }).error.code,
+        ).toBe(EAppErrorCode.INVESTMENT_INDEX_FORECAST_INCOMPATIBLE);
       }
     }
   });
@@ -161,15 +185,14 @@ describe('InvestmentScenario', () => {
   ])(
     'requires a longer term of %s when a price index updates it',
     (titleType, minimumMaturityDate) => {
-      const ipca = curve(EEconomicIndex.IPCA);
+      const ipca = publishedValues(EEconomicIndex.IPCA);
       const at = (end: string) =>
-        create(
-          indexPlus(EEconomicIndex.IPCA),
-          ipca,
-          { start: '2026-08-31', end },
-          undefined,
+        create({
+          remuneration: indexPlus(EEconomicIndex.IPCA),
+          published: ipca,
+          dates: { start: '2026-08-31', end },
           titleType,
-        );
+        });
       const minimum = CalendarDate.of(minimumMaturityDate);
 
       const error = at(minimum.addDays(-1).toIsoString()).error;
@@ -180,8 +203,11 @@ describe('InvestmentScenario', () => {
   );
 
   it('rejects index values for a fixed rate', () => {
-    expect(create(fixedRate(), curve(EEconomicIndex.CDI)).error.code).toBe(
-      EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
-    );
+    expect(
+      create({
+        remuneration: fixedRate(),
+        published: publishedValues(EEconomicIndex.CDI),
+      }).error.code,
+    ).toBe(EAppErrorCode.INVESTMENT_INDEX_FORECAST_INCOMPATIBLE);
   });
 });

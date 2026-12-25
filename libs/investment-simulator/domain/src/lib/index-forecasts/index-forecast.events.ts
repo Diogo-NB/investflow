@@ -1,6 +1,6 @@
 import { CalendarDate, UtcInstant } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
-import type { SurveyedIndexMedian } from '../curves/index-value-convention.domain-service';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
+import type { SurveyedIndexMedian } from '../index-histories/index-value-convention.domain-service';
 import { InvestmentSimulatorEvent } from '../investment-simulator.event';
 
 // The values a calculation reads on the forecast changed: its steps did, or values

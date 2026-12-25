@@ -1,41 +1,36 @@
 # Mutable Premises And Asynchronous Recalculation
 
-Decision dated 2026-10-11: offers and index curves, and since 2026-12-24
-index forecasts, are deliberately mutable, simulations always reference them, and results are recalculated
+Decision dated 2026-10-11: offers, and since 2026-12-24 index forecasts, are deliberately mutable, simulations always reference them, and results are recalculated
 asynchronously when anything they depend on changes. This replaces the
-earlier immutable model (copied offer terms, immutable curves, and an
-append-only calculation history kept for reproducibility). Product rules are in
+earlier immutable model (copied offer terms, immutable index values, and an append-only calculation history kept for reproducibility). Product rules are in
 `docs/product/investment-simulator-prd.md` and
-`docs/product/index-value-curves.md`.
+`docs/product/index-values.md`.
 
-**Status:** partly implemented. Curves, offers, and forecasts are built on this model:
-independent `Curve`, `Offer`, and `IndexForecast` aggregates with owners, revisions, and events
-in the outbox. `Simulation` references an offer and, when indexed, a curve or a forecast, has its
-own revision, and keeps one current `SimulationResult` recording the input
+**Status:** built. `Offer` and `IndexForecast` are independent aggregates with owners, revisions, and events
+in the outbox. `Simulation` references an offer and, when indexed, a forecast, has its own revision, and keeps one current `SimulationResult` recording the input
 fingerprint of what it was calculated from (see "Input fingerprint");
 terms a simulation changes become its own, a simulation-scoped offer saved
 with its own request before the simulation, so each request changes one
 aggregate (decided 2026-10-29; own terms 2026-10-31, see "Simulation-scoped
 offers"). A simulation's own calculation is asynchronous: saving
 validates, stores `PENDING`, and the `simulation-calculations` consumer
-calculates; a dead-letter consumer records `FAILED`. Offer and curve changes
+calculates; a dead-letter consumer records `FAILED`. Offer changes
 recalculate the simulations that use them (built 2026-10-26), and so do changes to a forecast
 (built 2026-12-24). The design
 below was settled on 2026-10-12 and revised on 2026-10-26.
 
 ## Model
 
-- A curve is a single aggregate: its index (fixed, and through it the value
-  convention), editable name, description, and intervals, its owner, and a
-  `revision`. Alternatives of one index are separate curves; screens group
-  curves by index and origin, and no grouping is stored (decision 2026-10-11).
-  Duplicating copies a curve's content into a new private curve, with no link
-  back to its source.
+- The published values of an index are its `IndexHistory`, an aggregate with one row per index: intervals without
+  gaps, and a `revision`. Only a publication changes it, through `ApplyPublishedIndexValuesUseCase`, and its migration
+  creates it, so no code does.
+  - **Users write no past (decided 2026-12-25).** Until version 1.2.0 a user could write a whole curve, past and future.
+    A copy never received published values, and an invented past made comparisons look valid. _Rejected:_ keeping
+    curves read-only, a second source of values every rule must consider.
 - What is expected of an index is an `IndexForecast` (decided 2026-12-24), an aggregate apart from
-  the curve: its index (fixed), a name, and steps, each a start date and
-  the value from then on. A user owns their own; the market's has no owner, one per index, and takes the Focus surveys. The
-  curve of an index the system maintains holds only published values. The rules are in "Previsão" in
-  [the curve specification](../product/index-value-curves.md#previsão).
+  the history: its index (fixed), a name, and steps, each a start date and
+  the value from then on. A user owns their own; the market's has no owner, one per index, and takes the Focus surveys. The rules are in "Previsão" in
+  [the specification of index values](../product/index-values.md#previsão).
   - The market's forecast always exists, without steps before its first survey, so a simulation can always
     refer to it and the first survey is an ordinary change. Its steps stay as surveyed: publishing a value never changes
     them.
@@ -44,9 +39,8 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
     `IndexValuesUsedBuilder`, a domain service because it reads two aggregates.
     `IndexValueConvention.expectedAfter()` is the one rule that says which steps still count, for the market and for users.
     The scenario and the calculator read the result and know neither aggregate.
-  - _Rejected:_ a forecast that copies the published values, which is the user's curve again; a kind
-    of `Curve`, which would carry intervals and coverage rules it never needs; and the market's forecast inside
-    `Curve`, as it was before, which needed a second reading rule and a second path to recalculate.
+  - _Rejected:_ a forecast that copies the published values, which stops receiving new ones; and the market's forecast
+    inside the published values, as it was before, which needed a second reading rule and a second path to recalculate.
   - A forecast in use is not deleted (`INDEX_FORECAST_IN_USE`). No lock guards the check: a
     simulation saved on it at the same instant is calculated, finds it deleted, and becomes
     `INVALID` with `INDEX_FORECAST_NOT_FOUND`.
@@ -79,16 +73,14 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   only their own. System content is written by seed and import processes
   through application use cases, never through HTTP. No application roles are
   needed.
-- A simulation references one offer, the values of its index, and
+- A simulation references one offer and, when indexed, one forecast, and
   holds its investment (principal and investment date). Editing any of those
-  increments the simulation's own `revision`. A reference to an offer,
-  curve, or forecast that is not visible to the simulation's owner is treated as not
+  increments the simulation's own `revision`. A reference to an offer or
+  forecast that is not visible to the simulation's owner is treated as not
   found.
-- **The market is what a request leaves out (decided 2026-12-24).** An indexed offer with neither a curve nor a
-  forecast follows the market's forecast of its index, and the simulation stores that forecast's id. The published values come
-  from the system curve of the forecast's index, so a simulation stores a forecast or a user's curve, never both, and a
-  request with both ids is refused. One with the published curve's id is taken as the market, because that is what version 1.2.0's
-  web app and assistants send.
+- **The market is what a request leaves out (decided 2026-12-24).** An indexed offer without a forecast follows the
+  market's forecast of its index, and the simulation stores that forecast's id. The published values come from the history
+  of the forecast's index, so a simulation never refers to them.
 - `revision` starts at 1 and increments on every persisted change: once per
   save, however many changes the aggregate received in between, so a revision
   always names one persisted state. A `Revision` (`@investflow/shared-domain`)
@@ -99,8 +91,8 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   `Revision.fixed()`, always 1. `AggregateRoot` exposes `revision`, and
   `BaseRepository.save()`
   calls `markPersisted()` so the next change takes a new revision. Commands
-  that change an offer, a curve, or a simulation carry the revision the
-  client edited (a forecast's too);
+  that change an offer, a forecast, or a simulation carry the revision the
+  client edited;
   a mismatch is a conflict, so concurrent edits (two tabs, a user and an
   import job) never overwrite each other silently. Repositories also update
   from the revision they read (`updateMany` on `id` and revision, 0 rows is
@@ -109,7 +101,7 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   for seed and import processes), and use cases report content the actor
   cannot see as not found and visible content they cannot change as
   `forbidden`.
-- Every change to an offer or curve raises a past-tense domain
+- Every change to an offer raises a past-tense domain
   event persisted through the transactional outbox (see
   `$investflow-eventing`). Events carry identifiers and what a consumer cannot read from
   current state, never revisions, so their size
@@ -119,20 +111,18 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
 - Events name what happened, never a generic "changed" (decided 2026-10-26):
   an offer raises `OfferTermsChanged` (maturity,
   remuneration), `OfferDetailsChanged` (name, issuer, liquidity), and
-  `OfferDeleted`; a curve raises `CurveValuesChanged` (intervals),
-  `CurveDetailsChanged` (name, description), and `CurveDeleted`. Only terms,
-  values, and deletion affect a calculation. Liquidity joins the terms when
+  `OfferDeleted`. Only terms and deletion affect a calculation. Liquidity joins the terms when
   early redemption is calculated.
-- Offers, curves, and forecasts keep two counters (decided 2026-10-26, for forecasts
+- Offers and forecasts keep two counters (decided 2026-10-26, for forecasts
   2026-12-25): `revision`, raised by every change, guards concurrent edits (`409`);
-  `termsRevision` on offers and `valuesRevision` on the others, raised only by
+  `termsRevision` on offers and `valuesRevision` on forecasts, raised only by
   changes that affect a calculation, are what results record. Renaming an
-  offer or a forecast, or describing a curve, therefore leaves its simulations up to date.
+  offer or a forecast therefore leaves its simulations up to date.
 - **A published value recalculates only what it contradicts (decided 2026-12-24, by the forecast itself since
-  2026-12-25).** The system curve takes it and always raises `CurvePublishedValuesApplied`.
+  2026-12-25).** The history takes it and always raises `PublishedIndexValuesApplied`.
   `RequestForecastPublicationChecksUseCase` reads the ids of the forecasts of the index that a live simulation refers to
   (`IndexForecastRepository.findIdsInUseByIndex()`) and records one `IndexForecastPublicationCheckRequested` each.
-  `CheckForecastAgainstPublicationUseCase` then loads one forecast and the curve, in a transaction of its own, and
+  `CheckForecastAgainstPublicationUseCase` then loads one forecast and the history, in a transaction of its own, and
   `IndexForecast.applyPublishedValues()` decides. When a value read is another, it raises both revisions and
   `IndexForecastValuesChanged`; otherwise nothing is saved.
   - A CDI or SELIC forecast is contradicted when the published rate is not the one it expected for that day, when a change it
@@ -140,11 +130,11 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
     forecast is contradicted when the month is not the one expected, or when months that repeat the last published value now
     repeat another.
   - **It compares since its values last changed.** `valuesRevisionPublishedThrough` is the last date published when
-    `valuesRevision` last rose, by a publication, an edit, or a survey. The values read with the curve cut at that date and with the
-    whole curve are compared from there on (`IndexValuePublication`). Days that went as expected compare equal, however many, and a
+    `valuesRevision` last rose, by a publication, an edit, or a survey. The values read with the history cut at that date and with the
+    whole history are compared from there on (`IndexValuePublication`). Days that went as expected compare equal, however many, and a
     contradicting value never changes, so it stays visible from an old date. The check of the next publication therefore
     also covers one that was lost, late, or repeated, and several days published at once are one comparison.
-  - **The forecast is read before the curve**, in the check and in the calculation. A publication is committed before it raises
+  - **The forecast is read before the history**, in the check and in the calculation. A publication is committed before it raises
     the forecast's revision, so whoever reads the new revision also reads the new values. The other mix, the old revision with new
     values, is calculated again once.
   - An edit saved during a check makes the check's save conflict; the queue delivers it again, and it compares with the new steps.
@@ -159,11 +149,9 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
     recalculate nothing, and a surprise recalculates once. Recalculating on every import instead would do it for every
     simulation on the market almost every business day.
   - _Rejected:_ results that record the values they read, as this was first built. They would be outdated at once, and
-    only where a value they read changed, but every list had to load curves and steps to compare them, and one use case raised the
+    only where a value they read changed, but every list had to load published values and steps to compare them, and one use case raised the
     events of aggregates it did not change. Also rejected: the last published date in the event, which misses the change of a lost
     message.
-- `Curve.edit()` compares interval structure, so a user moving an end or splitting an
-  interval causes a harmless recalculation.
 
 ### Input fingerprint
 
@@ -176,27 +164,19 @@ current versions; for a simulation's result, `SimulationResultValidity`
 compares them, and the result is settled when it is current and its
 calculation `CALCULATED`. One factory on the owner builds it,
 `SimulationResult.inputFingerprintFor()` for simulations, from the
-simulation revision, the offer's `termsRevision`, the `valuesRevision` of its forecast or curve, and the title type's
+simulation revision, the offer's `termsRevision`, the `valuesRevision` of its forecast, and the title type's
 methodology version (`null` for a
-premise that could not be read). A deleted offer, curve, or forecast makes the premises
+premise that could not be read). A deleted offer or forecast makes the premises
 `null`, for the calculation and for every reader, so a result stops being
 current at the deletion.
 
-What stands for the index values depends on what the simulation follows (decided 2026-12-25):
+The index values are `forecastValues:3`, the `valuesRevision` of the forecast, the market's or a user's, or
+`forecastValues:null` for a fixed rate (decided 2026-12-25).
 
-| Follows                              | Input                                    |
-| ------------------------------------ | ---------------------------------------- |
-| A forecast, the market's or a user's | `forecastValues:3`, its `valuesRevision` |
-| A user's curve                       | `curveValues:19`, its `valuesRevision`   |
-| Nothing (prefixado)                  | `curveValues:null`                       |
-
-- The curve with the published values of a forecast's index is left out: when a value published changes what is read, the
-  forecast's revision rises.
+- The published values have no entry: when a value published changes what is read, the forecast's revision rises.
 - `SimulationResult.inputFingerprintFor()` takes the whole premises and decides alone which of them count. The mapper of
   the read side (`SimulationInputFingerprintMapper`) only converts.
 - _Rejected:_ the forecast's revision with the last published date, which outdates every result each business day.
-- The text for fixed rates and users' curves did not change, so those results stayed current in the release. Those on the market are
-  calculated again once, by a [post-migration script](./deployment.md#post-migration-scripts).
 
 Rules for every fingerprint:
 
@@ -249,7 +229,7 @@ set when the simulation is queued and kept by the outcome. Fan-out writes no
 calculation rows, so a premise change cannot set it when queuing; instead
 (decided 2026-10-31) an outcome recorded while the simulation is not pending
 gets `PREMISES_CHANGED`, since the simulation's own create, edit, and retry
-always mark it pending first. It does not tell an offer change from a curve
+always mark it pending first. It does not tell an offer change from a forecast
 change: that would need the fan-out to carry the cause, which the queued
 calculation event does not. Only the current
 state is kept; there is no transition history.
@@ -307,11 +287,9 @@ state is kept; there is no transition history.
 - **Fan-out** (decided and built 2026-10-26). A splitter in the
   simulations feature: `SimulationRecalculationConsumer` handles the facts
   that affect a calculation (`OfferTermsChanged`, `OfferDeleted`,
-  `CurveValuesChanged`, `CurveDeleted`,
   `IndexForecastValuesChanged`) directly, with no intermediate
-  "recalculation requested" event, so offers, curves, and forecasts know nothing about
-  simulations. Its use cases (`RecalculateOfferSimulationsUseCase`,
-  `RecalculateCurveSimulationsUseCase`, and `RecalculateForecastSimulationsUseCase`, one per premise) read the ids of the
+  "recalculation requested" event, so offers and forecasts know nothing about
+  simulations. Its use cases (`RecalculateOfferSimulationsUseCase` and `RecalculateForecastSimulationsUseCase`, one per premise) read the ids of the
   live simulations that use
   the premise from the repository (such as `SimulationRepository.findIdsByOffer()`,
   which returns an array) and record one
@@ -337,9 +315,9 @@ state is kept; there is no transition history.
   premise that is still missing. `PENDING` and `FAILED` always
   calculate. Replays, duplicates, and overlapping fan-outs therefore cost one
   read.
-- **Deletion requeues like a change.** Deleting an offer or curve fans out
-  like a terms or values change; the worker finds the premise missing and
-  records `INVALID` with `OFFER_NOT_FOUND` or `CURVE_NOT_FOUND`. Fan-out
+- **Deletion requeues like a change.** Deleting an offer fans out
+  like a terms change; the worker finds the premise missing and
+  records `INVALID` with `OFFER_NOT_FOUND`. Fan-out
   never writes `INVALID` itself: a simulation switched to another premise
   meanwhile is merely recalculated.
 - **`INVALID` is scoped to its inputs.** Any change to them queues a new

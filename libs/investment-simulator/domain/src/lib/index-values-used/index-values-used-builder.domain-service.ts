@@ -1,14 +1,15 @@
 import { CalendarDate, CalendarDateRange } from '@investflow/shared-domain';
-import { CurveInterval } from '../curves/curve-interval.vo';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
-import { INDEX_VALUE_CONVENTIONS } from '../curves/index-value-convention.domain-service';
+import { IndexValueInterval } from '../index-histories/index-value-interval.vo';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
+import { INDEX_VALUE_CONVENTIONS } from '../index-histories/index-value-convention.domain-service';
 import type { ForecastStep } from '../index-forecasts/forecast-step.vo';
 import { IndexValuesUsed } from './index-values-used.vo';
 
-// The part of a Curve that is published. Sorted, with no gaps, and never empty.
-export interface PublishedIndexValues {
+// What an IndexHistory says, now or up to an earlier date. Sorted, with no gaps,
+// and never empty.
+export interface PublishedIndexIntervals {
   readonly index: EEconomicIndex;
-  readonly intervals: readonly CurveInterval[];
+  readonly intervals: readonly IndexValueInterval[];
 }
 
 // The part of an IndexForecast that says values. Sorted by date; the market's has
@@ -20,13 +21,11 @@ export interface ExpectedIndexSteps {
 
 // Says which values a calculation reads when they come from two aggregates.
 export class IndexValuesUsedBuilder {
-  // Without a forecast, for a user's own curve, nothing is expected after what
-  // it declares.
   static build(
-    { index, intervals }: PublishedIndexValues,
-    forecast: ExpectedIndexSteps | null,
+    { index, intervals }: PublishedIndexIntervals,
+    forecast: ExpectedIndexSteps,
   ): IndexValuesUsed {
-    if (forecast && forecast.index !== index) {
+    if (forecast.index !== index) {
       throw new Error(
         `A forecast of the ${forecast.index} cannot follow the ${index}.`,
       );
@@ -35,20 +34,20 @@ export class IndexValuesUsedBuilder {
     const firstDate = last.range.end.addDays(1);
     const expected = INDEX_VALUE_CONVENTIONS[index].expectedAfter(
       last.range.end,
-      forecast?.steps ?? [],
+      forecast.steps,
     );
     const isRepeated = expected[0]?.startDate.isAfter(firstDate) ?? false;
     return IndexValuesUsed.of({
       index,
       published: intervals,
       repeated: isRepeated
-        ? CurveInterval.create(
+        ? IndexValueInterval.create(
             IndexValuesUsedBuilder.until(firstDate, expected[0]),
             last.value,
           )
         : null,
       expected: expected.map(({ startDate, value }, i) =>
-        CurveInterval.create(
+        IndexValueInterval.create(
           IndexValuesUsedBuilder.until(startDate, expected[i + 1]),
           value,
         ),

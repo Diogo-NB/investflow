@@ -56,17 +56,15 @@ export function describeReason(
   switch (reason.code) {
     case 'OFFER_NOT_FOUND':
       return 'Sem oferta, escolha outra.';
-    case 'CURVE_NOT_FOUND':
-      return 'Sem curva, escolha outra.';
     case 'INDEX_FORECAST_NOT_FOUND':
       return 'Sem previsão, escolha outra.';
-    case 'INVESTMENT_CURVE_REQUIRED': {
+    case 'INVESTMENT_INDEX_FORECAST_REQUIRED': {
       const index = reason.metadata['index'];
       return typeof index === 'string'
         ? `A oferta usa o ${index}. Escolha uma previsão do ${index} e salve.`
         : 'Escolha a previsão do índice e salve.';
     }
-    case 'INVESTMENT_CURVE_INCOMPATIBLE': {
+    case 'INVESTMENT_INDEX_FORECAST_INCOMPATIBLE': {
       const index = reason.metadata['expectedIndex'];
       return typeof index === 'string'
         ? `A previsão não é do ${index}, o índice da oferta. Escolha uma do ${index} e salve.`
@@ -78,13 +76,13 @@ export function describeReason(
         ? `O prazo é menor que o mínimo do título. O vencimento deve ser a partir de ${formatIsoDate(minimum)}.`
         : 'O prazo é menor que o mínimo do título. Revise e salve novamente.';
     }
-    case 'INVESTMENT_CURVE_COVERAGE_MISSING': {
+    case 'INVESTMENT_INDEX_VALUES_MISSING': {
       const ranges = reason.metadata['missingRanges'];
       const missing = Array.isArray(ranges)
         ? ranges.filter(isMissingRange)
         : [];
       if (missing.length === 0) {
-        return 'Faltam valores do índice para o período. Escolha outra previsão ou ajuste o período.';
+        return 'Faltam valores do índice para o período. Mude as datas da simulação.';
       }
       const [first] = missing;
       const more = missing.length - 1;
@@ -92,7 +90,7 @@ export function describeReason(
         more === 0
           ? ''
           : ` e em mais ${more} ${more === 1 ? 'período' : 'períodos'}`;
-      return `Faltam valores do índice entre ${formatIsoDate(first.start)} e ${formatIsoDate(first.end)}${rest}. Escolha outra previsão ou ajuste o período.`;
+      return `Faltam valores do índice entre ${formatIsoDate(first.start)} e ${formatIsoDate(first.end)}${rest}. Mude as datas da simulação.`;
     }
     default:
       return 'Os dados da simulação não permitem o cálculo. Revise e salve novamente.';

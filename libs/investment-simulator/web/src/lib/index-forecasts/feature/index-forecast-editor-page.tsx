@@ -10,12 +10,11 @@ import {
 } from 'react-hook-form';
 import { Link, Navigate, useParams } from 'react-router';
 import { acceptedDates } from '../../business-calendar/business-calendar';
-import { useMarketCurveId } from '../../curves/feature/use-market-curve';
 import {
-  formatCurveValue,
+  formatIndexValue,
   formatIndexDate,
   isMonthly,
-} from '../../curves/models/curve-terms';
+} from '../../index-values/models/index-value-terms';
 import { formatIsoDate, todayInSaoPaulo } from '../../dates/calendar-date';
 import type { LinkedSimulationsState } from '../../simulations/feature/use-linked-simulations';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
@@ -26,7 +25,7 @@ import { FormField, type ControlProps } from '../../ui/form-field';
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
-  CurveIcon,
+  IndexIcon,
   PlusIcon,
   SpinningRefreshIcon,
   TrashIcon,
@@ -362,7 +361,7 @@ function StepsEditor({
               <AlertTriangleIcon className="size-5 shrink-0" />
               {repeatedMonthsText(
                 repeated,
-                `${formatCurveValue(index, lastPublishedValue)} em ${formatIndexDate(index, publishedThrough)}`,
+                `${formatIndexValue(index, lastPublishedValue)} em ${formatIndexDate(index, publishedThrough)}`,
               )}
             </p>
             <button
@@ -386,7 +385,7 @@ function StepsEditor({
           ? 'Até a primeira mudança vale o último valor publicado'
           : 'A taxa publicada'}
         {lastPublishedValue &&
-          ` (${formatCurveValue(index, lastPublishedValue)})`}
+          ` (${formatIndexValue(index, lastPublishedValue)})`}
         {monthly ? '. ' : ' vale até a próxima mudança. '}A última vale em
         diante.
       </p>
@@ -510,16 +509,9 @@ function CancelLink({
 }: {
   readonly start: IndexForecastEditorStart;
 }) {
-  const curveId = useMarketCurveId(index);
   return (
     <Link
-      to={
-        forecast
-          ? `/previsoes/${forecast.id}`
-          : curveId
-            ? `/curvas/${curveId}`
-            : '/curvas'
-      }
+      to={forecast ? `/previsoes/${forecast.id}` : `/indices/${index}`}
       className={secondaryButton}
     >
       Cancelar
@@ -533,7 +525,7 @@ export function IndexForecastEditorPage() {
   const { setup } = editor;
 
   if (setup.status === 'index-missing') {
-    return <Navigate replace to="/curvas" />;
+    return <Navigate replace to="/indices" />;
   }
   if (setup.status === 'read-only') {
     return <Navigate replace to={`/previsoes/${forecastId}`} />;
@@ -559,8 +551,8 @@ export function IndexForecastEditorPage() {
             Previsão não encontrada
           </h1>
           <p className="m-0 text-muted">Ela pode ter sido excluída.</p>
-          <Link to="/curvas" className={secondaryButton}>
-            Ver curvas
+          <Link to="/indices" className={secondaryButton}>
+            Ver índices
           </Link>
         </div>
       )}
@@ -584,7 +576,7 @@ export function IndexForecastEditorPage() {
           <header>
             <PageTitle
               id="forecast-editor-title"
-              icon={CurveIcon}
+              icon={IndexIcon}
               subtitle="Os valores já publicados vêm do app; você escreve só o que espera depois deles."
             >
               {start.forecast

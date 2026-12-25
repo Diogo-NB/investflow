@@ -13,7 +13,7 @@ import type { SimulationOptions } from '../models/simulation.types';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import {
   changesOfferTerms,
-  defaultIndexValues,
+  forecastIdFor,
   offerTermValues,
   remunerationOption,
   simulationFormSchema,
@@ -53,17 +53,8 @@ export function useSimulationForm({
     remunerations,
     values.remunerationKind,
   );
+  const index = remuneration?.index ?? null;
   const forecastOptions = remuneration?.forecasts ?? [];
-  // The published values are read through a forecast, so their curve is not a
-  // choice of its own.
-  const curveOptions =
-    remuneration?.curves.filter((option) => !option.marketForecast) ?? [];
-  const publishedCurve = remuneration?.curves.find(
-    (option) => option.marketForecast,
-  );
-  const curve = values.forecastId
-    ? publishedCurve
-    : curveOptions.find((option) => option.id === values.curveId);
   const isOwnTerms =
     ownTermsOffer !== null && values.offerId === ownTermsOffer.id;
   const offer: OfferSummary | undefined = isOwnTerms
@@ -77,12 +68,20 @@ export function useSimulationForm({
     form.clearErrors(Object.keys(next) as (keyof SimulationFormValues)[]);
   }
 
-  /** A new kind changes the rate's unit, so the rate and the forecast start over. */
+  // The form's forecast is always of the index its terms pay.
+  const forecastIdOfKind = (kind: RemunerationKind) =>
+    forecastIdFor({
+      kind,
+      chosen: index && { id: values.forecastId, index },
+      remunerations,
+    });
+
+  /** A new kind changes the rate's unit, so the rate starts over. */
   function changeKind(next: RemunerationKind) {
     setValues({
       remunerationKind: next,
       rate: '',
-      ...defaultIndexValues(next, remunerations),
+      forecastId: forecastIdOfKind(next),
     });
   }
 
@@ -91,18 +90,7 @@ export function useSimulationForm({
     const terms = termsForTitleType(values, next, titleTypes);
     setValues({
       ...terms,
-      ...(terms.remunerationKind === values.remunerationKind
-        ? {}
-        : defaultIndexValues(terms.remunerationKind, remunerations)),
-    });
-  }
-
-  /** The ids are unique, so the one field that shows both takes either. */
-  function chooseIndexValues(id: string) {
-    const isForecast = forecastOptions.some((option) => option.id === id);
-    setValues({
-      curveId: isForecast ? '' : id,
-      forecastId: isForecast ? id : '',
+      forecastId: forecastIdOfKind(terms.remunerationKind),
     });
   }
 
@@ -110,14 +98,8 @@ export function useSimulationForm({
   function chooseOffer(chosen: OfferSummary) {
     setValues({
       offerId: chosen.id,
-      ...offerTermValues({
-        offer: chosen,
-        current: {
-          curveId: form.getValues('curveId'),
-          forecastId: form.getValues('forecastId'),
-        },
-        remunerations,
-      }),
+      ...offerTermValues(chosen),
+      forecastId: forecastIdOfKind(chosen.remunerationTerms.kind),
     });
   }
 
@@ -141,16 +123,12 @@ export function useSimulationForm({
     // Saving would store terms that differ from the offer they came from.
     termsChanged: changesOfferTerms(offer, values),
     title: titleTypeOption(titleTypes, values.titleType),
-    index: remuneration?.index ?? null,
-    curveOptions,
+    index,
     forecastOptions,
-    // Of the market's forecast; null before the first survey.
-    surveyDate: publishedCurve?.marketForecast?.survey?.date ?? null,
-    // The curve chosen, or the one whose published values a forecast follows.
-    curve,
+    // Null for a fixed rate.
+    publishedCoverage: remuneration?.publishedCoverage ?? null,
     changeKind,
     changeTitleType,
-    chooseIndexValues,
     chooseOffer,
     showProblem,
   };

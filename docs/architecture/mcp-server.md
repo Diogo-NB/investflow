@@ -79,7 +79,7 @@ Dated 2026-12-21.
   ([Recalculation](./recalculation.md)). It normally becomes current by itself, but not after a
   change of calculation rules, and the API does not tell the two apart, so the answer says to read
   it again and, if nothing changed, to save the same values. Known limit: for the
-  seconds before an offer, curve, or forecast that was fixed is recalculated, an
+  seconds before an offer or forecast that was fixed is recalculated, an
   `INVALID` still answers its earlier reason. Changes to a premise do not
   mark its simulations, so the API does not say the reason is outdated.
 - **Notes say what a result rests on** (2026-12-23): the contract assumed for the
@@ -96,19 +96,18 @@ Dated 2026-12-21.
   field the API clears when it is left out, such as a simulation's index values, is
   required.
 - **What a simulation assumes of its index is one field (decided 2026-12-24).** `indexValues` is the
-  market, a user's forecast, or a curve, and null only for a fixed rate, so a call cannot send two of them.
-  Opinions about the future go to `create_index_forecast`: `create_curve` says so, because it asks for a past
-  the assistant would have to invent. The answer to an IPCA forecast that starts after the first unpublished month
+  market or a user's forecast, and null only for a fixed rate, so a call cannot send two of them.
+  Opinions about the future go to `create_index_forecast`. The answer to an IPCA forecast that starts after the first unpublished month
   warns that the last published variation is repeated until then, and names the month to start from.
 - **The market's forecast is read like a user's (decided 2026-12-24).** `list_index_forecasts` and `get_index_forecast` answer
-  both, told apart by `origin`, and `get_curve` answers only published values. Changing the market's answers
+  both, told apart by `origin`. `get_index_history` answers only published values, which no tool changes. Changing the market's answers
   `INDEX_FORECAST_READ_ONLY`, and the descriptions say to create a variation instead.
 - What was saved but could not be read back is answered as `UNREADABLE`, not
   as an error, so the assistant does not create it twice.
 - `list_index_values` answers a day without a published value, such as a
   weekend, with the last one before it, which saves a second call, and warns
-  when the dates start before the first stored value, naming the curve of the CDI or the Selic, which
-  can start earlier. An IPCA month not published
+  when the dates start before the first stored value, naming `get_index_history` for the CDI and the
+  Selic, whose values start earlier. An IPCA month not published
   yet also answers the last one, whose `referenceDate` tells its month; the
   description says not to give it as the inflation of the month asked.
 - **Units say how a value is written** (2026-12-23, after a trial with Claude
@@ -120,7 +119,7 @@ Dated 2026-12-21.
   ask for confirmation, not an enforcement.
 - `AppError` codes, messages, and details are passed through. Creations are
   never retried automatically.
-- **Fewer tools where a call is saved.** Duplicating a curve has no tool: the
+- **Fewer tools where a call is saved.** Duplicating an offer has no tool: the
   assistant reads it and creates the variation. `create_simulation` and
   `edit_simulation` take an offer or the simulation's own terms, saving the
   terms first in a request of their own, as the web app does, and

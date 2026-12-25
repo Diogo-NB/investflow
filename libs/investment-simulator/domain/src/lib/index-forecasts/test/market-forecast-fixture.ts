@@ -1,10 +1,10 @@
 import { CalendarDate, UtcInstant } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../../curves/economic-index.enum';
-import type { SurveyedIndexMedian } from '../../curves/index-value-convention.domain-service';
+import type { EEconomicIndex } from '../../index-histories/economic-index.enum';
+import type { SurveyedIndexMedian } from '../../index-histories/index-value-convention.domain-service';
 import {
   targetSelicMedians,
   type TargetSelicSurveyDate,
-} from '../../curves/test/target-selic-survey-fixture';
+} from '../../index-histories/test/target-selic-survey-fixture';
 import { IndexForecast } from '../index-forecast.aggregate';
 
 const AT = UtcInstant.ofIso('2026-12-24T12:00:00Z');
@@ -20,7 +20,7 @@ export function unsurveyedMarketForecast(index: EEconomicIndex): IndexForecast {
     survey: null,
     revision: 1,
     valuesRevision: 1,
-    valuesRevisionPublishedThrough: null,
+    valuesRevisionPublishedThrough: CalendarDate.of('2026-12-23'),
     deletedAt: null,
   });
 }

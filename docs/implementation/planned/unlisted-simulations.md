@@ -31,9 +31,9 @@ the list, not what is in the database.
   cannot find. The assistant keeps it first, then adds it, in two requests: each
   changes one aggregate.
 - **They expire** 30 days after they were created, through the existing deletion.
-  Otherwise every change to their curve would recalculate them forever. This is a
+  Otherwise every change to their forecast would recalculate them forever. This is a
   follow-up, and an old conversation may then name a simulation that is gone.
-- **They do not block deleting a [user's forecast](./user-index-forecasts.md).** Only listed simulations
+- **They do not block deleting a user's forecast.** Only listed simulations
   do: the user could not find the ones to change. Deleting a forecast then raises an
   event of its own, so the unlisted ones are recalculated and say that their forecast is gone.
 - **No screen lists them** at first.
@@ -43,10 +43,10 @@ the list, not what is in the database.
 
 - The column, with every existing simulation listed.
 - `ListSimulationsQueryHandler`, the only query that decides what is listed, leaves them
-  out. The home and the simulations counted before changing an offer or a curve
+  out. The home and the simulations counted before changing an offer or a forecast
   use it too, so those counts leave them out as well. The workspace, the
   comparison, and the monthly balances read by id and do not change.
-- The `SimulationRepository` lookups by offer, curve, and forecast keep returning them:
+- The `SimulationRepository` lookups by offer and forecast keep returning them:
   recalculation needs them, and so does the check that a simulation's own terms have
   one user.
 - The web app's simulation page shows that a simulation is not listed, with an action to

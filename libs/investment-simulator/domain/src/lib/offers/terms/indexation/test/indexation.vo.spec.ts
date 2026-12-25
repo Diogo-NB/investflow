@@ -1,6 +1,6 @@
 import { CalendarDate, EAppErrorCode } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../../../../curves/economic-index.enum';
-import { IndexValue } from '../../../../curves/index-value.vo';
+import { EEconomicIndex } from '../../../../index-histories/economic-index.enum';
+import { IndexValue } from '../../../../index-histories/index-value.vo';
 import {
   DailyIndexation,
   Indexation,

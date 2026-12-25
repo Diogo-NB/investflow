@@ -3,7 +3,7 @@ import {
   EAppErrorCode,
   UtcInstant,
 } from '@investflow/shared-domain';
-import { EEconomicIndex } from '../curves/economic-index.enum';
+import { EEconomicIndex } from '../index-histories/economic-index.enum';
 import { CreateOfferProps, Offer } from './offer.aggregate';
 import { EOfferScope } from './offer-scope.enum';
 import {

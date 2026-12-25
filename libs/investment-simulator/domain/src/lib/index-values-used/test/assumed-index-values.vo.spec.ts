@@ -13,16 +13,16 @@ const OWN: AssumedForecast = { ownerId: 'user-1', surveyEndDate: null };
 
 function assumed({
   lastDateRead,
-  lastDeclaredDate,
+  lastPublishedDate,
   forecast,
 }: {
   readonly lastDateRead: string;
-  readonly lastDeclaredDate: string;
-  readonly forecast: AssumedForecast | null;
+  readonly lastPublishedDate: string;
+  readonly forecast: AssumedForecast;
 }) {
   const { usedFrom, heldFrom } = AssumedIndexValues.of({
     lastDateRead: CalendarDate.of(lastDateRead),
-    lastDeclaredDate: CalendarDate.of(lastDeclaredDate),
+    lastPublishedDate: CalendarDate.of(lastPublishedDate),
     forecast,
   });
   return [usedFrom?.toIsoString() ?? null, heldFrom?.toIsoString() ?? null];
@@ -30,26 +30,23 @@ function assumed({
 
 describe('AssumedIndexValues', () => {
   it('assumes nothing while the published values reach the last date read', () => {
-    for (const forecast of [null, market('2030-12-31'), OWN]) {
+    for (const forecast of [market(null), market('2030-12-31'), OWN]) {
       expect(
         assumed({
           lastDateRead: '2026-11-30',
-          lastDeclaredDate: '2026-11-30',
+          lastPublishedDate: '2026-11-30',
           forecast,
         }),
       ).toEqual([null, null]);
     }
   });
 
-  it.each([
-    ['without a forecast', null],
-    ['before the first survey', market(null)],
-  ])('holds the last published value %s', (_case, forecast) => {
+  it('holds the last published value before the first survey', () => {
     expect(
       assumed({
         lastDateRead: '2026-10-19',
-        lastDeclaredDate: '2026-10-16',
-        forecast,
+        lastPublishedDate: '2026-10-16',
+        forecast: market(null),
       }),
     ).toEqual([null, '2026-10-17']);
   });
@@ -60,14 +57,14 @@ describe('AssumedIndexValues', () => {
     expect(
       assumed({
         lastDateRead: '2028-05-31',
-        lastDeclaredDate: '2026-11-30',
+        lastPublishedDate: '2026-11-30',
         forecast,
       }),
     ).toEqual(['2026-12-01', null]);
     expect(
       assumed({
         lastDateRead: '2033-05-31',
-        lastDeclaredDate: '2026-11-30',
+        lastPublishedDate: '2026-11-30',
         forecast,
       }),
     ).toEqual(['2026-12-01', '2031-01-01']);
@@ -77,7 +74,7 @@ describe('AssumedIndexValues', () => {
     expect(
       assumed({
         lastDateRead: '2026-10-19',
-        lastDeclaredDate: '2026-10-16',
+        lastPublishedDate: '2026-10-16',
         forecast: market('2026-10-16'),
       }),
     ).toEqual(['2026-10-17', '2026-10-17']);
@@ -87,7 +84,7 @@ describe('AssumedIndexValues', () => {
     expect(
       assumed({
         lastDateRead: '2045-05-31',
-        lastDeclaredDate: '2026-11-30',
+        lastPublishedDate: '2026-11-30',
         forecast: OWN,
       }),
     ).toEqual(['2026-12-01', null]);

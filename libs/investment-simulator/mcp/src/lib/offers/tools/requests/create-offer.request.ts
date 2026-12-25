@@ -15,6 +15,6 @@ export class CreateOfferRequest extends ToolRequest({
     .optional()
     .describe('The issuing bank; ignored for TREASURY_BOND'),
   maturityDate: calendarDate,
-  redemptionTerms,
-  remunerationTerms,
+  redemptionTerms: redemptionTerms.strict(),
+  remunerationTerms: remunerationTerms.strict(),
 }) {}

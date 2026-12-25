@@ -115,7 +115,7 @@ export class Simulation extends AggregateRoot {
   }
 
   // Queues a calculation even when nothing changed, so saving again picks up
-  // edits to the offer and curve.
+  // edits to the offer and forecast.
   edit(
     props: SimulationPremisesProps,
     cause: SimulationCalculationCause,
@@ -164,7 +164,7 @@ export class Simulation extends AggregateRoot {
   }
 
   // Callers check first that no outcome for the current premises was
-  // recorded, which needs the offer and curve.
+  // recorded, which needs the offer and forecast.
   markCalculationFailed(at: UtcInstant): this {
     this.props.calculation = this.props.calculation.failed(at);
     return this;

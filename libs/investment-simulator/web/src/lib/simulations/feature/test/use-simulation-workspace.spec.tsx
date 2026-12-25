@@ -8,9 +8,11 @@ import {
 import {
   cdiOffer,
   optionsRoute,
+  ownTermsWorkspace,
   workspace,
 } from '../../../testing/simulator-fixtures';
 import type { SimulationFormValues } from '../../utils/simulation-form';
+import { useSimulationForm } from '../use-simulation-form';
 import { useSimulationWorkspace } from '../use-simulation-workspace';
 
 const API = '/api/investment-simulator';
@@ -26,7 +28,6 @@ const values: SimulationFormValues = {
   rate: '105',
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
-  curveId: '',
   forecastId: 'cdi-market',
 };
 
@@ -52,6 +53,35 @@ const savedRoutes = {
   ...optionsRoute,
   [`GET ${API}/simulation-workspaces/sim`]: workspace,
 };
+
+// On a forecast the options were read without.
+const createdElsewhere = {
+  ...workspace,
+  forecast: {
+    id: 'elsewhere',
+    name: 'Queda',
+    index: 'CDI',
+    origin: 'OWN',
+    deleted: false,
+    surveyDate: null,
+    usedFrom: null,
+    heldFrom: null,
+  },
+};
+
+const onDeletedForecast = {
+  ...ownTermsWorkspace,
+  forecast: {
+    id: 'gone',
+    name: 'Queda',
+    index: 'CDI',
+    origin: 'OWN',
+    deleted: true,
+    surveyDate: null,
+    usedFrom: null,
+    heldFrom: null,
+  },
+} as const;
 
 function render(api: ReturnType<typeof fakeApi>, id: string, entry: string) {
   const options = harness(api, entry);
@@ -84,6 +114,68 @@ describe('useSimulationWorkspace', () => {
     ]);
   });
 
+  it('opens a simulation on a forecast its options do not list yet', async () => {
+    const api = fakeApi({
+      ...optionsRoute,
+      [`GET ${API}/simulation-workspaces/sim`]: createdElsewhere,
+    });
+    const { result } = render(api, 'sim', '/simulacoes/sim');
+
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const setup = result.current.hook.setup;
+    expect(setup.status === 'ready' && setup.initialValues.forecastId).toBe(
+      'elsewhere',
+    );
+    expect(
+      setup.status === 'ready' &&
+        setup.options.remunerations[1].forecasts.map(({ name }) => name),
+    ).toEqual(['Do mercado', 'Queda lenta', 'Queda']);
+  });
+
+  it('writes nothing for an edit on a deleted forecast', async () => {
+    const api = fakeApi({
+      ...optionsRoute,
+      [`GET ${API}/simulation-workspaces/sim`]: onDeletedForecast,
+      [`PATCH ${API}/offers/own-terms`]: undefined,
+      [`PATCH ${API}/simulations/sim`]: { revision: 4 },
+    });
+    const { result } = render(api, 'sim', '/simulacoes/sim');
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const { setup, edit } = result.current.hook;
+    if (setup.status !== 'ready') return;
+    const form = renderHook(() =>
+      useSimulationForm({ ...setup, ownTermsOffer: setup.workspace.offer }),
+    ).result;
+    const submit = () =>
+      act(() =>
+        form.current.form.handleSubmit((submitted) =>
+          edit.run(
+            {
+              values: submitted,
+              offer: form.current.offer,
+              isOwnTerms: form.current.isOwnTerms,
+              revision: 3,
+            },
+            callbacks(),
+          ),
+        )(),
+      );
+    const writes = () => api.calls().filter((call) => call.startsWith('PATCH'));
+
+    act(() => form.current.form.setValue('rate', '112'));
+    await submit();
+    expect(writes()).toEqual([]);
+
+    act(() => form.current.form.setValue('forecastId', 'cdi-market'));
+    await submit();
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        `PATCH ${API}/offers/own-terms`,
+        `PATCH ${API}/simulations/sim`,
+      ]),
+    );
+  });
+
   it("saves an edit with its form's revision and reports the next one", async () => {
     const api = fakeApi({
       ...savedRoutes,
@@ -108,7 +200,6 @@ describe('useSimulationWorkspace', () => {
         investment: {
           principal: '10000',
           investmentDate: '2026-01-02',
-          curveId: null,
           forecastId: 'cdi-market',
         },
       },

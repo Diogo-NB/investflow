@@ -6,7 +6,7 @@ import {
   Result,
   ValueObject,
 } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
 import type { IndexValuesUsed } from '../index-values-used/index-values-used.vo';
 import type { Indexation } from '../offers/terms/indexation/indexation.vo';
 import {
@@ -200,8 +200,8 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
     if (!indexValues) {
       return Result.err(
         new InvestmentCalculationError(
-          EAppErrorCode.INVESTMENT_CURVE_REQUIRED,
-          'Escolha a curva do índice.',
+          EAppErrorCode.INVESTMENT_INDEX_FORECAST_REQUIRED,
+          'Escolha a previsão do índice.',
           { index },
         ),
       );
@@ -224,7 +224,7 @@ export class InvestmentScenario extends ValueObject<InvestmentScenario> {
     expectedIndex: EEconomicIndex | null,
   ): InvestmentCalculationError {
     return new InvestmentCalculationError(
-      EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
+      EAppErrorCode.INVESTMENT_INDEX_FORECAST_INCOMPATIBLE,
       'Os valores escolhidos não são do índice desta remuneração.',
       { expectedIndex, actualIndex: indexValues.index },
     );

@@ -1,7 +1,6 @@
 import { treasuryOffer, workspace } from '../../../testing/simulator-fixtures';
 import type { SimulationWorkspace } from '../../models/simulation.types';
 import {
-  describeCurveValues,
   describePriceIndexUpdate,
   describeResultBasis,
   describeForecastValues,
@@ -11,6 +10,7 @@ import {
 const MARKET: NonNullable<SimulationWorkspace['forecast']> = {
   id: 'market',
   name: 'Do mercado',
+  index: 'CDI',
   origin: 'SYSTEM',
   deleted: false,
   surveyDate: '2026-12-18',
@@ -31,14 +31,6 @@ const UNSURVEYED = {
   usedFrom: null,
   heldFrom: '2026-12-01',
 };
-const CURVE: NonNullable<SimulationWorkspace['curve']> = {
-  id: 'curve',
-  name: 'CDI 14,90%',
-  deleted: false,
-  lastIntervalEnd: '2026-11-30',
-  heldFrom: '2026-12-01',
-};
-
 it.each([
   [
     'the market',
@@ -64,13 +56,6 @@ it.each([
   ['published values', { ...MARKET, usedFrom: null }, null],
 ])('says what a result on %s assumes', (_, forecast, text) => {
   expect(describeForecastValues(forecast)).toBe(text);
-});
-
-it('says from when a curve holds its last value', () => {
-  expect(describeCurveValues(CURVE)).toBe(
-    'A curva tem valores até 30/11/2026; depois, o último valor é mantido.',
-  );
-  expect(describeCurveValues({ ...CURVE, heldFrom: null })).toBeNull();
 });
 
 it('describes when a price index corrects the balance', () => {
@@ -102,8 +87,7 @@ const CDI: Partial<SimulationWorkspace> = {
     ...workspace.offer,
     remunerationTerms: { kind: 'CDI_PLUS', rate: '0.01' },
   },
-  curve: CURVE,
-  forecast: null,
+  forecast: UNSURVEYED,
 };
 const IPCA: Partial<SimulationWorkspace> = {
   offer: {
@@ -157,15 +141,12 @@ describe('describeResultBasis', () => {
   });
 
   it.each([
-    // The curve is still the CDI's, which the new terms cannot use.
+    // The forecast is still the CDI's, which the new terms cannot use.
     [
       'CDI changed to IPCA',
-      outdated('INVALID', { ...IPCA, curve: CURVE, forecast: null }),
+      outdated('INVALID', { ...IPCA, forecast: UNSURVEYED }),
     ],
-    [
-      'IPCA changed to CDI',
-      outdated('INVALID', { ...CDI, curve: null, forecast: MARKET }),
-    ],
+    ['IPCA changed to CDI', outdated('INVALID', { ...CDI, forecast: MARKET })],
     ['a recalculation that failed', outdated('FAILED', IPCA)],
     [
       'a change that added a custody fee',
@@ -185,17 +166,13 @@ describe('describeResultBasis', () => {
 });
 
 it('tells what a current result assumes after the published values', () => {
-  const assumption = (
-    values: Pick<SimulationWorkspace, 'curve' | 'forecast'>,
-  ) => indexValuesAssumption({ ...workspace, ...values });
+  const assumption = (forecast: SimulationWorkspace['forecast']) =>
+    indexValuesAssumption({ ...workspace, forecast });
 
-  expect(assumption({ curve: null, forecast: MARKET })).toBe('MARKET_FORECAST');
-  expect(assumption({ curve: null, forecast: OWN })).toBe('FORECAST');
-  expect(assumption({ curve: null, forecast: UNSURVEYED })).toBe('HELD_VALUE');
-  expect(assumption({ curve: CURVE, forecast: null })).toBe('HELD_VALUE');
-  expect(
-    assumption({ curve: null, forecast: { ...OWN, usedFrom: null } }),
-  ).toBeNull();
+  expect(assumption(MARKET)).toBe('MARKET_FORECAST');
+  expect(assumption(OWN)).toBe('FORECAST');
+  expect(assumption(UNSURVEYED)).toBe('HELD_VALUE');
+  expect(assumption({ ...OWN, usedFrom: null })).toBeNull();
   // A fixed rate.
-  expect(assumption({ curve: null, forecast: null })).toBeNull();
+  expect(assumption(null)).toBeNull();
 });

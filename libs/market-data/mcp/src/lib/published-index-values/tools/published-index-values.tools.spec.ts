@@ -85,7 +85,7 @@ describe('PublishedIndexValuesTools', () => {
   });
 
   it.each(['CDI', 'SELIC'])(
-    'sends dates before the stored %s to its curve, which can start earlier',
+    'sends dates before the stored %s to its history, which can start earlier',
     async (index) => {
       const day = { index, startDate: '2026-12-19', endDate: '2026-12-19' };
       await bench({
@@ -105,7 +105,7 @@ describe('PublishedIndexValuesTools', () => {
       const { answer } = await tools.call('list_index_values', day);
 
       expect(answer).toMatchObject({
-        warning: expect.stringContaining('get_curve'),
+        warning: expect.stringContaining('get_index_history'),
       });
     },
   );

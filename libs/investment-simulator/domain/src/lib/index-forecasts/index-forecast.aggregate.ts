@@ -6,12 +6,12 @@ import {
   Revision,
   UtcInstant,
 } from '@investflow/shared-domain';
-import type { EEconomicIndex } from '../curves/economic-index.enum';
+import type { EEconomicIndex } from '../index-histories/economic-index.enum';
 import {
   INDEX_VALUE_CONVENTIONS,
   type SurveyedIndexMedian,
-} from '../curves/index-value-convention.domain-service';
-import type { PublishedIndexValues } from '../index-values-used/index-values-used-builder.domain-service';
+} from '../index-histories/index-value-convention.domain-service';
+import type { PublishedIndexIntervals } from '../index-values-used/index-values-used-builder.domain-service';
 import { IndexValuePublication } from '../index-values-used/index-value-publication.vo';
 import type { ForecastStep } from './forecast-step.vo';
 import {
@@ -46,9 +46,8 @@ interface IndexForecastProps {
   steps: readonly ForecastStep[];
   // Null on a user's, and on the market's before the first one.
   survey: AppliedSurvey | null;
-  // The last published date of the index when valuesRevision last rose. Null
-  // only on the market's, when its index had no published values yet.
-  valuesRevisionPublishedThrough: CalendarDate | null;
+  // The last published date of the index when valuesRevision last rose.
+  valuesRevisionPublishedThrough: CalendarDate;
   deletedAt: UtcInstant | null;
 }
 
@@ -136,7 +135,7 @@ export class IndexForecast extends AggregateRoot {
     return this.valuesRevisionTracker.value;
   }
 
-  get valuesRevisionPublishedThrough(): CalendarDate | null {
+  get valuesRevisionPublishedThrough(): CalendarDate {
     return this.props.valuesRevisionPublishedThrough;
   }
 
@@ -184,13 +183,11 @@ export class IndexForecast extends AggregateRoot {
     }
     const name = edit.name?.trim() ?? this.props.name;
     const steps = edit.steps ? sortSteps(edit.steps) : this.props.steps;
-    const areStepsUnchanged = this.hasSteps(steps);
     const invalid =
       IndexForecast.validateName(name) ??
-      (areStepsUnchanged
-        ? null
-        : IndexForecast.validateSteps(this.props.index, steps));
+      IndexForecast.validateSteps(this.props.index, steps);
     if (invalid) return Result.err(invalid);
+    const areStepsUnchanged = this.hasSteps(steps);
     if (areStepsUnchanged && name === this.props.name) return Result.ok(this);
 
     this.props.name = name;
@@ -259,14 +256,11 @@ export class IndexForecast extends AggregateRoot {
   // valuesRevision last rose: that also covers a publication it was never told
   // of. Days published as expected change nothing, whatever their number.
   applyPublishedValues(
-    published: PublishedIndexValues,
+    published: PublishedIndexIntervals,
     occurredAt: UtcInstant,
   ): this {
     const { valuesRevisionPublishedThrough: since } = this.props;
-    if (
-      since &&
-      !IndexValuePublication.of(published, since).changesValuesOn(this)
-    ) {
+    if (!IndexValuePublication.of(published, since).changesValuesOn(this)) {
       return this;
     }
 

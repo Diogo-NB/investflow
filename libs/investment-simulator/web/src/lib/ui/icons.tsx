@@ -123,7 +123,7 @@ export function InvestmentPlanIcon(props: IconProps) {
   );
 }
 
-export function CurveIcon(props: IconProps) {
+export function IndexIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M3.25 3.25v13.5h13.5" />
@@ -154,15 +154,6 @@ export function CopyIcon(props: IconProps) {
     <Icon {...props}>
       <rect x="6.75" y="6.75" width="9.5" height="9.5" rx="1.5" />
       <path d="M13.25 6.75V5A1.25 1.25 0 0 0 12 3.75H5A1.25 1.25 0 0 0 3.75 5v7A1.25 1.25 0 0 0 5 13.25h1.75" />
-    </Icon>
-  );
-}
-
-export function LockIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <rect x="4.25" y="8.75" width="11.5" height="8" rx="1.5" />
-      <path d="M6.75 8.75V6.5a3.25 3.25 0 0 1 6.5 0v2.25" />
     </Icon>
   );
 }

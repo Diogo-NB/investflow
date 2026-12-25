@@ -1,13 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
-  Curve,
-  IndexForecast,
   Simulation,
   SimulationCalculationPremises,
 } from '@investflow/investment-simulator-domain';
 import { AppError, Result } from '@investflow/shared-domain';
-import { CurveRepository } from '../../curves/curve.repository';
-import { PUBLISHED_CURVE_NAMES } from '../../curves/shared/published-curve-names';
+import { IndexHistoryRepository } from '../../index-histories/index-history.repository';
 import { OfferRepository } from '../../offers/offer.repository';
 import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 
@@ -17,42 +14,30 @@ import { IndexForecastRepository } from '../../index-forecasts/index-forecast.re
 export class SimulationCalculationPremisesLoader {
   constructor(
     private readonly offerRepository: OfferRepository,
-    private readonly curveRepository: CurveRepository,
+    private readonly historyRepository: IndexHistoryRepository,
     private readonly forecastRepository: IndexForecastRepository,
   ) {}
 
   async load({
     offerId,
-    investment: { curveId, forecastId },
+    investment: { forecastId },
   }: Simulation): Promise<Result<SimulationCalculationPremises, AppError>> {
     const offer = await this.offerRepository.findById(offerId);
     if (offer.isErr()) return offer;
-    // Before the curve: published values are committed before they raise the
+    if (!forecastId) {
+      return Result.ok({ offer: offer.value, indexValues: null });
+    }
+    // Before the published values: they are committed before they raise the
     // forecast's revision, so whoever reads the new revision finds them. A result
     // read the other way around could keep old values under it.
-    const forecast = forecastId
-      ? await this.forecastRepository.findById(forecastId)
-      : Result.ok(null);
+    const forecast = await this.forecastRepository.findById(forecastId);
     if (forecast.isErr()) return forecast;
-    const curve = await this.loadCurve(curveId, forecast.value);
-    if (curve.isErr()) return curve;
-    return Result.ok({
+    const history = await this.historyRepository.findByIndex(
+      forecast.value.index,
+    );
+    return history.map((value) => ({
       offer: offer.value,
-      curve: curve.value,
-      forecast: forecast.value,
-    });
-  }
-
-  private async loadCurve(
-    curveId: string | null,
-    forecast: IndexForecast | null,
-  ): Promise<Result<Curve | null, AppError>> {
-    if (forecast) {
-      return this.curveRepository.findSystemCurve(
-        forecast.index,
-        PUBLISHED_CURVE_NAMES[forecast.index],
-      );
-    }
-    return curveId ? this.curveRepository.findById(curveId) : Result.ok(null);
+      indexValues: { history: value, forecast: forecast.value },
+    }));
   }
 }
