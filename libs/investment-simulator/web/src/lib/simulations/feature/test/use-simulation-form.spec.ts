@@ -22,7 +22,7 @@ const initialValues: SimulationFormValues = {
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
   curveId: 'cdi',
-  userForecastId: '',
+  forecastId: '',
 };
 
 function render(
@@ -56,22 +56,22 @@ describe('useSimulationForm', () => {
 
   it('takes a forecast in place of the curve, following the published values', () => {
     const { result } = render();
-    expect(result.current.userForecastOptions).toEqual([cdiForecast]);
+    expect(result.current.forecastOptions).toEqual([cdiForecast]);
 
     act(() => result.current.chooseIndexValues('cdi-forecast'));
     expect(result.current.values).toMatchObject({
       curveId: '',
-      userForecastId: 'cdi-forecast',
+      forecastId: 'cdi-forecast',
     });
     expect(result.current.curve).toBe(cdiCurve);
 
     // Another CDI offer keeps it; another index cannot use it.
     act(() => result.current.chooseOffer(cdiOffer));
-    expect(result.current.values.userForecastId).toBe('cdi-forecast');
+    expect(result.current.values.forecastId).toBe('cdi-forecast');
     act(() => result.current.changeKind('SELIC_PERCENTAGE'));
     expect(result.current.values).toMatchObject({
       curveId: 'selic',
-      userForecastId: '',
+      forecastId: '',
     });
   });
 

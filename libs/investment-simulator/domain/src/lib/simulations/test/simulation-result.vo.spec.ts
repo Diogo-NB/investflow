@@ -71,7 +71,7 @@ describe('SimulationResult', () => {
         maturityDate: CalendarDate.of(maturityDate),
       },
       indexValues: {
-        kind: 'USER_FORECAST',
+        kind: 'FORECAST',
         valuesRevision: 5,
         index,
         publishedThrough: CalendarDate.of(publishedThrough),
@@ -93,7 +93,7 @@ describe('SimulationResult', () => {
       'v1|simulation:2|offerTerms:3|curveValues:null|methodology:"cdb-252-v1"',
     );
     expect(onForecast(EEconomicIndex.CDI, '2030-01-02', '2026-12-23')).toBe(
-      'v1|simulation:2|offerTerms:3|userForecastValues:5|publishedThrough:"2026-12-23"|methodology:"cdb-252-v1"',
+      'v1|simulation:2|offerTerms:3|forecastValues:5|publishedThrough:"2026-12-23"|methodology:"cdb-252-v1"',
     );
   });
 

@@ -81,7 +81,7 @@ model Simulation {
   curveId         String?                    @map("curve_id") @db.Uuid
   // Null when the simulation follows its curve. With one, the curve is the one
   // that gives the published values.
-  userForecastId  String?                    @map("user_forecast_id") @db.Uuid
+  forecastId  String?                    @map("forecast_id") @db.Uuid
   principal       Decimal                    @db.Decimal(65, 30)
   investmentDate  DateTime                   @map("investment_date") @db.Date
   revision        Int
@@ -90,7 +90,7 @@ model Simulation {
   updatedAt       DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
   offer           Offer                      @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   curve           Curve?                     @relation(fields: [curveId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  userForecast    UserIndexForecast?         @relation(fields: [userForecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  forecast    IndexForecast?         @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   calculation     SimulationCalculation?
   result          SimulationResult?
   investmentPlans InvestmentPlanSimulation[]
@@ -98,7 +98,7 @@ model Simulation {
   @@index([ownerId])
   @@index([offerId])
   @@index([curveId])
-  @@index([userForecastId])
+  @@index([forecastId])
   @@map("simulation")
 }
 
@@ -280,7 +280,7 @@ model CurveForecastInterval {
 }
 
 // What a user expects of an index, after its published values.
-model UserIndexForecast {
+model IndexForecast {
   id             String                  @id @db.Uuid
   ownerId        String                  @map("owner_id")
   index          EconomicIndex
@@ -291,22 +291,22 @@ model UserIndexForecast {
   deletedAt      DateTime?               @map("deleted_at") @db.Timestamptz(3)
   createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
-  steps          UserIndexForecastStep[]
+  steps          IndexForecastStep[]
   simulations    Simulation[]
 
   @@index([ownerId])
-  @@map("user_index_forecast")
+  @@map("index_forecast")
 }
 
 // From its start date on, the index is expected to have the value.
-model UserIndexForecastStep {
-  userForecastId String            @map("user_forecast_id") @db.Uuid
+model IndexForecastStep {
+  forecastId String            @map("forecast_id") @db.Uuid
   startDate      DateTime          @map("start_date") @db.Date
   value          Decimal           @db.Decimal(65, 30)
-  userForecast   UserIndexForecast @relation(fields: [userForecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  forecast   IndexForecast @relation(fields: [forecastId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@id([userForecastId, startDate])
-  @@map("user_index_forecast_step")
+  @@id([forecastId, startDate])
+  @@map("index_forecast_step")
 }
 
 enum PublishedIndex {

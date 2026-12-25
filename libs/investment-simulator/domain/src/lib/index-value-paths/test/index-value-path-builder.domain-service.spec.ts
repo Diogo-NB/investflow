@@ -2,7 +2,7 @@ import { CalendarDate, CalendarDateRange } from '@investflow/shared-domain';
 import { CurveInterval } from '../../curves/curve-interval.vo';
 import { EEconomicIndex } from '../../curves/economic-index.enum';
 import { IndexValue } from '../../curves/index-value.vo';
-import { ForecastStep } from '../../user-index-forecasts/forecast-step.vo';
+import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
 import { IndexValuePathBuilder } from '../index-value-path-builder.domain-service';
 import type { IndexValuePath } from '../index-value-path.vo';
 
@@ -19,7 +19,7 @@ const follow = (
   intervals: readonly CurveInterval[],
   steps: readonly (readonly [string, string])[],
 ) =>
-  IndexValuePathBuilder.followingUserForecast(
+  IndexValuePathBuilder.followingForecast(
     { index, intervals },
     {
       index,
@@ -42,7 +42,7 @@ const PUBLISHED = [
   interval('2025-06-19', '2026-12-23', '0.1365'),
 ];
 
-describe('IndexValuePathBuilder.followingUserForecast', () => {
+describe('IndexValuePathBuilder.followingForecast', () => {
   it('repeats the last published value until the first step, then follows the steps', () => {
     const path = follow(CDI, PUBLISHED, [
       ['2027-07-01', '0.12'],
@@ -118,7 +118,7 @@ describe('IndexValuePathBuilder.followingUserForecast', () => {
 
   it('refuses the published values of another index', () => {
     expect(() =>
-      IndexValuePathBuilder.followingUserForecast(
+      IndexValuePathBuilder.followingForecast(
         { index: SELIC, intervals: PUBLISHED },
         {
           index: CDI,

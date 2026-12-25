@@ -4,7 +4,7 @@ import {
   describeAssumedValues,
   describePriceIndexUpdate,
   describeResultBasis,
-  describeUserForecast,
+  describeForecast,
   indexValuesAssumption,
 } from '../result-basis';
 
@@ -51,11 +51,11 @@ describe('describeAssumedValues', () => {
 
 it("tells the published values from the user's forecast", () => {
   const forecast = { id: 'f', name: 'Queda lenta', deleted: false };
-  expect(describeUserForecast({ ...forecast, usedFrom: '2026-12-24' })).toBe(
+  expect(describeForecast({ ...forecast, usedFrom: '2026-12-24' })).toBe(
     'Valores publicados até 23/12/2026; depois, o resultado usa a sua previsão “Queda lenta”.',
   );
   // It matured on published values alone.
-  expect(describeUserForecast({ ...forecast, usedFrom: null })).toBeNull();
+  expect(describeForecast({ ...forecast, usedFrom: null })).toBeNull();
 });
 
 it('describes when a price index corrects the balance', () => {
@@ -178,18 +178,18 @@ it('tells what a current result assumes after the published values', () => {
     'MARKET_FORECAST',
   );
   expect(indexValuesAssumption({ ...workspace, ...CDI })).toBe('HELD_VALUE');
-  const userForecast = {
+  const forecast = {
     id: 'cdi-forecast',
     name: 'Queda lenta',
     deleted: false,
     usedFrom: '2026-12-24',
   };
-  const onForecast = { ...workspace, curve: null, userForecast };
-  expect(indexValuesAssumption(onForecast)).toBe('USER_FORECAST');
+  const onForecast = { ...workspace, curve: null, forecast };
+  expect(indexValuesAssumption(onForecast)).toBe('FORECAST');
   expect(
     indexValuesAssumption({
       ...onForecast,
-      userForecast: { ...userForecast, usedFrom: null },
+      forecast: { ...forecast, usedFrom: null },
     }),
   ).toBeNull();
   expect(indexValuesAssumption(workspace)).toBeNull();

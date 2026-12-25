@@ -96,7 +96,7 @@ function workspace(
     result?: unknown;
     offer?: Partial<Record<string, unknown>>;
     curve?: Partial<Record<string, unknown>>;
-    userForecast?: { id: string; name: string; deletedAt: Date | null };
+    forecast?: { id: string; name: string; deletedAt: Date | null };
     calculation?: Partial<Record<string, unknown>>;
   } = {},
 ) {
@@ -106,8 +106,8 @@ function workspace(
     principal: new Prisma.Decimal('1000.50'),
     investmentDate: date('2026-01-02'),
     curveId: 'curve-id',
-    userForecastId: overrides.userForecast?.id ?? null,
-    userForecast: overrides.userForecast ?? null,
+    forecastId: overrides.forecast?.id ?? null,
+    forecast: overrides.forecast ?? null,
     offer: {
       id: 'offer-id',
       titleType: 'CDB',
@@ -182,7 +182,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
         principal: '1000.5',
         investmentDate: '2026-01-02',
         curveId: 'curve-id',
-        userForecastId: null,
+        forecastId: null,
       },
     });
     expect(output.value.offer).toEqual({
@@ -205,7 +205,7 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
       lastIntervalEnd: '2026-02-02',
       assumedValues: { forecast: null, heldFrom: '2026-02-03' },
     });
-    expect(output.value.userForecast).toBeNull();
+    expect(output.value.forecast).toBeNull();
     expect(output.value.priceIndexUpdate).toBeNull();
     expect(output.value.custodyFeeRule).toBeNull();
     expect(output.value.calculation).toEqual({
@@ -324,14 +324,14 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
 
   it('says from which date the forecast of the user is read', async () => {
     const forecast = { id: 'fall', name: 'Queda lenta', deletedAt: null };
-    const { value } = await setup(workspace({ userForecast: forecast }))();
+    const { value } = await setup(workspace({ forecast: forecast }))();
 
     expect(value.curve).toBeNull();
     expect(value.simulation.investment).toMatchObject({
       curveId: null,
-      userForecastId: 'fall',
+      forecastId: 'fall',
     });
-    expect(value.userForecast).toEqual({
+    expect(value.forecast).toEqual({
       id: 'fall',
       name: 'Queda lenta',
       deleted: false,
@@ -340,11 +340,11 @@ describe('GetSimulationWorkspaceQueryHandler', () => {
 
     const published = await setup(
       workspace({
-        userForecast: forecast,
+        forecast: forecast,
         curve: { intervals: [{ endDate: date('2026-03-31') }] },
       }),
     )();
-    expect(published.value.userForecast?.usedFrom).toBeNull();
+    expect(published.value.forecast?.usedFrom).toBeNull();
   });
 
   it.each([

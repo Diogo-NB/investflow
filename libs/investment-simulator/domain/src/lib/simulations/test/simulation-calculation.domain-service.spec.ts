@@ -12,7 +12,7 @@ import {
 import { Curve } from '../../curves/curve.aggregate';
 import { Offer } from '../../offers/offer.aggregate';
 import { ETitleType } from '../../offers/title-type.enum';
-import type { UserIndexForecast } from '../../user-index-forecasts/user-index-forecast.aggregate';
+import type { IndexForecast } from '../../index-forecasts/index-forecast.aggregate';
 import { InvestmentInputs } from '../investment-inputs.vo';
 import { SimulationCalculationService } from '../simulation-calculation.domain-service';
 import { SimulationResult } from '../simulation-result.vo';
@@ -43,11 +43,11 @@ function calculate(
   chosen: Offer,
   inputs: InvestmentInputs = investment(),
   curve: Curve | null = null,
-  userForecast: UserIndexForecast | null = null,
+  forecast: IndexForecast | null = null,
 ) {
   return calculationService.calculate(
     simulation(chosen, inputs),
-    { offer: chosen, curve, userForecast },
+    { offer: chosen, curve, forecast },
     CALCULATED_AT,
   );
 }
@@ -60,7 +60,7 @@ describe('SimulationCalculationService', () => {
           .validate(investment(), {
             offer: offer(),
             curve: null,
-            userForecast: null,
+            forecast: null,
           })
           .isOk(),
       ).toBe(true);
@@ -71,20 +71,20 @@ describe('SimulationCalculationService', () => {
         calculationService.validate(investment({ principal: Money.of('0') }), {
           offer: offer(),
           curve: null,
-          userForecast: null,
+          forecast: null,
         }).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID);
       expect(
         calculationService.validate(
           investment({ investmentDate: '2026-01-03' }),
-          { offer: offer(), curve: null, userForecast: null },
+          { offer: offer(), curve: null, forecast: null },
         ).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY);
       expect(
         calculationService.validate(investment(), {
           offer: offer(percentageOf(EEconomicIndex.CDI)),
           curve: null,
-          userForecast: null,
+          forecast: null,
         }).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_CURVE_REQUIRED);
     });
@@ -102,7 +102,7 @@ describe('SimulationCalculationService', () => {
             {
               offer: offer(percentageOf(EEconomicIndex.CDI)),
               curve,
-              userForecast: null,
+              forecast: null,
             },
           )
           .isOk(),
@@ -187,12 +187,12 @@ describe('SimulationCalculationService', () => {
     it('reads the published values, then the forecast of the user', () => {
       const cdi = percentageOf(EEconomicIndex.CDI);
       const curve = cdiCurve('2026-01-02');
-      const userForecast = cdiForecast();
+      const forecast = cdiForecast();
       const outcome = calculate(
         offer(cdi),
-        investment({ curveId: curve.id, userForecastId: userForecast.id }),
+        investment({ curveId: curve.id, forecastId: forecast.id }),
         curve,
-        userForecast,
+        forecast,
       );
 
       if (outcome.kind !== 'CALCULATED') throw new Error(outcome.kind);
@@ -210,7 +210,7 @@ describe('SimulationCalculationService', () => {
               maturityDate: CalendarDate.of('2026-01-06'),
             },
             indexValues: {
-              kind: 'USER_FORECAST',
+              kind: 'FORECAST',
               valuesRevision: 1,
               index: EEconomicIndex.CDI,
               publishedThrough: CalendarDate.of('2026-01-02'),
@@ -223,13 +223,13 @@ describe('SimulationCalculationService', () => {
 
     it('refuses a forecast of another index', () => {
       const curve = cdiCurve();
-      const userForecast = cdiForecast();
+      const forecast = cdiForecast();
 
       const outcome = calculate(
         offer(percentageOf(EEconomicIndex.SELIC)),
-        investment({ curveId: curve.id, userForecastId: userForecast.id }),
+        investment({ curveId: curve.id, forecastId: forecast.id }),
         curve,
-        userForecast,
+        forecast,
       );
 
       expect(outcome.kind === 'INVALID' && outcome.reason.code).toBe(
@@ -268,7 +268,7 @@ describe('SimulationCalculationService', () => {
       expect(
         SimulationCalculationService.isCurrent(
           simulation(chosen, investment()),
-          { offer: chosen, curve: null, userForecast: null },
+          { offer: chosen, curve: null, forecast: null },
         ),
       ).toBe(false);
     });
@@ -285,7 +285,7 @@ describe('SimulationCalculationService', () => {
         recorded.recordCalculation(
           calculationService.calculate(
             recorded,
-            { offer: chosen, curve: null, userForecast: null },
+            { offer: chosen, curve: null, forecast: null },
             CALCULATED_AT,
           ),
           CALCULATED_AT,
@@ -295,7 +295,7 @@ describe('SimulationCalculationService', () => {
           SimulationCalculationService.isCurrent(recorded, {
             offer: chosen,
             curve: null,
-            userForecast: null,
+            forecast: null,
           }),
         ).toBe(true);
       },
@@ -307,7 +307,7 @@ describe('SimulationCalculationService', () => {
       recorded.recordCalculation(
         calculationService.calculate(
           recorded,
-          { offer: chosen, curve: null, userForecast: null },
+          { offer: chosen, curve: null, forecast: null },
           CALCULATED_AT,
         ),
         CALCULATED_AT,
@@ -324,7 +324,7 @@ describe('SimulationCalculationService', () => {
         SimulationCalculationService.isCurrent(recorded, {
           offer: chosen,
           curve: null,
-          userForecast: null,
+          forecast: null,
         }),
       ).toBe(false);
     });
@@ -335,7 +335,7 @@ describe('SimulationCalculationService', () => {
       recorded.recordCalculation(
         calculationService.calculate(
           recorded,
-          { offer: chosen, curve: null, userForecast: null },
+          { offer: chosen, curve: null, forecast: null },
           CALCULATED_AT,
         ),
         CALCULATED_AT,

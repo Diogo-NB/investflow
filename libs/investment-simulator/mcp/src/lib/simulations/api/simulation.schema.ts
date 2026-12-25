@@ -43,7 +43,7 @@ export const simulationListItem = z.object({
       followsMarket: z.boolean(),
     })
     .nullable(),
-  userForecast: z
+  forecast: z
     .object({ name: z.string(), deleted: z.boolean() })
     .nullable()
     .describe("The user's forecast it uses instead of a curve"),
@@ -90,7 +90,7 @@ export const simulation = z.object({
       principal: amount,
       investmentDate: calendarDate,
       curveId: z.string().nullable(),
-      userForecastId: z.string().nullable(),
+      forecastId: z.string().nullable(),
     }),
   }),
   offer: offer.extend({
@@ -122,7 +122,7 @@ export const simulation = z.object({
       }),
     })
     .nullable(),
-  userForecast: z
+  forecast: z
     .object({
       id: z.string(),
       name: z.string(),

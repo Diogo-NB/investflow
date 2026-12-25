@@ -48,7 +48,7 @@ export function resultBasisNotes({
   offer,
   result,
   curve,
-  userForecast,
+  forecast,
   priceIndexUpdate,
   custodyFeeRule,
 }: Pick<
@@ -57,7 +57,7 @@ export function resultBasisNotes({
   | 'offer'
   | 'result'
   | 'curve'
-  | 'userForecast'
+  | 'forecast'
   | 'priceIndexUpdate'
   | 'custodyFeeRule'
 >): string[] {
@@ -95,10 +95,10 @@ export function resultBasisNotes({
             'be checked.'),
     );
   }
-  if (userForecast?.usedFrom) {
+  if (forecast?.usedFrom) {
     notes.push(
-      `From ${userForecast.usedFrom} on, the values are not published yet, and the result uses ` +
-        `the user's own forecast "${userForecast.name}".`,
+      `From ${forecast.usedFrom} on, the values are not published yet, and the result uses ` +
+        `the user's own forecast "${forecast.name}".`,
     );
   }
   if (!curve) return notes;

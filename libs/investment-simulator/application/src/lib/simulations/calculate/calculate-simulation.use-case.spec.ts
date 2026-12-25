@@ -20,9 +20,9 @@ import { CurveNotFoundError } from '../../curves/curve-not-found.error';
 import { CurveRepository } from '../../curves/curve.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
-import { UserIndexForecastNotFoundError } from '../../user-index-forecasts/user-index-forecast-not-found.error';
+import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
-import { UserIndexForecastRepository } from '../../user-index-forecasts/user-index-forecast.repository';
+import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 import { SimulationCalculationPremisesLoader } from '../shared/simulation-calculation-premises-loader.service';
 import { SimulationRepository } from '../simulation.repository';
 import {
@@ -45,10 +45,10 @@ const recordedFrom = (premises: SimulationPremiseVersions) =>
 
 function setup(
   curveId: string | null = null,
-  userForecastId: string | null = null,
+  forecastId: string | null = null,
 ) {
   const offer = catalogOffer();
-  const simulation = ownedSimulation(offer.id, curveId, userForecastId);
+  const simulation = ownedSimulation(offer.id, curveId, forecastId);
   const simulations = {
     findById: vi.fn().mockResolvedValue(Result.ok(simulation)),
     save: vi.fn().mockResolvedValue(Result.ok(undefined)),
@@ -59,12 +59,12 @@ function setup(
   const curves = {
     findById: vi.fn(),
   } as unknown as Mocked<CurveRepository>;
-  const userForecasts = {
+  const forecasts = {
     findById: vi.fn(),
-  } as unknown as Mocked<UserIndexForecastRepository>;
+  } as unknown as Mocked<IndexForecastRepository>;
   const useCase = new CalculateSimulationUseCase(
     simulations,
-    new SimulationCalculationPremisesLoader(offers, curves, userForecasts),
+    new SimulationCalculationPremisesLoader(offers, curves, forecasts),
     new SimulationCalculationService(new InvestmentCalculator()),
     { now: () => NOW } as unknown as Clock,
   );
@@ -76,7 +76,7 @@ function setup(
     simulations,
     offers,
     curves,
-    userForecasts,
+    forecasts,
     execute,
   };
 }
@@ -153,11 +153,11 @@ describe('CalculateSimulationUseCase', () => {
       'forecast',
       (deps: ReturnType<typeof setup>) => {
         deps.curves.findById.mockResolvedValue(Result.ok(cdiCurve()));
-        deps.userForecasts.findById.mockResolvedValue(
-          Result.err(new UserIndexForecastNotFoundError('forecast-id')),
+        deps.forecasts.findById.mockResolvedValue(
+          Result.err(new IndexForecastNotFoundError('forecast-id')),
         );
       },
-      EAppErrorCode.USER_INDEX_FORECAST_NOT_FOUND,
+      EAppErrorCode.INDEX_FORECAST_NOT_FOUND,
     ],
   ])('records a deleted %s as invalid', async (_, arrange, code) => {
     const deps = setup('curve-id', 'forecast-id');

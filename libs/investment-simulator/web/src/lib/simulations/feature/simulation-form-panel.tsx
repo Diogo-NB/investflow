@@ -548,13 +548,13 @@ function OfferTermFields({
 const newTabLink = 'text-accent underline';
 
 function IndexForecastHint({
-  simulation: { index, values, curve, userForecastOptions, startsBeforeCurve },
+  simulation: { index, values, curve, forecastOptions, startsBeforeCurve },
 }: {
   readonly simulation: SimulationForm;
 }) {
   if (!index || !curve) return null;
   const { startDate, endDate } = curve.coverage;
-  const isOwnForecast = values.userForecastId !== '';
+  const isOwnForecast = values.forecastId !== '';
   const isPublished = curve.followsMarket;
   const text = (() => {
     if (startsBeforeCurve) {
@@ -578,7 +578,7 @@ function IndexForecastHint({
       {text}{' '}
       {isOwnForecast ? (
         <Link
-          to={`/previsoes/${values.userForecastId}`}
+          to={`/previsoes/${values.forecastId}`}
           target="_blank"
           className={newTabLink}
         >
@@ -586,7 +586,7 @@ function IndexForecastHint({
           <span className="sr-only"> (abre em outra aba)</span>
         </Link>
       ) : (
-        userForecastOptions.length === 0 && (
+        forecastOptions.length === 0 && (
           <Link
             to={`/previsoes/nova?indice=${index}`}
             target="_blank"
@@ -610,10 +610,10 @@ function InvestmentFieldset({
   readonly saved: SimulationWorkspace | null;
   readonly pending: boolean;
 }) {
-  const { form, values, index, curveOptions, userForecastOptions } = simulation;
-  const chosenId = values.userForecastId || values.curveId;
+  const { form, values, index, curveOptions, forecastOptions } = simulation;
+  const chosenId = values.forecastId || values.curveId;
   const deletedMessage =
-    saved?.userForecast?.deleted && chosenId === saved.userForecast.id
+    saved?.forecast?.deleted && chosenId === saved.forecast.id
       ? 'Sem previsão, escolha outra.'
       : saved?.curve?.deleted && chosenId === saved.curve.id
         ? 'Sem curva, escolha outra.'
@@ -639,7 +639,7 @@ function InvestmentFieldset({
   const groups = [
     {
       label: 'Minhas previsões',
-      options: userForecastOptions.map(({ id, name }) => ({
+      options: forecastOptions.map(({ id, name }) => ({
         value: id,
         label: name,
       })),

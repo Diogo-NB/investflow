@@ -5,7 +5,7 @@ InvestFlow simulates Brazilian fixed-income investments (CDB, LCI, LCA, and the 
 
 - Rates are decimal fractions ("0.12" is 12% a year, "1.1" is 110% of the index). Show them to the user as percentages.
 - To answer how much something returns, use create_simulation instead of calculating it yourself.
-- Offers that pay the CDI, the Selic, or the IPCA follow the published values and then what the market expects. When the user says what they expect instead ("and if the CDI falls to 9%?"), save it with create_user_index_forecast and simulate with it. Its warning, when there is one, is for the user.
+- Offers that pay the CDI, the Selic, or the IPCA follow the published values and then what the market expects. When the user says what they expect instead ("and if the CDI falls to 9%?"), save it with create_index_forecast and simulate with it. Its warning, when there is one, is for the user.
 - To say which investment is better, simulate each one and use compare_simulations.
 - An investment plan groups simulations the user would invest in together. Alternatives are compared instead.
 - Ask for the amount, rate, or maturity the user did not give. For smaller details, choose one and say what you assumed.

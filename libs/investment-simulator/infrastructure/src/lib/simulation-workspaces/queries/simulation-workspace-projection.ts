@@ -25,7 +25,7 @@ export interface InvestmentOutput {
   readonly investmentDate: string;
   // Null for fixed rates and on a user's forecast.
   readonly curveId: string | null;
-  readonly userForecastId: string | null;
+  readonly forecastId: string | null;
 }
 
 // Decimal fractions: 0.1028 is 10.28%.
@@ -137,7 +137,7 @@ export interface SimulationWorkspaceProjection {
     };
   } | null;
   // Null unless the simulation is on one.
-  readonly userForecast: {
+  readonly forecast: {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;
@@ -244,7 +244,7 @@ export const simulationWorkspaceSelect = {
       basedOnOffer: { select: { ...offerSummarySelect, deletedAt: true } },
     },
   },
-  userForecast: { select: { id: true, name: true, deletedAt: true } },
+  forecast: { select: { id: true, name: true, deletedAt: true } },
   curve: {
     select: {
       id: true,
@@ -283,12 +283,12 @@ export function toSimulationWorkspace(
   {
     indexation,
     assumedValues,
-    userForecastUsedFrom,
+    forecastUsedFrom,
     custodyFee,
   }: SimulationAssumptions,
   today: CalendarDate,
 ): SimulationWorkspaceProjection {
-  const { offer, curve, userForecast, calculation } = record;
+  const { offer, curve, forecast, calculation } = record;
   if (!calculation) {
     throw new Error(`Simulation ${record.id} without a calculation row`);
   }
@@ -304,8 +304,8 @@ export function toSimulationWorkspace(
       investment: {
         principal: record.principal.toFixed(),
         investmentDate: investmentDate.toIsoString(),
-        curveId: userForecast ? null : record.curveId,
-        userForecastId: userForecast?.id ?? null,
+        curveId: forecast ? null : record.curveId,
+        forecastId: forecast?.id ?? null,
       },
     },
     offer: {
@@ -320,14 +320,14 @@ export function toSimulationWorkspace(
     // Also null when the curve was chosen between the two reads; the screen asks
     // again while that change is calculated.
     curve:
-      curve && assumedValues && !userForecast
+      curve && assumedValues && !forecast
         ? toWorkspaceCurve(curve, assumedValues)
         : null,
-    userForecast: userForecast && {
-      id: userForecast.id,
-      name: userForecast.name,
-      deleted: userForecast.deletedAt !== null,
-      usedFrom: userForecastUsedFrom?.toIsoString() ?? null,
+    forecast: forecast && {
+      id: forecast.id,
+      name: forecast.name,
+      deleted: forecast.deletedAt !== null,
+      usedFrom: forecastUsedFrom?.toIsoString() ?? null,
     },
     priceIndexUpdate:
       indexation instanceof MonthlyIndexation

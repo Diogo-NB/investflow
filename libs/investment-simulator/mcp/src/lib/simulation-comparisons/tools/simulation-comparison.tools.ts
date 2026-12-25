@@ -68,7 +68,7 @@ function comparisonWarnings({
   }
   // An outdated result may come from other terms than the curve or forecast shown.
   const current = simulations.filter((simulation) => simulation.isSettled);
-  const onForecast = current.filter(
+  const onMarketForecast = current.filter(
     ({ curve }) => curve?.assumedValues.forecast,
   ).length;
   // A fixed rate, or a curve that declares every value read, holds none.
@@ -76,19 +76,17 @@ function comparisonWarnings({
     ({ curve }) =>
       curve?.assumedValues.heldFrom && !curve.assumedValues.forecast,
   ).length;
-  const onUserForecast = current.filter(
-    ({ userForecast }) => userForecast?.usedFrom,
-  );
-  if (onForecast > 0 || onUserForecast.length > 0) {
+  const onForecast = current.filter(({ forecast }) => forecast?.usedFrom);
+  if (onMarketForecast > 0 || onForecast.length > 0) {
     const names = new Set(
-      onUserForecast.map(({ userForecast }) => `"${userForecast?.name}"`),
+      onForecast.map(({ forecast }) => `"${forecast?.name}"`),
     );
     const assumptions = [
-      onForecast > 0 &&
-        `${onForecast} follow a market forecast after the last published value ` +
+      onMarketForecast > 0 &&
+        `${onMarketForecast} follow a market forecast after the last published value ` +
           '(curve.assumedValues.forecast)',
-      onUserForecast.length > 0 &&
-        `${onUserForecast.length} follow the user's own forecast after it ` +
+      onForecast.length > 0 &&
+        `${onForecast.length} follow the user's own forecast after it ` +
           `(${[...names].join(', ')})`,
       onHeldValue > 0 &&
         `${onHeldValue} assume the last value of their curve holds ` +

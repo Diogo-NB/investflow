@@ -183,7 +183,7 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
           principal: Money.of(principal),
           investmentDate: CalendarDate.of('2026-01-02'),
           curveId: null,
-          userForecastId: null,
+          forecastId: null,
         }),
       },
       cause,
@@ -198,7 +198,7 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     loaded.recordCalculation(
       calculation.calculate(
         loaded,
-        { offer, curve: null, userForecast: null },
+        { offer, curve: null, forecast: null },
         at('2026-10-02'),
       ),
       at('2026-10-02'),

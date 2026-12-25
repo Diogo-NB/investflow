@@ -55,10 +55,10 @@ export function useSimulationForm({
     values.remunerationKind,
   );
   const curveOptions = remuneration?.curves ?? [];
-  const userForecastOptions = remuneration?.userForecasts ?? [];
+  const forecastOptions = remuneration?.forecasts ?? [];
   // A forecast of the user's follows the values the market's curve has.
   const publishedCurve = curveOptions.find((option) => option.followsMarket);
-  const curve = values.userForecastId
+  const curve = values.forecastId
     ? publishedCurve
     : curveOptions.find((option) => option.id === values.curveId);
   const isOwnTerms =
@@ -96,10 +96,10 @@ export function useSimulationForm({
 
   /** The ids are unique, so the one field that shows both takes either. */
   function chooseIndexValues(id: string) {
-    const isForecast = userForecastOptions.some((option) => option.id === id);
+    const isForecast = forecastOptions.some((option) => option.id === id);
     setValues({
       curveId: isForecast ? '' : id,
-      userForecastId: isForecast ? id : '',
+      forecastId: isForecast ? id : '',
     });
   }
 
@@ -111,7 +111,7 @@ export function useSimulationForm({
         chosen,
         {
           curveId: form.getValues('curveId'),
-          userForecastId: form.getValues('userForecastId'),
+          forecastId: form.getValues('forecastId'),
         },
         remunerations,
       ),
@@ -140,7 +140,7 @@ export function useSimulationForm({
     title: titleTypeOption(titleTypes, values.titleType),
     index: remuneration?.index ?? null,
     curveOptions,
-    userForecastOptions,
+    forecastOptions,
     // The curve chosen, or the one whose published values a forecast follows.
     curve,
     // Curve dates that may not cover the period; the API has the final word.

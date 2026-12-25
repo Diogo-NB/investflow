@@ -2,7 +2,7 @@ import { CalendarDate, CalendarDateRange } from '@investflow/shared-domain';
 import { CurveForecast } from '../curves/curve-forecast.vo';
 import { CurveInterval } from '../curves/curve-interval.vo';
 import type { EEconomicIndex } from '../curves/economic-index.enum';
-import type { ForecastStep } from '../user-index-forecasts/forecast-step.vo';
+import type { ForecastStep } from '../index-forecasts/forecast-step.vo';
 import { IndexValuePath } from './index-value-path.vo';
 
 // The part of a Curve that is published. Sorted, with no gaps, and never empty.
@@ -11,7 +11,7 @@ export interface PublishedIndexValues {
   readonly intervals: readonly CurveInterval[];
 }
 
-// The part of a UserIndexForecast that says values. Sorted by date.
+// The part of a IndexForecast that says values. Sorted by date.
 export interface ExpectedIndexSteps {
   readonly index: EEconomicIndex;
   readonly steps: readonly ForecastStep[];
@@ -33,7 +33,7 @@ export class IndexValuePathBuilder {
   // A published value decides only its own dates: the step that started by then
   // still holds for the days after them. The market's forecast says otherwise,
   // because a survey renews it.
-  static followingUserForecast(
+  static followingForecast(
     { index, intervals }: PublishedIndexValues,
     forecast: ExpectedIndexSteps,
   ): IndexValuePath {

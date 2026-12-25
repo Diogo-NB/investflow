@@ -52,12 +52,12 @@ export interface SimulationFormValues {
   redemptionKind: RedemptionKind;
   // Where the index's values come from: one of the two, or both blank.
   curveId: string;
-  userForecastId: string;
+  forecastId: string;
 }
 
 export type IndexValuesChoice = Pick<
   SimulationFormValues,
-  'curveId' | 'userForecastId'
+  'curveId' | 'forecastId'
 >;
 
 export type SimulationField = keyof SimulationFormValues;
@@ -90,14 +90,14 @@ export function simulationFormSchema({
       investmentDate: requiredDate,
       ...offerTermFields,
       curveId: z.string(),
-      userForecastId: z.string(),
+      forecastId: z.string(),
     })
     .superRefine((values, context) => {
       refineOfferTerms(values, titleTypes, context);
       if (
         remunerationOption(remunerations, values.remunerationKind)?.index &&
         !values.curveId &&
-        !values.userForecastId
+        !values.forecastId
       ) {
         context.addIssue({
           code: 'custom',
@@ -164,7 +164,7 @@ export function toSimulationInput(
       principal: validatedDecimal(values.principal),
       investmentDate: values.investmentDate,
       curveId: values.curveId || null,
-      userForecastId: values.userForecastId || null,
+      forecastId: values.forecastId || null,
     },
   };
 }
@@ -177,22 +177,22 @@ export function defaultIndexValues(
   const curves = remunerationOption(remunerations, kind)?.curves ?? [];
   return {
     curveId: curves.find((curve) => curve.followsMarket)?.id ?? '',
-    userForecastId: '',
+    forecastId: '',
   };
 }
 
 /** The choice while the kind's index accepts it, else that index's default. */
 export function indexValuesFor(
   kind: RemunerationKind,
-  { curveId, userForecastId }: IndexValuesChoice,
+  { curveId, forecastId }: IndexValuesChoice,
   remunerations: readonly RemunerationOption[],
 ): IndexValuesChoice {
   const option = remunerationOption(remunerations, kind);
-  const listed = userForecastId
-    ? option?.userForecasts.some(({ id }) => id === userForecastId)
+  const listed = forecastId
+    ? option?.forecasts.some(({ id }) => id === forecastId)
     : option?.curves.some(({ id }) => id === curveId);
   return listed
-    ? { curveId, userForecastId }
+    ? { curveId, forecastId }
     : defaultIndexValues(kind, remunerations);
 }
 
@@ -222,14 +222,14 @@ export function blankSimulationValues(
  * the simulation; deleted ones stay, so the form names them as missing.
  */
 export function simulationValues(
-  { offer, simulation, curve, userForecast }: SimulationWorkspace,
+  { offer, simulation, curve, forecast }: SimulationWorkspace,
   remunerations: readonly RemunerationOption[],
 ): SimulationFormValues {
   const { investment } = simulation;
   const kind = offer.remunerationTerms.kind;
   const saved: IndexValuesChoice = {
     curveId: investment.curveId ?? '',
-    userForecastId: investment.userForecastId ?? '',
+    forecastId: investment.forecastId ?? '',
   };
   return {
     offerId: offer.id,
@@ -242,7 +242,7 @@ export function simulationValues(
     rate: toBrazilianInput(shiftDecimal(offer.remunerationTerms.rate, 2)),
     maturityDate: offer.maturityDate,
     redemptionKind: offer.redemptionTerms.kind,
-    ...(curve?.deleted || userForecast?.deleted
+    ...(curve?.deleted || forecast?.deleted
       ? saved
       : indexValuesFor(kind, saved, remunerations)),
   };
@@ -278,7 +278,7 @@ export function offerTermValues(
   | 'maturityDate'
   | 'redemptionKind'
   | 'curveId'
-  | 'userForecastId'
+  | 'forecastId'
 > {
   const kind = offer.remunerationTerms.kind;
   return {

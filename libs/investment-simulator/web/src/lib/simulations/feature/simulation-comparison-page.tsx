@@ -71,18 +71,18 @@ function Verdict({
       (simulation) => indexValuesAssumption(simulation) === assumption,
     );
   const onMarketForecast = assuming('MARKET_FORECAST');
-  const onUserForecast = assuming('USER_FORECAST');
+  const onForecast = assuming('FORECAST');
   const onHeldValue = assuming('HELD_VALUE');
   const labels = comparisonLabels(comparison.simulations);
   // Holding the last value alone is what a curve always does.
   const assumptions =
-    onMarketForecast.length + onUserForecast.length === 0
+    onMarketForecast.length + onForecast.length === 0
       ? []
       : [
           onMarketForecast.length > 0 &&
             `${names(onMarketForecast, labels)} ${onMarketForecast.length === 1 ? 'usa' : 'usam'} a previsão do mercado, que pode não se confirmar`,
-          onUserForecast.length > 0 &&
-            `${names(onUserForecast, labels)} ${onUserForecast.length === 1 ? 'usa' : 'usam'} uma previsão sua`,
+          onForecast.length > 0 &&
+            `${names(onForecast, labels)} ${onForecast.length === 1 ? 'usa' : 'usam'} uma previsão sua`,
           onHeldValue.length > 0 &&
             `${names(onHeldValue, labels)} ${onHeldValue.length === 1 ? 'mantém' : 'mantêm'} o último valor da curva`,
         ].filter((text) => text !== false);

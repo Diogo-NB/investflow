@@ -125,13 +125,13 @@ function indexForecastGroups({
   remunerations,
 }: SimulationOptions): SelectGroup[] {
   const market = new Map<string, SelectOption>();
-  const forecasts = new Map<string, SelectOption>();
+  const ownForecasts = new Map<string, SelectOption>();
   const own = new Map<string, SelectOption>();
   const others = new Map<string, SelectOption>();
-  for (const { index, curves, userForecasts } of remunerations) {
+  for (const { index, curves, forecasts } of remunerations) {
     if (!index) continue;
-    for (const { id, name } of userForecasts) {
-      forecasts.set(id, { value: id, label: name, detail: index });
+    for (const { id, name } of forecasts) {
+      ownForecasts.set(id, { value: id, label: name, detail: index });
     }
     for (const { id, name, origin, followsMarket } of curves) {
       if (followsMarket) {
@@ -144,7 +144,7 @@ function indexForecastGroups({
   }
   return [
     { label: 'Do mercado', options: [...market.values()] },
-    { label: 'Minhas previsões', options: [...forecasts.values()] },
+    { label: 'Minhas previsões', options: [...ownForecasts.values()] },
     { label: 'Minhas curvas', options: [...own.values()] },
     { label: 'Outras curvas', options: [...others.values()] },
   ].filter(({ options }) => options.length > 0);
@@ -295,12 +295,12 @@ export function SimulationListFilterBar({
         <FilterSelect
           label="Previsão"
           icon={CurveIcon}
-          value={filters.userForecastId ?? filters.curveId}
+          value={filters.forecastId ?? filters.curveId}
           groups={
             options.data
               ? withUnlisted(
                   indexForecastGroups(options.data),
-                  filters.userForecastId ?? filters.curveId,
+                  filters.forecastId ?? filters.curveId,
                   'Previsão excluída',
                 )
               : []
@@ -308,12 +308,11 @@ export function SimulationListFilterBar({
           disabled={!options.data}
           onChange={(value) => {
             const isForecast = options.data?.remunerations.some(
-              ({ userForecasts }) =>
-                userForecasts.some(({ id }) => id === value),
+              ({ forecasts }) => forecasts.some(({ id }) => id === value),
             );
             onChange({
               curveId: isForecast ? null : value,
-              userForecastId: isForecast ? value : null,
+              forecastId: isForecast ? value : null,
             });
           }}
         />

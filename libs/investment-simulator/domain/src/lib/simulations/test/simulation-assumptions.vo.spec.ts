@@ -18,7 +18,7 @@ const assumptionsOf = (
   maturityDate: string,
   curve: { index: EEconomicIndex; lastDeclaredDate: string } | null,
   titleType = ETitleType.CDB,
-  userForecast: SimulationAssumptionsProps['userForecast'] = null,
+  forecast: SimulationAssumptionsProps['forecast'] = null,
 ) =>
   SimulationAssumptions.of({
     titleType,
@@ -29,7 +29,7 @@ const assumptionsOf = (
       lastDeclaredDate: CalendarDate.of(curve.lastDeclaredDate),
       forecast: null,
     },
-    userForecast,
+    forecast,
   });
 
 describe('SimulationAssumptions', () => {
@@ -95,7 +95,7 @@ describe('SimulationAssumptions', () => {
       assumptionsOf(indexPlus(index), maturityDate, null, ETitleType.CDB, {
         index,
         publishedThrough: CalendarDate.of(publishedThrough),
-      }).userForecastUsedFrom?.toIsoString() ?? null;
+      }).forecastUsedFrom?.toIsoString() ?? null;
 
     expect(usedFrom(CDI, '2027-01-15', '2026-12-23')).toBe('2026-12-24');
     // The last business day before maturity is already published.

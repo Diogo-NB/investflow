@@ -11,7 +11,7 @@ import { InvestmentScenario } from '../calculations/investment-scenario.vo';
 import type { Curve } from '../curves/curve.aggregate';
 import { IndexValuePathBuilder } from '../index-value-paths/index-value-path-builder.domain-service';
 import type { Offer } from '../offers/offer.aggregate';
-import type { UserIndexForecast } from '../user-index-forecasts/user-index-forecast.aggregate';
+import type { IndexForecast } from '../index-forecasts/index-forecast.aggregate';
 import type { InvestmentInputs } from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
 import {
@@ -27,7 +27,7 @@ export interface SimulationCalculationPremises {
   // Null for a fixed rate.
   readonly curve: Curve | null;
   // Null when the simulation follows the curve.
-  readonly userForecast: UserIndexForecast | null;
+  readonly forecast: IndexForecast | null;
 }
 
 export class SimulationCalculationService {
@@ -37,7 +37,7 @@ export class SimulationCalculationService {
   // whole calculation and is found only by calculate().
   validate(
     investment: InvestmentInputs,
-    { offer, curve, userForecast }: SimulationCalculationPremises,
+    { offer, curve, forecast }: SimulationCalculationPremises,
   ): Result<InvestmentScenario, InvestmentCalculationError> {
     return InvestmentScenario.create({
       principal: investment.principal,
@@ -47,8 +47,8 @@ export class SimulationCalculationService {
       remuneration: offer.remunerationTerms,
       indexValues:
         curve &&
-        (userForecast
-          ? IndexValuePathBuilder.followingUserForecast(curve, userForecast)
+        (forecast
+          ? IndexValuePathBuilder.followingForecast(curve, forecast)
           : IndexValuePathBuilder.followingMarket(curve)),
     });
   }
@@ -74,10 +74,10 @@ export class SimulationCalculationService {
   ): SimulationCalculationOutcome {
     const { investment } = simulation;
     const curveId = premises.curve?.id ?? null;
-    const userForecastId = premises.userForecast?.id ?? null;
+    const forecastId = premises.forecast?.id ?? null;
     if (
       curveId !== investment.curveId ||
-      userForecastId !== investment.userForecastId
+      forecastId !== investment.forecastId
     ) {
       throw new DomainError(
         'Os valores do índice não são os escolhidos no investimento.',
@@ -87,8 +87,8 @@ export class SimulationCalculationService {
           metadata: {
             expectedCurveId: investment.curveId,
             actualCurveId: curveId,
-            expectedUserForecastId: investment.userForecastId,
-            actualUserForecastId: userForecastId,
+            expectedForecastId: investment.forecastId,
+            actualForecastId: forecastId,
           },
         },
       );
@@ -144,14 +144,14 @@ export class SimulationCalculationService {
 
   private static indexValuesVersionOf({
     curve,
-    userForecast,
+    forecast,
   }: SimulationCalculationPremises): IndexValuesVersion | null {
     if (!curve) return null;
-    return userForecast
+    return forecast
       ? {
-          kind: 'USER_FORECAST',
-          valuesRevision: userForecast.valuesRevision,
-          index: userForecast.index,
+          kind: 'FORECAST',
+          valuesRevision: forecast.valuesRevision,
+          index: forecast.index,
           publishedThrough: curve.lastInterval.range.end,
         }
       : { kind: 'CURVE', valuesRevision: curve.valuesRevision };

@@ -5,8 +5,8 @@ import {
   CalendarMonth,
 } from '@investflow/shared-domain';
 import Decimal from 'decimal.js';
-import type { ForecastStep } from '../user-index-forecasts/forecast-step.vo';
-import { InvalidUserIndexForecastError } from '../user-index-forecasts/user-index-forecast.error';
+import type { ForecastStep } from '../index-forecasts/forecast-step.vo';
+import { InvalidIndexForecastError } from '../index-forecasts/index-forecast.error';
 import { CurveForecast } from './curve-forecast.vo';
 import { CurveInterval } from './curve-interval.vo';
 import { InvalidCurveError } from './curve.error';
@@ -44,9 +44,7 @@ export abstract class IndexValueConvention {
 
   abstract validateInterval(interval: CurveInterval): InvalidCurveError | null;
 
-  abstract validateStep(
-    step: ForecastStep,
-  ): InvalidUserIndexForecastError | null;
+  abstract validateStep(step: ForecastStep): InvalidIndexForecastError | null;
 
   // From the first to the last date that needs a value and has none.
   abstract missingBetween(
@@ -91,9 +89,9 @@ export class AnnualRateConvention extends IndexValueConvention {
   validateStep({
     startDate,
     value,
-  }: ForecastStep): InvalidUserIndexForecastError | null {
+  }: ForecastStep): InvalidIndexForecastError | null {
     return value.value.lessThan(0)
-      ? new InvalidUserIndexForecastError('As taxas não podem ser negativas.', {
+      ? new InvalidIndexForecastError('As taxas não podem ser negativas.', {
           startDate: startDate.toIsoString(),
         })
       : null;
@@ -237,12 +235,10 @@ export class MonthlyVariationConvention extends IndexValueConvention {
         );
   }
 
-  validateStep({
-    startDate,
-  }: ForecastStep): InvalidUserIndexForecastError | null {
+  validateStep({ startDate }: ForecastStep): InvalidIndexForecastError | null {
     return startDate.isFirstDayOfMonth
       ? null
-      : new InvalidUserIndexForecastError(
+      : new InvalidIndexForecastError(
           'As mudanças mensais devem começar no primeiro dia do mês.',
           { startDate: startDate.toIsoString() },
         );

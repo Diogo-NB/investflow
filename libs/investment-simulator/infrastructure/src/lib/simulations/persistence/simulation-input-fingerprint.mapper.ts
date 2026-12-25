@@ -29,7 +29,7 @@ export const inputFingerprintSelect = {
       },
     },
   },
-  userForecast: {
+  forecast: {
     select: { index: true, valuesRevision: true, deletedAt: true },
   },
 } satisfies Prisma.SimulationSelect;
@@ -46,12 +46,12 @@ export class SimulationInputFingerprintMapper {
     investmentDate: storedDate,
     offer,
     curve,
-    userForecast,
+    forecast,
   }: InputFingerprintRecord): InputFingerprint {
     const investmentDate = CalendarDate.fromUtcDate(storedDate).value;
     // As the calculation records it: with one premise deleted, none
     // counts.
-    if (offer.deletedAt || curve?.deletedAt || userForecast?.deletedAt) {
+    if (offer.deletedAt || curve?.deletedAt || forecast?.deletedAt) {
       return SimulationResult.inputFingerprintFor({
         simulationRevision: revision,
         offer: null,
@@ -68,7 +68,7 @@ export class SimulationInputFingerprintMapper {
       },
       indexValues: SimulationInputFingerprintMapper.indexValuesToDomain({
         curve,
-        userForecast,
+        forecast,
       }),
       investmentDate,
     });
@@ -76,17 +76,17 @@ export class SimulationInputFingerprintMapper {
 
   private static indexValuesToDomain({
     curve,
-    userForecast,
+    forecast,
   }: Pick<
     InputFingerprintRecord,
-    'curve' | 'userForecast'
+    'curve' | 'forecast'
   >): IndexValuesVersion | null {
     if (!curve) return null;
-    return userForecast
+    return forecast
       ? {
-          kind: 'USER_FORECAST',
-          valuesRevision: userForecast.valuesRevision,
-          index: userForecast.index as EEconomicIndex,
+          kind: 'FORECAST',
+          valuesRevision: forecast.valuesRevision,
+          index: forecast.index as EEconomicIndex,
           publishedThrough: CalendarDate.fromUtcDate(curve.intervals[0].endDate)
             .value,
         }

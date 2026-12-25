@@ -20,7 +20,7 @@ export class CurveTools {
       'everybody sees (SYSTEM). A curve is the values of one index that a simulation ' +
       'assumes over time. The one that followsMarket is what simulations use by default, so ' +
       'listing curves is not needed before create_simulation; what the user expects is in ' +
-      'list_user_index_forecasts. coverage is the dates with values. After it, a curve with a forecast follows ' +
+      'list_index_forecasts. coverage is the dates with values. After it, a curve with a forecast follows ' +
       'what the market expects, from the Banco Central Focus survey of surveyDate, until its ' +
       'endDate. The last value holds afterwards. Read the values with get_curve.',
     effect: 'read',
@@ -57,7 +57,7 @@ export class CurveTools {
     title: 'Criar curva',
     description:
       'For anything about the future, such as "the Selic falls to 10% in 2028", use ' +
-      'create_user_index_forecast instead, which keeps the published values up to date. Use ' +
+      'create_index_forecast instead, which keeps the published values up to date. Use ' +
       'this only to assume values for dates before the published ones, for an older ' +
       'investment. Saves an index curve visible only to the user, and returns its curveId for ' +
       'create_simulation (CURVE). ' +

@@ -7,7 +7,7 @@ export interface InvestmentInputsProps {
   // forecast, only what it publishes is read.
   readonly curveId: string | null;
   // What the user expects after the published values; null to follow the curve.
-  readonly userForecastId: string | null;
+  readonly forecastId: string | null;
 }
 
 export class InvestmentInputs extends ValueObject<InvestmentInputs> {
@@ -31,8 +31,8 @@ export class InvestmentInputs extends ValueObject<InvestmentInputs> {
     return this.props.curveId;
   }
 
-  get userForecastId(): string | null {
-    return this.props.userForecastId;
+  get forecastId(): string | null {
+    return this.props.forecastId;
   }
 
   readingCurve(curveId: string | null): InvestmentInputs {
@@ -44,7 +44,7 @@ export class InvestmentInputs extends ValueObject<InvestmentInputs> {
       this.principal.equals(other.principal) &&
       this.investmentDate.equals(other.investmentDate) &&
       this.curveId === other.curveId &&
-      this.userForecastId === other.userForecastId
+      this.forecastId === other.forecastId
     );
   }
 }

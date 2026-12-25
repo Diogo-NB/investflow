@@ -12,7 +12,7 @@ import { CurveRepository } from '../../curves/curve.repository';
 import { PUBLISHED_CURVE_NAMES } from '../../curves/shared/published-curve-names';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
-import { UserIndexForecastRepository } from '../../user-index-forecasts/user-index-forecast.repository';
+import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 import { SimulationRepository } from '../simulation.repository';
 
 // Finds what a request chose. Premises the owner cannot use are reported as
@@ -22,7 +22,7 @@ export class SimulationPremisesService {
   constructor(
     private readonly offerRepository: OfferRepository,
     private readonly curveRepository: CurveRepository,
-    private readonly userForecastRepository: UserIndexForecastRepository,
+    private readonly forecastRepository: IndexForecastRepository,
     private readonly simulationRepository: SimulationRepository,
   ) {}
 
@@ -41,9 +41,9 @@ export class SimulationPremisesService {
     const usable = await this.checkOfferUse(offer.value, simulationId);
     if (usable.isErr()) return usable;
 
-    const { curveId, userForecastId } = investment;
-    if (userForecastId) {
-      return this.onUserForecast(ownerId, offer.value, userForecastId);
+    const { curveId, forecastId } = investment;
+    if (forecastId) {
+      return this.onForecast(ownerId, offer.value, forecastId);
     }
     const curve = curveId
       ? await this.findVisibleCurve(ownerId, curveId)
@@ -51,23 +51,23 @@ export class SimulationPremisesService {
     return curve.map((value) => ({
       offer: offer.value,
       curve: value,
-      userForecast: null,
+      forecast: null,
     }));
   }
 
   // Of the index of the forecast, so that one of another index is refused by
   // the rule that refuses a curve of another index.
-  private async onUserForecast(
+  private async onForecast(
     ownerId: string,
     offer: Offer,
-    userForecastId: string,
+    forecastId: string,
   ): Promise<Result<SimulationCalculationPremises, AppError>> {
-    const userForecast = await this.userForecastRepository.findOwned(
-      userForecastId,
+    const forecast = await this.forecastRepository.findOwned(
+      forecastId,
       ownerId,
     );
-    if (userForecast.isErr()) return userForecast;
-    const { index } = userForecast.value;
+    if (forecast.isErr()) return forecast;
+    const { index } = forecast.value;
     const curve = await this.curveRepository.findSystemCurve(
       index,
       PUBLISHED_CURVE_NAMES[index],
@@ -75,7 +75,7 @@ export class SimulationPremisesService {
     return curve.map((value) => ({
       offer,
       curve: value,
-      userForecast: userForecast.value,
+      forecast: forecast.value,
     }));
   }
 

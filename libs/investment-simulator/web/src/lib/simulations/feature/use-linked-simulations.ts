@@ -19,7 +19,7 @@ export type LinkedSimulationsState =
  * is read while its id is undefined.
  */
 export function useLinkedSimulations(
-  link: Pick<SimulationListFilters, 'curveId' | 'userForecastId'>,
+  link: Pick<SimulationListFilters, 'curveId' | 'forecastId'>,
 ) {
   const fetchFn = useApiFetch();
   const query = useQuery({

@@ -12,11 +12,11 @@ const indexValues = z
       ),
     z
       .object({
-        kind: z.literal('USER_FORECAST'),
-        userForecastId: z
+        kind: z.literal('FORECAST'),
+        forecastId: z
           .uuid()
           .describe(
-            'From list_user_index_forecasts or create_user_index_forecast, of the index the ' +
+            'From list_index_forecasts or create_index_forecast, of the index the ' +
               'offer pays',
           ),
       })
@@ -62,7 +62,6 @@ export function toInvestmentInput({
 function indexValueIds(chosen: IndexValues) {
   return {
     curveId: chosen?.kind === 'CURVE' ? chosen.curveId : null,
-    userForecastId:
-      chosen?.kind === 'USER_FORECAST' ? chosen.userForecastId : null,
+    forecastId: chosen?.kind === 'FORECAST' ? chosen.forecastId : null,
   };
 }

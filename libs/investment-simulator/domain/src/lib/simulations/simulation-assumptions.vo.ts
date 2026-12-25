@@ -21,7 +21,7 @@ export interface SimulationAssumptionsProps {
     readonly forecast: SurveyedForecast | null;
   } | null;
   // Null when none is followed.
-  readonly userForecast: {
+  readonly forecast: {
     readonly index: EEconomicIndex;
     readonly publishedThrough: CalendarDate;
   } | null;
@@ -39,7 +39,7 @@ export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
     // The first date read whose value comes from the user's forecast, which
     // repeats the last published one until its first step. Null without a
     // forecast, and when every value read is published.
-    readonly userForecastUsedFrom: CalendarDate | null,
+    readonly forecastUsedFrom: CalendarDate | null,
     // Null when keeping the title costs nothing.
     readonly custodyFee: CustodyFeePolicy | null,
   ) {
@@ -51,7 +51,7 @@ export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
     remuneration,
     maturityDate,
     curve,
-    userForecast,
+    forecast,
   }: SimulationAssumptionsProps): SimulationAssumptions {
     return new SimulationAssumptions(
       remuneration.indexationUntil(maturityDate),
@@ -61,11 +61,11 @@ export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
           forecast: curve.forecast,
           lastDateRead: lastDateRead(curve.index, maturityDate),
         }),
-      userForecast &&
-      lastDateRead(userForecast.index, maturityDate).isAfter(
-        userForecast.publishedThrough,
+      forecast &&
+      lastDateRead(forecast.index, maturityDate).isAfter(
+        forecast.publishedThrough,
       )
-        ? userForecast.publishedThrough.addDays(1)
+        ? forecast.publishedThrough.addDays(1)
         : null,
       TITLE_TYPE_RULES[titleType].remunerations.ruleFor(remuneration)
         ?.custodyFee ?? null,
@@ -76,10 +76,7 @@ export class SimulationAssumptions extends ValueObject<SimulationAssumptions> {
     return (
       ValueObject.areEqual(this.indexation, other.indexation) &&
       ValueObject.areEqual(this.assumedValues, other.assumedValues) &&
-      ValueObject.areEqual(
-        this.userForecastUsedFrom,
-        other.userForecastUsedFrom,
-      ) &&
+      ValueObject.areEqual(this.forecastUsedFrom, other.forecastUsedFrom) &&
       this.custodyFee === other.custodyFee
     );
   }

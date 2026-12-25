@@ -14,8 +14,8 @@ import { RedemptionTerms } from '../../offers/terms/redemption/redemption-terms.
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import { fixedRate } from '../../offers/terms/remuneration/test/remuneration-fixture';
 import { ETitleType } from '../../offers/title-type.enum';
-import { ForecastStep } from '../../user-index-forecasts/forecast-step.vo';
-import { UserIndexForecast } from '../../user-index-forecasts/user-index-forecast.aggregate';
+import { ForecastStep } from '../../index-forecasts/forecast-step.vo';
+import { IndexForecast } from '../../index-forecasts/index-forecast.aggregate';
 import { InvestmentInputs } from '../investment-inputs.vo';
 import { SimulationCalculationService } from '../simulation-calculation.domain-service';
 import {
@@ -75,8 +75,8 @@ export function offer(
 }
 
 // Repeats the last published value until 5 January, then expects another.
-export function cdiForecast(): UserIndexForecast {
-  return UserIndexForecast.create({
+export function cdiForecast(): IndexForecast {
+  return IndexForecast.create({
     ownerId: 'owner-id',
     index: EEconomicIndex.CDI,
     name: 'Queda lenta',
@@ -89,7 +89,7 @@ export function cdiForecast(): UserIndexForecast {
 export function investment(
   overrides: {
     curveId?: string | null;
-    userForecastId?: string | null;
+    forecastId?: string | null;
     principal?: Money;
     investmentDate?: string;
   } = {},
@@ -98,6 +98,6 @@ export function investment(
     principal: overrides.principal ?? Money.of('1000'),
     investmentDate: CalendarDate.of(overrides.investmentDate ?? '2026-01-02'),
     curveId: overrides.curveId ?? null,
-    userForecastId: overrides.userForecastId ?? null,
+    forecastId: overrides.forecastId ?? null,
   });
 }

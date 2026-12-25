@@ -145,7 +145,7 @@ describe('Compared simulations PostgreSQL read', () => {
           principal: Money.of('10000.01'),
           investmentDate: CalendarDate.of('2026-01-02'),
           curveId: null,
-          userForecastId: null,
+          forecastId: null,
         }),
       },
       { kind: ESimulationCalculationCauseKind.CREATED, actorId: owner },
@@ -160,7 +160,7 @@ describe('Compared simulations PostgreSQL read', () => {
     loaded.recordCalculation(
       calculation.calculate(
         loaded,
-        { offer, curve: null, userForecast: null },
+        { offer, curve: null, forecast: null },
         at('2026-10-02'),
       ),
       at('2026-10-02'),

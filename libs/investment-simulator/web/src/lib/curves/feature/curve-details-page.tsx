@@ -28,8 +28,8 @@ import {
 } from '../models/curve-terms';
 import type { CurveDetail, CurveInterval } from '../models/curve.types';
 import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
-import { IndexUserForecasts } from '../../user-index-forecasts/feature/index-user-forecasts';
-import { newUserIndexForecastPath } from '../../user-index-forecasts/utils/user-index-forecast-form';
+import { IndexUserForecasts } from '../../index-forecasts/feature/index-user-forecasts';
+import { newIndexForecastPath } from '../../index-forecasts/utils/index-forecast-form';
 import { useCurveDetails } from './use-curve-details';
 
 // Keeps the charting library out of the details chunk.
@@ -285,7 +285,7 @@ export function CurveDetailsPage() {
             <div className="flex flex-wrap gap-2">
               {state.curve.followsMarket && (
                 <Link
-                  to={newUserIndexForecastPath(state.curve.index)}
+                  to={newIndexForecastPath(state.curve.index)}
                   className={primaryButton}
                 >
                   <PlusIcon className="size-4 shrink-0" />

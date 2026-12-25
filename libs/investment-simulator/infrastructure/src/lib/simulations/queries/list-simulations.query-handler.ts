@@ -22,7 +22,7 @@ export interface ListSimulationsQuery {
   readonly offerId?: string;
   // Those that follow the curve, so none on a user's forecast.
   readonly curveId?: string;
-  readonly userForecastId?: string;
+  readonly forecastId?: string;
   // Part of the offer's name or issuer, ignoring case.
   readonly q?: string;
   // Only the members of this plan; none when it was deleted.
@@ -56,7 +56,7 @@ export interface SimulationListItem {
     readonly deleted: boolean;
     readonly followsMarket: boolean;
   } | null;
-  readonly userForecast: {
+  readonly forecast: {
     readonly name: string;
     readonly deleted: boolean;
   } | null;
@@ -93,7 +93,7 @@ const simulationSelect = {
   curve: {
     select: { name: true, deletedAt: true, ownerId: true, index: true },
   },
-  userForecast: { select: { name: true, deletedAt: true } },
+  forecast: { select: { name: true, deletedAt: true } },
   calculation: { select: { status: true } },
   result: {
     select: {
@@ -136,12 +136,8 @@ export class ListSimulationsQueryHandler
           AND: [
             { ownerId: query.ownerId, deletedAt: null },
             query.offerId ? { offerId: query.offerId } : {},
-            query.curveId
-              ? { curveId: query.curveId, userForecastId: null }
-              : {},
-            query.userForecastId
-              ? { userForecastId: query.userForecastId }
-              : {},
+            query.curveId ? { curveId: query.curveId, forecastId: null } : {},
+            query.forecastId ? { forecastId: query.forecastId } : {},
             query.q
               ? {
                   offer: {
@@ -250,7 +246,7 @@ export class ListSimulationsQueryHandler
     record: SimulationRecord,
     validity: SimulationResultValidity,
   ): SimulationListItem {
-    const { offer, curve, userForecast, result, calculation } = record;
+    const { offer, curve, forecast, result, calculation } = record;
     if (!calculation) {
       throw new Error(`Simulation ${record.id} without a calculation row`);
     }
@@ -272,16 +268,16 @@ export class ListSimulationsQueryHandler
         rate: offer.rateValue.toFixed(),
       },
       curve:
-        curve && !userForecast
+        curve && !forecast
           ? {
               name: curve.name,
               deleted: curve.deletedAt !== null,
               followsMarket: followsMarket(curve),
             }
           : null,
-      userForecast: userForecast && {
-        name: userForecast.name,
-        deleted: userForecast.deletedAt !== null,
+      forecast: forecast && {
+        name: forecast.name,
+        deleted: forecast.deletedAt !== null,
       },
       calculationStatus: calculation.status,
       isSettled: validity.isSettled,

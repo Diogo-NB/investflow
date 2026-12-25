@@ -16,7 +16,7 @@ import { CurveRepository } from '../../curves/curve.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
-import { UserIndexForecastRepository } from '../../user-index-forecasts/user-index-forecast.repository';
+import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 import { SimulationRepository } from '../simulation.repository';
 import { EditSimulationCommandInput } from '../shared/simulation-command-input.type';
 import {
@@ -48,13 +48,13 @@ function setup() {
     findSystemCurve: vi.fn(),
     save: vi.fn(),
   } as unknown as Mocked<CurveRepository>;
-  const userForecasts = {
+  const forecasts = {
     findOwned: vi.fn(),
-  } as unknown as Mocked<UserIndexForecastRepository>;
+  } as unknown as Mocked<IndexForecastRepository>;
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new EditSimulationUseCase(
     simulations,
-    new SimulationPremisesService(offers, curves, userForecasts, simulations),
+    new SimulationPremisesService(offers, curves, forecasts, simulations),
     new SimulationCalculationService(new InvestmentCalculator()),
     clock,
   );

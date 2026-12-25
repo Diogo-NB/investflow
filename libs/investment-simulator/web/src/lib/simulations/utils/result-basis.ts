@@ -32,7 +32,7 @@ export function describeResultBasis({
   isSettled,
   offer,
   curve,
-  userForecast,
+  forecast,
   priceIndexUpdate,
   custodyFeeRule,
 }: Pick<
@@ -40,7 +40,7 @@ export function describeResultBasis({
   | 'isSettled'
   | 'offer'
   | 'curve'
-  | 'userForecast'
+  | 'forecast'
   | 'priceIndexUpdate'
   | 'custodyFeeRule'
 >): {
@@ -57,7 +57,7 @@ export function describeResultBasis({
           ? `${describePriceIndexUpdate(priceIndexUpdate)}.`
           : `${describePriceIndexUpdate(priceIndexUpdate)}, a regra padrão da B3. Confira a do seu título.`),
       curve && describeAssumedValues(curve),
-      userForecast && describeUserForecast(userForecast),
+      forecast && describeForecast(forecast),
     ].filter((note) => note !== null),
     annualReturnNote: ANNUAL_RETURN_NOTES[offer.remunerationTerms.kind],
   };
@@ -78,17 +78,17 @@ export function describeCustodyFee({
 export function indexValuesAssumption({
   isSettled,
   curve,
-  userForecast,
-}: Pick<SimulationWorkspace, 'isSettled' | 'curve' | 'userForecast'>):
+  forecast,
+}: Pick<SimulationWorkspace, 'isSettled' | 'curve' | 'forecast'>):
   | 'MARKET_FORECAST'
-  | 'USER_FORECAST'
+  | 'FORECAST'
   | 'HELD_VALUE'
   | null {
   if (!isSettled) return null;
-  if (userForecast?.usedFrom) return 'USER_FORECAST';
+  if (forecast?.usedFrom) return 'FORECAST';
   if (!curve) return null;
-  const { forecast, heldFrom } = curve.assumedValues;
-  if (forecast) return 'MARKET_FORECAST';
+  const { forecast: marketForecast, heldFrom } = curve.assumedValues;
+  if (marketForecast) return 'MARKET_FORECAST';
   return heldFrom ? 'HELD_VALUE' : null;
 }
 
@@ -112,10 +112,10 @@ export function describeAssumedValues({
 }
 
 /** What a result on the user's forecast assumes; null when it read none of it. */
-export function describeUserForecast({
+export function describeForecast({
   name,
   usedFrom,
-}: NonNullable<SimulationWorkspace['userForecast']>): string | null {
+}: NonNullable<SimulationWorkspace['forecast']>): string | null {
   return (
     usedFrom &&
     `Valores publicados até ${formatIsoDate(previousDay(usedFrom))}; depois, o resultado usa a sua previsão “${name}”.`

@@ -30,10 +30,10 @@ const curveEditor = () =>
     Component: module.CurveEditorPage,
   }));
 
-const userIndexForecastEditor = () =>
-  import(
-    '../user-index-forecasts/feature/user-index-forecast-editor-page'
-  ).then((module) => ({ Component: module.UserIndexForecastEditorPage }));
+const indexForecastEditor = () =>
+  import('../index-forecasts/feature/index-forecast-editor-page').then(
+    (module) => ({ Component: module.IndexForecastEditorPage }),
+  );
 
 /** The latest index values, which the app's welcome places beside its greeting. */
 export function latestPublishedIndexValuesElement(
@@ -177,17 +177,17 @@ export function investmentSimulatorRoutes(
       children: [
         // Each index's page lists its forecasts.
         { index: true, element: <Navigate replace to="/curvas" /> },
-        { path: 'nova', lazy: userIndexForecastEditor },
+        { path: 'nova', lazy: indexForecastEditor },
         {
-          path: ':userForecastId',
+          path: ':forecastId',
           lazy: () =>
             import(
-              '../user-index-forecasts/feature/user-index-forecast-details-page'
+              '../index-forecasts/feature/index-forecast-details-page'
             ).then((module) => ({
-              Component: module.UserIndexForecastDetailsPage,
+              Component: module.IndexForecastDetailsPage,
             })),
         },
-        { path: ':userForecastId/editar', lazy: userIndexForecastEditor },
+        { path: ':forecastId/editar', lazy: indexForecastEditor },
       ],
     },
   ];

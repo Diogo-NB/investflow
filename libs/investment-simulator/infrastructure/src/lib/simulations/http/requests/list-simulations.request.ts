@@ -45,7 +45,7 @@ export class ListSimulationsRequest
 
   @IsOptional()
   @IsUUID()
-  userForecastId?: string;
+  forecastId?: string;
 
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() || undefined : value,

@@ -80,15 +80,15 @@ identifier-only event to the outbox.
 ### Users' index forecasts
 
 What the user expects of an index, always private: another user's answers 404
-`USER_INDEX_FORECAST_NOT_FOUND`.
+`INDEX_FORECAST_NOT_FOUND`.
 
-| Method | Path                                    | Response                                        |
-| ------ | --------------------------------------- | ----------------------------------------------- |
-| GET    | `/user-index-forecasts`                 | array of summaries; filters by `index`          |
-| GET    | `/user-index-forecasts/:userForecastId` | the forecast with the values a simulation reads |
-| POST   | `/user-index-forecasts`                 | 201 `{ userForecastId }`                        |
-| PATCH  | `/user-index-forecasts/:userForecastId` | 204                                             |
-| DELETE | `/user-index-forecasts/:userForecastId` | 204, or 409 `USER_INDEX_FORECAST_IN_USE`        |
+| Method | Path                           | Response                                        |
+| ------ | ------------------------------ | ----------------------------------------------- |
+| GET    | `/index-forecasts`             | array of summaries; filters by `index`          |
+| GET    | `/index-forecasts/:forecastId` | the forecast with the values a simulation reads |
+| POST   | `/index-forecasts`             | 201 `{ forecastId }`                            |
+| PATCH  | `/index-forecasts/:forecastId` | 204                                             |
+| DELETE | `/index-forecasts/:forecastId` | 204, or 409 `INDEX_FORECAST_IN_USE`             |
 
 - `steps` has 1 to 120 items, each a `startDate` and the `value` from then on. For the IPCA, `startDate` is the first
   day of a month. A PATCH with `steps` replaces them all.
@@ -114,7 +114,7 @@ Simulations belong to their owner only; another user's id answers 404
 **Creating and editing.**
 
 - POST and PATCH take an `offerId` and an `investment` (`principal`,
-  `investmentDate`, and `curveId` or `userForecastId`). PATCH also takes the `revision`.
+  `investmentDate`, and `curveId` or `forecastId`). PATCH also takes the `revision`.
 - With neither id, an indexed offer follows the market: the system curve of its index. Sending both is
   refused with 400.
 - `offerId` is a visible offer or the simulation's own terms, which are saved first, with a request of
@@ -128,7 +128,7 @@ Simulations belong to their owner only; another user's id answers 404
 
 **List.**
 
-- Filters: `offerId`, `curveId`, `userForecastId`, `titleType`, `remunerationKind` and
+- Filters: `offerId`, `curveId`, `forecastId`, `titleType`, `remunerationKind` and
   `calculationStatus`, combined with AND. `page` and `pageSize` work as for
   offers.
 - Order: newest first by default. With `sort=netAnnualReturn`, simulations
@@ -147,7 +147,7 @@ Simulations belong to their owner only; another user's id answers 404
   any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
   calendar days left, split into years, months and days. It is null without an
   offer.
-- `curve.assumedValues`, `userForecast.usedFrom`, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
+- `curve.assumedValues`, `forecast.usedFrom`, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
   answers the domain's `SimulationAssumptions`.
 - `result` is the last successful calculation, or null; `isSettled` is false
   when the simulation, its premises or the methodology changed since. Its shape:
@@ -211,7 +211,7 @@ What the result rests on is outside it, from the current premises:
 - `assumedValues` says which values read until maturity the curve does not declare:
   `forecast` those of the market survey, and `heldFrom` the first date that holds the
   last known one. Both are null when every value is declared.
-- On a user's forecast, `userForecast` replaces `curve`: its `id`, `name`, whether it is `deleted`, and `usedFrom`, the
+- On a user's forecast, `forecast` replaces `curve`: its `id`, `name`, whether it is `deleted`, and `usedFrom`, the
   first date read whose value it decides, null when every value read is published.
 - `priceIndexUpdate` is null unless a price index corrects the balance.
 - `custodyFeeRule` has the `annualRate` and the `exemptBalance` of the title's custody

@@ -27,7 +27,7 @@ const values: SimulationFormValues = {
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
   curveId: 'cdi',
-  userForecastId: '',
+  forecastId: '',
 };
 
 // The offer's terms with the rate changed from 105% to 110%.
@@ -109,7 +109,7 @@ describe('useSimulationWorkspace', () => {
           principal: '10000',
           investmentDate: '2026-01-02',
           curveId: 'cdi',
-          userForecastId: null,
+          forecastId: null,
         },
       },
     ]);

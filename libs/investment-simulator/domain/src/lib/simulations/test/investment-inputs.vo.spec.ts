@@ -11,8 +11,8 @@ describe('InvestmentInputs', () => {
       investment().equals(investment({ principal: Money.of('1001') })),
     ).toBe(false);
     expect(investment().equals(investment({ curveId: 'curve' }))).toBe(false);
-    expect(
-      investment().equals(investment({ userForecastId: 'forecast' })),
-    ).toBe(false);
+    expect(investment().equals(investment({ forecastId: 'forecast' }))).toBe(
+      false,
+    );
   });
 });

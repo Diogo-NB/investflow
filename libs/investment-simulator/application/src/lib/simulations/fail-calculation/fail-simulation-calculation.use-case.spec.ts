@@ -20,7 +20,7 @@ import { CurveRepository } from '../../curves/curve.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
 import { SimulationNotFoundError } from '../simulation-not-found.error';
-import { UserIndexForecastRepository } from '../../user-index-forecasts/user-index-forecast.repository';
+import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 import { SimulationCalculationPremisesLoader } from '../shared/simulation-calculation-premises-loader.service';
 import { SimulationRepository } from '../simulation.repository';
 import { catalogOffer, ownedSimulation } from '../shared/simulation-fixture';
@@ -46,12 +46,12 @@ function setup() {
   const curves = {
     findById: vi.fn(),
   } as unknown as Mocked<CurveRepository>;
-  const userForecasts = {
+  const forecasts = {
     findById: vi.fn(),
-  } as unknown as Mocked<UserIndexForecastRepository>;
+  } as unknown as Mocked<IndexForecastRepository>;
   const useCase = new FailSimulationCalculationUseCase(
     simulations,
-    new SimulationCalculationPremisesLoader(offers, curves, userForecasts),
+    new SimulationCalculationPremisesLoader(offers, curves, forecasts),
     { now: () => NOW } as unknown as Clock,
   );
   const execute = () =>
@@ -63,7 +63,7 @@ function recordCalculated(simulation: Simulation, offer: Offer): void {
   simulation.recordCalculation(
     calculation.calculate(
       simulation,
-      { offer, curve: null, userForecast: null },
+      { offer, curve: null, forecast: null },
       CALCULATED_AT,
     ),
     CALCULATED_AT,

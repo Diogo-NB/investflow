@@ -97,8 +97,8 @@ describe('ListSimulationsQueryHandler', () => {
 
   it.each([
     [{ offerId: OFFER_ID }, { offerId: OFFER_ID }],
-    [{ curveId: CURVE_ID }, { curveId: CURVE_ID, userForecastId: null }],
-    [{ userForecastId: CURVE_ID }, { userForecastId: CURVE_ID }],
+    [{ curveId: CURVE_ID }, { curveId: CURVE_ID, forecastId: null }],
+    [{ forecastId: CURVE_ID }, { forecastId: CURVE_ID }],
     [{ titleType: 'LCI' }, { offer: { titleType: 'LCI' } }],
     [
       { remunerationKind: 'SELIC_PERCENTAGE' },

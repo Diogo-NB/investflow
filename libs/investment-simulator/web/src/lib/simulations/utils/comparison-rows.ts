@@ -64,9 +64,9 @@ const ROW_GROUPS: readonly ComparisonRowGroup[] = [
     rows: [
       {
         label: 'Previsão',
-        value: ({ curve, userForecast }) => {
+        value: ({ curve, forecast }) => {
           if (curve?.followsMarket) return 'Do mercado';
-          const chosen = userForecast ?? curve;
+          const chosen = forecast ?? curve;
           return chosen
             ? `${chosen.name}${chosen.deleted ? ' (excluída)' : ''}`
             : NONE;

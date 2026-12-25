@@ -30,7 +30,7 @@ export interface SimulationPremiseVersions {
 export type IndexValuesVersion =
   | { readonly kind: 'CURVE'; readonly valuesRevision: number }
   | {
-      readonly kind: 'USER_FORECAST';
+      readonly kind: 'FORECAST';
       readonly valuesRevision: number;
       readonly index: EEconomicIndex;
       readonly publishedThrough: CalendarDate;
@@ -60,9 +60,9 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     return InputFingerprint.of(1, {
       simulation: simulationRevision,
       offerTerms: offer?.termsRevision ?? null,
-      ...(indexValues?.kind === 'USER_FORECAST'
+      ...(indexValues?.kind === 'FORECAST'
         ? {
-            userForecastValues: indexValues.valuesRevision,
+            forecastValues: indexValues.valuesRevision,
             publishedThrough: SimulationResult.lastPublishedDateRead(
               indexValues,
               offer,

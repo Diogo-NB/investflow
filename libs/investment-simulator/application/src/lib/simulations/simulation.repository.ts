@@ -25,12 +25,12 @@ export abstract class SimulationRepository extends Repository<Simulation> {
 
   abstract findIdsByCurve(curveId: string): Promise<Result<string[], AppError>>;
 
-  abstract findIdsByUserForecast(
-    userForecastId: string,
+  abstract findIdsByForecast(
+    forecastId: string,
   ): Promise<Result<string[], AppError>>;
 
   // Those on any user's forecast of the index.
-  abstract findIdsByUserForecastIndex(
+  abstract findIdsByForecastIndex(
     index: EEconomicIndex,
     maturingAfter: CalendarDate,
   ): Promise<Result<string[], AppError>>;

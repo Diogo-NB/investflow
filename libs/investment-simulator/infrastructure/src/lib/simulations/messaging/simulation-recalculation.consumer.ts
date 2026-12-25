@@ -6,8 +6,8 @@ import {
   RecalculateIndexUserForecastSimulationsUseCase,
   RecalculateOfferSimulationsCommand,
   RecalculateOfferSimulationsUseCase,
-  RecalculateUserForecastSimulationsCommand,
-  RecalculateUserForecastSimulationsUseCase,
+  RecalculateForecastSimulationsCommand,
+  RecalculateForecastSimulationsUseCase,
 } from '@investflow/investment-simulator-application';
 import { OnEvent } from '@investflow/shared-infrastructure';
 import { z } from 'zod';
@@ -30,7 +30,7 @@ export class SimulationRecalculationConsumer {
   constructor(
     private readonly recalculateOfferSimulations: RecalculateOfferSimulationsUseCase,
     private readonly recalculateCurveSimulations: RecalculateCurveSimulationsUseCase,
-    private readonly recalculateUserForecastSimulations: RecalculateUserForecastSimulationsUseCase,
+    private readonly recalculateForecastSimulations: RecalculateForecastSimulationsUseCase,
     private readonly recalculateIndexUserForecastSimulations: RecalculateIndexUserForecastSimulationsUseCase,
   ) {}
 
@@ -76,17 +76,17 @@ export class SimulationRecalculationConsumer {
     );
   }
 
-  @OnEvent('UserIndexForecastStepsChanged')
-  async onUserIndexForecastStepsChanged(
+  @OnEvent('IndexForecastStepsChanged')
+  async onIndexForecastStepsChanged(
     payload: Record<string, unknown>,
   ): Promise<void> {
-    const userForecastId = aggregateIdOf(payload);
-    const result = await this.recalculateUserForecastSimulations.execute(
-      RecalculateUserForecastSimulationsCommand.of(userForecastId),
+    const forecastId = aggregateIdOf(payload);
+    const result = await this.recalculateForecastSimulations.execute(
+      RecalculateForecastSimulationsCommand.of(forecastId),
     );
     if (result.isErr()) throw result.error;
     this.logger.log(
-      `Requested ${result.value} calculation(s) for UserIndexForecastStepsChanged userForecastId=${userForecastId}`,
+      `Requested ${result.value} calculation(s) for IndexForecastStepsChanged forecastId=${forecastId}`,
     );
   }
 

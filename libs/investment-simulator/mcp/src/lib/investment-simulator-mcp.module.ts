@@ -10,8 +10,8 @@ import { SimulationComparisonTools } from './simulation-comparisons/tools/simula
 import { SimulationApi } from './simulations/api/simulation-api';
 import { SimulationResultReader } from './simulations/calculation/simulation-result-reader';
 import { SimulationTools } from './simulations/tools/simulation.tools';
-import { UserIndexForecastApi } from './user-index-forecasts/api/user-index-forecast-api';
-import { UserIndexForecastTools } from './user-index-forecasts/tools/user-index-forecast.tools';
+import { IndexForecastApi } from './index-forecasts/api/index-forecast-api';
+import { IndexForecastTools } from './index-forecasts/tools/index-forecast.tools';
 
 @Module({
   providers: [
@@ -26,8 +26,8 @@ import { UserIndexForecastTools } from './user-index-forecasts/tools/user-index-
     SimulationTools,
     SimulationComparisonApi,
     SimulationComparisonTools,
-    UserIndexForecastApi,
-    UserIndexForecastTools,
+    IndexForecastApi,
+    IndexForecastTools,
   ],
 })
 export class InvestmentSimulatorMcpModule {}

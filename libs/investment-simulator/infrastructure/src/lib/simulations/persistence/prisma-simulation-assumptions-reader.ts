@@ -38,7 +38,7 @@ const assumptionsSelect = {
       forecastIntervals: lastDate,
     },
   },
-  userForecastId: true,
+  forecastId: true,
 } satisfies Prisma.SimulationSelect;
 
 type SimulationAssumptionsRecord = Prisma.SimulationGetPayload<{
@@ -75,7 +75,7 @@ export class PrismaSimulationAssumptionsReader
   private toDomain({
     offer,
     curve,
-    userForecastId,
+    forecastId,
   }: SimulationAssumptionsRecord): SimulationAssumptions {
     return SimulationAssumptions.of({
       titleType: offer.titleType as ETitleType,
@@ -84,9 +84,9 @@ export class PrismaSimulationAssumptionsReader
         rate: offer.rateValue.toString(),
       }),
       maturityDate: CalendarDate.fromUtcDate(offer.maturityDate).value,
-      curve: curve && !userForecastId ? this.curveToDomain(curve) : null,
-      userForecast:
-        curve && userForecastId
+      curve: curve && !forecastId ? this.curveToDomain(curve) : null,
+      forecast:
+        curve && forecastId
           ? {
               index: curve.index as EEconomicIndex,
               publishedThrough: CalendarDate.fromUtcDate(

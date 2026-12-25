@@ -11,7 +11,7 @@ import {
   RecalculateIndexUserForecastSimulationsUseCase,
   RecalculateOfferSimulationsUseCase,
   RecalculateSimulationUseCase,
-  RecalculateUserForecastSimulationsUseCase,
+  RecalculateForecastSimulationsUseCase,
   SimulationAssumptionsReader,
   SimulationCalculationPremisesLoader,
   SimulationResultValidityReader,
@@ -42,14 +42,14 @@ import { GetSimulationWorkspaceQueryHandler } from './simulation-workspaces/quer
 import { CurvesModule } from './curves/curves.module';
 import { InvestmentPlansModule } from './investment-plans/investment-plans.module';
 import { OffersModule } from './offers/offers.module';
-import { UserIndexForecastsModule } from './user-index-forecasts/user-index-forecasts.module';
+import { IndexForecastsModule } from './index-forecasts/index-forecasts.module';
 
 @Module({
   imports: [
     CurvesModule,
     OffersModule,
     InvestmentPlansModule,
-    UserIndexForecastsModule,
+    IndexForecastsModule,
   ],
   controllers: [
     SimulationController,
@@ -79,7 +79,7 @@ import { UserIndexForecastsModule } from './user-index-forecasts/user-index-fore
     SimulationCalculationFailureConsumer,
     RecalculateOfferSimulationsUseCase,
     RecalculateCurveSimulationsUseCase,
-    RecalculateUserForecastSimulationsUseCase,
+    RecalculateForecastSimulationsUseCase,
     RecalculateIndexUserForecastSimulationsUseCase,
     SimulationRecalculationConsumer,
     {

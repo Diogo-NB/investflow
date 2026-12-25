@@ -66,7 +66,7 @@ export function simulation(id: string): SimulationListItem {
     offerName: `Oferta ${id}`,
     offerScope: 'CATALOG',
     curve: null,
-    userForecast: null,
+    forecast: null,
     principal: '1000',
     investmentDate: '2026-01-02',
     maturityDate: '2027-01-04',

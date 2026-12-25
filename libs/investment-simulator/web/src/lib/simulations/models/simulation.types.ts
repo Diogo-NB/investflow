@@ -54,7 +54,7 @@ export interface SimulationListItem {
     readonly deleted: boolean;
     readonly followsMarket: boolean;
   } | null;
-  readonly userForecast: {
+  readonly forecast: {
     readonly name: string;
     readonly deleted: boolean;
   } | null;
@@ -84,7 +84,7 @@ export interface CurveOption {
   } | null;
 }
 
-export interface UserForecastOption {
+export interface ForecastOption {
   readonly id: string;
   readonly name: string;
 }
@@ -95,7 +95,7 @@ export interface RemunerationOption {
   // Visible curves of this kind's index.
   readonly curves: readonly CurveOption[];
   // The user's forecasts of it.
-  readonly userForecasts: readonly UserForecastOption[];
+  readonly forecasts: readonly ForecastOption[];
 }
 
 export interface IofDailyRate {
@@ -223,7 +223,7 @@ export interface Investment {
   readonly investmentDate: string;
   // Both null for fixed rates; otherwise one of them.
   readonly curveId: string | null;
-  readonly userForecastId: string | null;
+  readonly forecastId: string | null;
 }
 
 export type WorkspaceOffer = OfferSummary & {
@@ -271,7 +271,7 @@ export interface SimulationWorkspace {
       readonly heldFrom: string | null;
     };
   } | null;
-  readonly userForecast: {
+  readonly forecast: {
     readonly id: string;
     readonly name: string;
     readonly deleted: boolean;

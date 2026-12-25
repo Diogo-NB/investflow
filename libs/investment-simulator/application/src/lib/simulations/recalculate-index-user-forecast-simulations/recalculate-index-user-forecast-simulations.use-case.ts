@@ -32,7 +32,7 @@ export class RecalculateIndexUserForecastSimulationsUseCase
   ): Promise<Result<number, AppError>> {
     const curve = await this.curveRepository.findById(command.curveId);
     if (curve.isErr()) return curve;
-    const ids = await this.simulationRepository.findIdsByUserForecastIndex(
+    const ids = await this.simulationRepository.findIdsByForecastIndex(
       curve.value.index,
       command.previousPublishedThrough,
     );

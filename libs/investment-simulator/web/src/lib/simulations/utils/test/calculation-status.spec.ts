@@ -86,7 +86,7 @@ describe('calculation status', () => {
       'Sem curva, escolha outra.',
     );
     expect(
-      describeReason({ code: 'USER_INDEX_FORECAST_NOT_FOUND', metadata: {} }),
+      describeReason({ code: 'INDEX_FORECAST_NOT_FOUND', metadata: {} }),
     ).toBe('Sem previsão, escolha outra.');
   });
 });

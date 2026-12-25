@@ -49,10 +49,10 @@ function NetAnnualReturn({ item }: { readonly item: SimulationListItem }) {
 // Where the index's values come from; null for fixed rates.
 function indexForecastLabel({
   curve,
-  userForecast,
+  forecast,
 }: SimulationListItem): string | null {
-  if (userForecast) {
-    return userForecast.deleted ? 'Previsão excluída' : userForecast.name;
+  if (forecast) {
+    return forecast.deleted ? 'Previsão excluída' : forecast.name;
   }
   if (!curve) return null;
   if (curve.followsMarket) return 'Do mercado';

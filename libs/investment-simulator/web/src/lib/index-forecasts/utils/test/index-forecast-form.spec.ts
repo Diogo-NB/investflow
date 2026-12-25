@@ -1,0 +1,256 @@
+import type { CurveDetail } from '../../../curves/models/curve.types';
+import type { EconomicIndex } from '../../../offers/models/offer-terms';
+import type { IndexForecastDetail } from '../../models/index-forecast.types';
+import {
+  blankSteps,
+  changesSteps,
+  marketSteps,
+  parseForecastIndex,
+  passedSteps,
+  repeatedMonths,
+  repeatedMonthsText,
+  STEP_LIMIT,
+  toIndexForecastInput,
+  indexForecastEdit,
+  indexForecastFormSchema,
+  indexForecastValues,
+  type StepRow,
+  type IndexForecastFormValues,
+} from '../index-forecast-form';
+
+const TODAY = '2026-12-24';
+
+const step = (start: string, value: string): StepRow => ({ start, value });
+
+function problems(index: EconomicIndex, values: IndexForecastFormValues) {
+  const parsed = indexForecastFormSchema(index, TODAY).safeParse(values);
+  return parsed.success
+    ? {}
+    : Object.fromEntries(
+        parsed.error.issues.map(({ path, message }) => [
+          path.join('.'),
+          message,
+        ]),
+      );
+}
+
+const curve = (
+  index: EconomicIndex,
+  lastPublished: string,
+  forecast: CurveDetail['forecast'],
+): CurveDetail => ({
+  id: 'market',
+  index,
+  name: index,
+  description: null,
+  origin: 'SYSTEM',
+  followsMarket: true,
+  revision: 1,
+  intervals: [
+    { startDate: '2026-11-01', endDate: '2026-11-30', value: lastPublished },
+  ],
+  forecast,
+  heldValue: { value: lastPublished, annualEquivalent: lastPublished },
+});
+
+const survey = (...values: string[]): CurveDetail['forecast'] => ({
+  surveyDate: '2026-12-18',
+  intervals: values.map((value, i) => ({
+    startDate: `2027-0${i + 1}-01`,
+    endDate: `2027-0${i + 1}-28`,
+    value,
+  })),
+});
+
+const saved: IndexForecastDetail = {
+  id: 'forecast',
+  index: 'CDI',
+  name: 'Queda lenta',
+  revision: 3,
+  steps: [
+    { startDate: '2027-07-01', value: '0.115' },
+    { startDate: '2028-07-01', value: '0.09' },
+  ],
+  valuesUsed: {
+    publishedThrough: '2026-12-23',
+    published: [],
+    repeated: null,
+    expected: [],
+  },
+};
+
+describe('indexForecastFormSchema', () => {
+  it('accepts dates for a daily index and months for the IPCA', () => {
+    expect(
+      problems('CDI', { name: 'x', steps: [step('2027-07-01', '11,5')] }),
+    ).toEqual({});
+    expect(
+      problems('IPCA', { name: 'x', steps: [step('07/2027', '-0,1')] }),
+    ).toEqual({});
+  });
+
+  it('explains what is missing or malformed on its own field', () => {
+    expect(
+      problems('CDI', { name: ' ', steps: [step('', ''), step('x', '1')] }),
+    ).toMatchObject({
+      name: 'Informe o nome da previsão.',
+      'steps.0.start': 'Informe a data.',
+      'steps.0.value': expect.any(String),
+      'steps.1.start': 'Informe uma data válida no formato DD/MM/AAAA.',
+    });
+    expect(
+      problems('IPCA', { name: 'x', steps: [step('13/2027', '0,4')] }),
+    ).toEqual({
+      'steps.0.start': 'Informe um mês válido no formato MM/AAAA.',
+    });
+    expect(
+      problems('CDI', { name: 'x', steps: [step('2200-01-01', '9')] }),
+    ).toHaveProperty(['steps.0.start']);
+  });
+
+  it('reports a repeated date on the later row', () => {
+    const steps = [step('2027-07-01', '11'), step('2027-07-01', '9')];
+    expect(problems('CDI', { name: 'x', steps })).toEqual({
+      'steps.1.start': 'Já há uma mudança nesta data.',
+    });
+  });
+
+  it('limits the number of changes', () => {
+    const steps = Array.from({ length: STEP_LIMIT + 1 }, (_, i) =>
+      step(
+        `${2027 + Math.floor(i / 12)}-${`${(i % 12) + 1}`.padStart(2, '0')}-01`,
+        '9',
+      ),
+    );
+    expect(problems('CDI', { name: 'x', steps })).toEqual({
+      steps: 'Uma previsão tem no máximo 120 mudanças.',
+    });
+    expect(problems('CDI', { name: 'x', steps: steps.slice(1) })).toEqual({});
+  });
+});
+
+describe('first rows', () => {
+  it('starts a blank IPCA forecast at the first unpublished month', () => {
+    expect(blankSteps('IPCA', '2026-11-30')).toEqual([step('12/2026', '')]);
+    expect(blankSteps('CDI', '2026-12-23')).toEqual([step('', '')]);
+  });
+
+  it("starts from the market's changes, leaving out the current rate", () => {
+    expect(marketSteps(curve('CDI', '0.149', survey('0.149', '0.12')))).toEqual(
+      [step('2027-02-01', '12')],
+    );
+    // A survey that moves at once is a change.
+    expect(
+      marketSteps(curve('CDI', '0.149', survey('0.14', '0.12'))),
+    ).toHaveLength(2);
+    // Every month of the IPCA is a value of its own.
+    expect(
+      marketSteps(curve('IPCA', '0.004', survey('0.004', '0.003'))),
+    ).toEqual([step('01/2027', '0,4'), step('02/2027', '0,3')]);
+    expect(marketSteps(curve('CDI', '0.149', null))).toEqual([]);
+  });
+});
+
+describe('saving', () => {
+  it('sends the steps in date order, as fractions', () => {
+    expect(
+      toIndexForecastInput('IPCA', {
+        name: ' Alta ',
+        steps: [step('03/2027', '0,5'), step('12/2026', '0,4')],
+      }),
+    ).toEqual({
+      index: 'IPCA',
+      name: 'Alta',
+      steps: [
+        { startDate: '2026-12-01', value: '0.004' },
+        { startDate: '2027-03-01', value: '0.005' },
+      ],
+    });
+  });
+
+  it('edits only what changed', () => {
+    const values = indexForecastValues(saved);
+    expect(indexForecastEdit(saved, values)).toEqual({ revision: 3 });
+
+    const renamed = { ...values, name: 'Outra' };
+    expect(indexForecastEdit(saved, renamed)).toEqual({
+      revision: 3,
+      name: 'Outra',
+    });
+    expect(changesSteps(saved, renamed)).toBe(false);
+    // Rows in another order are the same forecast.
+    const reordered = { ...values, steps: [...values.steps].reverse() };
+    expect(changesSteps(saved, reordered)).toBe(false);
+
+    const moved = { ...values, steps: [values.steps[0]] };
+    expect(indexForecastEdit(saved, moved)).toEqual({
+      revision: 3,
+      steps: [{ startDate: '2027-07-01', value: '0.115' }],
+    });
+    // Rows still being typed.
+    expect(changesSteps(saved, { ...values, steps: [step('', '')] })).toBe(
+      true,
+    );
+  });
+});
+
+describe('the published values and the first change', () => {
+  it('finds the months an IPCA forecast repeats the last value for', () => {
+    const rows = [step('05/2027', '0,4'), step('03/2027', '0,5')];
+    expect(repeatedMonths('IPCA', rows, '2026-11-30')).toEqual({
+      row: 1,
+      first: '12/2026',
+      last: '02/2027',
+    });
+    expect(
+      repeatedMonths('IPCA', [step('12/2026', '')], '2026-11-30'),
+    ).toBeNull();
+    // A rate held until it changes is what a daily index does.
+    expect(
+      repeatedMonths('CDI', [step('2027-07-01', '9')], '2026-12-23'),
+    ).toBeNull();
+  });
+
+  it('says for which months, one or many', () => {
+    expect(
+      repeatedMonthsText(
+        { first: '12/2026', last: '02/2027' },
+        '1,2% em 11/2026',
+      ),
+    ).toBe(
+      'De 12/2026 a 02/2027 a previsão repete o último IPCA publicado, 1,2% em 11/2026.',
+    );
+    expect(
+      repeatedMonthsText({ first: '12/2026', last: '12/2026' }, '1,2%'),
+    ).toMatch(/^Em 12\/2026 a previsão/);
+  });
+
+  it('marks the passed change still in force and those without effect', () => {
+    const rows = [
+      step('2026-06-01', '14'),
+      step('2026-12-01', '13'),
+      step('2027-07-01', '11'),
+      step('', ''),
+    ];
+    expect(passedSteps('CDI', rows, '2026-12-23')).toEqual([
+      'NO_EFFECT',
+      'IN_FORCE',
+      null,
+      null,
+    ]);
+    // Another starts right after the published values.
+    expect(
+      passedSteps(
+        'CDI',
+        [step('2026-12-01', '13'), step('2026-12-24', '12')],
+        '2026-12-23',
+      ),
+    ).toEqual(['NO_EFFECT', null]);
+  });
+});
+
+it('takes only the indexes a forecast can be of', () => {
+  expect(parseForecastIndex(new URLSearchParams('indice=IPCA'))).toBe('IPCA');
+  expect(parseForecastIndex(new URLSearchParams('indice=USD'))).toBeNull();
+  expect(parseForecastIndex(new URLSearchParams())).toBeNull();
+});

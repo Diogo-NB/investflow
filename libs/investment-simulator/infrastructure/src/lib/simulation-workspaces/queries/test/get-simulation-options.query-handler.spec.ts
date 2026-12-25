@@ -57,7 +57,7 @@ function setup() {
   ];
   const client = {
     curve: { findMany: vi.fn().mockResolvedValue(curves) },
-    userIndexForecast: {
+    indexForecast: {
       findMany: vi
         .fn()
         .mockResolvedValue([{ id: 'fall', index: 'CDI', name: 'Queda lenta' }]),
@@ -80,11 +80,11 @@ describe('GetSimulationOptionsQueryHandler', () => {
       .value;
 
     expect(remunerations).toEqual([
-      { kind: 'PREFIXED', index: null, curves: [], userForecasts: [] },
+      { kind: 'PREFIXED', index: null, curves: [], forecasts: [] },
       {
         kind: 'CDI_PERCENTAGE',
         index: 'CDI',
-        userForecasts: [{ id: 'fall', name: 'Queda lenta' }],
+        forecasts: [{ id: 'fall', name: 'Queda lenta' }],
         curves: [
           {
             id: 'base',
@@ -114,12 +114,12 @@ describe('GetSimulationOptionsQueryHandler', () => {
         kind: 'SELIC_PERCENTAGE',
         index: 'SELIC',
         curves: [],
-        userForecasts: [],
+        forecasts: [],
       },
       {
         kind: 'CDI_PLUS',
         index: 'CDI',
-        userForecasts: [{ id: 'fall', name: 'Queda lenta' }],
+        forecasts: [{ id: 'fall', name: 'Queda lenta' }],
         curves: [
           expect.objectContaining({ id: 'base' }),
           expect.objectContaining({ id: 'own' }),
@@ -129,13 +129,13 @@ describe('GetSimulationOptionsQueryHandler', () => {
         kind: 'SELIC_PLUS',
         index: 'SELIC',
         curves: [],
-        userForecasts: [],
+        forecasts: [],
       },
       {
         kind: 'IPCA_PLUS',
         index: 'IPCA',
         curves: [],
-        userForecasts: [],
+        forecasts: [],
       },
     ]);
   });

@@ -18,7 +18,7 @@ const investment = { ...amountAndDate, indexValues: null };
 const savedInvestment = {
   ...amountAndDate,
   curveId: null,
-  userForecastId: null,
+  forecastId: null,
 };
 
 describe('InvestmentSimulatorMcpModule', () => {
@@ -61,7 +61,7 @@ describe('InvestmentSimulatorMcpModule', () => {
 
   it.each([
     ['MARKET', {}, {}],
-    ['USER_FORECAST', { userForecastId: PLAN_ID }, { userForecastId: PLAN_ID }],
+    ['FORECAST', { forecastId: PLAN_ID }, { forecastId: PLAN_ID }],
     ['CURVE', { curveId: PLAN_ID }, { curveId: PLAN_ID }],
   ])('simulates with the index values of %s', async (kind, chosen, sent) => {
     const route = `POST ${BASE}/simulations`;
@@ -92,7 +92,7 @@ describe('InvestmentSimulatorMcpModule', () => {
         [WORKSPACE]: {
           body: {
             ...simulationAnswer(),
-            userForecast: {
+            forecast: {
               id: PLAN_ID,
               name: 'Queda lenta',
               deleted: false,
@@ -475,7 +475,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     it("names the user's forecasts, also with nobody on the market's", async () => {
       const onOwn = (name: string, usedFrom: string | null) => ({
         ...simulationAnswer(),
-        userForecast: { id: PLAN_ID, name, deleted: false, usedFrom },
+        forecast: { id: PLAN_ID, name, deleted: false, usedFrom },
         standing: null,
       });
       await bench({
@@ -635,7 +635,7 @@ describe('InvestmentSimulatorMcpModule', () => {
   });
 
   describe('forecasts of the user', () => {
-    const FORECASTS = `${BASE}/user-index-forecasts`;
+    const FORECASTS = `${BASE}/index-forecasts`;
     const FORECAST = `${FORECASTS}/${PLAN_ID}`;
     const steps = [{ startDate: '2027-03-01', value: '0.0045' }];
     const repeated = {
@@ -659,16 +659,16 @@ describe('InvestmentSimulatorMcpModule', () => {
 
     it('creates one and warns about the IPCA months it repeats', async () => {
       await bench({
-        [`POST ${FORECASTS}`]: { body: { userForecastId: PLAN_ID } },
+        [`POST ${FORECASTS}`]: { body: { forecastId: PLAN_ID } },
         [`GET ${FORECAST}`]: { body: forecast('IPCA', repeated) },
       });
       const input = { index: 'IPCA', name: 'Inflação teimosa', steps };
 
-      const { answer } = await tools.call('create_user_index_forecast', input);
+      const { answer } = await tools.call('create_index_forecast', input);
 
       expect(answer).toMatchObject({
         state: 'DONE',
-        reference: { userForecastId: PLAN_ID },
+        reference: { forecastId: PLAN_ID },
         outcome: { warning: expect.stringContaining('step from 2026-12-01') },
       });
       expect(JSON.stringify(answer)).not.toContain('2020-01-01');
@@ -680,19 +680,20 @@ describe('InvestmentSimulatorMcpModule', () => {
 
     it('does not repeat a creation it could not read back', async () => {
       await bench({
-        [`POST ${FORECASTS}`]: { body: { userForecastId: PLAN_ID } },
+        [`POST ${FORECASTS}`]: { body: { forecastId: PLAN_ID } },
         [`GET ${FORECAST}`]: { status: 500, body: {} },
       });
 
-      const { isError, answer } = await tools.call(
-        'create_user_index_forecast',
-        { index: 'IPCA', name: 'x', steps },
-      );
+      const { isError, answer } = await tools.call('create_index_forecast', {
+        index: 'IPCA',
+        name: 'x',
+        steps,
+      });
 
       expect(isError).toBe(false);
       expect(answer).toMatchObject({
         state: 'UNREADABLE',
-        reference: { userForecastId: PLAN_ID },
+        reference: { forecastId: PLAN_ID },
       });
     });
 
@@ -702,8 +703,8 @@ describe('InvestmentSimulatorMcpModule', () => {
     ])('has no warning for %s', async (_, index, held) => {
       await bench({ [`GET ${FORECAST}`]: { body: forecast(index, held) } });
 
-      const { answer } = await tools.call('get_user_index_forecast', {
-        userForecastId: PLAN_ID,
+      const { answer } = await tools.call('get_index_forecast', {
+        forecastId: PLAN_ID,
       });
 
       expect(answer).toMatchObject({ warning: null });
@@ -711,14 +712,14 @@ describe('InvestmentSimulatorMcpModule', () => {
 
     it('answers a deletion refused because simulations use it', async () => {
       const inUse = {
-        code: 'USER_INDEX_FORECAST_IN_USE',
+        code: 'INDEX_FORECAST_IN_USE',
         message: '1 simulação usa esta previsão.',
         details: { simulationCount: 1 },
       };
       await bench({ [`DELETE ${FORECAST}`]: { status: 409, body: inUse } });
 
-      const { isError, text } = await tools.call('delete_user_index_forecast', {
-        userForecastId: PLAN_ID,
+      const { isError, text } = await tools.call('delete_index_forecast', {
+        forecastId: PLAN_ID,
       });
 
       expect(isError).toBe(true);

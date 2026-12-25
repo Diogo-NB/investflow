@@ -18,9 +18,9 @@ import { CurveNotFoundError } from '../../curves/curve-not-found.error';
 import { CurveRepository } from '../../curves/curve.repository';
 import { OfferNotFoundError } from '../../offers/offer-not-found.error';
 import { OfferRepository } from '../../offers/offer.repository';
-import { UserIndexForecastRepository } from '../../user-index-forecasts/user-index-forecast.repository';
-import { UserIndexForecastNotFoundError } from '../../user-index-forecasts/user-index-forecast-not-found.error';
-import { userForecast } from '../../user-index-forecasts/shared/user-index-forecast-fixture';
+import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
+import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
+import { indexForecast } from '../../index-forecasts/shared/index-forecast-fixture';
 import { SimulationRepository } from '../simulation.repository';
 import { CreateSimulationCommandInput } from '../shared/simulation-command-input.type';
 import {
@@ -52,17 +52,17 @@ function setup() {
     findSystemCurve: vi.fn(),
     save: vi.fn(),
   } as unknown as Mocked<CurveRepository>;
-  const userForecasts = {
+  const forecasts = {
     findOwned: vi.fn(),
-  } as unknown as Mocked<UserIndexForecastRepository>;
+  } as unknown as Mocked<IndexForecastRepository>;
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new CreateSimulationUseCase(
     simulations,
-    new SimulationPremisesService(offers, curves, userForecasts, simulations),
+    new SimulationPremisesService(offers, curves, forecasts, simulations),
     new SimulationCalculationService(new InvestmentCalculator()),
     clock,
   );
-  return { offer, simulations, offers, curves, userForecasts, useCase };
+  return { offer, simulations, offers, curves, forecasts, useCase };
 }
 
 function command(overrides: Partial<CreateSimulationCommandInput> = {}) {
@@ -161,51 +161,51 @@ describe('CreateSimulationUseCase', () => {
     );
     const { investment } = simulations.save.mock.calls[0][0] as Simulation;
     expect(investment.curveId).toBe(market.id);
-    expect(investment.userForecastId).toBeNull();
+    expect(investment.forecastId).toBeNull();
   });
 
   it('saves the forecast chosen with the curve that publishes its index', async () => {
-    const { curves, offers, simulations, userForecasts, useCase } = setup();
+    const { curves, offers, simulations, forecasts, useCase } = setup();
     const market = cdiCurve();
-    const forecast = userForecast(OWNER_ID);
+    const forecast = indexForecast(OWNER_ID);
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     curves.findSystemCurve.mockResolvedValue(Result.ok(market));
-    userForecasts.findOwned.mockResolvedValue(Result.ok(forecast));
+    forecasts.findOwned.mockResolvedValue(Result.ok(forecast));
 
     await useCase.execute(
       command({
-        investment: investmentRequest({ userForecastId: forecast.id }),
+        investment: investmentRequest({ forecastId: forecast.id }),
       }),
     );
 
-    expect(userForecasts.findOwned).toHaveBeenCalledWith(forecast.id, OWNER_ID);
+    expect(forecasts.findOwned).toHaveBeenCalledWith(forecast.id, OWNER_ID);
     const { investment } = simulations.save.mock.calls[0][0] as Simulation;
     expect(investment.curveId).toBe(market.id);
-    expect(investment.userForecastId).toBe(forecast.id);
+    expect(investment.forecastId).toBe(forecast.id);
   });
 
   it.each([
     [
       "another user's forecast",
-      Result.err(new UserIndexForecastNotFoundError('forecast-id')),
-      EAppErrorCode.USER_INDEX_FORECAST_NOT_FOUND,
+      Result.err(new IndexForecastNotFoundError('forecast-id')),
+      EAppErrorCode.INDEX_FORECAST_NOT_FOUND,
     ],
     [
       'a forecast of another index',
-      Result.ok(userForecast(OWNER_ID, EEconomicIndex.SELIC)),
+      Result.ok(indexForecast(OWNER_ID, EEconomicIndex.SELIC)),
       EAppErrorCode.INVESTMENT_CURVE_INCOMPATIBLE,
     ],
   ])('refuses %s', async (_, found, code) => {
-    const { curves, offers, simulations, userForecasts, useCase } = setup();
+    const { curves, offers, simulations, forecasts, useCase } = setup();
     offers.findById.mockResolvedValue(Result.ok(cdiOffer()));
     curves.findSystemCurve.mockResolvedValue(
       Result.ok(cdiCurve(null, '2026-01-01', EEconomicIndex.SELIC)),
     );
-    userForecasts.findOwned.mockResolvedValue(found);
+    forecasts.findOwned.mockResolvedValue(found);
 
     const result = await useCase.execute(
       command({
-        investment: investmentRequest({ userForecastId: 'forecast-id' }),
+        investment: investmentRequest({ forecastId: 'forecast-id' }),
       }),
     );
 

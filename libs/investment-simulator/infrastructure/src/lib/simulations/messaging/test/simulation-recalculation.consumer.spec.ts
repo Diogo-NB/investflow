@@ -18,15 +18,15 @@ const FAILURE = new AppError('Falhou.', {
 function setup(result: Result<void, AppError> = Result.ok(undefined)) {
   const offer = { execute: vi.fn().mockResolvedValue(result) };
   const curve = { execute: vi.fn().mockResolvedValue(result) };
-  const userForecast = { execute: vi.fn().mockResolvedValue(result) };
+  const forecast = { execute: vi.fn().mockResolvedValue(result) };
   const indexUserForecasts = { execute: vi.fn().mockResolvedValue(result) };
   const consumer = new SimulationRecalculationConsumer(
     offer as never,
     curve as never,
-    userForecast as never,
+    forecast as never,
     indexUserForecasts as never,
   );
-  return { offer, curve, userForecast, indexUserForecasts, consumer };
+  return { offer, curve, forecast, indexUserForecasts, consumer };
 }
 
 describe('SimulationRecalculationConsumer', () => {
@@ -55,14 +55,14 @@ describe('SimulationRecalculationConsumer', () => {
   );
 
   it('recalculates the simulations on the forecast whose steps changed', async () => {
-    const { userForecast, consumer } = setup();
+    const { forecast, consumer } = setup();
 
-    await consumer.onUserIndexForecastStepsChanged({
+    await consumer.onIndexForecastStepsChanged({
       aggregateId: 'forecast-id',
     });
 
-    expect(userForecast.execute).toHaveBeenCalledWith({
-      userForecastId: 'forecast-id',
+    expect(forecast.execute).toHaveBeenCalledWith({
+      forecastId: 'forecast-id',
     });
   });
 

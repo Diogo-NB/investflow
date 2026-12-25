@@ -98,7 +98,7 @@ export class SimulationTools {
       'returns it with its result. It takes an offer or, for a question such as "what would a ' +
       '12% CDB return by 2028?" or "and the Tesouro IPCA+ 2032 at 7.4%?", terms of its own. No ' +
       'real investment is made. An offer that pays an index follows what the market expects ' +
-      '(MARKET) unless the user says what they expect: then use create_user_index_forecast ' +
+      '(MARKET) unless the user says what they expect: then use create_index_forecast ' +
       'first. Tell the user what you assumed and what its notes say. To change a simulation that ' +
       'exists use edit_simulation, and to tell which of several is better use ' +
       'compare_simulations.',

@@ -22,7 +22,7 @@ const NOW = UtcInstant.ofIso('2026-12-24T12:00:00Z');
 
 function setup(ids: Result<string[], AppError>) {
   const simulations = {
-    findIdsByUserForecastIndex: vi.fn().mockResolvedValue(ids),
+    findIdsByForecastIndex: vi.fn().mockResolvedValue(ids),
   } as unknown as Mocked<SimulationRepository>;
   const events = { record: vi.fn() } as Mocked<DomainEventRecorder>;
   const useCase = new RecalculateIndexUserForecastSimulationsUseCase(
@@ -49,7 +49,7 @@ describe('RecalculateIndexUserForecastSimulationsUseCase', () => {
 
     expect((await execute()).value).toBe(2);
 
-    expect(simulations.findIdsByUserForecastIndex).toHaveBeenCalledWith(
+    expect(simulations.findIdsByForecastIndex).toHaveBeenCalledWith(
       EEconomicIndex.CDI,
       CalendarDate.of('2026-12-22'),
     );

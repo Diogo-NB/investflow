@@ -17,7 +17,7 @@ class IsWithoutCurve implements ValidatorConstraintInterface {
   }
 
   defaultMessage(): string {
-    return 'userForecastId and curveId must not be sent together';
+    return 'forecastId and curveId must not be sent together';
   }
 }
 
@@ -36,5 +36,5 @@ export class InvestmentRequest implements InvestmentCommandInput {
   @IsOptional()
   @IsUUID()
   @Validate(IsWithoutCurve)
-  userForecastId?: string | null;
+  forecastId?: string | null;
 }

@@ -47,7 +47,7 @@ function create(
 function calculated(simulation: Simulation, chosen: Offer = offer()) {
   return calculationService.calculate(
     simulation,
-    { offer: chosen, curve: null, userForecast: null },
+    { offer: chosen, curve: null, forecast: null },
     LATER,
   );
 }

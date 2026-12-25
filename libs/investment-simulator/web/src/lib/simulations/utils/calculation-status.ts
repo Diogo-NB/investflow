@@ -58,7 +58,7 @@ export function describeReason(
       return 'Sem oferta, escolha outra.';
     case 'CURVE_NOT_FOUND':
       return 'Sem curva, escolha outra.';
-    case 'USER_INDEX_FORECAST_NOT_FOUND':
+    case 'INDEX_FORECAST_NOT_FOUND':
       return 'Sem previsão, escolha outra.';
     case 'INVESTMENT_CURVE_REQUIRED': {
       const index = reason.metadata['index'];

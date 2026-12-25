@@ -79,22 +79,22 @@ export class PrismaSimulationRepository
   findIdsByCurve(
     curveId: string,
   ): Promise<Result<string[], RepositoryFindError>> {
-    return this.findIdsWhere({ curveId, userForecastId: null }, curveId);
+    return this.findIdsWhere({ curveId, forecastId: null }, curveId);
   }
 
-  findIdsByUserForecast(
-    userForecastId: string,
+  findIdsByForecast(
+    forecastId: string,
   ): Promise<Result<string[], RepositoryFindError>> {
-    return this.findIdsWhere({ userForecastId }, userForecastId);
+    return this.findIdsWhere({ forecastId }, forecastId);
   }
 
-  findIdsByUserForecastIndex(
+  findIdsByForecastIndex(
     index: EEconomicIndex,
     maturingAfter: CalendarDate,
   ): Promise<Result<string[], RepositoryFindError>> {
     return this.findIdsWhere(
       {
-        userForecast: { index: index as PersistedEconomicIndex },
+        forecast: { index: index as PersistedEconomicIndex },
         offer: { maturityDate: { gt: maturingAfter.toUtcDate() } },
       },
       index,
