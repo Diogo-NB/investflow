@@ -28,6 +28,10 @@ export class IndexForecastMapper {
       index: record.index as EEconomicIndex,
       name: record.name,
       revision: record.revision,
+      valuesRevision: record.valuesRevision,
+      valuesRevisionPublishedThrough: record.valuesRevisionPublishedThrough
+        ? CalendarDate.fromUtcDate(record.valuesRevisionPublishedThrough).value
+        : null,
       deletedAt: record.deletedAt
         ? UtcInstant.fromDate(record.deletedAt).value
         : null,
@@ -75,6 +79,9 @@ export class IndexForecastMapper {
       surveyDate: forecast.survey?.date.toUtcDate() ?? null,
       surveyEndDate: forecast.survey?.endDate.toUtcDate() ?? null,
       revision: forecast.revision,
+      valuesRevision: forecast.valuesRevision,
+      valuesRevisionPublishedThrough:
+        forecast.valuesRevisionPublishedThrough?.toUtcDate() ?? null,
       deletedAt: forecast.deletedAt?.date ?? null,
     };
   }

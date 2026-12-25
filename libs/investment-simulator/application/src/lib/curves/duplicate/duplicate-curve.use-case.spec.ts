@@ -57,6 +57,8 @@ describe('DuplicateCurveUseCase', () => {
           endDate: CalendarDate.of('2027-12-31'),
         },
         revision: 2,
+        valuesRevision: 2,
+        valuesRevisionPublishedThrough: null,
         deletedAt: null,
       }),
     );

@@ -10,6 +10,8 @@ CREATE TABLE "index_forecast" (
     "survey_date" DATE,
     "survey_end_date" DATE,
     "revision" INTEGER NOT NULL,
+    "values_revision" INTEGER NOT NULL,
+    "values_revision_published_through" DATE,
     "deleted_at" TIMESTAMPTZ(3),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
@@ -47,9 +49,11 @@ ALTER TABLE "index_forecast_step" ADD CONSTRAINT "index_forecast_step_forecast_i
 -- The market's forecast of each index, also of those without a survey or a curve
 -- yet, because a simulation on the market always refers to it and no use case
 -- creates one.
-INSERT INTO "index_forecast" ("id", "owner_id", "index", "name", "survey_date", "survey_end_date", "revision", "updated_at")
+INSERT INTO "index_forecast" ("id", "owner_id", "index", "name", "survey_date", "survey_end_date", "revision", "values_revision",
+  "values_revision_published_through", "updated_at")
 SELECT gen_random_uuid(), NULL, i."index", 'Do mercado', c."forecast_survey_date",
-  (SELECT max(f."end_date") FROM "curve_forecast_interval" f WHERE f."curve_id" = c."id"), 1, CURRENT_TIMESTAMP
+  (SELECT max(f."end_date") FROM "curve_forecast_interval" f WHERE f."curve_id" = c."id"), 1, 1,
+  (SELECT max(v."end_date") FROM "curve_interval" v WHERE v."curve_id" = c."id"), CURRENT_TIMESTAMP
 FROM unnest(enum_range(NULL::"economic_index")) AS i("index")
 LEFT JOIN "curve" c ON c."owner_id" IS NULL AND c."deleted_at" IS NULL AND c."index" = i."index" AND c."name" = i."index"::text;
 

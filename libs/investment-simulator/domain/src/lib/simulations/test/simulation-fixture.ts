@@ -83,6 +83,7 @@ export function cdiForecast(): IndexForecast {
     steps: [
       ForecastStep.of(CalendarDate.of('2026-01-05'), IndexValue.of('0.5')),
     ],
+    publishedThrough: CalendarDate.of('2026-01-02'),
   }).value;
 }
 

@@ -44,17 +44,25 @@ interface IndexForecastProps {
   steps: readonly ForecastStep[];
   // Null on a user's, and on the market's before the first one.
   survey: AppliedSurvey | null;
+  // The last published date of the index when valuesRevision last rose. Null
+  // only on the market's, when its index had no published values yet.
+  valuesRevisionPublishedThrough: CalendarDate | null;
   deletedAt: UtcInstant | null;
 }
 
 export type CreateIndexForecastProps = Pick<
   IndexForecastProps,
   'index' | 'name' | 'steps'
-> & { readonly ownerId: string };
+> & {
+  readonly ownerId: string;
+  // The last published date of the index, which the steps continue.
+  readonly publishedThrough: CalendarDate;
+};
 
 export type ReconstituteIndexForecastProps = IndexForecastProps & {
   readonly id: string;
   readonly revision: number;
+  readonly valuesRevision: number;
 };
 
 export interface IndexForecastEdit {
@@ -73,6 +81,9 @@ export class IndexForecast extends AggregateRoot {
     id: string,
     private readonly props: IndexForecastProps,
     revision: Revision,
+    // Raised only by changes to what a calculation reads on it, so results stay
+    // current across renames and days published as expected.
+    private readonly valuesRevisionTracker: Revision,
   ) {
     super(id, revision);
   }
@@ -96,20 +107,31 @@ export class IndexForecast extends AggregateRoot {
           name,
           steps,
           survey: null,
+          valuesRevisionPublishedThrough: props.publishedThrough,
           deletedAt: null,
         },
+        Revision.initial(),
         Revision.initial(),
       ),
     );
   }
 
   static reconstitute(props: ReconstituteIndexForecastProps): IndexForecast {
-    const { id, revision, ...state } = props;
+    const { id, revision, valuesRevision, ...state } = props;
     return new IndexForecast(
       id,
       { ...state, steps: sortSteps(state.steps) },
       Revision.restore(revision),
+      Revision.restore(valuesRevision),
     );
+  }
+
+  get valuesRevision(): number {
+    return this.valuesRevisionTracker.value;
+  }
+
+  get valuesRevisionPublishedThrough(): CalendarDate | null {
+    return this.props.valuesRevisionPublishedThrough;
   }
 
   get ownerId(): string | null {
@@ -148,9 +170,11 @@ export class IndexForecast extends AggregateRoot {
       : Result.err(new IndexForecastRevisionConflictError(this.id, expected));
   }
 
+  // Receives the last published date of the index, which new steps continue.
   edit(
     actorId: string,
     edit: IndexForecastEdit,
+    publishedThrough: CalendarDate,
     occurredAt: UtcInstant,
   ): Result<this, IndexForecastReadOnlyError | InvalidIndexForecastError> {
     if (!this.canBeChangedBy(actorId)) {
@@ -171,16 +195,18 @@ export class IndexForecast extends AggregateRoot {
     this.revisionTracker.increment();
     if (!areStepsUnchanged) {
       this.props.steps = steps;
-      this.apply(new IndexForecastValuesChanged(this.id, occurredAt));
+      this.raiseValuesRevision(publishedThrough, occurredAt);
     }
     return Result.ok(this);
   }
 
   // A survey no newer than the last one is ignored, so a redelivered or late
-  // one changes nothing.
+  // one changes nothing. Receives the last published date of the index, as
+  // edit() does.
   applySurvey(
     surveyDate: CalendarDate,
     medians: readonly SurveyedIndexMedian[],
+    publishedThrough: CalendarDate,
     occurredAt: UtcInstant,
   ): Result<this, InvalidIndexForecastError> {
     const { ownerId, index, survey } = this.props;
@@ -207,7 +233,7 @@ export class IndexForecast extends AggregateRoot {
     this.props.survey = { date: surveyDate, endDate: surveyed.endDate };
     this.revisionTracker.increment();
     if (!areStepsUnchanged) {
-      this.apply(new IndexForecastValuesChanged(this.id, occurredAt));
+      this.raiseValuesRevision(publishedThrough, occurredAt);
     }
     return Result.ok(
       this.apply(
@@ -240,6 +266,20 @@ export class IndexForecast extends AggregateRoot {
     this.props.deletedAt = at;
     this.revisionTracker.increment();
     return Result.ok(this);
+  }
+
+  override markPersisted(): this {
+    this.valuesRevisionTracker.markPersisted();
+    return super.markPersisted();
+  }
+
+  private raiseValuesRevision(
+    publishedThrough: CalendarDate,
+    occurredAt: UtcInstant,
+  ): void {
+    this.valuesRevisionTracker.increment();
+    this.props.valuesRevisionPublishedThrough = publishedThrough;
+    this.apply(new IndexForecastValuesChanged(this.id, occurredAt));
   }
 
   private canBeChangedBy(actorId: string): boolean {

@@ -28,6 +28,7 @@ const create = (overrides: Partial<CreateIndexForecastProps> = {}) =>
     index: CDI,
     name: ' Queda lenta ',
     steps: [step('2027-07-01', '0.12'), step('2028-07-01', '0.09')],
+    publishedThrough: CalendarDate.of('2026-12-22'),
     ...overrides,
   });
 
@@ -40,6 +41,8 @@ const months = (count: number) =>
   );
 
 const AT = UtcInstant.ofIso('2026-12-24T12:00:00Z');
+// The index as it is published when a forecast changes.
+const PUBLISHED_THROUGH = CalendarDate.of('2026-12-23');
 
 describe('IndexForecast.create', () => {
   it('starts at revision 1, trims the name, and sorts the steps', () => {
@@ -102,20 +105,31 @@ describe('IndexForecast.edit', () => {
   it('raises nothing when only the name changes', () => {
     const forecast = saved();
 
-    forecast.edit('user-1', { name: 'Queda rápida' }, AT);
+    forecast.edit('user-1', { name: 'Queda rápida' }, PUBLISHED_THROUGH, AT);
 
     expect(forecast.name).toBe('Queda rápida');
     expect(forecast.revision).toBe(2);
+    expect(forecast.valuesRevision).toBe(1);
+    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+      '2026-12-22',
+    );
     expect(forecast.getDomainEvents()).toEqual([]);
   });
 
   it('raises the change of a step', () => {
     const forecast = saved();
 
-    forecast.edit('user-1', { steps: [step('2027-07-01', '0.11')] }, AT);
+    forecast.edit(
+      'user-1',
+      { steps: [step('2027-07-01', '0.11')] },
+      PUBLISHED_THROUGH,
+      AT,
+    );
 
     expect(forecast.steps).toEqual([step('2027-07-01', '0.11')]);
     expect(forecast.revision).toBe(2);
+    expect(forecast.valuesRevision).toBe(2);
+    expect(forecast.valuesRevisionPublishedThrough).toEqual(PUBLISHED_THROUGH);
     expect(forecast.getDomainEvents()).toEqual([
       expect.any(IndexForecastValuesChanged),
     ]);
@@ -130,6 +144,7 @@ describe('IndexForecast.edit', () => {
         name: 'Queda lenta',
         steps: [...forecast.steps].reverse(),
       },
+      PUBLISHED_THROUGH,
       AT,
     );
 
@@ -140,7 +155,9 @@ describe('IndexForecast.edit', () => {
     const forecast = saved();
 
     expect(
-      forecast.edit('user-1', { name: 'Outra', steps: [] }, AT).isErr(),
+      forecast
+        .edit('user-1', { name: 'Outra', steps: [] }, PUBLISHED_THROUGH, AT)
+        .isErr(),
     ).toBe(true);
     expect(forecast.name).toBe('Queda lenta');
     expect(forecast.revision).toBe(1);
@@ -149,7 +166,12 @@ describe('IndexForecast.edit', () => {
   it("refuses the market's to every user, changing nothing", () => {
     const market = unsurveyedMarketForecast(CDI);
 
-    const result = market.edit('user-1', { name: 'Outra' }, AT);
+    const result = market.edit(
+      'user-1',
+      { name: 'Outra' },
+      PUBLISHED_THROUGH,
+      AT,
+    );
 
     expect(result.error.code).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
     expect(market.name).toBe('Do mercado');
@@ -157,9 +179,10 @@ describe('IndexForecast.edit', () => {
   });
 
   it("refuses another user's", () => {
-    expect(saved().edit('user-2', { name: 'Outra' }, AT).error.code).toBe(
-      EAppErrorCode.INDEX_FORECAST_READ_ONLY,
-    );
+    expect(
+      saved().edit('user-2', { name: 'Outra' }, PUBLISHED_THROUGH, AT).error
+        .code,
+    ).toBe(EAppErrorCode.INDEX_FORECAST_READ_ONLY);
   });
 
   it('renames a stored forecast that has more steps than the limit', () => {
@@ -170,13 +193,17 @@ describe('IndexForecast.edit', () => {
       name: 'Longa',
       steps: months(IndexForecast.STEP_LIMIT + 1),
       revision: 1,
+      valuesRevision: 1,
+      valuesRevisionPublishedThrough: null,
       survey: null,
       deletedAt: null,
     });
 
-    expect(forecast.edit('user-1', { name: 'Mais longa' }, AT).isOk()).toBe(
-      true,
-    );
+    expect(
+      forecast
+        .edit('user-1', { name: 'Mais longa' }, PUBLISHED_THROUGH, AT)
+        .isOk(),
+    ).toBe(true);
   });
 });
 
@@ -250,7 +277,12 @@ describe('IndexForecast.applySurvey', () => {
 
   const surveyed = () => {
     const forecast = unsurveyedMarketForecast(IPCA);
-    forecast.applySurvey(CalendarDate.of('2026-12-18'), SURVEY, AT);
+    forecast.applySurvey(
+      CalendarDate.of('2026-12-18'),
+      SURVEY,
+      PUBLISHED_THROUGH,
+      AT,
+    );
     return forecast;
   };
 
@@ -265,6 +297,8 @@ describe('IndexForecast.applySurvey', () => {
     expect(forecast.survey?.date.toIsoString()).toBe('2026-12-18');
     expect(forecast.survey?.endDate.toIsoString()).toBe('2027-12-31');
     expect(forecast.revision).toBe(2);
+    expect(forecast.valuesRevision).toBe(2);
+    expect(forecast.valuesRevisionPublishedThrough).toEqual(PUBLISHED_THROUGH);
     expect(forecast.getDomainEvents()).toEqual([
       expect.any(IndexForecastValuesChanged),
       expect.objectContaining({
@@ -288,6 +322,7 @@ describe('IndexForecast.applySurvey', () => {
       const result = forecast.applySurvey(
         CalendarDate.of(surveyDate),
         [median('2026-12-01', '2026-12-31', '0.09')],
+        PUBLISHED_THROUGH,
         AT,
       );
 
@@ -301,10 +336,16 @@ describe('IndexForecast.applySurvey', () => {
   it('takes a newer survey that expects the same without changing a step', () => {
     const forecast = surveyed().markPersisted();
 
-    forecast.applySurvey(CalendarDate.of('2026-12-21'), SURVEY, AT);
+    forecast.applySurvey(
+      CalendarDate.of('2026-12-21'),
+      SURVEY,
+      PUBLISHED_THROUGH,
+      AT,
+    );
 
     expect(forecast.survey?.date.toIsoString()).toBe('2026-12-21');
     expect(forecast.revision).toBe(3);
+    expect(forecast.valuesRevision).toBe(2);
     // The CDI's forecast still has to take the newer survey of the SELIC's.
     expect(forecast.getDomainEvents()).toEqual([
       expect.any(IndexForecastSurveyApplied),
@@ -320,6 +361,7 @@ describe('IndexForecast.applySurvey', () => {
     const result = forecast.applySurvey(
       CalendarDate.of('2026-12-18'),
       SURVEY,
+      PUBLISHED_THROUGH,
       AT,
     );
 
@@ -333,6 +375,7 @@ describe('IndexForecast.applySurvey', () => {
       unsurveyedMarketForecast(index).applySurvey(
         CalendarDate.of('2026-12-18'),
         medians,
+        PUBLISHED_THROUGH,
         AT,
       ).error.code;
 

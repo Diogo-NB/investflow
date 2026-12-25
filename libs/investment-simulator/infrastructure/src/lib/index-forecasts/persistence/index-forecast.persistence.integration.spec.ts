@@ -33,6 +33,7 @@ if (!connectionString) {
 }
 
 const AT = UtcInstant.ofIso('2026-12-24T12:00:00Z');
+const PUBLISHED_THROUGH = CalendarDate.of('2026-12-23');
 const PRECISE = '0.123456789012345678901234567891';
 
 const step = (startDate: string, value: string) =>
@@ -118,6 +119,7 @@ describe('Index forecast PostgreSQL persistence', () => {
       index: EEconomicIndex.SELIC,
       name: 'Queda lenta',
       steps: [step('2090-07-03', PRECISE), step('2091-07-02', '0.09')],
+      publishedThrough: CalendarDate.of('2026-12-22'),
     }).value;
     const saved = await unitOfWork.run(() => repository().save(forecast));
     if (saved.isErr()) throw saved.error;
@@ -135,12 +137,22 @@ describe('Index forecast PostgreSQL persistence', () => {
 
     const forecasts = repository();
     const edited = (await forecasts.findById(id)).value;
-    edited.edit(ownerId, { steps: [step('2092-01-02', '0.08')] }, AT);
+    expect(edited.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+      '2026-12-22',
+    );
+    edited.edit(
+      ownerId,
+      { steps: [step('2092-01-02', '0.08')] },
+      PUBLISHED_THROUGH,
+      AT,
+    );
     await unitOfWork.run(() => forecasts.save(edited));
 
     const reloaded = (await repository().findById(id)).value;
     expect(reloaded.steps).toEqual([step('2092-01-02', '0.08')]);
     expect(reloaded.revision).toBe(2);
+    expect(reloaded.valuesRevision).toBe(2);
+    expect(reloaded.valuesRevisionPublishedThrough).toEqual(PUBLISHED_THROUGH);
   });
 
   it('refuses the second of two concurrent edits', async () => {
@@ -150,8 +162,8 @@ describe('Index forecast PostgreSQL persistence', () => {
       (await first.findById(id)).value,
       (await second.findById(id)).value,
     ];
-    forecasts[0].edit(ownerId, { name: 'Primeira' }, AT);
-    forecasts[1].edit(ownerId, { name: 'Segunda' }, AT);
+    forecasts[0].edit(ownerId, { name: 'Primeira' }, PUBLISHED_THROUGH, AT);
+    forecasts[1].edit(ownerId, { name: 'Segunda' }, PUBLISHED_THROUGH, AT);
 
     await unitOfWork.run(() => first.save(forecasts[0]));
     const refused = await unitOfWork.run(() => second.save(forecasts[1]));
@@ -230,6 +242,7 @@ describe('Index forecast PostgreSQL persistence', () => {
           value: IndexValue.of('0.0041'),
         },
       ],
+      PUBLISHED_THROUGH,
       AT,
     );
     const saved = await unitOfWork.run(() => forecasts.save(market));
@@ -251,6 +264,7 @@ describe('Index forecast PostgreSQL persistence', () => {
           ownerId: null,
           name: 'Outra',
           revision: 1,
+          valuesRevision: 1,
         },
       }),
     ).rejects.toThrow();

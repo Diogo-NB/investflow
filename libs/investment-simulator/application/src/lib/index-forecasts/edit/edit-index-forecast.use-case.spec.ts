@@ -1,5 +1,6 @@
 import { Clock } from '@investflow/shared-application';
 import { EAppErrorCode, UtcInstant } from '@investflow/shared-domain';
+import { curveFixture } from '../../curves/shared/curve-fixture';
 import { EditIndexForecastCommandInput } from '../shared/index-forecast-command-input.type';
 import {
   indexForecast,
@@ -17,9 +18,14 @@ async function edit(
   forecast = indexForecast('user-1'),
 ) {
   const { forecastRepository } = indexForecastFixture(vi.fn, forecast);
-  const result = await new EditIndexForecastUseCase(forecastRepository, {
-    now: () => NOW,
-  } as Clock).execute(
+  const { curveRepository, given } = curveFixture(vi.fn);
+  // The CDI published through 31 October 2026.
+  given(null);
+  const result = await new EditIndexForecastUseCase(
+    forecastRepository,
+    curveRepository,
+    { now: () => NOW } as Clock,
+  ).execute(
     EditIndexForecastCommand.fromRequest(
       actorId,
       { forecastId: forecast.id },
@@ -39,6 +45,9 @@ describe('EditIndexForecastUseCase', () => {
     expect(result.isOk()).toBe(true);
     expect(forecast.name).toBe('Queda lenta');
     expect(forecast.steps[0].startDate.toIsoString()).toBe('2028-01-03');
+    expect(forecast.valuesRevisionPublishedThrough?.toIsoString()).toBe(
+      '2026-10-31',
+    );
   });
 
   it.each([

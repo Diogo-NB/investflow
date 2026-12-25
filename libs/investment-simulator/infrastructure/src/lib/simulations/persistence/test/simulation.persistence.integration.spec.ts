@@ -60,6 +60,9 @@ if (!connectionString) {
   );
 }
 
+// As publishedCurve() leaves every index.
+const PUBLISHED_THROUGH = CalendarDate.of('2026-12-31');
+
 const calculation = new SimulationCalculationService(
   new InvestmentCalculator(),
 );
@@ -815,6 +818,7 @@ describe('Simulation PostgreSQL persistence', () => {
           ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.12')),
           ForecastStep.of(CalendarDate.of('2028-07-01'), IndexValue.of('0.1')),
         ],
+        publishedThrough: PUBLISHED_THROUGH,
       }).value;
       expect((await forecasts.save(forecast)).isOk()).toBe(true);
       return forecast;
@@ -854,7 +858,12 @@ describe('Simulation PostgreSQL persistence', () => {
       ['2028-07-01', 0.1],
     ]);
     expect(await found(EEconomicIndex.SELIC)).toEqual([]);
-    forecast.edit(ownerId, { name: 'Outro nome' }, at('2026-10-10'));
+    forecast.edit(
+      ownerId,
+      { name: 'Outro nome' },
+      PUBLISHED_THROUGH,
+      at('2026-10-10'),
+    );
     expect((await forecasts.save(forecast)).isOk()).toBe(true);
 
     const saved = (await simulations.findById(simulation.id)).value;
@@ -874,6 +883,7 @@ describe('Simulation PostgreSQL persistence', () => {
       steps: [
         ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.12')),
       ],
+      publishedThrough: PUBLISHED_THROUGH,
     }).value;
     expect((await forecasts.save(forecast)).isOk()).toBe(true);
     // The title reads until 2 January 2030, after the last published value.
@@ -930,7 +940,12 @@ describe('Simulation PostgreSQL persistence', () => {
     ]);
 
     const renamed = (await forecasts.findById(forecast.id)).value;
-    renamed.edit(ownerId, { name: 'Queda rápida' }, at('2026-10-10'));
+    renamed.edit(
+      ownerId,
+      { name: 'Queda rápida' },
+      PUBLISHED_THROUGH,
+      at('2026-10-10'),
+    );
     expect((await forecasts.save(renamed)).isOk()).toBe(true);
     expect(await isSettled()).toBe(true);
 
@@ -942,6 +957,7 @@ describe('Simulation PostgreSQL persistence', () => {
           ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.11')),
         ],
       },
+      PUBLISHED_THROUGH,
       at('2026-10-10'),
     );
     expect((await forecasts.save(edited)).isOk()).toBe(true);
@@ -1010,6 +1026,7 @@ describe('Simulation PostgreSQL persistence', () => {
         steps: [
           ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.12')),
         ],
+        publishedThrough: PUBLISHED_THROUGH,
       }).value;
       expect((await forecasts.save(forecast)).isOk()).toBe(true);
       if (isOnForecast) await publishedSelic();

@@ -23,6 +23,7 @@ export function indexForecast(
     steps: [
       ForecastStep.of(CalendarDate.of('2027-07-01'), IndexValue.of('0.09')),
     ],
+    publishedThrough: CalendarDate.of('2026-12-23'),
   }).value.markPersisted();
 }
 
@@ -37,6 +38,8 @@ export function marketForecast(
     steps: [],
     survey: null,
     revision: 1,
+    valuesRevision: 1,
+    valuesRevisionPublishedThrough: null,
     deletedAt: null,
   });
 }

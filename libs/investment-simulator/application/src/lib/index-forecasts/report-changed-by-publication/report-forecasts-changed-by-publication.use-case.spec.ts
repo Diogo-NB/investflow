@@ -52,6 +52,7 @@ const forecast = (startDate: string, value: string, index = CDI) =>
     index,
     name: 'Queda lenta',
     steps: [ForecastStep.of(CalendarDate.of(startDate), IndexValue.of(value))],
+    publishedThrough: CalendarDate.of('2026-12-22'),
   }).value.markPersisted();
 
 function setup(...inUse: readonly IndexForecast[]) {

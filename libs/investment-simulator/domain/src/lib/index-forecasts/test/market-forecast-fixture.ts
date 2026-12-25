@@ -19,6 +19,8 @@ export function unsurveyedMarketForecast(index: EEconomicIndex): IndexForecast {
     steps: [],
     survey: null,
     revision: 1,
+    valuesRevision: 1,
+    valuesRevisionPublishedThrough: null,
     deletedAt: null,
   });
 }
@@ -31,6 +33,7 @@ export function surveyedMarketForecast(
   const applied = unsurveyedMarketForecast(index).applySurvey(
     CalendarDate.of(surveyDate),
     medians,
+    CalendarDate.of(surveyDate),
     AT,
   );
   if (applied.isErr()) throw applied.error;

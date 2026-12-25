@@ -267,22 +267,26 @@ model CurveInterval {
 // What the market or a user expects of an index, after its published values.
 // The first migration creates the market's of each index.
 model IndexForecast {
-  id            String              @id @db.Uuid
+  id                             String              @id @db.Uuid
   // Null for the market's.
-  ownerId       String?             @map("owner_id")
-  index         EconomicIndex
-  name          String
+  ownerId                        String?             @map("owner_id")
+  index                          EconomicIndex
+  name                           String
   // The market survey its steps came from; null on a user's, and on the
   // market's before the first one.
-  surveyDate    DateTime?           @map("survey_date") @db.Date
+  surveyDate                     DateTime?           @map("survey_date") @db.Date
   // The last date surveyed.
-  surveyEndDate DateTime?           @map("survey_end_date") @db.Date
-  revision      Int
-  deletedAt     DateTime?           @map("deleted_at") @db.Timestamptz(3)
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
-  steps         IndexForecastStep[]
-  simulations   Simulation[]
+  surveyEndDate                  DateTime?           @map("survey_end_date") @db.Date
+  revision                       Int
+  // Rises only when a calculation reads other values on it, like a curve's.
+  valuesRevision                 Int                 @map("values_revision")
+  // The last published date of its index when valuesRevision last rose.
+  valuesRevisionPublishedThrough DateTime?           @map("values_revision_published_through") @db.Date
+  deletedAt                      DateTime?           @map("deleted_at") @db.Timestamptz(3)
+  createdAt                      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  steps                          IndexForecastStep[]
+  simulations                    Simulation[]
 
   @@unique([index], map: "index_forecast_market_key", where: { ownerId: null })
   @@index([ownerId])
