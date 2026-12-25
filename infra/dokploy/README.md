@@ -122,13 +122,25 @@ SELIC (`SELIC_TARGET`) and the dollar (`USD_PTAX_SELL`) are only stored. Before 
 first release, run `pnpm nx run infra-aws:deploy` for its queue. The migrations create the three histories, each with its first value only (`/indices` shows them).
 
 1. Once for each index, after the release, from a shell on the VPS, starting
-   the day after the last published value `/indices` shows. In production that was 2026-10-31; a new
-   database starts on 2024-01-03:
+   the day after the last published value `/indices` shows. In production that was 2026-10-31:
 
    ```sh
    docker exec <importer container> node main.js --index=CDI --start-date=2026-10-31
    docker exec <importer container> node main.js --index=SELIC --start-date=2026-10-31
    ```
+
+   **One year per run, oldest first**, also in any later run that catches up across a new year. Each year is a message of its
+   own, and when a later one is applied first, the CDI and the SELIC ignore the whole year before it, with no error, and
+   importing again does not bring it back. After each run, wait until `/indices` shows the index published up to that
+   year's last business day. A new database starts on 2024-01-03; for the CDI, then the same for the SELIC:
+
+   ```sh
+   docker exec <importer container> node main.js --index=CDI --start-date=2024-01-03 --end-date=2024-12-31
+   docker exec <importer container> node main.js --index=CDI --end-date=2025-12-31
+   docker exec <importer container> node main.js --index=CDI
+   ```
+
+   From 2027 on, add a run with `--end-date` for each year completed since.
 
    The target SELIC has no earlier history to load, so its first run starts on
    the day it runs. Run it in the morning, São Paulo time (see "Dates ahead of
@@ -283,13 +295,18 @@ old curves are not kept. In this order:
      (SELECT string_agg(i::text, ', ') FROM unnest(enum_range(NULL::economic_index)) AS i
        WHERE (SELECT count(*) FROM curve c WHERE c.owner_id IS NULL AND c.deleted_at IS NULL
          AND c.index = i AND c.name = i::text) <> 1) AS indexes_without_one_curve,
+     (SELECT string_agg(c.id::text, ', ') FROM curve c
+       WHERE (c.owner_id IS NOT NULL OR (c.deleted_at IS NULL AND c.name = c.index::text))
+         AND NOT EXISTS (SELECT 1 FROM curve_interval i WHERE i.curve_id = c.id)) AS curves_without_intervals,
      (SELECT count(*) FROM simulation s JOIN curve c ON c.id = s.curve_id
        WHERE c.owner_id IS NULL AND (c.deleted_at IS NOT NULL OR c.name <> c.index::text)) AS on_other_system_curves,
      (SELECT count(*) FROM simulation WHERE curve_id IS NOT NULL AND deleted_at IS NULL) AS calculations_requested,
      (SELECT count(*) FROM simulation WHERE curve_id IS NULL AND deleted_at IS NULL) AS fixed_rate_simulations;
    ```
 
-   `indexes_without_one_curve` must be empty and `on_other_system_curves` zero, or a migration stops and changes nothing.
+   `indexes_without_one_curve` and `curves_without_intervals` must be empty and `on_other_system_curves` zero. Otherwise a
+   migration stops, with the ones before it already applied, or an index is left without published values. A curve without
+   intervals counts even when it is a user's deleted one.
    `calculations_requested` must be below 10,000, because one script requests them all (see
    [Post-migration scripts](../../docs/architecture/deployment.md#post-migration-scripts)).
 
@@ -307,7 +324,10 @@ old curves are not kept. In this order:
        min(i.start_date) AS own_first_day,
        (array_agg(i.value ORDER BY i.start_date DESC) FILTER (WHERE i.start_date <= p.last_day + 1))[1] AS next_day_value,
        count(*) FILTER (WHERE i.start_date > p.last_day) AS later_changes,
-       min(i.start_date) FILTER (WHERE i.start_date > p.last_day) AS next_change
+       min(i.start_date) FILTER (WHERE i.start_date > p.last_day) AS next_change,
+       (array_agg(i.value ORDER BY i.start_date DESC) FILTER (WHERE i.start_date <= p.last_day))[1] AS last_day_value,
+       min(i.value) FILTER (WHERE i.start_date > p.last_day) AS lowest_later_value,
+       max(i.value) FILTER (WHERE i.start_date > p.last_day) AS highest_later_value
      FROM curve c
      JOIN curve_interval i ON i.curve_id = c.id
      LEFT JOIN published p ON p.index = c.index
@@ -344,7 +364,10 @@ old curves are not kept. In this order:
    )
    SELECT o.index, o.first_day AS published_from, o.last_day AS published_to,
      count(*) FILTER (WHERE o.deleted_at IS NULL) AS user_curves,
-     count(*) FILTER (WHERE o.deleted_at IS NULL AND o.later_changes + 1 > 120) AS over_120_changes,
+     -- The value on the last published day, and the later ones unless all repeat it.
+     count(*) FILTER (WHERE o.deleted_at IS NULL AND 120 < (o.last_day_value IS NOT NULL)::int
+       + CASE WHEN o.lowest_later_value = o.last_day_value AND o.highest_later_value = o.last_day_value
+           THEN 0 ELSE o.later_changes END) AS over_120_changes,
      (SELECT count(*) FROM judged j WHERE j.index = o.index) AS simulations,
      (SELECT count(*) FROM judged j WHERE j.index = o.index AND j.stops) AS stop_calculating,
      (SELECT count(*) FROM judged j WHERE j.index = o.index AND NOT j.stops AND j.starts) AS start_calculating,
@@ -356,15 +379,17 @@ old curves are not kept. In this order:
    ORDER BY o.index;
    ```
 
-   | Column              | Simulations that                                                                                    |
-   | ------------------- | --------------------------------------------------------------------------------------------------- |
-   | `stop_calculating`  | Start before the first published value, and calculate today only because the user typed the past    |
-   | `start_calculating` | Do not calculate today, because the curve starts after them, and will                               |
-   | `other_result`      | Get another figure: the curve's past was not the published one, or the published rate holds a while |
-   | `on_deleted_curves` | Ask today for another curve, and will ask for another forecast                                      |
+   | Column              | Simulations that                                                                                      |
+   | ------------------- | ----------------------------------------------------------------------------------------------------- |
+   | `stop_calculating`  | May start before the first published value: they calculate today only because the user typed the past |
+   | `start_calculating` | Do not calculate today, because the curve starts after them, and will                                 |
+   | `other_result`      | Get another figure: the curve's past was not the published one, or the published rate holds a while   |
+   | `on_deleted_curves` | Ask today for another curve, and will ask for another forecast                                        |
 
-   If `stop_calculating` is above zero, stop: either older published values are imported first, which needs a change of its
-   own, or the loss is accepted. The query may count one simulation too many, never one too few. `over_120_changes` counts
+   `stop_calculating` counts candidates, never too few: for the IPCA it assumes the earliest month a title may read, so it
+   also counts some that will calculate. If it is above zero, run the migrations and the script on a copy of the database and
+   see which of them stop there. If any does, either older published values are imported first, which needs a change of its
+   own, or the loss is accepted. `over_120_changes` counts
    curves whose forecast can be renamed but not edited until it has at most 120 changes.
 
 2. **Deploy the AWS stack by hand, from `main`, before publishing the release:** `pnpm nx run infra-aws:deploy`, reviewed with
@@ -387,7 +412,7 @@ If the stack was not deployed first, the new events match no rule and are lost w
 on a changed forecast then stays "Desatualizado". Deploy the stack; saving the simulation, changing the forecast
 again, or the next published value or survey that changes the forecast recalculates it.
 
-If `investflow-migrate` fails, its log names the migration and why, and that migration changed nothing. Mark it as not
+If `investflow-migrate` fails, its log names the migration and why. That migration changed nothing, and the ones before it stay applied. Mark it as not
 applied, as in [Release the monthly balances](#release-the-monthly-balances) but with the image of this release, then fix the cause and release again. The
 **Rollback** workflow with `v1.2.0` only works while `20261225011132_add_index_forecasts` and every later migration are unapplied.
 

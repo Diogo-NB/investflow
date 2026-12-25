@@ -34,7 +34,8 @@ Conventions shared by every route:
 - Successful responses carry no envelope; the global interceptor unwraps
   query and use-case Results. Errors use the shared envelope (`statusCode`,
   `code`, pt-BR `message`, `details`). Invalid input answers 400
-  `REQUEST_INVALID` listing `details.fields`, and so does a field no request has.
+  `REQUEST_INVALID` listing `details.fields`, and so does a field
+  the route's request class does not declare. A route without one ignores what it is sent.
 - Edits send the `revision` they were based on and answer 409
   `*_REVISION_CONFLICT` when it is stale.
 - GET routes skip the global command transaction. Read handlers query Prisma

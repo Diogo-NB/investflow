@@ -242,8 +242,10 @@ This replaces the earlier SNS topic per context.
   - **Year boundary.** Groups are per aggregate, so a catch-up across a new year
     can run two series of one index in parallel, the one place a history is not
     protected by FIFO exclusivity. The history's conditional save makes the loser
-    throw and retry, and if January applies first, December's dates are ignored,
-    except for the IPCA (see below).
+    throw and retry, and once a later year is applied, every date of the years
+    before it is ignored, with no error, except for the IPCA (see below). An import
+    that crosses a year is therefore run one year at a time, waiting for each
+    (see the [runbook](../../infra/dokploy/README.md#import-the-index-values)).
   - **No gap check.** A dead-lettered event followed by a later success leaves
     those days on the old rate with no error, and redriving it changes nothing,
     since its dates are then before the history's end. Accepted because it takes
