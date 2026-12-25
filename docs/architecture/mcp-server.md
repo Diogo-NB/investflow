@@ -76,7 +76,9 @@ Dated 2026-12-21.
   there without touching a tool; the SDK still marks them experimental, and
   not every client supports them.
 - A result that is not current always carries a warning
-  ([Recalculation](./recalculation.md)). Known limit: for the
+  ([Recalculation](./recalculation.md)). It normally becomes current by itself, but not after a
+  change of calculation rules, and the API does not tell the two apart, so the answer says to read
+  it again and, if nothing changed, to save the same values. Known limit: for the
   seconds before an offer, curve, or forecast that was fixed is recalculated, an
   `INVALID` still answers its earlier reason. Changes to a premise do not
   mark its simulations, so the API does not say the reason is outdated.
@@ -105,7 +107,8 @@ Dated 2026-12-21.
   as an error, so the assistant does not create it twice.
 - `list_index_values` answers a day without a published value, such as a
   weekend, with the last one before it, which saves a second call, and warns
-  when the dates start before the first stored value. An IPCA month not published
+  when the dates start before the first stored value, naming the curve of the CDI or the Selic, which
+  can start earlier. An IPCA month not published
   yet also answers the last one, whose `referenceDate` tells its month; the
   description says not to give it as the inflation of the month asked.
 - **Units say how a value is written** (2026-12-23, after a trial with Claude

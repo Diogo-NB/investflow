@@ -18,8 +18,9 @@ export class CurveTools {
     description:
       'Lists index curves: the values of one index over time. SYSTEM ones are read-only and ' +
       'the same for everybody, and OWN ones are values the user entered. The one whose ' +
-      'marketForecast is not null has the published values of its index: simulations use it ' +
-      'by default, so listing curves is not needed before create_simulation. What is expected ' +
+      'marketForecast is not null has the published values of its index, which simulations on ' +
+      "any forecast, the market's or the user's, read by themselves: listing curves is not " +
+      'needed before create_simulation. What is expected ' +
       'after the published values, by the market or by the user, is in list_index_forecasts. ' +
       'coverage is the dates with values; the last value of any other curve holds afterwards. ' +
       'Read the values with get_curve.',

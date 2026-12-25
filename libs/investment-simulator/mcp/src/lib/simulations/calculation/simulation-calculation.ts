@@ -34,8 +34,8 @@ export function outdatedResultWarning({
       // does not, and the API does not say which it was.
       return (
         'The result shown is from before a change to the offer, index values, or calculation ' +
-        'rules. If nothing was just changed, calling edit_simulation with the same values ' +
-        'recalculates it.'
+        'rules. The new one normally replaces it by itself in a moment; if this is still so ' +
+        'when read again, calling edit_simulation with the same values recalculates it.'
       );
   }
 }
