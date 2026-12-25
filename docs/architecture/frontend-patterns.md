@@ -69,7 +69,7 @@ InvestFlow's frontend is a client-rendered authenticated SPA. Opening `/`
 requires Keycloak login and then shows a Portuguese welcome page, the
 authenticated identity, and logout. Unmatched browser routes redirect to `/`.
 The header links to each mounted context feature (`/simulacoes`, `/planos`,
-`/ofertas`, and `/curvas`, which is also current on `/previsoes`); below its greeting, the welcome page renders the
+`/ofertas`, and `/indices`, which is also current on `/previsoes`); below its greeting, the welcome page renders the
 context's home. The bounded context owns its
 business requests and presentation.
 
@@ -143,7 +143,7 @@ renders, so the context owns how its sections are named and drawn, and
 `investmentSimulatorHomeRoute(deps)`, a pathless route with the context's
 lazy home as its index. The app nests it under its welcome page, which keeps
 the greeting and renders the home through an `Outlet`. The factory returns top-level paths (`simulacoes`,
-`planos`, `ofertas`, `curvas`, and `previsoes`), and each page module loads through route `lazy`. The library puts `deps` in its own internal
+`planos`, `ofertas`, `indices`, and `previsoes`), and each page module loads through route `lazy`. The library puts `deps` in its own internal
 context, which its API adapters read. Features never import Keycloak or app
 modules, and they use relative `/api` URLs.
 
@@ -201,7 +201,7 @@ pt-BR. How the screens do it lives here.
   dialogs load on demand. Each navigation moves focus to the main landmark
   without scrolling.
 - **Lists in the URL:** list filters, sort, page, and selection are URL
-  parameters under the API's names (`q`, `offerId`, `curveId`, `forecastId`, `titleType`,
+  parameters under the API's names (`q`, `offerId`, `forecastId`, `titleType`,
   `remunerationKind`, `calculationStatus`, `origin`, `index`, `sort`,
   `page`, and `comparar` for the comparison selection), carried to detail and
   editor links and back. An invalid value, a malformed page, or a page past
@@ -211,14 +211,14 @@ pt-BR. How the screens do it lives here.
   in memory instead of the URL.
 - **Editors:** an editor initializes once from one snapshot. Create and edit
   are separate requests; the edit (`PATCH`) sends the revision it was loaded
-  or last saved at and only the changed fields (curve intervals compared after
+  or last saved at and only the changed fields (a forecast's changes compared after
   the same conversion and ordering, so retyping a value identically changes
   nothing). A revision conflict (`409`) keeps the user's input until they
   reload. A successful save clears the dirty baseline before redirecting to a
   fresh detail read, and a failed read after a save is a read failure, not
   permission to repeat the write. Unsaved edits are guarded by `useBlocker`
   and `beforeunload`. The impact notice counts the user's simulations from
-  the total of the simulation list filtered by `offerId`, `curveId`, or `forecastId`, the
+  the total of the simulation list filtered by `offerId` or `forecastId`, the
   same read as the details' "Simulações com…" block (first page, 20 per
   page).
 - **Editor forms:** every editor uses `EditForm`, whose buttons and links do not take the
@@ -230,13 +230,9 @@ pt-BR. How the screens do it lives here.
   construct local-time instants. `BusinessDateField` (in the library's
   `business-calendar/` folder) bounds its picker with the business calendar
   (see below).
-- **Curve rows:** the contiguous-row operations are pure functions in
-  `curve-form.ts`, tested without React. After rows are added, split,
-  removed, or restored, only the rules between rows and the fields already in
-  error are re-checked.
 - **Simulation reads:** the workspace reads the options query (title types,
   remuneration kinds with their index, visible offers with their origin and
-  calculability, visible curves with their origin and coverage, and the market's and the user's forecasts), the
+  calculability, and the market's and the user's forecasts), the
   workspace query (references, investment, status with any reason, remaining
   term, and the last successful result with its return rates and inputs), and
   the monthly balances of the current result; the list and the comparison
@@ -296,7 +292,7 @@ Decision dated 2026-10-13. The API keeps the final say over every business
 rule, because other clients, the seed, and imports write through it. A form
 repeats a small rule set only for instant feedback, with the API's messages,
 and still shows the API's answer when they disagree. Editing conveniences
-that are not rules, such as keeping curve rows contiguous, live only in the
+that are not rules, such as keeping a forecast's changes in date order, live only in the
 frontend as pure, tested functions. Browser code never imports server
 libraries.
 
@@ -306,7 +302,7 @@ The business calendar stays in the API, the only source of holidays
 cannot cover every year; the API accepts any date).
 `GET business-calendar?fromYear=&toYear=` returns the holidays that fall on
 weekdays in those years; the browser treats Saturday and Sunday as
-non-business. Date fields outside the curve editor (offer maturity,
+non-business. Date fields (offer maturity,
 simulation investment date) reject typed dates outside those years with the
 same message. The app starts this read right after login
 (`prefetchInvestmentSimulator`), it lasts the session (the response is
@@ -314,6 +310,6 @@ same message. The app starts this read right after login
 later sessions within a day skip the request and later ones revalidate with a
 `304`; a holiday rule change reaches browsers within a day), and
 `useBusinessCalendar()` turns it into a synchronous `BusinessCalendar`: no
-screen reasons about years being loaded. Screens that need it (the curve
-editor) wait for it with their own loading and retry states, and every
+screen reasons about years being loaded. Screens that need it (the
+forecast editor) wait for it with their own loading and retry states, and every
 business date field bounds its picker to the accepted years.

@@ -11,7 +11,7 @@ publishing path in [Messaging Transport](../../architecture/messaging.md).
 ## Today
 
 Fan-out records every `SimulationCalculationRequested` for a premise in one
-unit of work. A system curve used by hundreds of thousands of simulations
+unit of work. The market's forecast, used by hundreds of thousands of simulations,
 would need one very large transaction, which could outlast the 30-second
 visibility timeout and be dead-lettered. Publishing is batched (about 2,700
 events per second per instance at a 30 ms round trip, bounded by the

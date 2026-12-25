@@ -16,17 +16,17 @@ The PRD leaves it out of the MVP and lists it under "Evolução Futura".
 - The net annual return above inflation, beside the nominal one, in the web app and in
   the MCP answers.
 - One domain rule that every reader uses. The accumulated inflation of a period should
-  share its rule with [Curve Yearly Values](./curve-yearly-values.md).
+  share its rule with [Index Yearly Values](./index-yearly-values.md).
 
 ## Decisions needed first
 
-1. **Which IPCA.** The market's, or a [user's forecast](./user-index-forecasts.md). Recommended: the
+1. **Which IPCA.** The market's, or a user's forecast. Recommended: the
    simulation's own when it pays the IPCA, and the market's otherwise. A comparison must use one for
    all, or the ranking would mix inflation scenarios.
 2. **Which months count.** An IPCA title is corrected by earlier months, not by those of
    the investment itself.
-3. **Stored or derived when read.** If stored, every simulation depends on an IPCA
-   curve: its input fingerprint changes, and each IPCA update recalculates
+3. **Stored or derived when read.** If stored, every simulation depends on a forecast of the
+   IPCA: its input fingerprint changes, and each IPCA update recalculates
    all of them (see [Fan-out at Scale](./fan-out-at-scale.md)). Recommended: derived.
 
 ## Done when

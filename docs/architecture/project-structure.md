@@ -42,7 +42,7 @@ apps/api, run-post-migration-scripts (once per deploy, before the API starts)
 
 apps/web
 └── Keycloak authentication, shell, and welcome page
-    └── lazy context routes from libs/investment-simulator/web (simulations; offers and curves next)
+    └── lazy context routes from libs/investment-simulator/web (simulations, plans, offers, indexes, forecasts)
 
 apps/index-values-importer (one run per schedule, exits when done)
 └── ImporterModule
@@ -173,7 +173,7 @@ projects plus optional `web` and `mcp` projects:
   imports the other layers.
 
 `apps/web` is the browser composition root. It owns authentication, the shell,
-and a welcome page. Simulation, offer, curve, and forecast screens belong in the
+and a welcome page. Simulation, offer, index, and forecast screens belong in the
 lazy-loaded `libs/investment-simulator/web` project, which uses relative `/api`
 requests. The development server proxies
 those requests to `http://localhost:3000`; production hosting must route them

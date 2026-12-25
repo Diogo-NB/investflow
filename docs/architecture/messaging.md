@@ -236,22 +236,22 @@ This replaces the earlier SNS topic per context.
   run fetches new Banco Central values outside
   any transaction, then stores each year's series and records
   `PublishedIndexValuesImported` in one unit of work.
-  `PublishedIndexValuesConsumer` applies the event's values to the system curve
-  and ignores dates up to its end. It carries values because contexts cannot
+  `PublishedIndexValuesConsumer` applies the event's values to the history of
+  the index and ignores dates up to its end. It carries values because contexts cannot
   read each other's tables.
   - **Year boundary.** Groups are per aggregate, so a catch-up across a new year
-    can run two series of one index in parallel, the one place a curve is not
-    protected by FIFO exclusivity. The curve's conditional save makes the loser
+    can run two series of one index in parallel, the one place a history is not
+    protected by FIFO exclusivity. The history's conditional save makes the loser
     throw and retry, and if January applies first, December's dates are ignored,
     except for the IPCA (see below).
   - **No gap check.** A dead-lettered event followed by a later success leaves
     those days on the old rate with no error, and redriving it changes nothing,
-    since its dates are then before the curve's end. Accepted because it takes
+    since its dates are then before the history's end. Accepted because it takes
     five failed deliveries followed by a success, and a check would add a field
     to the series, the event, and the consumer. The IPCA is the exception (see below).
   - **Target SELIC.** SGS 432 is stored like the other indexes and raises the
     same event, because the fact is the same; the consumer returns without
-    applying it, since its published values feed no curve. That costs one no-op message a day,
+    applying it, since no history takes its published values. That costs one no-op message a day,
     and nobody reads its `values`. Rejected: filtering it in the EventBridge
     rule, where a wrong pattern silently drops CDI and SELIC; and its own
     aggregate and event, which would duplicate the import with no difference in
@@ -260,22 +260,22 @@ This replaces the earlier SNS topic per context.
     sell rate, the usual reference in contracts; it equals `cotacaoVenda` of the
     Banco Central's PTAX service, which would need a second adapter. It is a
     price in reais, so the reader does not divide it by 100, and the latest
-    values endpoint names each value's unit. Like the target SELIC, it feeds no
-    curve and the consumer ignores it.
+    values endpoint names each value's unit. Like the target SELIC, it has no
+    history and the consumer ignores it.
   - **IPCA (decided 2026-12-23).** SGS 433, the change in each month, dated its
-    first day. It feeds the `IPCA` system curve.
-    - _Source._ It is the unit the curve stores, from the reader the other
+    first day. It feeds the history of the IPCA.
+    - _Source._ It is the unit the history stores, from the reader the other
       indexes use. Rejected: the index number titles are updated by (IBGE's SIDRA
       table 1737), which would need a second adapter and a base value to derive
       each change from, to gain 0.002% over 32 years (see "Fonte do IPCA" in
-      [the curve specification](../product/index-value-curves.md)).
+      [the specification of index values](../product/index-values.md)).
     - _Resuming._ SGS answers a monthly series with every month the range
       touches, so asking from the day after the last value returns that value
       again, which the series rejects. The reader keeps only dates in the range
       it was asked for, so a run resumes like any other index's.
     - _A missing month is a gap_ (`MonthlyVariationConvention`). A rate
       holds over days with nothing published, but a month's inflation is not the
-      one before it. The curve rejects a value that skips a month (`CURVE_INTERVAL_GAP`), and the message is retried until
+      one before it. The history rejects a value that skips a month (`INDEX_HISTORY_GAP`), and the message is retried until
       the month before arrives, which also orders years applied out of turn. If
       that month was dead-lettered, every later one follows it and the alarm
       stays on: redrive them oldest first. Each year is its own message, and one
@@ -288,11 +288,11 @@ This replaces the earlier SNS topic per context.
     - _Source._ The Expectativas service (Olinda), medians with `baseCalculo` 0:
       25 months and 5 years per survey. The event carries them as surveyed; how
       they become monthly values is a rule of the index (see "De Onde Vem a Previsão do Mercado" in
-      [the curve specification](../product/index-value-curves.md#de-onde-vem-a-previsão-do-mercado)).
+      [the specification of index values](../product/index-values.md#de-onde-vem-a-previsão-do-mercado)).
     - _Monthly._ Some median changed on 51 of 53 survey days between October and
       December 2026, so a daily import would recalculate every IPCA simulation
       daily.
-    - _Order._ A survey is applied whatever the curve's last month. The forecast keeps no published value,
+    - _Order._ A survey is applied whatever the history's last month. The forecast keeps no published value,
       so a month still missing between them repeats the last published value until it arrives (decided 2026-12-24).
     - _Routing comes first._ An event no rule matches is lost with no error, so
       the AWS stack is deployed before the first import (see the

@@ -22,7 +22,7 @@ this file in the same change that ships or changes a built behavior.
   typed config objects. How it works is in
   [Environment Configuration](../architecture/project-structure.md#environment-configuration).
 - **MCP server:** `apps/mcp` lets an AI assistant sign in, manage and
-  compare simulations, also with their own terms, manage offers, curves, index forecasts, and
+  compare simulations, also with their own terms, manage offers, index forecasts, and
   investment plans, and read the latest published CDI and Selic. In production since
   `v1.0.0` (2026-12-22), used from Claude on the web and on mobile. How and
   why is in [MCP Server](../architecture/mcp-server.md).
@@ -38,38 +38,22 @@ this file in the same change that ships or changes a built behavior.
   measures publishing latency. How it works, with its limits and timings, is in
   [Messaging Transport](../architecture/messaging.md); every event is in the
   [Event Catalog](../architecture/event-flow.md#event-catalog).
-- **Curves:** independent, revisioned `Curve` aggregates with owners; `null`
-  is the system. Alternatives of an index ("CDI base", "CDI otimista") are
-  separate curves, and screens group them by index and origin; no grouping
-  is stored. The API under `investment-simulator/curves` lists, reads,
-  creates, edits (revision check, `409` on mismatch), duplicates, and deletes
-  curves, always as the authenticated user. Every change writes an
-  identifier-only event to the outbox. The seed creates the system curves
-  through the same use case with the system actor. A curve has no missing
-  business days (or months, for IPCA) between its first and last intervals;
-  the domain rejects a gap with `CURVE_INTERVAL_GAP`. After the last
-  interval's end its value holds onwards, so coverage can be missing only
-  before the first start; the screens say so and the chart dashes the held
-  stretch. The `/curvas` screens
-  list (filtered by index, with coverage), show (with a chart), create
-  (optionally copying a base curve's intervals), edit, duplicate, and delete
-  curves; intervals are typed in a row table kept contiguous, with
-  business-day pickers and months for IPCA, and a curve's page lists the
-  user's simulations that use it. A simulation missing curve values links to
-  its curve.
+- **Index histories** (2026-12-25, not released)**:** one `IndexHistory` per index holds the values the Banco Central
+  published, and only `PublishedIndexValuesConsumer` changes it. `GET investment-simulator/indexes` and
+  `/indexes/:index` read them, the `/indices` screens show them with the market's forecast and the user's
+  ([screens/indexes.md](../product/screens/indexes.md)), and the MCP tool `get_index_history` answers them. Users no
+  longer write curves: a migration turned each into a forecast with its id
+  ([Recalculation](../architecture/recalculation.md)).
 - **Index forecasts** (2026-12-24, not released)**:** an `IndexForecast` holds what is expected of the CDI, the SELIC, or the
   IPCA after its published values, as dated steps. The market's, one per index, takes the Focus surveys and is read-only; a user's
   has up to 120 steps and is private to them. The API under
   `investment-simulator/index-forecasts` lists and reads both, creates, edits (revision check, `409` on mismatch), and
   deletes the user's, and refuses to delete one in use. A simulation follows one forecast, the market's unless the user chooses
-  another, or a user's curve. It reads the published values, then the steps that still count (`IndexValuesUsed`), and
-  is recalculated only when the forecast's values change: its steps, or a published value it did not expect. The published curve's page lists the user's forecasts of its index, and
+  another. It reads the published values, then the steps that still count (`IndexValuesUsed`), and
+  is recalculated only when the forecast's values change: its steps, or a published value it did not expect. The page of an index lists the user's forecasts of it, and
   `/previsoes` creates, shows, and edits them, starting from the Focus values
-  ([screens/index-forecasts.md](../product/screens/index-forecasts.md)). Users' curves still work beside
-  them; converting them is the second pull request of
-  [User Index Forecasts](./planned/user-index-forecasts.md).
-- **Offers:** independent, revisioned `Offer` aggregates on the same model as
-  curves: title type (fixed), optional issuer, remuneration and rate,
+  ([screens/index-forecasts.md](../product/screens/index-forecasts.md)).
+- **Offers:** independent, revisioned `Offer` aggregates: title type (fixed), optional issuer, remuneration and rate,
   maturity, liquidity, and an optional name, with an owner (`null` is the
   system). The terms identify an offer, so screens lead with the title type
   and remuneration ("CDB 110% do CDI") and add the issuer and name; system
@@ -85,7 +69,7 @@ this file in the same change that ships or changes a built behavior.
   edit, duplicate, and delete offers; an offer's page lists the user's
   simulations that use it, and its delete dialog and editor state how many.
 - **Simulations:** reference a visible offer and, for indexed remuneration, the values of
-  its index (the market's when none is chosen, a user's forecast, or a curve), plus the principal and investment date; all are
+  its index (the market's forecast when none is chosen, or a user's), plus the principal and investment date; all are
   editable and the simulation has its own revision (`PATCH` with the revision,
   `409` on mismatch). The workspace's terms are always editable: terms that
   differ from the chosen offer are saved first as the simulation's own
@@ -117,13 +101,12 @@ this file in the same change that ships or changes a built behavior.
   for whoever has one, and for everybody if a system offer is a bond; an offer with a zero
   or negative rate over an index is listed but cannot be simulated. Other users and
   titles work, and returning to the newer version recovers everything.
-- **Asynchronous calculation:** saving validates every rule except curve
-  coverage on the request's fields, stores the calculation `PENDING` with its
+- **Asynchronous calculation:** saving validates every rule except coverage on the request's fields, stores the calculation `PENDING` with its
   cause in `simulation_calculation`, and raises `SimulationCreated` or
   `SimulationEdited`; `PATCH` answers the new revision. The
   `simulation-calculations` consumer calculates through
   `SimulationCalculationService` and records `CALCULATED` or `INVALID` (an
-  uncovered period, a deleted offer, curve, or forecast) with a write conditional on the
+  uncovered period, a deleted offer or forecast) with a write conditional on the
   simulation revision, discarding stale outcomes. Its dead-letter consumer
   records `FAILED` unless the outcome is current for the premises, also
   after a premise recalculation, and
@@ -132,9 +115,9 @@ this file in the same change that ships or changes a built behavior.
   events.
 - **Results:** one current result per simulation, recording the input
   fingerprint of what it was calculated from (the revision of the simulation, of the
-  offer's terms, and of the values of the forecast or curve, and the methodology version, which for LCI and LCA
+  offer's terms, and of the values of the forecast, and the methodology version, which for LCI and LCA
   depends on the investment date). Reads flag it "Desatualizado" when
-  the current fingerprint differs, including a deleted offer, curve, or
+  the current fingerprint differs, including a deleted offer or
   forecast: the workspace and the list read `SimulationResultValidity` through
   `SimulationResultValidityReader` and answer its `isSettled`; saving queues a calculation from the current premises. The workspace
   polls every 3 seconds and shows the status and its cause ("Calculando",
@@ -149,9 +132,8 @@ this file in the same change that ships or changes a built behavior.
   rate), and for the period, all derived from the balances and taxes.
   `simulation_result` also stores the rates and business days as a read model
   for sorting and aggregation. The workspace query returns the result in the
-  same shape (term, gross, net, taxes), the curve with its `lastIntervalEnd`
-  (its last declared date) and the values the result assumes after it, or the user's forecast with the
-  first date it decides, when a price
+  same shape (term, gross, net, taxes), the forecast with the
+  first date it decides and the first that holds its last value, when a price
   index corrects the balance, and the remaining
   term (phase,
   calendar days, and their years, months, and days) computed at read time
@@ -164,14 +146,14 @@ this file in the same change that ships or changes a built behavior.
   kept in the URL.
 - **Simulation list filters:** `GET simulations` filters the owner's
   simulations by `q` (part of the offer's name or issuer, ignoring case,
-  up to 100 characters), `offerId`, `curveId`, `forecastId`, `investmentPlanId` (the live members
+  up to 100 characters), `offerId`, `forecastId`, `investmentPlanId` (the live members
   of a live plan), `titleType`, `remunerationKind`, and
   `calculationStatus`, combined with AND; there is no index filter because
   the remuneration kind fixes the index. `/simulacoes` filters with the same
   URL parameters, carried to a simulation and back; the investment plan's
   "Adicionar simulações" dialog reuses the filter bar with the filters held
-  in memory, and the offer, curve, and forecast
-  screens count affected simulations from the `offerId`, `curveId`, and `forecastId`
+  in memory, and the offer and forecast
+  screens count affected simulations from the `offerId` and `forecastId`
   filters' totals.
 
 - **Simulation comparison:** `GET simulation-comparisons?ids=a,b` reads 2 to 6
@@ -240,7 +222,7 @@ this file in the same change that ships or changes a built behavior.
   aggregate per index and year.
   `apps/index-values-importer`, run by one Dokploy schedule job per index, stores new values
   and records `PublishedIndexValuesImported`; a consumer in the API applies them
-  to the system curves named `CDI`, `SELIC`, and `IPCA`. The values of the first
+  to the histories of the CDI, the SELIC, and the IPCA. The values of the first
   two up to 2026-10-30 came from a one-off load, run once and since removed. A
   migration creates the IPCA's with January 2023, and the import brings the rest, one year per run (`--end-date`). See the
   [runbook](../../infra/dokploy/README.md) and "Published index values" in
@@ -249,18 +231,13 @@ this file in the same change that ships or changes a built behavior.
   of the IPCA and that of the target SELIC (`IndexForecastSurvey`) and records
   `IndexForecastSurveyImported`; the same consumer applies the first to the market's forecast of the IPCA
   and the second to that of the SELIC. The CDI's takes the survey the SELIC's took, through
-  `IndexForecastSurveyApplied`. The published curve's page shows it, and so do the MCP forecast tools.
+  `IndexForecastSurveyApplied`. The page of the index shows it, and so do the MCP forecast tools.
   It also stores the target SELIC (SGS 432) from its first production run
-  onwards, with no earlier history; its published values feed no curve. The dollar's closing
+  onwards, with no earlier history; no history takes its published values. The dollar's closing
   PTAX sell rate (`USD_PTAX_SELL`, SGS 1, in reais) is stored the same way, from
-  2024-01-02, where the system curves start.
+  2024-01-02, where the histories of the CDI and the SELIC start.
   `GET /market-data/published-index-values/latest` returns each index's latest
   value, its unit, and its change from the value published before it, read by the home's strip, the rate hint of the offer and
   simulation forms, and the MCP tool `get_latest_index_values`.
   `GET /market-data/published-index-values` pages one index's stored values
   between two dates, for the MCP tool `list_index_values`.
-
-## Differs From the Target Model
-
-- Curve screens do not show the Banco Central as the source
-  ([Curve Values Source Label](./planned/curve-values-source-label.md)).

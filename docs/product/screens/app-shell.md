@@ -52,10 +52,10 @@ autenticação estão em "Screen mechanics" em
     Atualiza-se sozinho enquanto alguma está sendo calculada.
   - "Planos": os 3 primeiros planos com seus marcadores e "Ver todos", ou
     "Criar plano" quando não há nenhum.
-  - Links menores para "Gerenciar ofertas" e "Gerenciar curvas".
-- As telas de previsões não têm item no menu: nelas, "Curvas" aparece como a seção
+  - Links menores para "Gerenciar ofertas" e "Ver índices".
+- As telas de previsões não têm item no menu: nelas, "Índices" aparece como a seção
   atual.
 - Sem nenhuma simulação, o Início mostra só a saudação, o guia "Comece em
   três passos" (escolher a oferta, informar valor e data, ver o resultado e
   comparar) com "Criar a primeira simulação", e os links de ofertas e
-  curvas.
+  índices.

@@ -117,15 +117,13 @@ saved since the backup is lost.
 ## Import the index values
 
 `investflow-index-values-importer` stores what the Banco Central published and
-updates the `CDI`, `SELIC`, and `IPCA` system curves through the API; the target
+updates the histories of the CDI, the SELIC, and the IPCA through the API; the target
 SELIC (`SELIC_TARGET`) and the dollar (`USD_PTAX_SELL`) are only stored. Before its
-first release, run `pnpm nx run infra-aws:deploy` for its queue. Before an index's
-first import, confirm `/curvas` lists its curve, named exactly that, under "Do
-sistema"; without it, every event dead-letters. The release that adds the IPCA
-creates its curve, with January 2023 only.
+first release, run `pnpm nx run infra-aws:deploy` for its queue. The migrations create the three histories, each with its first value only (`/indices` shows them).
 
 1. Once for each index, after the release, from a shell on the VPS, starting
-   the day after the curves end (2026-10-30):
+   the day after the last published value `/indices` shows. In production that was 2026-10-31; a new
+   database starts on 2024-01-03:
 
    ```sh
    docker exec <importer container> node main.js --index=CDI --start-date=2026-10-31
@@ -141,15 +139,15 @@ creates its curve, with January 2023 only.
    ```
 
    The dollar's first run, after the release that adds it, starts where the
-   `CDI` and `SELIC` curves do. Earlier dates cannot be added later:
+   values of the CDI and the SELIC do. Earlier dates cannot be added later:
 
    ```sh
    docker exec <importer container> node main.js --index=USD_PTAX_SELL --start-date=2024-01-02
    ```
 
    The IPCA's history is imported one year per run, oldest first. Earlier months
-   cannot be added later. After each run, wait until `/curvas` shows the `IPCA`
-   curve ending at that year's last month (31/12, or the last published month for
+   cannot be added later. After each run, wait until `/indices` shows the IPCA
+   published up to that year's last month (31/12, or the last published month for
    the last run) before the next one:
 
    ```sh
@@ -164,8 +162,7 @@ creates its curve, with January 2023 only.
 
    A run without `--start-date` starts the day after the last stored date. A
    start date already stored fails the run, and a later one leaves a gap: the
-   curve keeps the previous rate over the missing days, and the `IPCA` curve
-   rejects every month after a missing one.
+   CDI and the SELIC keep the previous rate over the missing days, and the IPCA rejects every month after a missing one.
 
 2. In Dokploy, add one **Compose** schedule job per index on the service
    `investflow-index-values-importer`, on weekdays, at the hours below, in São Paulo time.
@@ -189,37 +186,35 @@ creates its curve, with January 2023 only.
    "Informe a data inicial" and writes nothing.
 
 3. Check that a run logs `SELIC: imported`, `CDI: imported`, or `IPCA: imported`, and that a new
-   value appears in `published_index_value` and moves the curve's end within
+   value appears in `published_index_value` and as the last one of the index in `/indices` within
    about a minute, once the API's poller publishes it. A `SELIC_TARGET` or
-   `USD_PTAX_SELL` run moves no curve.
+   `USD_PTAX_SELL` run changes no index there.
 
 A failed run exits with 1, shows only in the job's logs, and the next run
 catches up. A message in `curve-published-index-values-dlq.fifo` can be moved
 back with an SQS redrive within its 14-day retention, but changes nothing if a
-later value was already applied. An `IPCA` one does change the curve, which
+later value was already applied. An `IPCA` one does change the history, which
 accepts no later month before it (see "Published index values" in
 [Messaging Transport](../../docs/architecture/messaging.md)).
 
 ## Import the IPCA forecast
 
 `import-index-forecast-survey.js`, in the importer's image, stores the latest
-Focus survey, and the API applies it to the market's forecast of the IPCA, which continues the `IPCA` curve after its last
-published month. For the release that adds it, in this order:
+Focus survey, and the API applies it to the market's forecast of the IPCA. For the release that adds it, in this order:
 
 1. **Deploy the AWS stack by hand, from `main`, before publishing the release:**
    `pnpm nx run infra-aws:deploy`. Review it with `infra-aws:diff` first: only the
    event pattern of the `curve-published-index-values` rule changes, and it
    matches nothing until the new importer runs.
 2. Publish the release.
-3. Once the `IPCA` curve reaches the last published month (see above), run the
+3. Once the IPCA reaches the last published month (see above), run the
    first import from a shell on the VPS:
 
    ```sh
    docker exec <importer container> node import-index-forecast-survey.js --index=IPCA
    ```
 
-   It logs `IPCA: imported the survey of <date>`. Within about a minute, the
-   details of the `IPCA` curve in `/curvas` show "Previsão do mercado" with that
+   It logs `IPCA: imported the survey of <date>`. Within about a minute, the page of the IPCA in `/indices` shows "Previsão do mercado" with that
    date. If they do not, look at `curve-published-index-values-dlq.fifo`.
 
 4. Last, add the **Compose** schedule job in Dokploy, on the service
@@ -246,7 +241,7 @@ release that adds it, in this order:
    event patterns of the `curve-published-index-values` and `simulation-recalculations` rules change (see below). It can be done
    before the release, since the running version raises no event of the new types.
 2. Publish the release.
-3. In `/curvas`, check that the `CDI` and `SELIC` curves reach the last business
+3. In `/indices`, check that the CDI and the SELIC reach the last business
    day published.
 4. Run the first import from a shell on the VPS:
 
@@ -254,8 +249,7 @@ release that adds it, in this order:
    docker exec <importer container> node import-index-forecast-survey.js --index=SELIC_TARGET
    ```
 
-   It logs `SELIC_TARGET: imported the survey of <date>`. Within about a minute, the
-   details of **both** curves show "Previsão do mercado" with that date, and the
+   It logs `SELIC_TARGET: imported the survey of <date>`. Within about a minute, the pages of **both** indexes show "Previsão do mercado" with that date, and the
    simulations on them are recalculated, most of them to lower values.
 
 5. Add the **Compose** schedule job in Dokploy, on the service
@@ -263,7 +257,7 @@ release that adds it, in this order:
 --index=SELIC_TARGET`, cron `45 11 15 * *`, São Paulo time. It is 15 minutes after
    the IPCA's because the two share one 256 MB container.
 
-If only the `SELIC` curve shows the new date:
+If only the SELIC shows the new date:
 
 - **A message is in `curve-published-index-values-dlq.fifo`:** the update of the CDI's
   forecast failed. Fix the cause and move the message back; the SELIC's is not
@@ -279,32 +273,126 @@ dead-letter queue. Moving it back updates both.
 
 ## Release the index forecasts
 
-The release that adds "Minhas previsões" also moves the market's forecast out of the curves. In this order:
+Version 2.0.0 turns users' curves into forecasts, for good. **No version before it can read the database afterwards**, and the
+old curves are not kept. In this order:
 
-1. **Check how many simulations are on the market**, because one script calculates them all again. Above 10,000 it does not fit
-   (see [Post-migration scripts](../../docs/architecture/deployment.md#post-migration-scripts)), so stop there:
+1. **Check what will change**, with two read-only queries on the running version. First, whether the migrations can run:
 
    ```sql
-   SELECT count(*) FROM simulation s JOIN curve c ON c.id = s.curve_id
-   WHERE s.deleted_at IS NULL AND c.owner_id IS NULL AND c.name = c.index::text;
+   SELECT
+     (SELECT string_agg(i::text, ', ') FROM unnest(enum_range(NULL::economic_index)) AS i
+       WHERE (SELECT count(*) FROM curve c WHERE c.owner_id IS NULL AND c.deleted_at IS NULL
+         AND c.index = i AND c.name = i::text) <> 1) AS indexes_without_one_curve,
+     (SELECT count(*) FROM simulation s JOIN curve c ON c.id = s.curve_id
+       WHERE c.owner_id IS NULL AND (c.deleted_at IS NOT NULL OR c.name <> c.index::text)) AS on_other_system_curves,
+     (SELECT count(*) FROM simulation WHERE curve_id IS NOT NULL AND deleted_at IS NULL) AS calculations_requested,
+     (SELECT count(*) FROM simulation WHERE curve_id IS NULL AND deleted_at IS NULL) AS fixed_rate_simulations;
    ```
+
+   `indexes_without_one_curve` must be empty and `on_other_system_curves` zero, or a migration stops and changes nothing.
+   `calculations_requested` must be below 10,000, because one script requests them all (see
+   [Post-migration scripts](../../docs/architecture/deployment.md#post-migration-scripts)).
+
+   Then, what happens to the simulations on users' curves:
+
+   ```sql
+   WITH published AS (
+     SELECT c.index, min(i.start_date) AS first_day, max(i.end_date) AS last_day,
+       (array_agg(i.value ORDER BY i.start_date DESC))[1] AS last_value
+     FROM curve c JOIN curve_interval i ON i.curve_id = c.id
+     WHERE c.owner_id IS NULL AND c.deleted_at IS NULL AND c.name = c.index::text
+     GROUP BY c.index
+   ), own AS (
+     SELECT c.id, c.index, c.deleted_at, p.first_day, p.last_day, p.last_value,
+       min(i.start_date) AS own_first_day,
+       (array_agg(i.value ORDER BY i.start_date DESC) FILTER (WHERE i.start_date <= p.last_day + 1))[1] AS next_day_value,
+       count(*) FILTER (WHERE i.start_date > p.last_day) AS later_changes,
+       min(i.start_date) FILTER (WHERE i.start_date > p.last_day) AS next_change
+     FROM curve c
+     JOIN curve_interval i ON i.curve_id = c.id
+     LEFT JOIN published p ON p.index = c.index
+     WHERE c.owner_id IS NOT NULL
+     GROUP BY c.id, p.first_day, p.last_day, p.last_value
+   ), used AS (
+     SELECT o.*, s.id AS simulation_id, s.investment_date, f.maturity_date,
+       -- An IPCA title reads up to two months before the month it starts in.
+       CASE WHEN o.index = 'IPCA'
+         THEN (date_trunc('month', s.investment_date)
+           - CASE WHEN extract(day FROM f.maturity_date) < 15 THEN interval '2 months' ELSE interval '1 month' END)::date
+         ELSE s.investment_date END AS first_read
+     FROM own o
+     JOIN simulation s ON s.curve_id = o.id AND s.deleted_at IS NULL
+     JOIN offer f ON f.id = s.offer_id
+   ), judged AS (
+     SELECT u.*,
+       u.first_read < u.first_day AS stops,
+       u.first_read < u.own_first_day AS starts,
+       EXISTS (
+         SELECT 1 FROM curve_interval mine
+         JOIN curve c ON c.index = u.index AND c.owner_id IS NULL AND c.deleted_at IS NULL AND c.name = c.index::text
+         JOIN curve_interval pub ON pub.curve_id = c.id
+         WHERE mine.curve_id = u.id AND mine.value <> pub.value
+           AND greatest(mine.start_date, pub.start_date, u.first_read) <= least(
+             CASE WHEN mine.start_date = (SELECT max(x.start_date) FROM curve_interval x WHERE x.curve_id = u.id)
+               THEN u.last_day ELSE mine.end_date END, pub.end_date, u.maturity_date - 1)
+       ) AS past_differs,
+       u.index <> 'IPCA' AND u.next_day_value <> u.last_value AND u.next_change > u.last_day + 1
+         AND u.investment_date < u.next_change AND u.maturity_date > u.last_day + 1
+         AND EXISTS (SELECT 1 FROM curve_interval x WHERE x.curve_id = u.id
+           AND x.start_date > u.last_day AND x.value <> u.next_day_value) AS near_future_differs
+     FROM used u WHERE u.deleted_at IS NULL
+   )
+   SELECT o.index, o.first_day AS published_from, o.last_day AS published_to,
+     count(*) FILTER (WHERE o.deleted_at IS NULL) AS user_curves,
+     count(*) FILTER (WHERE o.deleted_at IS NULL AND o.later_changes + 1 > 120) AS over_120_changes,
+     (SELECT count(*) FROM judged j WHERE j.index = o.index) AS simulations,
+     (SELECT count(*) FROM judged j WHERE j.index = o.index AND j.stops) AS stop_calculating,
+     (SELECT count(*) FROM judged j WHERE j.index = o.index AND NOT j.stops AND j.starts) AS start_calculating,
+     (SELECT count(*) FROM judged j WHERE j.index = o.index AND NOT j.stops AND NOT j.starts
+       AND (j.past_differs OR j.near_future_differs)) AS other_result,
+     (SELECT count(*) FROM used u WHERE u.index = o.index AND u.deleted_at IS NOT NULL) AS on_deleted_curves
+   FROM own o
+   GROUP BY o.index, o.first_day, o.last_day
+   ORDER BY o.index;
+   ```
+
+   | Column              | Simulations that                                                                                    |
+   | ------------------- | --------------------------------------------------------------------------------------------------- |
+   | `stop_calculating`  | Start before the first published value, and calculate today only because the user typed the past    |
+   | `start_calculating` | Do not calculate today, because the curve starts after them, and will                               |
+   | `other_result`      | Get another figure: the curve's past was not the published one, or the published rate holds a while |
+   | `on_deleted_curves` | Ask today for another curve, and will ask for another forecast                                      |
+
+   If `stop_calculating` is above zero, stop: either older published values are imported first, which needs a change of its
+   own, or the loss is accepted. The query may count one simulation too many, never one too few. `over_120_changes` counts
+   curves whose forecast can be renamed but not edited until it has at most 120 changes.
 
 2. **Deploy the AWS stack by hand, from `main`, before publishing the release:** `pnpm nx run infra-aws:deploy`, reviewed with
    `infra-aws:diff`. The patterns of the `simulation-recalculations` and `curve-published-index-values` rules change. One
    deploy covers this and the step above when both are pending.
-3. **Back up the database**, and check that the file is not empty. The migrations move the stored survey and the simulations on
-   the market to the market's forecasts, then drop `curve_forecast_interval` and `curve.forecast_survey_date`.
-4. Publish the release. The script `20261225-recalculate-market-simulations` then requests every calculation on the market;
-   the figures should not change.
-5. Create a forecast, simulate with it, and change a value of it: the simulation must be
-   recalculated within seconds.
+3. **Back up the database** just before publishing, and check that the file is not empty.
+4. Publish the release. The migrations convert the curves, and the script `20261226-recalculate-forecast-simulations`
+   requests a calculation of every simulation on an index.
+5. Check that each user's curve is now a forecast in the page of its index, that no simulation stays
+   "Desatualizado" or "Calculando", and that the
+   dead-letter queues are empty. Fixed-rate simulations are not calculated again and stay "Atualizado".
+6. Change a value of a forecast in use: its simulations must be recalculated within seconds.
+7. Reload the pages left open, and have assistants read the tools again. The API refuses the requests of an old page that
+   still sends a curve.
+
+If the API's log says `No @OnEvent('CurveValuesChanged')`, a change of a curve made just before the release was still in the queue.
+It is safe: the script calculated its simulations.
 
 If the stack was not deployed first, the new events match no rule and are lost with no error or alarm. A simulation
 on a changed forecast then stays "Desatualizado". Deploy the stack; saving the simulation, changing the forecast
 again, or the next published value or survey that changes the forecast recalculates it.
 
-**Going back to `v1.2.0`** needs that backup, and loses what was saved since: that version reads the dropped table.
-Pause the `SELIC_TARGET` survey job first, since that version does not know the index.
+If `investflow-migrate` fails, its log names the migration and why, and that migration changed nothing. Mark it as not
+applied, as in [Release the monthly balances](#release-the-monthly-balances) but with the image of this release, then fix the cause and release again. The
+**Rollback** workflow with `v1.2.0` only works while `20261225011132_add_index_forecasts` and every later migration are unapplied.
+
+**Going back to `v1.2.0`** after that needs the backup, and loses what was saved since. Pause the `SELIC_TARGET` survey job
+first, since that version does not know the index.
 
 ## Set up the MCP server
 

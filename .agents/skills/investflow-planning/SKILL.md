@@ -29,7 +29,7 @@ Find what the work touches before reading, then read only that
 
 - The feature's file in `docs/implementation/planned/`, if it has one, and the
   areas it touches in `docs/implementation/current-state.md`.
-- The PRD or curve-specification sections for the business rules involved,
+- The PRD or `index-values.md` sections for the business rules involved,
   and the screen file in `docs/product/screens/` for screen work.
 - The architecture file of each area touched (`recalculation.md`,
   `messaging.md`, `queries.md`, `frontend-patterns.md`) and every

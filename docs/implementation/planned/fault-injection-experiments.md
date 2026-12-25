@@ -27,7 +27,7 @@ Recalculation), which makes the last message of a group always right, but
 leaves nothing to replay and ties the consumer to the producer's tables.
 `PublishedIndexValuesImported` carries values because contexts cannot read
 each other's tables, and its consumer applies only the dates after the
-curve's end: it is a delta, and "No gap check" is exactly a lost delta
+history's end: it is a delta, and "No gap check" is exactly a lost delta
 followed by a success.
 
 The first design kept identifier-only events as a fixed condition and hit
@@ -80,7 +80,7 @@ PostgreSQL.
 - **Why not Floci.** It treats every queue as one FIFO group (see "Local
   emulation" in Messaging Transport), so messages of different aggregates
   are processed strictly in publish order. On AWS they run in parallel: an
-  offer or curve event and a `SimulationCalculationRequested` sit in
+  offer or forecast event and a `SimulationCalculationRequested` sit in
   different groups, so under V2 and V3 a calculation can run before the
   consumer's copy is updated (decision 5). Floci hides that.
 - **Why not a staging environment.** A second Dokploy environment would add
@@ -107,7 +107,7 @@ Deployment describes.
 
 ### Variants: what an event carries
 
-Applied to the recalculation path: the offer, curve, and simulation events
+Applied to the recalculation path: the offer, forecast, and simulation events
 and the calculation consumer.
 
 Only this path varies (decided 2026-11-19). The index import cannot run V1:
@@ -117,13 +117,13 @@ path runs all variants inside one context, V1 as built and V2 and V3 with
 the producer's tables forbidden. Its V2 against F1 reproduces the lost delta
 of "No gap check", so varying the import too adds conditions without a new
 mechanism, and faults on the import would reach the simulations through the
-system curves and mix two paths in one result. The import runs unchanged.
+published values and mix two paths in one result. The import runs unchanged.
 
-| Variant                   | The event carries                                                   | The consumer calculates from                                              |
-| ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| V1 Notification (current) | identifiers                                                         | current state read from the database                                      |
-| V2 Delta                  | the changed fields                                                  | a local copy updated by the deltas                                        |
-| V3 State                  | the entity's whole state (offer terms, curve intervals, simulation) | a local copy updated by the events, without reading the producer's tables |
+| Variant                   | The event carries                                                  | The consumer calculates from                                              |
+| ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| V1 Notification (current) | identifiers                                                        | current state read from the database                                      |
+| V2 Delta                  | the changed fields                                                 | a local copy updated by the deltas                                        |
+| V3 State                  | the entity's whole state (offer terms, forecast steps, simulation) | a local copy updated by the events, without reading the producer's tables |
 
 - In V2 and V3 the consumer may not read the producer's tables, the rule
   that already holds between contexts (`market-data` and the simulator), so
@@ -219,7 +219,7 @@ experiment stack's bus, so a production deploy cannot turn one on (see
 | Skip deduplication               | `EventDispatcher` runs the handler without recording `processed_events`                     | F3, protections |
 | Dead-letter or duplicate         | The selected message fails every receive until dead-lettered, or is dispatched twice        | F1, F2b, F3     |
 | Reject until a newer event       | Publishing reports the selected event as rejected until a newer one of its aggregate passes | F2a             |
-| Lagging read                     | The calculation reads offers, curves, and simulations as they were a set time ago           | F4              |
+| Lagging read                     | The calculation reads offers, forecasts, and simulations as they were a set time ago        | F4              |
 | Logic error                      | The worker uses a calculation with a deliberate error; the input fingerprint stays the same | F5              |
 
 "Publish without the outbox" breaks "never publish from a use case" in
@@ -282,8 +282,8 @@ already correct.
 A script that recomputes every simulation result from the systems of record
 in a clean copy of the database, at decimal precision, and reports each
 stored result that differs, is stuck in `PENDING`, or is `FAILED`. It does
-not start from derived data: for the system curves the system of record is
-the published series (`PublishedIndexSeries`), not the curve, which closes
+not start from derived data: for the index values the system of record is
+the published series (`PublishedIndexSeries`), not the `IndexHistory`, which closes
 the gap of a dropped index import. Against F5 it runs the correct
 calculation, which is legitimate there because the fault measures repair
 after the fix, not detection.
@@ -324,7 +324,7 @@ this to hold.
 | F6    | follows the database                                | follows the event, silently diverging from the system of record                                                                                                                                               | follows the event, silently diverging from the system of record                 |
 
 The deltas in this system set values (the index import applies the dates
-after the curve's end), so F3 probably separates no variant with
+after the history's end), so F3 probably separates no variant with
 deduplication on; turning deduplication off is what makes it informative.
 Without the first delta, V2 cannot rebuild an entity from a truncated log,
 while V3 needs only each entity's last state event.
@@ -387,12 +387,12 @@ statistical analysis (decided 2026-11-16).
    better, decide which variant production adopts and whether retention
    grows for R2. Under V1 retaining events does not help; by what Messaging
    Transport documents, its cost would be mostly storage.
-5. **How V2 and V3 reach the calculation consumer.** Today offer and curve
+5. **How V2 and V3 reach the calculation consumer.** Today offer and forecast
    events go to `SimulationRecalculationConsumer`, which records one
    identifier-only `SimulationCalculationRequested` per simulation. With
    state, either the fan-out carries the premises' state to each simulation,
-   or the calculation consumer subscribes to offer and curve events to keep
-   its copy. Check that a whole curve's intervals fit the outbox's 200 KB
+   or the calculation consumer subscribes to offer and forecast events to keep
+   its copy. Check that an index's published intervals fit the outbox's 200 KB
    payload limit before choosing. Decide when V3 is built.
 
 ## Findings
@@ -403,15 +403,16 @@ Flow), and list it here with a link until this file is deleted.
 
 - **2026-11-12, a dropped index import is invisible to recalculation.** After
   a dropped `PublishedIndexValuesImported` and a later success, the stored
-  index series is correct and the system curve is not; nothing else changes.
+  index series is correct and the history of the index is not; nothing else
+  changes.
   The missing days keep the last rate. If the later import only extends the
-  curve, `valuesRevision` does not move; if it changes the rate, the
+  history as the forecast expected, its `valuesRevision` does not move; if it changes the rate, the
   simulations are recalculated, still over the missing days. Either way every
   result is current for its fingerprint, so a fingerprint sweep finds
-  nothing, a full rebuild recalculates from the same curve, and an oracle
+  nothing, a full rebuild recalculates from the same history, and an oracle
   reading current state inherits the gap. Re-importing through the normal
   path changes nothing either, since the consumer ignores dates up to the
-  curve's end. The dead-letter alarm fires, so the fault is detected but not
+  history's end. The dead-letter alarm fires, so the fault is detected but not
   repaired by redrive. Consequences: the oracle recomputes from the published
   series (see Oracle), and the fault is F1's real case. It is the gap "No gap
   check" in [Messaging Transport](../../architecture/messaging.md) already

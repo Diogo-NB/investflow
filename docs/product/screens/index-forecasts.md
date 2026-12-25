@@ -1,19 +1,19 @@
 # Telas de Previsões
 
 Uma previsão é o que se espera de um índice: mudanças previstas, cada uma com a data em
-que começa e o valor. As regras estão em [Previsão](../index-value-curves.md#previsão). Estas telas são das
-previsões do usuário. A do mercado aparece na página da curva do seu índice, somente leitura, e o endereço dela leva
+que começa e o valor. As regras estão em [Previsão](../index-values.md#previsão). Estas telas são das
+previsões do usuário. A do mercado aparece na página do seu índice, somente leitura, e o endereço dela leva
 para lá.
 
 Uma previsão pertence a um índice, então não há uma lista geral nem item no menu:
-ela é encontrada na página da curva do sistema do seu índice e aberta a partir
-dali ou da simulação. Cada tela de previsão mostra "Curvas › CDI" acima do título, com link para
-essa página. `/previsoes`, sozinho, leva a `/curvas`.
+ela é encontrada na página do seu índice e aberta a partir
+dali ou da simulação. Cada tela de previsão mostra "Índices › CDI" acima do título, com link para
+essa página. `/previsoes`, sozinho, leva a `/indices`.
 
 ## Na página do índice
 
-A página da curva do sistema (ver [Telas de Curvas](./curves.md)) traz o bloco
-"Minhas previsões" depois dos termos e antes dos intervalos.
+A página do índice (ver [Telas de Índices](./indexes.md)) traz o bloco
+"Minhas previsões" depois dos termos e antes dos valores.
 
 - Cada linha mostra o nome, a última mudança e quantas são ("9% a.a. a partir de
   01/07/2028 · 2 mudanças"), e abre a previsão.
@@ -28,7 +28,7 @@ A página da curva do sistema (ver [Telas de Curvas](./curves.md)) traz o bloco
 - O subtítulo diz até quando há valores publicados ("CDI · valores publicados até
   23/12/2026; depois, a sua previsão").
 - O gráfico separa "Publicado", "Sua previsão" e "Valor mantido", com uma
-  legenda, e segue os gráficos das curvas no restante.
+  legenda, e segue o gráfico da página do índice no restante.
 - A tabela lista os valores depois do último publicado: o que se repete até a primeira
   mudança ("último valor publicado, até a primeira mudança"), cada mudança e, na
   última, que ela vale em diante.
@@ -43,7 +43,7 @@ A página da curva do sistema (ver [Telas de Curvas](./curves.md)) traz o bloco
 ## Editor
 
 `/previsoes/nova?indice=CDI` e `/previsoes/:id/editar`. Um índice ausente ou
-desconhecido leva a `/curvas`. O índice não muda depois da criação.
+desconhecido leva a `/indices`. O índice não muda depois da criação.
 
 - Uma previsão nova começa com os valores do Focus ("Começamos com o Focus de
   18/12/2026. Mude o que você espera diferente."), para que o usuário mude só o que
@@ -51,7 +51,8 @@ desconhecido leva a `/curvas`. O índice não muda depois da criação.
   IPCA, ela já vem com o primeiro mês não publicado.
 - Cada linha é uma mudança: "a partir de", com data (CDI e SELIC) ou MM/AAAA
   (IPCA), e o valor, em % ao ano ou % no mês. As linhas ficam em ordem de data ao
-  salvar, e são no máximo 120.
+  salvar, e são no máximo 120. Uma previsão convertida de uma curva pode ter mais: ela pode ser renomeada, e mudar
+  seus valores exige chegar a 120.
 - "Começar em branco" e remover uma linha oferecem "Desfazer".
 - Uma mudança em data que já tem valor publicado mostra "já passou". Não é erro.
 - Uma data repetida é apontada na própria linha.

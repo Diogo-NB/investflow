@@ -32,8 +32,8 @@ O InvestFlow é uma aplicação web para planejar, simular e comparar
 investimentos brasileiros de renda fixa. Ele responde à pergunta de quem vai
 investir: **quanto recebo líquido no vencimento e quão bom isso é?** O usuário
 escolhe uma oferta (CDB, LCI, LCA ou Tesouro Direto, prefixada ou atrelada ao CDI, à SELIC ou ao IPCA),
-informa o valor e a data da aplicação, escolhe uma curva com a trajetória do
-índice e recebe o resultado dia útil a dia útil, com IOF, imposto de renda e
+informa o valor e a data da aplicação, escolhe o que esperar do
+índice (a previsão do mercado ou a sua) e recebe o resultado dia útil a dia útil, com IOF, imposto de renda e
 rentabilidade líquida.
 
 O rendimento líquido depende da combinação de índices variáveis, prazos e
@@ -47,10 +47,10 @@ cenários.
 
 Do ponto de vista técnico, o que torna o problema interessante é que **as
 premissas mudam**. Ofertas e
-curvas são editáveis, e cada mudança precisa recalcular, de forma assíncrona e
+previsões são editáveis, e cada mudança precisa recalcular, de forma assíncrona e
 confiável, todas as simulações que dependem dela, sem perder nenhuma e sem
-deixar um cálculo antigo sobrescrever um novo. Uma curva do sistema pode
-alimentar milhares de simulações de muitos usuários.
+deixar um cálculo antigo sobrescrever um novo. A previsão do mercado
+pode alimentar milhares de simulações de muitos usuários.
 
 O projeto existe para mostrar Event-Driven Architecture e Domain-Driven Design
 resolvendo esse tipo de problema como em produção: cada decisão é julgada pelo
@@ -106,19 +106,19 @@ diária e no vencimento.
 
 ![Plano de investimento com resumo, vencimentos por mês e liquidez](docs/images/readme/plano.png)
 
-### Ofertas e curvas
+### Ofertas e previsões
 
-Ofertas e curvas do sistema são públicas e somente leitura; o usuário cria as
-suas ou duplica as do sistema. Uma curva é editada em uma tabela de intervalos
-que se mantém contígua, e o último valor vale em diante, sempre identificado no
-gráfico. Para simular com o que espera de um índice, o usuário escreve só a sua
-previsão: os valores já publicados vêm do sistema.
+As ofertas do sistema são públicas e somente leitura; o usuário cria as suas ou
+duplica as do sistema. Os valores já publicados do CDI, da SELIC e do IPCA vêm
+do Banco Central, e a previsão do mercado, da pesquisa Focus. Para simular com o
+que espera de um índice, o usuário escreve só as mudanças que prevê, e o último
+valor vale em diante, sempre identificado no gráfico.
 
-![Curva de CDI em degraus, com o último valor mantido tracejado](docs/images/readme/curva.png)
+![Previsão de CDI: valores publicados, mudanças previstas pontilhadas e último valor mantido tracejado](docs/images/readme/previsao.png)
 
 As regras de negócio completas estão no
 [PRD](docs/product/investment-simulator-prd.md) e na
-[especificação das curvas](docs/product/index-value-curves.md).
+[especificação dos índices](docs/product/index-values.md).
 
 ## Arquitetura
 
@@ -134,8 +134,8 @@ outro host (um serviço ou uma Lambda) sem mover seu código.
 
 ```mermaid
 flowchart TD
-    U([Usuário edita<br/>uma curva]) --> API[API NestJS]
-    API -->|uma transação| DB[(PostgreSQL<br/>curva + outbox)]
+    U([Usuário edita<br/>uma previsão]) --> API[API NestJS]
+    API -->|uma transação| DB[(PostgreSQL<br/>previsão + outbox)]
     DB -->|após o commit| R[Outbox relay]
     DB -.->|fallback| P[Poller]
     R --> EB{{EventBridge}}
@@ -151,15 +151,15 @@ flowchart TD
 
 ### Decisões e seus custos
 
-| Problema                                               | Solução                                                                                                                              | Custo aceito                                             |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| Gravar a mudança e o evento sem perder nenhum dos dois | **Transactional outbox**: o evento é gravado na mesma transação da mudança                                                           | Uma tabela a mais e um processo para publicá-la          |
-| Latência da publicação                                 | O relay publica logo após o commit; o poller só recupera o que ficou para trás                                                       | Dois caminhos de publicação para manter                  |
-| Duas mudanças da mesma simulação ao mesmo tempo        | **SQS FIFO agrupado por agregado**: mensagens da mesma simulação nunca são processadas em paralelo                                   | A vazão por agregado é sequencial                        |
-| Entregas repetidas                                     | **Consumidores idempotentes**, deduplicados pelo ID do evento                                                                        | Um registro por evento processado                        |
-| Um cálculo antigo sobrescrever um novo                 | Cada resultado guarda a **impressão digital das entradas** (revisões da simulação, da oferta, dos valores da curva e da metodologia) | A gravação é condicional e descarta resultados obsoletos |
-| Uma curva usada por milhares de simulações             | **Fan-out** em lote: um pedido de cálculo por simulação, gravado em blocos na outbox                                                 | Picos de eventos, limitados pela cota de publicação      |
-| Telas que precisam de fatos de negócio                 | **Consultas orientadas a tela** (Backend for Frontend) que calculam no servidor o que a tela mostra                                  | Uma consulta por tela em vez de endpoints genéricos      |
+| Problema                                               | Solução                                                                                                                                 | Custo aceito                                             |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Gravar a mudança e o evento sem perder nenhum dos dois | **Transactional outbox**: o evento é gravado na mesma transação da mudança                                                              | Uma tabela a mais e um processo para publicá-la          |
+| Latência da publicação                                 | O relay publica logo após o commit; o poller só recupera o que ficou para trás                                                          | Dois caminhos de publicação para manter                  |
+| Duas mudanças da mesma simulação ao mesmo tempo        | **SQS FIFO agrupado por agregado**: mensagens da mesma simulação nunca são processadas em paralelo                                      | A vazão por agregado é sequencial                        |
+| Entregas repetidas                                     | **Consumidores idempotentes**, deduplicados pelo ID do evento                                                                           | Um registro por evento processado                        |
+| Um cálculo antigo sobrescrever um novo                 | Cada resultado guarda a **impressão digital das entradas** (revisões da simulação, da oferta, dos valores da previsão e da metodologia) | A gravação é condicional e descarta resultados obsoletos |
+| Uma previsão usada por milhares de simulações          | **Fan-out** em lote: um pedido de cálculo por simulação, gravado em blocos na outbox                                                    | Picos de eventos, limitados pela cota de publicação      |
+| Telas que precisam de fatos de negócio                 | **Consultas orientadas a tela** (Backend for Frontend) que calculam no servidor o que a tela mostra                                     | Uma consulta por tela em vez de endpoints genéricos      |
 
 Medido com `pnpm bench:outbox` contra um broker que responde em 30 ms: com o
 poller de 1 segundo que o relay substituiu, os eventos esperavam em média 5 s a
@@ -207,7 +207,7 @@ pnpm start            # API, web e servidor MCP
 | Floci (AWS local) | http://localhost:4566                      |
 
 Entre no aplicativo com o usuário de desenvolvimento **`investflow-dev`**,
-senha **`investflow-dev`**. A carga inicial cria as ofertas e curvas do
+senha **`investflow-dev`**. A carga inicial cria as ofertas do
 sistema; as simulações e os planos são seus.
 
 > [!TIP]
@@ -238,7 +238,7 @@ checkout principal: os contêineres montam arquivos da pasta de quem os subiu.
 | `pnpm check`             | Lint, testes, verificação de tipos e build de todos os projetos; a CI verifica os afetados pelo pull request |
 | `pnpm check:integration` | `pnpm check` e os testes de integração contra o banco e o Floci (requer `pnpm db:up`)                        |
 | `pnpm db:migrate`        | Cria e aplica uma migração do Prisma depois de mudar o schema e executa os scripts pós-migração              |
-| `pnpm db:seed`           | Carrega as ofertas e curvas do sistema que ainda não existem                                                 |
+| `pnpm db:seed`           | Carrega as ofertas do sistema que ainda não existem                                                          |
 | `pnpm bench:outbox`      | Mede quanto tempo os eventos esperam para ser publicados (com a API parada)                                  |
 
 ## Estrutura do repositório
@@ -254,7 +254,7 @@ libs/
 │   ├── application/           # casos de uso e portas
 │   ├── infrastructure/        # HTTP, Prisma, consumidores, consultas de tela
 │   ├── mcp/                   # ferramentas para assistentes de IA
-│   └── web/                   # telas de simulações, planos, ofertas e curvas
+│   └── web/                   # telas de simulações, planos, ofertas e índices
 └── shared/                    # blocos comuns: datas, taxas, mensageria, persistência
 infra/
 ├── local-kc/                  # realm de desenvolvimento
@@ -266,7 +266,7 @@ docs/                          # produto (pt-BR), arquitetura e estado da implem
 ```
 
 O código de cada contexto é organizado por funcionalidade (`offers`,
-`curves`, `simulations`, `investment-plans`) em todas as camadas, nunca por
+`index-forecasts`, `simulations`, `investment-plans`) em todas as camadas, nunca por
 tipo técnico. Detalhes em
 [Estrutura do projeto](docs/architecture/project-structure.md).
 
@@ -291,7 +291,7 @@ O [índice da documentação](docs/README.md) diz o que cada arquivo cobre e
 quando lê-lo.
 
 - **Produto (pt-BR):** [PRD](docs/product/investment-simulator-prd.md),
-  [curvas](docs/product/index-value-curves.md) e o comportamento de cada
+  [índices e previsões](docs/product/index-values.md) e o comportamento de cada
   [tela](docs/product/screens/).
 - **Arquitetura:** [mensageria](docs/architecture/messaging.md),
   [recálculo](docs/architecture/recalculation.md),
