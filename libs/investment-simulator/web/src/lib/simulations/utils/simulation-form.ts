@@ -23,7 +23,6 @@ import type {
   TitleType,
 } from '../../offers/models/offer-terms';
 import type {
-  CurveOption,
   RemunerationOption,
   SimulationInput,
   SimulationOptions,

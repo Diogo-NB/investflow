@@ -3,7 +3,6 @@ import {
   SimulationRepository,
 } from '@investflow/investment-simulator-application';
 import {
-  EEconomicIndex,
   ESimulationCalculationStatus,
   Simulation,
   SimulationCalculation,
@@ -11,11 +10,7 @@ import {
   SimulationResult,
   SimulationRevisionConflictError,
 } from '@investflow/investment-simulator-domain';
-import {
-  CalendarDate,
-  DomainEventRecorder,
-  Result,
-} from '@investflow/shared-domain';
+import { DomainEventRecorder, Result } from '@investflow/shared-domain';
 import {
   BaseRepository,
   PrismaService,
@@ -23,10 +18,7 @@ import {
   TransactionalPrismaClient,
 } from '@investflow/shared-infrastructure';
 import { Injectable } from '@nestjs/common';
-import {
-  EconomicIndex as PersistedEconomicIndex,
-  Prisma,
-} from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { BalanceEvolutionMapper } from './balance-evolution.mapper';
 import {
   simulationInclude,

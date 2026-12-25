@@ -1,5 +1,4 @@
 import {
-  cdiCurve as cdi,
   cdiOffer,
   options,
   ownTermsWorkspace,

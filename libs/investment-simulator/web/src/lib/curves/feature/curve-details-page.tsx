@@ -27,11 +27,7 @@ import {
   isMonthly,
 } from '../models/curve-terms';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
-import type {
-  CurveDetail,
-  CurveInterval,
-  HeldValue,
-} from '../models/curve.types';
+import type { CurveDetail, HeldValue } from '../models/curve.types';
 import { LinkedSimulations } from '../../simulations/feature/linked-simulations';
 import { IndexUserForecasts } from '../../index-forecasts/feature/index-user-forecasts';
 import type {
