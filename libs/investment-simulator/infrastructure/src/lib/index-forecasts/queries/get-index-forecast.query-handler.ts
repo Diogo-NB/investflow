@@ -52,7 +52,8 @@ export interface GetIndexForecastOutput {
     readonly published: readonly IndexValueIntervalItem[];
     // The last published value, over the dates until the first change expected.
     readonly repeated: IndexValueIntervalItem | null;
-    // The last one has no end.
+    // The last one ends with the market's survey, and has no end on a user's
+    // forecast.
     readonly expected: readonly {
       readonly startDate: string;
       readonly endDate: string | null;
@@ -112,24 +113,31 @@ export class GetIndexForecastQueryHandler
         startDate: CalendarDate.fromUtcDate(startDate).value.toIsoString(),
         value: value.toFixed(),
       })),
-      valuesUsed: toValuesUsed(path.value),
+      valuesUsed: toValuesUsed(
+        path.value,
+        record.surveyEndDate &&
+          CalendarDate.fromUtcDate(record.surveyEndDate).value,
+      ),
       heldValue: toHeldValue(path.value.index, path.value.lastValue),
     });
   }
 }
 
-function toValuesUsed({
-  published,
-  repeated,
-  expected,
-}: IndexValuePath): GetIndexForecastOutput['valuesUsed'] {
+function toValuesUsed(
+  path: IndexValuePath,
+  surveyEndDate: CalendarDate | null,
+): GetIndexForecastOutput['valuesUsed'] {
+  const { published, repeated, expected } = path;
+  const expectedThrough = path.expectedThrough(surveyEndDate);
   return {
     publishedThrough: published[published.length - 1].range.end.toIsoString(),
     published: published.map(toIntervalItem),
     repeated: repeated && toIntervalItem(repeated),
     expected: expected.map((interval, i) => ({
       ...toIntervalItem(interval),
-      ...(i === expected.length - 1 ? { endDate: null } : {}),
+      ...(i === expected.length - 1
+        ? { endDate: expectedThrough?.toIsoString() ?? null }
+        : {}),
     })),
   };
 }

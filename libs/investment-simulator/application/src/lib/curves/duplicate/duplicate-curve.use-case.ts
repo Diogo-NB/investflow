@@ -52,19 +52,14 @@ export class DuplicateCurveUseCase
   private async intervalsToCopy(
     curve: Curve,
   ): Promise<Result<readonly CurveInterval[], AppError>> {
-    const { ownerId, index, name, intervals, lastInterval } = curve;
+    const { ownerId, index, name, intervals } = curve;
     if (ownerId !== null || name !== PUBLISHED_CURVE_NAMES[index]) {
       return Result.ok(intervals);
     }
     const forecast = await this.forecastRepository.findMarketForecast(index);
     if (forecast.isErr()) return forecast;
-    const { survey } = forecast.value;
-    return Result.ok(
-      survey?.endDate.isAfter(lastInterval.range.end)
-        ? IndexValuePathBuilder.build(curve, forecast.value).intervalsUntil(
-            survey.endDate,
-          )
-        : intervals,
-    );
+    const path = IndexValuePathBuilder.build(curve, forecast.value);
+    const end = path.expectedThrough(forecast.value.survey?.endDate ?? null);
+    return Result.ok(end ? path.intervalsUntil(end) : intervals);
   }
 }

@@ -67,6 +67,16 @@ export class IndexValuePath extends ValueObject<IndexValuePath> {
     return this.intervals[this.intervals.length - 1].value;
   }
 
+  // The last date something is expected for, given the last one surveyed. Null
+  // when the last value only goes on: a user's forecast, or a survey that ended
+  // before the published values did.
+  expectedThrough(surveyEndDate: CalendarDate | null): CalendarDate | null {
+    const last = this.expected.at(-1);
+    return last && surveyEndDate && !surveyEndDate.isBefore(last.range.start)
+      ? surveyEndDate
+      : null;
+  }
+
   // The values up to a date, as intervals; the last one holds until it.
   intervalsUntil(date: CalendarDate): readonly CurveInterval[] {
     const intervals = this.intervals.filter(

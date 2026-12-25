@@ -215,6 +215,26 @@ describe('IndexValuePathBuilder, on the forecast of the market', () => {
     expect(valueOn(path, '2032-01-05')).toBe('0.099');
   });
 
+  it('expects something until the survey ends, unless the published values passed it', () => {
+    const surveyEnd = CalendarDate.of('2031-12-31');
+    const through = (publishedEnd: string, end: CalendarDate | null) =>
+      IndexValuePathBuilder.build(
+        {
+          index: CDI,
+          intervals: [interval('2026-01-02', publishedEnd, '0.1365')],
+        },
+        focusForecast(CDI, '2026-12-18'),
+      )
+        .expectedThrough(end)
+        ?.toIsoString() ?? null;
+
+    expect(through('2026-12-23', surveyEnd)).toBe('2031-12-31');
+    expect(through('2031-12-30', surveyEnd)).toBe('2031-12-31');
+    expect(through('2031-12-31', surveyEnd)).toBeNull();
+    // A user's forecast goes on.
+    expect(through('2026-12-23', null)).toBeNull();
+  });
+
   it('gives the values until the last date surveyed, for a copy', () => {
     const intervals = IndexValuePathBuilder.build(
       PUBLISHED_CDI,
