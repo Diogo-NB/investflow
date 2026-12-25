@@ -16,7 +16,6 @@ import { CurveNotFoundError } from '../curve-not-found.error';
 import { CurveRepository } from '../curve.repository';
 
 export const USER = 'user-1';
-export const OTHER_USER = 'user-2';
 export const NOW = UtcInstant.ofIso('2026-10-11T12:00:00Z');
 
 // Specs pass vi.fn, which the library build cannot reference.

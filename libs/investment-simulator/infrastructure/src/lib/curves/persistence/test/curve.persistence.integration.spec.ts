@@ -17,7 +17,6 @@ import {
   TransactionalDomainEventRecorder,
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
-import { GetCurveQueryHandler } from '../../queries/get-curve.query-handler';
 import { PrismaCurveRepository } from '../prisma-curve.repository';
 
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
@@ -255,18 +254,5 @@ describe('Curve PostgreSQL persistence', () => {
     expect((await curves.findById(curve.id)).error.code).toBe(
       EAppErrorCode.CURVE_NOT_FOUND,
     );
-  });
-
-  it("shows the last value of a user's own curve held, in a year's terms", async () => {
-    const curve = await savedCurve();
-    const shown = (
-      await new GetCurveQueryHandler(prisma).execute({
-        viewerId: 'user-id',
-        curveId: curve.id,
-      })
-    ).value;
-
-    expect(shown.marketForecast).toBeNull();
-    expect(shown.heldValue?.value).toBe('0.123456789012345678901234567891');
   });
 });

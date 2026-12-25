@@ -5,14 +5,11 @@ import {
 } from '@investflow/investment-simulator-application';
 import {
   CurveInterval,
+  INDEX_VALUE_CONVENTIONS,
   IndexValuesUsed,
 } from '@investflow/investment-simulator-domain';
 import { QueryHandler } from '@investflow/shared-application';
 import { AppError, CalendarDate, Result } from '@investflow/shared-domain';
-import {
-  type HeldValueOutput,
-  toHeldValue,
-} from '../../curves/queries/curve-projection';
 import {
   type ForecastSurveyOutput,
   type IndexForecastOrigin,
@@ -58,7 +55,10 @@ export interface GetIndexForecastOutput {
     }[];
   };
   // The value of every later date, and what it amounts to in a year.
-  readonly heldValue: HeldValueOutput;
+  readonly heldValue: {
+    readonly value: string;
+    readonly annualEquivalent: string;
+  };
 }
 
 @Injectable()
@@ -90,7 +90,12 @@ export class GetIndexForecastQueryHandler
         value: value.value.toFixed(),
       })),
       valuesUsed: toValuesUsed(valuesUsed, forecast.survey?.endDate ?? null),
-      heldValue: toHeldValue(valuesUsed.index, valuesUsed.lastValue),
+      heldValue: {
+        value: valuesUsed.lastValue.value.toFixed(),
+        annualEquivalent: INDEX_VALUE_CONVENTIONS[valuesUsed.index]
+          .annualEquivalentOf(valuesUsed.lastValue)
+          .toFixed(),
+      },
     });
   }
 }

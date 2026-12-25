@@ -12,14 +12,3 @@ export interface CreateCurveCommandInput {
   readonly description?: string | null;
   readonly intervals: readonly CurveIntervalCommandInput[];
 }
-
-export interface EditCurveCommandInput {
-  readonly revision: number;
-  readonly name?: string;
-  readonly description?: string | null;
-  readonly intervals?: readonly CurveIntervalCommandInput[];
-}
-
-export interface CurveIdCommandInput {
-  readonly curveId: string;
-}

@@ -758,7 +758,7 @@ describe('Simulation PostgreSQL persistence', () => {
     );
   });
 
-  it('finds the live simulations using an offer or a curve', async () => {
+  it('finds the live simulations using an offer', async () => {
     const { simulation, offer, curve } = await savedSimulation();
     const sibling = Simulation.create(
       { ownerId, offerId: offer.id, investment: investmentOf(curve) },
@@ -779,10 +779,8 @@ describe('Simulation PostgreSQL persistence', () => {
     const other = await savedSimulation();
 
     const byOffer = (await simulations.findIdsByOffer(offer.id)).value;
-    const byCurve = (await simulations.findIdsByCurve(curve.id)).value;
 
     expect([...byOffer].sort()).toEqual([simulation.id, sibling.id].sort());
-    expect([...byCurve].sort()).toEqual([simulation.id, sibling.id].sort());
     expect(byOffer).not.toContain(other.simulation.id);
   });
 
@@ -886,10 +884,6 @@ describe('Simulation PostgreSQL persistence', () => {
       curve: null,
       forecast: { name: 'Queda lenta', origin: 'OWN', deleted: false },
     });
-    // Each live simulation is recalculated for its curve or for its forecast.
-    expect((await simulations.findIdsByCurve(curve.id)).value).toEqual([
-      onCurve.id,
-    ]);
     expect((await simulations.findIdsByForecast(forecast.id)).value).toEqual([
       created.id,
     ]);

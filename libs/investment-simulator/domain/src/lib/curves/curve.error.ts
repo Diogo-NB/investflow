@@ -38,16 +38,3 @@ export class CurveRevisionConflictError extends ConflictError {
     );
   }
 }
-
-export class CurveReadOnlyError extends DomainError {
-  constructor(id: string) {
-    super(
-      'Curvas do sistema não podem ser alteradas. Duplique a curva para editá-la.',
-      {
-        code: EAppErrorCode.CURVE_READ_ONLY,
-        kind: 'forbidden',
-        metadata: { id },
-      },
-    );
-  }
-}
