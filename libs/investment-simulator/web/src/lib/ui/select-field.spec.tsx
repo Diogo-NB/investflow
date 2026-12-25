@@ -47,6 +47,10 @@ function setUp(value: string) {
       fireEvent.keyDown(document.activeElement ?? trigger(), { key: 'Escape' });
       await settle();
     },
+    open: async () => {
+      fireEvent.mouseDown(trigger());
+      await settle();
+    },
     settle,
   };
 }
@@ -84,5 +88,20 @@ describe('SelectField', () => {
     await select.settle();
 
     expect(select.onValueChange).toHaveBeenCalledExactlyOnceWith('ipca-own');
+  });
+
+  it('keeps an open list open when an option arrives', async () => {
+    const select = setUp('cdi-own');
+    await select.open();
+    const list = screen.getByRole('listbox');
+
+    await select.show(
+      [...CDI, { value: 'cdi-new', label: 'De outra aba' }],
+      'cdi-own',
+    );
+
+    expect(screen.getByRole('listbox')).toBe(list);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    expect(select.onValueChange).not.toHaveBeenCalled();
   });
 });
