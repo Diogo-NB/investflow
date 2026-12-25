@@ -379,18 +379,18 @@ old curves are not kept. In this order:
    ORDER BY o.index;
    ```
 
-   | Column              | Simulations that                                                                                      |
-   | ------------------- | ----------------------------------------------------------------------------------------------------- |
-   | `stop_calculating`  | May start before the first published value: they calculate today only because the user typed the past |
-   | `start_calculating` | Do not calculate today, because the curve starts after them, and will                                 |
-   | `other_result`      | Get another figure: the curve's past was not the published one, or the published rate holds a while   |
-   | `on_deleted_curves` | Ask today for another curve, and will ask for another forecast                                        |
+   | Column              | Simulations that                                                                                        |
+   | ------------------- | ------------------------------------------------------------------------------------------------------- |
+   | `stop_calculating`  | May start before the first published value: they calculate today only because the user typed the past   |
+   | `start_calculating` | May start to calculate: the curve starts after the first date they may read                             |
+   | `other_result`      | May get another figure: the curve's past was not the published one, or the published rate holds a while |
+   | `on_deleted_curves` | Ask today for another curve, and will ask for another forecast                                          |
 
-   `stop_calculating` counts candidates, never too few: for the IPCA it assumes the earliest month a title may read, so it
-   also counts some that will calculate. If it is above zero, run the migrations and the script on a copy of the database and
-   see which of them stop there. If any does, either older published values are imported first, which needs a change of its
-   own, or the loss is accepted. `over_120_changes` counts
-   curves whose forecast can be renamed but not edited until it has at most 120 changes.
+   For the IPCA the first three count candidates: the query assumes the earliest month a title may read, so it also counts
+   some that read only later months and do not change. `stop_calculating` is never too low. If it is above zero, run the
+   migrations and the script on a copy of the database and see which of them stop there. If any does, either older published
+   values are imported first, which needs a change of its own, or the loss is accepted. `over_120_changes` counts curves
+   whose forecast can be renamed but not edited until it has at most 120 changes.
 
 2. **Deploy the AWS stack by hand, from `main`, before publishing the release:** `pnpm nx run infra-aws:deploy`, reviewed with
    `infra-aws:diff`. The patterns of the `simulation-recalculations` and `curve-published-index-values` rules change. One
