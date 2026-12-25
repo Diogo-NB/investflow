@@ -176,7 +176,8 @@ valor aplicado, o período e a origem da oferta.
   formulário. Uma versão mais nova da simulação oferece "Recarregar".
 - Até a situação ficar atualizada, o painel mostra o último resultado bem
   sucedido, marcado como anterior às mudanças; uma simulação que nunca teve
-  sucesso mostra só a situação.
+  sucesso mostra só a situação. Quando algo de que o resultado depende mudou, o aviso diz
+  que o novo costuma aparecer em instantes e, se não aparecer, que basta salvar e calcular.
 - "Requer ação" mostra o motivo e como resolver: escolher outra curva, previsão ou
   oferta quando foi excluída ("Sem curva, escolha outra", "Sem previsão, escolha outra",
   "Sem oferta, escolha outra") ou corrigir o campo. Um prazo abaixo do mínimo diz a partir de quando o
