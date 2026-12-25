@@ -221,6 +221,9 @@ pt-BR. How the screens do it lives here.
   the total of the simulation list filtered by `offerId`, `curveId`, or `forecastId`, the
   same read as the details' "Simulações com…" block (first page, 20 per
   page).
+- **Editor forms:** every editor uses `EditForm`, whose buttons and links do not take the
+  focus when pressed. Fields are validated on blur, and an error that appears or
+  disappears moves the buttons below it, which could lose the click.
 - **Decimals and dates:** pure helpers shift decimal strings to convert
   percentages and fractions, rejecting zero, invalid input, and values outside
   `Decimal(65,30)` storage. Calendar validation and `dd/mm/aaaa` display never

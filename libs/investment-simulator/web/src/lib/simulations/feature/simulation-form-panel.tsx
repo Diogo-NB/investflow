@@ -23,6 +23,7 @@ import { offerSelectGroups } from '../../offers/utils/offer-groups';
 import { useOfferSimulations } from '../../offers/feature/use-offer-details';
 import { BusinessDateField } from '../../business-calendar/business-date-field';
 import { DecimalInput } from '../../ui/decimal-input';
+import { EditForm } from '../../ui/edit-form';
 import { FormField } from '../../ui/form-field';
 import { SelectField, type SelectOption } from '../../ui/select-field';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
@@ -775,8 +776,7 @@ export function SimulationFormPanel({
   onSave,
 }: SimulationFormPanelProps) {
   return (
-    <form
-      noValidate
+    <EditForm
       aria-labelledby="inputs-title"
       className={`${surface} grid content-start gap-6 p-6 lg:sticky lg:top-6`}
       onSubmit={(event) => {
@@ -822,6 +822,6 @@ export function SimulationFormPanel({
         </button>
         <SaveHint simulation={simulation} saved={saved} />
       </div>
-    </form>
+    </EditForm>
   );
 }

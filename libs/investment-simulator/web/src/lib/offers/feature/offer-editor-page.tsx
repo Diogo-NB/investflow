@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router';
 import { useRateReferenceHint } from '../../published-index-values/feature/use-rate-reference-hint';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { DecimalInput } from '../../ui/decimal-input';
+import { EditForm } from '../../ui/edit-form';
 import { FormField } from '../../ui/form-field';
 import {
   AlertTriangleIcon,
@@ -117,8 +118,7 @@ function OfferEditorForm({
 
   return (
     <>
-      <form
-        noValidate
+      <EditForm
         className={`${surface} grid max-w-2xl gap-4 p-6`}
         onSubmit={(event) => void submit(event)}
       >
@@ -349,7 +349,7 @@ function OfferEditorForm({
             Cancelar
           </Link>
         </div>
-      </form>
+      </EditForm>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         onOpenChange={(open) => {

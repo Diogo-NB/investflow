@@ -16,6 +16,7 @@ import { ORIGIN_LABELS } from '../../offers/utils/offer-groups';
 import type { LinkedSimulationsState } from '../../simulations/feature/use-linked-simulations';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { DecimalInput } from '../../ui/decimal-input';
+import { EditForm } from '../../ui/edit-form';
 import type { ControlProps } from '../../ui/form-field';
 import { FormField } from '../../ui/form-field';
 import {
@@ -685,10 +686,8 @@ function CurveEditorForm({
       form.setValue('intervals', [blankRow()], { shouldDirty: true });
       form.clearErrors('intervals');
     }
-    form.setValue('index', next, {
-      shouldDirty: true,
-      shouldValidate: form.formState.isSubmitted,
-    });
+    form.setValue('index', next, { shouldDirty: true });
+    form.clearErrors('index');
     const base = editor.bases.state;
     if (
       base.status === 'ready' &&
@@ -725,8 +724,7 @@ function CurveEditorForm({
 
   return (
     <>
-      <form
-        noValidate
+      <EditForm
         className={`${surface} grid max-w-4xl gap-4 p-6`}
         onSubmit={(event) => void submit(event)}
       >
@@ -875,7 +873,7 @@ function CurveEditorForm({
             Cancelar
           </Link>
         </div>
-      </form>
+      </EditForm>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         onOpenChange={(open) => {

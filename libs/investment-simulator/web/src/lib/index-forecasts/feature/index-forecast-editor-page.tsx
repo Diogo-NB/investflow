@@ -21,6 +21,7 @@ import type { LinkedSimulationsState } from '../../simulations/feature/use-linke
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { DateField } from '../../ui/date-field';
 import { DecimalInput } from '../../ui/decimal-input';
+import { EditForm } from '../../ui/edit-form';
 import { FormField, type ControlProps } from '../../ui/form-field';
 import {
   AlertTriangleIcon,
@@ -426,8 +427,7 @@ function EditorForm({
 
   return (
     <>
-      <form
-        noValidate
+      <EditForm
         className={`${surface} grid max-w-2xl gap-4 p-4 sm:p-6`}
         onSubmit={(event) => void submit(event)}
       >
@@ -487,7 +487,7 @@ function EditorForm({
           </button>
           <CancelLink start={start} />
         </div>
-      </form>
+      </EditForm>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         onOpenChange={(open) => {
