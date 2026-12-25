@@ -236,4 +236,32 @@ describe('AppModule', () => {
     expect(mentioned).not.toHaveLength(0);
     expect(names).toEqual(expect.arrayContaining(mentioned ?? []));
   });
+
+  it('refuses unknown fields in every object a tool takes', async () => {
+    const client = await connect(await token());
+
+    const { tools } = await client.listTools();
+
+    expect(
+      tools.flatMap(({ name, inputSchema }) =>
+        openObjectPaths(inputSchema, name),
+      ),
+    ).toEqual([]);
+  });
 });
+
+function openObjectPaths(schema: unknown, path: string): string[] {
+  if (typeof schema !== 'object' || schema === null) return [];
+  const isOpen =
+    'type' in schema &&
+    schema.type === 'object' &&
+    !(
+      'additionalProperties' in schema && schema.additionalProperties === false
+    );
+  return [
+    ...(isOpen ? [path] : []),
+    ...Object.entries(schema).flatMap(([key, child]) =>
+      openObjectPaths(child, `${path}.${key}`),
+    ),
+  ];
+}

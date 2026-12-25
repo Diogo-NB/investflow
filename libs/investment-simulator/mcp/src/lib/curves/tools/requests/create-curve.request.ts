@@ -10,5 +10,5 @@ export class CreateCurveRequest extends ToolRequest({
     .max(500)
     .optional()
     .describe('The assumption behind the values'),
-  intervals: z.array(curveInterval).min(1).describe('In date order'),
+  intervals: z.array(curveInterval.strict()).min(1).describe('In date order'),
 }) {}

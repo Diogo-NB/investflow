@@ -52,6 +52,10 @@ tool behavior are in `docs/architecture/mcp-server.md`.
   `class OfferIdRequest extends ToolRequest({ ... }) {}`, which gives the tool
   its input schema. Write it in zod, not class-validator: assistants need the
   JSON Schema and each field's `describe()`, which class-validator lacks.
+- Input refuses fields it does not declare, so an assistant with older tools
+  gets an error naming the field instead of an answer to another question. An
+  object inside a request is a `z.strictObject()`, or `.strict()` when an
+  answer shares it.
 - Work the API finishes later goes through `PendingWorkWaiter`, with
   `pendingWorkAnswer()` as its output, never a loop in the tool. After a save
   use `answerAfterSaving()`, so a failed read does not look like a failed

@@ -8,7 +8,7 @@ export class EditCurveRequest extends ToolRequest({
   name: z.string().min(1).max(100).optional().describe('Omit to keep it'),
   description: z.string().max(500).nullish().describe('Null clears it'),
   intervals: z
-    .array(curveInterval)
+    .array(curveInterval.strict())
     .min(1)
     .optional()
     .describe('Replaces all of them: send also the ones that do not change'),

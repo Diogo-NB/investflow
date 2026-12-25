@@ -7,7 +7,7 @@ export class CreateIndexForecastRequest extends ToolRequest({
   index: economicIndex.describe('Cannot be changed later'),
   name: z.string().min(1).max(100).describe('Short, saying what it expects'),
   steps: z
-    .array(forecastStep)
+    .array(forecastStep.strict())
     .min(1)
     .max(120)
     .describe(

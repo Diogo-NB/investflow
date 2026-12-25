@@ -9,13 +9,13 @@ import {
 // A union, so the assistant cannot send both an offer and other terms.
 export const simulationTerms = z.discriminatedUnion('kind', [
   z
-    .object({
+    .strictObject({
       kind: z.literal('OFFER'),
       offerId: z.uuid().describe('From list_offers or create_offer'),
     })
     .describe('Follows an offer, and is recalculated when the offer changes'),
   z
-    .object({
+    .strictObject({
       kind: z.literal('OWN'),
       basedOnOfferId: z
         .uuid()
@@ -39,8 +39,8 @@ export const simulationTerms = z.discriminatedUnion('kind', [
             'TREASURY_BOND',
         ),
       maturityDate: calendarDate,
-      redemptionTerms,
-      remunerationTerms,
+      redemptionTerms: redemptionTerms.strict(),
+      remunerationTerms: remunerationTerms.strict(),
     })
     .describe(
       'Terms only this simulation uses, never listed with the offers. Do not guess the rate ' +

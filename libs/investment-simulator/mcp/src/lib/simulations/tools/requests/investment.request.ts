@@ -5,13 +5,13 @@ import { z } from 'zod';
 const indexValues = z
   .discriminatedUnion('kind', [
     z
-      .object({ kind: z.literal('MARKET') })
+      .strictObject({ kind: z.literal('MARKET') })
       .describe(
         'Published values, then what the market expects. Use it unless the user says what ' +
           'they expect of the index',
       ),
     z
-      .object({
+      .strictObject({
         kind: z.literal('FORECAST'),
         forecastId: z
           .uuid()
@@ -25,7 +25,7 @@ const indexValues = z
           'create the forecast first',
       ),
     z
-      .object({
+      .strictObject({
         kind: z.literal('CURVE'),
         curveId: z.uuid().describe('From list_curves or create_curve'),
       })

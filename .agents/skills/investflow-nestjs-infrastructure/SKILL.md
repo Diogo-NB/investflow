@@ -172,7 +172,8 @@ screen reads.
 - `AppError.kind` maps centrally to HTTP status. Errors answer
   `{ statusCode, code, message, details }`; `AppExceptionFilter` replaces
   5xx messages with a generic one and logs the original. Request validation
-  answers 400 `REQUEST_INVALID` listing `details.fields`.
+  answers 400 `REQUEST_INVALID` listing `details.fields`, also for a
+  field no request class declares: declare every field a client sends.
 - Keep Keycloak roles as generic strings until a domain rule needs specific
   ones.
 

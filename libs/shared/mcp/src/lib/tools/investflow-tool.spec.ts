@@ -137,6 +137,22 @@ describe('InvestFlowTool', () => {
       ).toEqual({ deletedReportId: 'abc' });
     });
 
+    it('refuses unknown input, naming it', async () => {
+      await serve();
+
+      expect(
+        await bench.call('delete_report', { reportId: 'abc', folder: 'x' }),
+      ).toMatchObject({
+        isError: true,
+        text: expect.stringContaining('folder'),
+      });
+      expect(await bench.call('read_report', { folder: 'x' })).toMatchObject({
+        isError: true,
+        text: expect.stringContaining('folder'),
+      });
+      expect(bench.requests).toHaveLength(0);
+    });
+
     it('refuses to start with a parameter that is not a request class', () => {
       expect(() => {
         class WrongTools {
