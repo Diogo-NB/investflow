@@ -18,14 +18,14 @@ events per second per instance at a 30 ms round trip, bounded by the
 `PutEvents` quota), but the relay takes at most 5,000 rows of a burst; the
 poller publishes the rest after the grace period, 100 rows per claim.
 
-After a publication, the domain compares the values of every forecast of the
-index that a live simulation refers to, all read in one go. The same transaction
-records an event for each forecast whose values changed, the market's and the
-users' together. About 10,000 events fit
-([Deployment](../../architecture/deployment.md)). Above that the message is
-dead-lettered, and the simulations on the market stay "Desatualizado" too,
-although only the users' forecasts grew. When this becomes slow, split that work;
-keep the decision of which forecasts changed in the domain, not in the query.
+After a publication, one transaction records a check for each forecast of the
+index that a live simulation refers to, the market's and the users' together, so
+the limit counts forecasts in use, not only those the value contradicts. About
+10,000 events fit ([Deployment](../../architecture/deployment.md)). Above that the
+message is dead-lettered and no forecast is checked, not even the market's: every
+result on the index looks current until the next publication, which fails the same
+way. Each check is a message of its own, so the comparisons do not add to that
+transaction.
 
 ## Decisions needed first
 

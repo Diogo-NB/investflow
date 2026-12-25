@@ -163,8 +163,8 @@ carries per-type variation and why it is the minimum.
   and persistence only, no list, count, existence, or read-model helpers.
   The one exception is a lookup by criteria, which are stored facts and never a
   domain rule. It returns the ids of the repository's own aggregates for a
-  command-side flow (`findIdsByOffer()`), or the aggregates themselves for a
-  background one (`findInUseByIndex()`), and never serves a screen.
+  command-side flow (`findIdsByOffer()`, `findIdsInUseByIndex()`), each then
+  loaded in a transaction of its own, and never serves a screen.
 - Screens read through query handlers in infrastructure, which never load
   aggregates. A domain concept a screen shows is built by a read use case. It
   may load aggregates from their repositories when a page shows one whole

@@ -100,7 +100,7 @@ rises only with the intervals a user edits, so results stay current when a curve
 renamed. An edit that changes nothing keeps the revisions and raises nothing.
 
 On a system curve, `applyPublishedValues()` continues the last interval as the index's convention says, raises the revision
-alone, and raises `CurvePublishedValuesApplied` with the last date published before. What is expected afterwards is not in the curve.
+alone, and raises `CurvePublishedValuesApplied`. What is expected afterwards is not in the curve.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
 
@@ -110,16 +110,18 @@ alone, and raises `CurvePublishedValuesApplied` with the last date published bef
 the value from then on, never two on the same date. A `null` owner is the market's, one per index, which `applySurvey()` changes with
 a newer Focus survey and which may have no steps yet; a user's has 1 to `STEP_LIMIT`. `edit()` and `delete()` receive who
 asks and refuse anyone but the owner, so nobody changes the market's; `delete()` then refuses while simulations use it. It says
-nothing about the past and is not written when a value is published. `IndexForecastValuesChanged` is raised when the steps
-change; a survey also raises `IndexForecastSurveyApplied`, even when none does. `INDEX_FOLLOWING_SURVEY_OF`, beside the
+nothing about the past. `valuesRevision` is what results on it record, and rises with `IndexForecastValuesChanged` when the values
+read on it change: when its steps do, or when `applyPublishedValues()` finds that a published value is not the one it expected.
+That one never changes a step, and compares since `valuesRevisionPublishedThrough`, the last date published when the
+revision last rose, so it also notices a publication it was not told of. A survey also raises `IndexForecastSurveyApplied`, even when none does. `INDEX_FOLLOWING_SURVEY_OF`, beside the
 conventions below, says which index's forecast takes the same survey next: the CDI's, after the SELIC's.
 
 `IndexValuesUsed` is the values of one index that a calculation reads: the `published` ones, the last of them
 `repeated` until something else is expected, and the `expected` ones. The last value holds onwards.
-`valueOver(period)` and `checkCoverage(periods)` answer from it, and `changesBetween()` lists its values without equal
+`valueOver(period)` and `checkCoverage(periods)` answer from it, and `changesFrom()` lists its values without equal
 neighbours, so two can be compared. `IndexValuesUsedBuilder` builds it for each
 calculation from a curve and the forecast that continues it, or from a user's curve alone.
-`IndexValuePublication` compares it before and after a publication, to tell which forecasts it contradicts.
+`IndexValuePublication` compares it before and after a publication, to tell whether it contradicts a forecast.
 
 ## Index value conventions
 

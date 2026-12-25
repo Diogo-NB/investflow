@@ -507,8 +507,11 @@ O valor da última mudança vale em diante. Exemplo, com o CDI publicado até 23
 Um valor publicado contradiz uma previsão de CDI ou SELIC quando não é a taxa que ela supunha
 para o dia, quando uma mudança que ela previa até ali não aconteceu, ou quando ela não tem mais mudanças e a última taxa
 não é a publicada. No IPCA, quando a variação do mês não é a prevista, o que acontece em quase todos os meses. Um dia que sai como
-esperado, inclusive uma decisão do Copom igual à prevista, não muda nenhum resultado. Um resultado está
-atualizado enquanto os valores que ele usou são os mesmos.
+esperado, inclusive uma decisão do Copom igual à prevista, não muda nenhum resultado.
+
+Um resultado está atualizado enquanto os valores da previsão não mudam. Quando mudam, todas as simulações nela são
+recalculadas, inclusive as que já venceram, que chegam aos mesmos números. Nos primeiros instantes depois de uma publicação
+que contradiz a previsão, os resultados ainda aparecem como atualizados.
 
 Uma previsão em uso não pode ser excluída: o usuário vê quantas simulações a usam,
 escolhe outra nelas ou as exclui, e então a exclui.

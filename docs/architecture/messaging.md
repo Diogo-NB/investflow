@@ -292,7 +292,7 @@ This replaces the earlier SNS topic per context.
     - _Monthly._ Some median changed on 51 of 53 survey days between October and
       December 2026, so a daily import would recalculate every IPCA simulation
       daily.
-    - _Order._ A survey is applied whatever the curve's last month. The forecast does not know the curve,
+    - _Order._ A survey is applied whatever the curve's last month. The forecast keeps no published value,
       so a month still missing between them repeats the last published value until it arrives (decided 2026-12-24).
     - _Routing comes first._ An event no rule matches is lost with no error, so
       the AWS stack is deployed before the first import (see the

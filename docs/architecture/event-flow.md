@@ -310,14 +310,19 @@ Only facts that affect a calculation fan out, each to the simulations it can cha
 | `CurveValuesChanged`, `CurveDeleted` | Those on that user's curve                       |
 | `IndexForecastValuesChanged`         | Those on that forecast, the market's or a user's |
 
-A published value reaches them in one more step. The system curve takes it and raises `CurvePublishedValuesApplied`;
-the same consumer finds which forecasts of the index it contradicts and records `IndexForecastValuesChanged` for each. On a day that
-goes as expected it records none. A Focus survey raises `IndexForecastValuesChanged` on the market's forecast itself.
+A published value reaches them in two more steps. The system curve takes it and raises `CurvePublishedValuesApplied`; the same
+consumer records one `IndexForecastPublicationCheckRequested` for each forecast of the index in use. Each check is a message
+of its own: the forecast compares the values, and raises `IndexForecastValuesChanged` only when a value read is another. On a day
+that goes as expected the checks save nothing. An edit and a Focus survey raise it in the change itself.
 
 ```text
-value published ─> Curve ─ CurvePublishedValuesApplied ─> which forecasts changed? ─┐
-steps edited ───> IndexForecast ────────────────────────────────────────────────────┼─ IndexForecastValuesChanged ─> its simulations
-survey arrived ─> IndexForecast ────────────────────────────────────────────────────┘
+value published ─> Curve ─ CurvePublishedValuesApplied ─> one check per forecast in use
+                                                                     │
+        IndexForecastPublicationCheckRequested <─────────────────────┘
+                          │
+check ─────────> IndexForecast ─┐
+steps edited ──> IndexForecast ─┼─ IndexForecastValuesChanged ─> its simulations
+survey arrived > IndexForecast ─┘
 ```
 
 Renaming an offer or
@@ -356,16 +361,18 @@ moment, but it is never the last write.
 
 ### When Things Go Wrong
 
-| Situation                                | Outcome                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------------------------ |
-| The same message arrives twice           | `processed_events` runs it once.                                               |
-| Two messages for one simulation          | Their group delivers them one after the other; the second reads current state. |
-| The user edits during a calculation      | The old outcome is discarded; the new message calculates.                      |
-| The premise changes during a calculation | The old outcome may land; fan-out's message runs next and replaces it.         |
-| A worker dies mid-calculation            | The message reappears after 30 seconds and another worker takes it.            |
-| A technical error keeps happening        | After 5 receives the message is dead-lettered and the status is `FAILED`.      |
-| A business rule fails                    | `INVALID` with the reason, recorded once and never retried.                    |
-| The simulation was deleted               | The worker finds nothing to calculate and acknowledges the message.            |
+| Situation                                 | Outcome                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| The same message arrives twice            | `processed_events` runs it once.                                                      |
+| Two messages for one simulation           | Their group delivers them one after the other; the second reads current state.        |
+| The user edits during a calculation       | The old outcome is discarded; the new message calculates.                             |
+| The premise changes during a calculation  | The old outcome may land; fan-out's message runs next and replaces it.                |
+| A value is published during a calculation | The result keeps the forecast's old revision, so it is outdated and calculated again. |
+| The check of a forecast is lost           | Its results look current until the next publication, whose check covers both.         |
+| A worker dies mid-calculation             | The message reappears after 30 seconds and another worker takes it.                   |
+| A technical error keeps happening         | After 5 receives the message is dead-lettered and the status is `FAILED`.             |
+| A business rule fails                     | `INVALID` with the reason, recorded once and never retried.                           |
+| The simulation was deleted                | The worker finds nothing to calculate and acknowledges the message.                   |
 
 ## How the Screen Stays Current
 
@@ -403,25 +410,26 @@ carries the shared envelope (`eventId`, `eventType`, `version`, `context`,
 `aggregateType`, `aggregateId`, `occurredAt`); "Payload" lists only what
 it adds.
 
-| Event                            | Raised by                                                                   | Business fact                                                                       | Payload                          | Consumers (queue)                                                                                                                                   |
-| -------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OfferCreated`                   | `Offer`                                                                     | An offer was created, in the catalog or for one simulation                          | none                             | none                                                                                                                                                |
-| `OfferTermsChanged`              | `Offer`                                                                     | Its maturity, redemption, or remuneration terms changed                             | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
-| `OfferDetailsChanged`            | `Offer`                                                                     | Its name or issuer changed                                                          | none                             | none                                                                                                                                                |
-| `OfferDeleted`                   | `Offer`                                                                     | An offer was deleted                                                                | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
-| `OfferMovedToCatalog`            | `Offer`                                                                     | A simulation's own terms became an offer listed in Ofertas                          | none                             | none                                                                                                                                                |
-| `CurveCreated`                   | `Curve`                                                                     | A curve was created                                                                 | none                             | none                                                                                                                                                |
-| `CurveValuesChanged`             | `Curve`                                                                     | A user changed the values of their curve                                            | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
-| `CurvePublishedValuesApplied`    | `Curve`                                                                     | A system curve took newly published values                                          | `previousPublishedThrough`       | `SimulationRecalculationConsumer` (`simulation-recalculations`), which records the forecasts they changed                                           |
-| `CurveDetailsChanged`            | `Curve`                                                                     | Its name or description changed                                                     | none                             | none                                                                                                                                                |
-| `CurveDeleted`                   | `Curve`                                                                     | A curve was deleted                                                                 | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
-| `IndexForecastValuesChanged`     | `IndexForecast`; the use case that applies a publication records it in bulk | The values read on it changed: its steps did, or a published value contradicts them | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
-| `IndexForecastSurveyApplied`     | `IndexForecast`                                                             | The market's forecast took a newer survey, whether or not a step changed            | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which acts only on the SELIC's: the CDI's forecast takes the same survey           |
-| `PublishedIndexValuesImported`   | `PublishedIndexSeries`                                                      | The importer stored values the Banco Central published                              | `index`, `values`                | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which ignores `SELIC_TARGET` and `USD_PTAX_SELL`                                   |
-| `IndexForecastSurveyImported`    | `IndexForecastSurvey`                                                       | The importer stored a new market survey of an index                                 | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`): `IPCA` for the market's forecast of the IPCA, `SELIC_TARGET` for that of the SELIC |
-| `SimulationCreated`              | `Simulation`                                                                | A simulation was created and waits for its calculation                              | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                                       |
-| `SimulationEdited`               | `Simulation`                                                                | A simulation was saved and waits for its calculation                                | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                                       |
-| `SimulationCalculationRequested` | `Simulation`; the fan-out use cases record it in bulk                       | A calculation was asked for without changing the simulation                         | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                                       |
+| Event                                    | Raised by                                             | Business fact                                                                       | Payload                          | Consumers (queue)                                                                                                                                   |
+| ---------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OfferCreated`                           | `Offer`                                               | An offer was created, in the catalog or for one simulation                          | none                             | none                                                                                                                                                |
+| `OfferTermsChanged`                      | `Offer`                                               | Its maturity, redemption, or remuneration terms changed                             | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
+| `OfferDetailsChanged`                    | `Offer`                                               | Its name or issuer changed                                                          | none                             | none                                                                                                                                                |
+| `OfferDeleted`                           | `Offer`                                               | An offer was deleted                                                                | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
+| `OfferMovedToCatalog`                    | `Offer`                                               | A simulation's own terms became an offer listed in Ofertas                          | none                             | none                                                                                                                                                |
+| `CurveCreated`                           | `Curve`                                               | A curve was created                                                                 | none                             | none                                                                                                                                                |
+| `CurveValuesChanged`                     | `Curve`                                               | A user changed the values of their curve                                            | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
+| `CurvePublishedValuesApplied`            | `Curve`                                               | A system curve took newly published values                                          | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`), which requests a check of each forecast in use                                     |
+| `CurveDetailsChanged`                    | `Curve`                                               | Its name or description changed                                                     | none                             | none                                                                                                                                                |
+| `CurveDeleted`                           | `Curve`                                               | A curve was deleted                                                                 | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
+| `IndexForecastPublicationCheckRequested` | `IndexForecast`; a use case records it in bulk        | Values of its index were published, and it has yet to be checked against them       | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
+| `IndexForecastValuesChanged`             | `IndexForecast`                                       | The values read on it changed: its steps did, or a published value contradicts them | none                             | `SimulationRecalculationConsumer` (`simulation-recalculations`)                                                                                     |
+| `IndexForecastSurveyApplied`             | `IndexForecast`                                       | The market's forecast took a newer survey, whether or not a step changed            | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which acts only on the SELIC's: the CDI's forecast takes the same survey           |
+| `PublishedIndexValuesImported`           | `PublishedIndexSeries`                                | The importer stored values the Banco Central published                              | `index`, `values`                | `PublishedIndexValuesConsumer` (`curve-published-index-values`), which ignores `SELIC_TARGET` and `USD_PTAX_SELL`                                   |
+| `IndexForecastSurveyImported`            | `IndexForecastSurvey`                                 | The importer stored a new market survey of an index                                 | `index`, `surveyDate`, `medians` | `PublishedIndexValuesConsumer` (`curve-published-index-values`): `IPCA` for the market's forecast of the IPCA, `SELIC_TARGET` for that of the SELIC |
+| `SimulationCreated`                      | `Simulation`                                          | A simulation was created and waits for its calculation                              | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                                       |
+| `SimulationEdited`                       | `Simulation`                                          | A simulation was saved and waits for its calculation                                | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                                       |
+| `SimulationCalculationRequested`         | `Simulation`; the fan-out use cases record it in bulk | A calculation was asked for without changing the simulation                         | none                             | `SimulationCalculationConsumer` (`simulation-calculations`), `SimulationCalculationFailureConsumer` (its DLQ)                                       |
 
 ## Adding or Changing an Event
 

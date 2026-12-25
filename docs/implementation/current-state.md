@@ -63,7 +63,7 @@ this file in the same change that ships or changes a built behavior.
   `investment-simulator/index-forecasts` lists and reads both, creates, edits (revision check, `409` on mismatch), and
   deletes the user's, and refuses to delete one in use. A simulation follows one forecast, the market's unless the user chooses
   another, or a user's curve. It reads the published values, then the steps that still count (`IndexValuesUsed`), and
-  is recalculated only when a value it may read changes. The published curve's page lists the user's forecasts of its index, and
+  is recalculated only when the forecast's values change: its steps, or a published value it did not expect. The published curve's page lists the user's forecasts of its index, and
   `/previsoes` creates, shows, and edits them, starting from the Focus values
   ([screens/index-forecasts.md](../product/screens/index-forecasts.md)). Users' curves still work beside
   them; converting them is the second pull request of
@@ -131,8 +131,8 @@ this file in the same change that ships or changes a built behavior.
   with `SimulationCalculationRequested`. The consumer handles all three
   events.
 - **Results:** one current result per simulation, recording the input
-  fingerprint of what it was calculated from (the simulation, offer, and curve
-  revisions, or the forecast's with the last published date, and the methodology version, which for LCI and LCA
+  fingerprint of what it was calculated from (the revision of the simulation, of the
+  offer's terms, and of the values of the forecast or curve, and the methodology version, which for LCI and LCA
   depends on the investment date). Reads flag it "Desatualizado" when
   the current fingerprint differs, including a deleted offer, curve, or
   forecast: the workspace and the list read `SimulationResultValidity` through

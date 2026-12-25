@@ -70,7 +70,7 @@ incrementado a cada alteração salva. A revisão identifica quais premissas um
 resultado usou e revela quando ele ficou desatualizado. Uma alteração que muda
 algum cálculo gera um evento que identifica o item alterado e leva ao recálculo
 das simulações afetadas. Um valor publicado pelo Banco Central só recalcula as simulações cuja previsão, do mercado ou do
-usuário, ele contradiz, pois nenhum outro resultado muda.
+usuário, ele contradiz, pois nenhum outro resultado muda. Ele altera a revisão dessa previsão, sem mudar o que ela diz.
 
 ## Escopo do MVP
 
@@ -220,13 +220,14 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de c
   existentes e visíveis para o usuário.
 - Alterar uma oferta, uma curva ou uma previsão, ou excluir uma das duas
   primeiras, agenda o recálculo de todas as simulações afetadas. Até o novo resultado chegar, em poucos segundos, elas
-  aparecem como desatualizadas, não como calculando. Mudar a versão da
+  aparecem como desatualizadas, não como calculando. Depois de um valor publicado que contradiz a
+  previsão, passam alguns instantes até aparecerem assim. Mudar a versão da
   metodologia de um título não agenda
   recálculo: o resultado aparece como desatualizado até a simulação ser salva
   de novo.
 - Cada simulação tem um único resultado atual: o investimento usado, a
   impressão das entradas de que foi calculado (revisões da simulação e da
-  oferta, os valores do índice que ele usa ou a revisão da curva do usuário, e
+  oferta, dos valores da previsão ou da curva do usuário, e
   versão da metodologia), o instante do
   cálculo, o resumo no vencimento, a apuração dos tributos (prazo em dias
   corridos, base, alíquota e valor do IOF ou isenção, base, alíquota e valor do

@@ -39,7 +39,8 @@ One SQL migration, in one transaction:
 1. Stop, saying why, unless there is exactly one live system curve named `CDI`, `SELIC`, and `IPCA`, and no simulation
    uses another system curve.
 2. Turn each user's curve, deleted ones included, into a forecast with the same id, owner, name, and deletion. Its
-   steps are the last interval starting on or before the last published date, and every later one.
+   steps are the last interval starting on or before the last published date, and every later one. Its `values_revision`
+   starts at 1, with the last published date of its index.
 3. Point its simulations at the forecast.
 4. Check that every curve and simulation was converted, or change nothing.
 5. Delete the users' curves, and drop `simulation.curve_id` and the columns only they needed, such as the curve's
@@ -105,7 +106,7 @@ Forecasts relative to the market ("Focus + 1 ponto"), sharing them, and changing
 ## Done when
 
 - A simulation follows the market or a user's forecast on the web and through the assistant, and says which.
-- A published value that contradicts a forecast changes only its date, and the simulations on it are recalculated.
+- A published value that contradicts a forecast changes none of its steps, and the simulations on it are recalculated.
 - Every user's curve was converted, and no simulation refers to a curve.
 - The PRD, the curve specification, the screen files, Recalculation, the Event Catalog, Messaging Transport,
   the MCP server doc, the runbook, and Current State describe it.
