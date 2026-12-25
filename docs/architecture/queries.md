@@ -74,10 +74,10 @@ to the screen itself and serializes the result.
   list read it through `SimulationResultValidityReader` and pass its
   `isSettled` to the screen, which never derives it from the status.
 - What a simulation's current terms take for granted, the contract that ties it to its
-  index and the values that are not published, from the market's forecast or the user's, is
+  index and the first dates that read an expected and a held value, is
   `SimulationAssumptions`. The workspace
   and the comparison read it through `SimulationAssumptionsReader`.
-- What a user's forecast amounts to with today's published values is the same `IndexValuesUsed` a calculation
+- What a forecast, the market's or a user's, amounts to with today's published values is the same `IndexValuesUsed` a calculation
   reads. Its page gets it through `ForecastIndexValuesUsedReader`, so the chart cannot disagree
   with a result (decided 2026-12-24).
 - A read use case exists when it adds a step: a check across the records

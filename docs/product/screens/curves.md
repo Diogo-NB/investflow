@@ -6,7 +6,7 @@ nome, descrição opcional, intervalos com valores e dono. Alternativas de um
 nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
 [Telas de Ofertas](./offers.md), e as regras estão na
 [especificação das curvas](../index-value-curves.md). As previsões do usuário têm
-[telas próprias](./user-index-forecasts.md), abertas a partir da curva do sistema.
+[telas próprias](./index-forecasts.md), abertas a partir da curva do sistema.
 
 - A lista mostra as curvas visíveis ao usuário agrupadas por índice e depois
   por origem ("Do sistema", "Minhas"), ordenadas pelo nome, cada uma com sua
@@ -19,7 +19,7 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
   dela (no IPCA, também em um ano: "0,36% no mês em diante, ou 4,41% ao ano"),
   origem e descrição, um gráfico dos valores ao longo do tempo (em degraus no
   CDI e na SELIC, em barras por mês no IPCA) e a tabela de intervalos.
-  - Uma curva com previsão do mercado mostra até quando ela vai e a data da
+  - A curva com os valores publicados de um índice mostra a previsão do mercado: até quando ela vai e a data da
     pesquisa ("Até 31/12/2030, pelo Focus de 18/12/2026"). No gráfico, a previsão
     é pontilhada e sua leitura termina em "(previsão)"; na tabela, fica depois dos
     intervalos, sob o título "Previsão do mercado, pelo Focus de 18/12/2026". No CDI
@@ -42,7 +42,7 @@ nenhum agrupamento é guardado. Visibilidade e propriedade seguem as
     levando à lista de simulações filtrada pela curva.
   - A curva do sistema de cada índice traz "Minhas previsões", com as previsões do
     usuário para ele, logo depois dos termos (ver
-    [Telas de Previsões](./user-index-forecasts.md)).
+    [Telas de Previsões](./index-forecasts.md)).
   - Curvas próprias oferecem "Editar", "Duplicar" e "Excluir". Uma curva do
     sistema é somente leitura: oferece "Nova previsão", como ação principal, e
     "Duplicar", e um aviso explica que, para simular com o que se espera do índice, basta criar

@@ -1,6 +1,6 @@
 # Return Above Inflation
 
-> **Status: in [Version 2.0.0](./version-2.md), step 6; not started (2026-12-24).** The direction is
+> **Status: in [Version 2.0.0](./version-2.md), step 7; not started (2026-12-24).** The direction is
 > agreed; the product rules below are not. Delete this file once it ships.
 
 Show how much an investment earns above the IPCA, after taxes ("rentabilidade real").

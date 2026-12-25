@@ -1,8 +1,9 @@
 # Telas de Previsões
 
-Uma previsão é o que o usuário espera de um índice: um nome e as mudanças
-previstas, cada uma com a data em que começa e o valor. As regras estão em
-[Previsão do Usuário](../index-value-curves.md#previsão-do-usuário).
+Uma previsão é o que se espera de um índice: mudanças previstas, cada uma com a data em
+que começa e o valor. As regras estão em [Previsão](../index-value-curves.md#previsão). Estas telas são das
+previsões do usuário. A do mercado aparece na página da curva do seu índice, somente leitura, e o endereço dela leva
+para lá.
 
 Uma previsão pertence a um índice, então não há uma lista geral nem item no menu:
 ela é encontrada na página da curva do sistema do seu índice e aberta a partir
@@ -52,11 +53,11 @@ desconhecido leva a `/curvas`. O índice não muda depois da criação.
   (IPCA), e o valor, em % ao ano ou % no mês. As linhas ficam em ordem de data ao
   salvar, e são no máximo 120.
 - "Começar em branco" e remover uma linha oferecem "Desfazer".
-- Uma mudança que já começou mostra "em vigor", e as anteriores a ela, "já
-  passou, sem efeito". Nenhuma das duas é erro.
+- Uma mudança em data que já tem valor publicado mostra "já passou". Não é erro.
 - Uma data repetida é apontada na própria linha.
-- Um texto abaixo das linhas diz o que vale fora delas ("Até a primeira mudança
-  vale o último valor publicado (13% a.a.). A última vale em diante.").
+- Um texto abaixo das linhas diz o que vale fora delas: no CDI e na SELIC, "A taxa publicada
+  (13,65% a.a.) vale até a próxima mudança. A última vale em diante."; no IPCA, "Até a primeira mudança vale o último valor
+  publicado (0,36% no mês). A última vale em diante.".
 - No IPCA, começar depois do primeiro mês não publicado mostra um aviso com
   "Começar em MM/AAAA", que corrige em um clique. O aviso não impede salvar.
 - Ao editar, enquanto as mudanças diferem das salvas, o editor informa quantas

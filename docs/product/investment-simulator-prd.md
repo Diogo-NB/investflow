@@ -41,7 +41,8 @@ atualizarem quando as premissas mudam.
   - criadas pelo sistema (carga inicial ou processos automáticos) são visíveis
     para todos os usuários autenticados e não podem ser editadas nem excluídas
     por usuários.
-- As previsões de índices são sempre privadas de quem as escreveu.
+- A previsão do mercado de cada índice é visível para todos e mantida pelo sistema. As
+  escritas por usuários são sempre privadas.
 - Uma simulação só pode usar ofertas, curvas e previsões visíveis para seu dono.
 
 ## Modelo de Atualização
@@ -68,10 +69,8 @@ Cada oferta, curva e previsão tem um número de revisão,
 incrementado a cada alteração salva. A revisão identifica quais premissas um
 resultado usou e revela quando ele ficou desatualizado. Uma alteração que muda
 algum cálculo gera um evento que identifica o item alterado e leva ao recálculo
-das simulações afetadas. Um valor publicado pelo Banco Central igual ao que a curva já
-supunha não recalcula as simulações que seguem o mercado, pois nenhum resultado
-delas muda; recalcula só as que usam uma previsão do usuário, que pode ter
-suposto outro valor.
+das simulações afetadas. Um valor publicado pelo Banco Central só recalcula as simulações cuja previsão, do mercado ou do
+usuário, ele contradiz, pois nenhum outro resultado muda.
 
 ## Escopo do MVP
 
@@ -112,26 +111,24 @@ Valores de usuários são informados manualmente. As curvas do sistema são as
 de CDI, SELIC efetiva e IPCA, mantidas por um processo automático que importa, em
 uma frequência definida, os valores publicados pelo Banco Central. O último intervalo de uma curva pode não ter
 fim: seu valor é mantido em diante, e a interface sempre o identifica. As
-curvas do sistema seguem a previsão do mercado depois do último valor publicado,
+curvas do sistema têm só valores publicados; depois deles vale uma previsão, do mercado ou do usuário,
 identificada como tal, o que permite simular ofertas que ainda não venceram. A falta de cobertura necessária impede o
 cálculo. As regras dos intervalos, da taxa mantida e da importação estão na
 [especificação das curvas](./index-value-curves.md).
 
-### Previsões do Usuário
+### Previsões
 
-Decisão de 2026-12-24. Uma previsão diz o que o usuário espera de um índice: um
-nome e as mudanças previstas, cada uma com a data em que começa e o valor que
-passa a valer. O passado não é informado: os valores publicados vêm do sistema, e
-cada novo valor publicado substitui o que a previsão dizia para a sua data. Ela não segue a
-pesquisa Focus.
+Decisão de 2026-12-24. Uma previsão diz o que se espera de um índice depois do último valor
+publicado: mudanças previstas, cada uma com a data em que começa e o valor que passa a valer. O sistema mantém a do
+mercado, uma por índice, a partir da pesquisa Focus; o usuário pode escrever as suas. O passado não é informado: os valores
+publicados vêm do sistema, e cada novo valor publicado substitui o que a previsão dizia para a sua data.
 
-- Criar, consultar, editar e excluir previsões. O índice não muda depois da
-  criação.
+- Consultar a previsão do mercado e criar, consultar, editar e excluir as próprias. O índice não muda depois da
+  criação. As próprias não seguem a pesquisa Focus.
 - Uma previsão em uso não pode ser excluída: antes, o usuário escolhe outra nas
   simulações que a usam.
 
-As regras estão em
-[Previsão do Usuário](./index-value-curves.md#previsão-do-usuário).
+As regras estão em [Previsão](./index-value-curves.md#previsão).
 
 ### Planos de Investimento
 
@@ -228,8 +225,8 @@ dias úteis até o vencimento, sem recebimentos antecipados. IOF, IR e taxa de c
   recálculo: o resultado aparece como desatualizado até a simulação ser salva
   de novo.
 - Cada simulação tem um único resultado atual: o investimento usado, a
-  impressão das entradas de que foi calculado (revisões da simulação, da
-  oferta e da curva, ou da previsão com a data do último valor publicado que ele usa, e
+  impressão das entradas de que foi calculado (revisões da simulação e da
+  oferta, os valores do índice que ele usa ou a revisão da curva do usuário, e
   versão da metodologia), o instante do
   cálculo, o resumo no vencimento, a apuração dos tributos (prazo em dias
   corridos, base, alíquota e valor do IOF ou isenção, base, alíquota e valor do
@@ -522,8 +519,8 @@ fator_diario = (1 + IPCA_do_mes) ^ (1 / dias_uteis_do_periodo) * (1 + taxa_anual
 - **Primeiro período:** quando a aplicação cai entre dois aniversários, conta só os
   seus dias úteis, sobre todos os do período.
 - **Deflação** reduz o saldo; não há piso.
-- **Depois do último mês publicado**, vale a [previsão do
-  mercado](./index-value-curves.md#previsão-do-mercado), e o resultado diz isso.
+- **Depois do último mês publicado**, vale a [previsão](./index-value-curves.md#previsão) que a simulação
+  usa, do mercado ou do usuário, e o resultado diz isso.
 - Correção anual e outras defasagens não são modeladas. A outra defasagem mudaria o
   saldo em 0,36%, em média, em dois anos.
 - A rentabilidade é nominal: inclui a inflação.

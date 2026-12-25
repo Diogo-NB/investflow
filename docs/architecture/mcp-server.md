@@ -95,9 +95,12 @@ Dated 2026-12-21.
   required.
 - **What a simulation assumes of its index is one field (decided 2026-12-24).** `indexValues` is the
   market, a user's forecast, or a curve, and null only for a fixed rate, so a call cannot send two of them.
-  Opinions about the future go to `create_user_index_forecast`: `create_curve` says so, because it asks for a past
+  Opinions about the future go to `create_index_forecast`: `create_curve` says so, because it asks for a past
   the assistant would have to invent. The answer to an IPCA forecast that starts after the first unpublished month
   warns that the last published variation is repeated until then, and names the month to start from.
+- **The market's forecast is read like a user's (decided 2026-12-24).** `list_index_forecasts` and `get_index_forecast` answer
+  both, told apart by `origin`, and `get_curve` answers only published values. Changing the market's answers
+  `INDEX_FORECAST_READ_ONLY`, and the descriptions say to create a variation instead.
 - What was saved but could not be read back is answered as `UNREADABLE`, not
   as an error, so the assistant does not create it twice.
 - `list_index_values` answers a day without a published value, such as a
@@ -115,8 +118,7 @@ Dated 2026-12-21.
 - `AppError` codes, messages, and details are passed through. Creations are
   never retried automatically.
 - **Fewer tools where a call is saved.** Duplicating a curve has no tool: the
-  assistant reads it and creates the variation, with the forecast's intervals as
-  ordinary ones. `create_simulation` and
+  assistant reads it and creates the variation. `create_simulation` and
   `edit_simulation` take an offer or the simulation's own terms, saving the
   terms first in a request of their own, as the web app does, and
   `create_investment_plan` takes the plan's simulations in the same request.

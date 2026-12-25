@@ -68,7 +68,7 @@ regras estão no [PRD](../investment-simulator-prd.md).
   atualizada. Resultados desatualizados continuam no ranking, marcados como
   "Resultado anterior". Quando alguma atualizada usa a previsão do mercado ou uma
   previsão do usuário, nomeia, entre as atualizadas, as que usam cada uma e as que
-  mantêm o último valor da curva, pois se apoiam em premissas diferentes.
+  mantêm o último valor, pois se apoiam em premissas diferentes.
 - No desktop, uma tabela com uma coluna por simulação, na ordem da seleção,
   para que as colunas não mudem de lugar enquanto os resultados chegam, com a
   coluna de rótulos fixa e os grupos Premissas, Líquido, "Tributos e taxas" (com a
@@ -147,9 +147,9 @@ valor aplicado, o período e a origem da oferta.
   - Abaixo do campo, "Ver previsão" abre a escolhida e "Criar previsão" abre o
     editor já com o índice, ambos em outra aba. Ao voltar, a nova previsão já está entre
     as opções, sem perder o que foi digitado.
-  - Uma curva mostra sua cobertura e que o último valor é mantido em diante.
-    Quando a data da aplicação é anterior a ela, mostra um aviso ("A curva começa
-    em 01/01/2024 e não cobre a data da aplicação.").
+  - O texto do campo diz até quando há valores publicados e o que vale depois ("Publicados até
+    30/11/2026; depois, o Focus até 31/12/2030."). Uma curva mostra sua cobertura e que o último valor vale em
+    diante. Valores que faltam são apontados pelo resultado, com os períodos.
 - Os calendários da aplicação e do vencimento apagam fins de semana e
   feriados. Datas digitadas não são bloqueadas pelo calendário: o formulário
   recusa uma fora dos anos aceitos, e o sistema recusa um dia não útil no seu
@@ -181,7 +181,7 @@ valor aplicado, o período e a origem da oferta.
   oferta quando foi excluída ("Sem curva, escolha outra", "Sem previsão, escolha outra",
   "Sem oferta, escolha outra") ou corrigir o campo. Um prazo abaixo do mínimo diz a partir de quando o
   vencimento é aceito. A falta de cobertura, que só acontece antes do
-  início de uma curva, nomeia os períodos sem valor ("Faltam valores do índice
+  primeiro valor publicado ou do início de uma curva, nomeia os períodos sem valor ("Faltam valores do índice
   entre 02/01/2023 e 29/12/2023") e, com uma curva, leva a ela ("Ver curva <nome>").
   Depois que a oferta muda de índice, o motivo nomeia o índice novo ("A previsão
   não é do SELIC, o índice da oferta. Escolha uma do SELIC e salve.";
@@ -216,11 +216,10 @@ civis do PRD. Uma simulação não salva não mostra prazo.
   - com o IPCA, a regra de correção: "Corrigido todo dia 15 pelo IPCA do mês
     anterior, a regra padrão da B3. Confira a do seu título." (no Tesouro IPCA+, que tem
     uma regra só, sem a segunda parte);
-  - depois do último valor da curva: "A curva tem valores até 30/11/2026; depois, o
-    resultado usa a previsão do mercado de 18/12/2026, que pode não se confirmar.",
-    ou "depois, o último valor é mantido";
-  - com uma previsão do usuário: "Valores publicados até 23/12/2026; depois, o
-    resultado usa a sua previsão “Queda lenta”."
+  - com uma previsão: "Valores publicados até 30/11/2026; depois, o resultado usa a previsão do mercado de
+    18/12/2026, que pode não se confirmar.", ou "a sua previsão “Queda lenta”.", e, quando o prazo passa do que ela
+    diz, "A partir de 01/01/2031, o último valor é mantido.";
+  - depois do último valor de uma curva: "A curva tem valores até 31/12/2027; depois, o último valor é mantido.".
 - "Rentabilidade" é uma pequena tabela com as linhas "Ao ano", "Ao mês" e "No
   período" e as colunas "Líquida" (primeiro) e "Bruta", com duas casas
   decimais. Quando as duas são iguais, como em LCI e LCA isentas, mostra uma só coluna,

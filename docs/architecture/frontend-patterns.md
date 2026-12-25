@@ -201,7 +201,7 @@ pt-BR. How the screens do it lives here.
   dialogs load on demand. Each navigation moves focus to the main landmark
   without scrolling.
 - **Lists in the URL:** list filters, sort, page, and selection are URL
-  parameters under the API's names (`q`, `offerId`, `curveId`, `userForecastId`, `titleType`,
+  parameters under the API's names (`q`, `offerId`, `curveId`, `forecastId`, `titleType`,
   `remunerationKind`, `calculationStatus`, `origin`, `index`, `sort`,
   `page`, and `comparar` for the comparison selection), carried to detail and
   editor links and back. An invalid value, a malformed page, or a page past
@@ -218,7 +218,7 @@ pt-BR. How the screens do it lives here.
   fresh detail read, and a failed read after a save is a read failure, not
   permission to repeat the write. Unsaved edits are guarded by `useBlocker`
   and `beforeunload`. The impact notice counts the user's simulations from
-  the total of the simulation list filtered by `offerId`, `curveId`, or `userForecastId`, the
+  the total of the simulation list filtered by `offerId`, `curveId`, or `forecastId`, the
   same read as the details' "Simulações com…" block (first page, 20 per
   page).
 - **Decimals and dates:** pure helpers shift decimal strings to convert
@@ -233,7 +233,7 @@ pt-BR. How the screens do it lives here.
   error are re-checked.
 - **Simulation reads:** the workspace reads the options query (title types,
   remuneration kinds with their index, visible offers with their origin and
-  calculability, visible curves with their origin and coverage, and the user's forecasts), the
+  calculability, visible curves with their origin and coverage, and the market's and the user's forecasts), the
   workspace query (references, investment, status with any reason, remaining
   term, and the last successful result with its return rates and inputs), and
   the monthly balances of the current result; the list and the comparison

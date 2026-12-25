@@ -1,7 +1,7 @@
 # Investment Plan Report
 
-> **Status: agreed for the end of [Version 2.0.0](./version-2.md), not designed (2026-12-24).** It may move to a
-> later version. Delete this file once it ships.
+> **Status: backlog, not designed.** Taken out of [Version 2.0.0](./version-2.md) on 2026-12-24, with no version
+> set. Delete this file once it ships.
 
 Show how a plan is going: what the user expected when they made it, and what the current forecasts say.
 

@@ -95,36 +95,29 @@ its source.
 Every change increments the revision once and raises past-tense events
 (`CurveCreated`, `CurveValuesChanged` for the intervals,
 `CurveDetailsChanged` for the name and description, `CurveDeleted`) carrying
-only the curve's identity; an edit of both raises both. `CurveForecastSurveyApplied`
-also carries the survey, and `CurvePublishedValuesApplied` the last date published before. `valuesRevision`
-rises only with the intervals, so results stay current when a curve is
+only the curve's identity; an edit of both raises both. `valuesRevision`
+rises only with the intervals a user edits, so results stay current when a curve is
 renamed. An edit that changes nothing keeps the revisions and raises nothing.
-Published values and forecasts raise the revision alone, with no `CurveValuesChanged`, when every
-date keeps the value the curve already assumed for it.
 
-`CurveForecast` holds what a market survey expects after the last interval, apart
-from the intervals. `applyPublishedValues()` raises `CurvePublishedValuesApplied` and
-keeps what is left of the forecast after them; `applyForecastSurvey()` replaces
-it with a newer survey, only on a system curve, and raises
-`CurveForecastSurveyApplied` even when no value changes. Both follow the index's convention. Duplicating turns it into intervals of the copy.
+On a system curve, `applyPublishedValues()` continues the last interval as the index's convention says, raises the revision
+alone, and raises `CurvePublishedValuesApplied` with the last date published before. What is expected afterwards is not in the curve.
 `assertRevision()` reports a stale client revision as
 `CURVE_REVISION_CONFLICT`.
 
-## Users' index forecasts
+## Index forecasts
 
-`IndexForecast` is what a user expects of one index: an owner, the index (fixed), a name, and 1 to
-`STEP_LIMIT` `ForecastStep`s, each a start date and the value from then on, never two on the same date. It says
-nothing about the past. `valuesRevision` rises, and `IndexForecastValuesChanged` is raised, only when the steps change.
+`IndexForecast` is what is expected of one index: the index (fixed), a name, and `ForecastStep`s, each a start date and
+the value from then on, never two on the same date. A `null` owner is the market's, one per index, which `applySurvey()` changes with
+a newer Focus survey and which may have no steps yet; a user's has 1 to `STEP_LIMIT`. It says
+nothing about the past and is not written when a value is published. `IndexForecastValuesChanged` is raised when the steps
+change; a survey also raises `IndexForecastSurveyApplied`, even when none does.
 
 `IndexValuesUsed` is the values of one index that a calculation reads: the `published` ones, the last of them
 `repeated` until something else is expected, and the `expected` ones. The last value holds onwards.
-`valueOver(period)` and `checkCoverage(periods)` answer from it. It is built for each
-calculation by `IndexValuesUsedBuilder`:
-
-- `followingMarket(curve)`: the curve's intervals, then its market forecast.
-- `followingForecast(curve, forecast)`: the curve's intervals, then the steps. The step in force on the day after the
-  last published one holds from there, so a published value that contradicts it changes only its own date. The curve's market
-  forecast is not read.
+`valueOver(period)` and `checkCoverage(periods)` answer from it, and `changesBetween()` lists its values without equal
+neighbours, so two can be compared. `IndexValuesUsedBuilder` builds it for each
+calculation from a curve and the forecast that continues it, or from a user's curve alone.
+`IndexValuePublication` compares it before and after a publication, to tell which forecasts it contradicts.
 
 ## Index value conventions
 
@@ -133,24 +126,24 @@ the single place that says what a value of each index means, keyed exhaustively 
 `EEconomicIndex` so a new index does not compile until it has one. An
 `IndexValueConvention` decides which intervals are valid, which dates between two
 intervals are missing a value, how a published value continues the last
-interval, how a survey's medians become values, what a published value leaves of
-a forecast, whether a value is an annual rate, and what it amounts to in a year. `Curve` delegates to it and never branches on the index.
+interval, how a survey's medians become steps, which steps still count after the last
+published value (`expectedAfter()`), whether a value is an annual rate, and what it amounts to in a year. `Curve` delegates to it and never branches on the index.
 It knows nothing of the titles that read it.
 
 - `AnnualRateConvention` (CDI and SELIC): an effective annual rate, base 252,
   never negative. Only business days need a value, and a rate stays in force over
-  the days with nothing published. Its medians are of the target SELIC: the curve
-  stays 0.10 points below them, and reaches those after the last meeting surveyed in
-  equal steps, one per Copom meeting. A published rate replaces the forecast until the next
-  change expected.
+  the days with nothing published. Its medians are of the target SELIC: the steps
+  stay 0.10 points below them, and reach those after the last meeting surveyed in
+  equal steps, one per Copom meeting. A published rate holds until the next
+  step to come; with none to come, the last step holds.
 - `MonthlyVariationConvention` (IPCA): the change over each calendar month, which
   can be negative. Intervals cover whole months, and a month with nothing
   published is a gap. A year's median is spread evenly over the months after the last
-  one surveyed on its own. A published month replaces only its own forecast.
+  one surveyed on its own. A published month says nothing of the next, so the step in force goes on after it.
 
-`AssumedCurveValues` says which of the values read from a curve are not declared in it:
-the dates on the market forecast, and the first one that holds the last known value.
-`SimulationAssumptions` joins it, or the first date a user's forecast decides, to the title's `Indexation` and
+`AssumedIndexValues` says where the values read stop being known: `usedFrom`, the first date that reads an expected value, and
+`heldFrom`, the first that holds the last one onwards.
+`SimulationAssumptions` joins it to the title's `Indexation` and
 `CustodyFeePolicy`, as what calculating a simulation's
 current terms takes for granted.
 
@@ -163,8 +156,8 @@ from lookups and report them as not found.
 ## Simulation inputs
 
 `InvestmentInputs` is what a simulation invests: the principal, the investment
-date, the ID of the curve with the index's values (null for fixed rates), and that of the user's
-forecast to follow after its published ones (null to follow the curve). The terms come from the
+date, and the ID of the forecast that says the index's values, or that of a user's curve; never both, and neither for a fixed
+rate. The terms come from the
 offer the simulation references.
 
 ## Investment calculation domain service

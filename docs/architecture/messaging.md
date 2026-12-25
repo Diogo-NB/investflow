@@ -281,36 +281,34 @@ This replaces the earlier SNS topic per context.
       stays on: redrive them oldest first. Each year is its own message, and one
       delivered before the years it follows spends a receive on each, so the
       history is imported one year per run, with `--end-date`.
-  - **IPCA forecast (decided 2026-12-23).** The Focus survey reaches the curve as
+  - **IPCA forecast (decided 2026-12-23).** The Focus survey reaches the market's forecast as
     `IndexForecastSurveyImported`, one immutable `IndexForecastSurvey` per index
     and survey date, through the same consumer and queue: a second queue would add
     idle polling, variables, and a dead-letter alarm for one message a month.
     - _Source._ The Expectativas service (Olinda), medians with `baseCalculo` 0:
       25 months and 5 years per survey. The event carries them as surveyed; how
-      they become monthly values is the curve's rule (see "Previsão do Mercado" in
-      [the curve specification](../product/index-value-curves.md)).
+      they become monthly values is a rule of the index (see "De Onde Vem a Previsão do Mercado" in
+      [the curve specification](../product/index-value-curves.md#de-onde-vem-a-previsão-do-mercado)).
     - _Monthly._ Some median changed on 51 of 53 survey days between October and
       December 2026, so a daily import would recalculate every IPCA simulation
       daily.
-    - _Order._ A survey that starts after a month the curve still lacks is
-      refused (`CURVE_INTERVAL_GAP`) and retried until that month arrives.
+    - _Order._ A survey is applied whatever the curve's last month. The forecast does not know the curve,
+      so a month still missing between them repeats the last published value until it arrives (decided 2026-12-24).
     - _Routing comes first._ An event no rule matches is lost with no error, so
       the AWS stack is deployed before the first import (see the
       [runbook](../../infra/dokploy/README.md)).
   - **Target SELIC forecast (decided 2026-12-24).** The market is asked for the
     target SELIC, never for the CDI or the effective SELIC, so its survey raises the
-    same event with the index `SELIC_TARGET`, which updates the SELIC curve.
-    - _The CDI follows the SELIC._ A curve that takes a newer survey raises
-      `CurveForecastSurveyApplied`, and the consumer applies the SELIC curve's to the
-      CDI curve, in a transaction of its own; the others are ignored, which costs a
-      no-op message for each. The event is raised even when no value changes, or the
-      CDI would keep an old survey date. It carries the medians as surveyed, not the
-      SELIC's finished intervals, because the CDI applies them after its own last
-      published day, which can differ. For a moment the two curves have different
+    same event with the index `SELIC_TARGET`, which updates the market's forecast of the SELIC.
+    - _The CDI follows the SELIC._ A forecast that takes a newer survey raises
+      `IndexForecastSurveyApplied`, and the consumer applies the SELIC's to the
+      CDI's, in a transaction of its own; the others are ignored, which costs a
+      no-op message for each. The event is raised even when no step changes, or the
+      CDI's would keep an old survey date. For a moment the two have different
       surveys, and until the message is redriven if the CDI's update fails.
-    - _Rejected:_ several consumers on one queue, each with its curve, which makes the
-      listener handle partial failures; both curves in one transaction, which changes
-      two aggregates; a queue per curve, for the idle polling, variables, and alarms of
+    - _Rejected:_ several consumers on one queue, each with its forecast, which makes the
+      listener handle partial failures; both forecasts in one transaction, which changes
+      two aggregates; a queue per forecast, for the idle polling, variables, and alarms of
       one message a month.
     - _Routing._ The queue's rule accepts two sources and three event types. It would
       match any pair of them, but each type is raised by one context only, and the
@@ -329,10 +327,8 @@ This replaces the earlier SNS topic per context.
       64 meetings, 7 days off for 12, and 14 for 2. A wrong date costs
       one extra recalculation. Rejected: a list of dates kept by hand, which someone
       would have to remember every June.
-    - _Monthly_, like the IPCA's: every survey recalculates two curves, and in 2026 the
+    - _Monthly_, like the IPCA's: every survey recalculates the simulations on two forecasts, and in 2026 the
       expected average rate moved 0.16 points between surveys four weeks apart.
-    - _No gap._ A rate holds until the next one, so a survey is applied whatever the
-      curve's last date.
   - **Dates ahead of today.** SGS 432 lists dates up to the next Copom decision
     (observed 2026-11-04: an archived capture from 10-24 ended on the 11-04
     decision, and it now ends on the 12-09 one). A date after a decision has no

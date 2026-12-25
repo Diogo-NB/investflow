@@ -27,7 +27,7 @@ garantia de retorno ou classificação obrigatória das curvas.
 O usuário ajusta suas curvas ao longo do tempo, e o sistema mantém curvas
 públicas atualizadas. As simulações que usam uma curva acompanham essas
 mudanças. Quem só espera algo diferente do mercado não precisa de uma curva: escreve
-uma [previsão](#previsão-do-usuário), e o sistema fornece o que já aconteceu. O produto também precisa reconhecer quando os dados escolhidos não
+uma [previsão](#previsão), e o sistema fornece o que já aconteceu. O produto também precisa reconhecer quando os dados escolhidos não
 cobrem o período necessário, em vez de produzir silenciosamente um resultado
 incompleto.
 
@@ -69,8 +69,9 @@ que eles possam ser trocados sem uma regra de negócio específica.
 | Intervalo           | Período declarado ao qual um valor se refere.                                                         |
 | Competência         | Período econômico medido por um índice, como um mês de inflação.                                      |
 | Cobertura           | Disponibilidade dos valores necessários para um cálculo específico.                                   |
-| Previsão do mercado | O que a pesquisa Focus espera depois do último valor publicado, nas curvas do sistema.                |
-| Previsão do usuário | O que um usuário espera de um índice, como mudanças previstas. Nas telas, "Minha previsão".           |
+| Previsão            | O que se espera de um índice depois do último valor publicado, como mudanças previstas.               |
+| Previsão do mercado | A que segue a pesquisa Focus. O sistema mantém uma por índice, somente leitura.                       |
+| Previsão do usuário | A que um usuário escreve, privada. Nas telas, "Minha previsão".                                       |
 | Mudança prevista    | A data em que um valor esperado começa a valer, e o valor.                                            |
 | Revisão             | Número da curva incrementado a cada alteração salva.                                                  |
 | Revisão dos valores | Número incrementado quando intervalos ou valores mudam, salvo a extensão pela importação.             |
@@ -105,9 +106,9 @@ seja uma curva de juros a termo extraída de preços de mercado.
 | Cadastro de intervalos       | Tabela editável com uma linha por intervalo (início, fim e valor), mantida contígua; no IPCA, meses.     |
 | Último valor mantido         | Depois do fim do último intervalo, seu valor vale em diante, sempre identificado (decisão 2026-10-28).   |
 | Curvas do BCB                | O sistema mantém CDI, SELIC efetiva e IPCA com os valores do Banco Central e o último mantido em diante. |
-| Previsão do mercado          | As curvas do sistema seguem a pesquisa Focus depois do último valor publicado (decisão 2026-12-24).      |
+| Previsão                     | Um só conceito, do mercado ou do usuário, com a mesma regra de leitura (decisão 2026-12-24).             |
 | Previsão do usuário          | O usuário informa só o que espera; os valores publicados vêm do sistema (decisão 2026-12-24).            |
-| Valores do mercado           | Sem outra escolha, uma simulação indexada usa a curva do sistema do seu índice (decisão 2026-12-24).     |
+| Valores do mercado           | Sem outra escolha, uma simulação indexada usa a previsão do mercado do seu índice (decisão 2026-12-24).  |
 
 ## Curva e Responsabilidades
 
@@ -333,7 +334,7 @@ importação que apenas estende o fim do último intervalo (ver
   sistema mantidas por processos de importação geram os mesmos eventos, e as
   simulações de todos os usuários que as usam são recalculadas, salvo quando o
   valor publicado é o que a curva já supunha. O que um valor publicado faz com
-  quem usa uma previsão está em [Previsão do Usuário](#previsão-do-usuário).
+  quem usa uma previsão está em [Previsão](#previsão).
 
 Resultados passados não são reproduzíveis: o produto não preserva a trajetória
 anterior de uma curva editada nem os resultados calculados com ela.
@@ -359,8 +360,7 @@ quando uma trajetória combina histórico com expectativas futuras.
 Uma previsão informada explicitamente é um dado da curva escolhida. Ela
 não autoriza preencher lacunas; depois do último trecho vale o último valor,
 sempre identificado. Nas curvas do BCB, a data do último valor
-publicado separa o histórico da previsão do mercado (ver
-[Previsão do Mercado](#previsão-do-mercado)). Classificar trechos
+publicado separa o histórico da [previsão](#previsão). Classificar trechos
 informados por usuários permanece pendente.
 
 ## Taxa Mantida e Curvas do BCB
@@ -384,7 +384,7 @@ Decisão de 2026-10-28, que substitui o intervalo sem fim de 2026-10-17.
 - Nas curvas mensais (IPCA), o último valor vale para todas as competências
   depois do último mês. Os detalhes da curva mostram também quanto ele
   representa em um ano: 0,36% ao mês equivale a 4,41% ao ano.
-- Em uma curva com previsão, o valor mantido é o último da previsão.
+- As curvas do BCB terminam no último valor publicado; o que vale depois é dito por uma [previsão](#previsão).
 - A taxa mantida é sempre explícita. As telas que mostram uma curva informam
   que o último valor vale em diante, e o gráfico identifica o trecho mantido.
   O resultado de uma simulação que usa valores depois do fim da curva informa até
@@ -401,8 +401,8 @@ curvas do sistema são as criadas pelo seed.
 - O sistema mantém uma curva de CDI, uma de SELIC efetiva e uma de IPCA com os
   valores publicados pelo Banco Central do Brasil (BCB), na convenção de cada
   índice (ver [Convenções](#convenções)).
-- Como em toda curva, o último valor é mantido depois do fim: nelas, o último da
-  previsão.
+- Elas têm só valores publicados. O que vale depois deles é dito por uma
+  [previsão](#previsão), do mercado ou do usuário.
 - Essas são as curvas do sistema. Um processo automático as mantém,
   importando os valores publicados em uma frequência definida.
 - A importação compara o último valor publicado com o último intervalo. Um
@@ -412,84 +412,15 @@ curvas do sistema são as criadas pelo seed.
 - No IPCA, cada valor cobre o mês inteiro de sua competência, publicado por
   volta do dia 10 do mês seguinte. Um mês que falte não é preenchido: a curva
   espera por ele antes de receber os seguintes.
-- As simulações só são recalculadas pela importação quando o valor não é o que a
-  curva supunha; no CDI e na SELIC, isso acontece quando o Copom surpreende e, no
-  IPCA, em quase todos os meses. Um valor igual ao que a curva já supunha para a data não muda nenhum
-  resultado que siga o mercado; as telas passam a mostrar a nova data sem recálculo.
+- As simulações só são recalculadas pela importação quando o valor publicado contradiz a previsão que
+  elas usam (ver [Previsão](#previsão)). Os demais não mudam nenhum resultado; as telas passam a mostrar a nova data
+  sem recálculo.
 - As telas da curva informam a data do último valor publicado e o que vale
   depois dela. Informar a origem dos valores está planejado (ver
   [Curve Values Source Label](../implementation/planned/curve-values-source-label.md)).
 - Quem quiser outra premissa para o futuro escreve uma
-  [previsão](#previsão-do-usuário), que continua recebendo os valores publicados.
+  [previsão](#previsão), que continua recebendo os valores publicados.
   Duplicar a curva ainda é possível, mas a cópia é independente e não os recebe.
-
-### Previsão do Mercado
-
-Decisão de 2026-12-23 para o IPCA e de 2026-12-24 para o CDI e a SELIC. Depois do
-último valor publicado, as curvas do sistema seguem as medianas da pesquisa Focus,
-do Banco Central. Nas três:
-
-- A previsão é sempre identificada, com a data da pesquisa, e nunca se mistura
-  com os valores publicados.
-- Ela é atualizada uma vez por mês. As medianas mudam com frequência, e cada
-  atualização recalcula as simulações que usam a curva.
-- Uma pesquisa mais antiga que a da curva é ignorada.
-- "Duplicar" copia a previsão como intervalos comuns: na cópia, ela é uma
-  premissa do usuário. Curvas de usuários não têm previsão.
-
-#### IPCA
-
-Manter a última variação por todo o prazo é uma projeção fraca: 0,36% equivale a
-4,4% ao ano, e a deflação de −0,32% de agosto de 2026 equivaleria a −3,8% ao ano.
-
-| Meses                                        | Valor                                                               |
-| -------------------------------------------- | ------------------------------------------------------------------- |
-| Publicados                                   | O publicado, sempre.                                                |
-| Com mediana mensal na pesquisa (cerca de 25) | A mediana do mês.                                                   |
-| Seguintes, em ano com mediana anual          | A mediana do ano em variações mensais iguais: (1 + ano)^(1/12) − 1. |
-| Depois do último ano pesquisado              | O último valor, mantido.                                            |
-
-- As medianas mensais costumam terminar no meio de um ano. Os outros meses desse
-  ano usam a taxa mensal equivalente do ano, sem forçar o total do ano a coincidir
-  com a mediana anual, o que distorceria os meses restantes.
-- A variação mensal calculada de um ano é arredondada em quatro casas do
-  percentual, a precisão mostrada nas telas. O efeito é menor que 0,001 ponto
-  percentual ao ano.
-- A atualização é feita depois da divulgação do IPCA do mês.
-- Um mês publicado substitui a previsão dele.
-
-#### CDI e SELIC
-
-Manter a última taxa por todo o prazo favorecia esses títulos nas comparações: em
-dezembro de 2026, o mercado esperava a meta SELIC em 13,75% até meados de 2027 e
-em 10% no fim de 2030.
-
-| Datas                                                      | Taxa                                                                              |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Publicadas                                                 | A publicada, sempre.                                                              |
-| Até a próxima mudança prevista                             | A última publicada.                                                               |
-| Das reuniões do Copom na pesquisa (16, cerca de dois anos) | A mediana da meta em cada reunião, menos 0,10 ponto.                              |
-| Seguintes, até o último ano pesquisado                     | Degraus iguais até a mediana do fim de cada ano, um por reunião que falta no ano. |
-| Depois do último ano pesquisado                            | A última taxa, mantida.                                                           |
-
-- **0,10 ponto abaixo da meta.** A pesquisa pergunta pela meta SELIC, não pelo CDI
-  nem pela SELIC efetiva. As duas ficaram exatamente 0,10 ponto abaixo dela em
-  todos os dias úteis desde 01/10/2018 (CDI) e 30/04/2015 (SELIC). A taxa prevista
-  nunca é negativa.
-- **O CDI segue a SELIC.** Quando a curva de SELIC recebe uma nova previsão, a de CDI
-  recebe a mesma pesquisa logo depois, aplicada após o seu próprio último valor
-  publicado.
-- **Vigência.** A decisão de uma reunião vale a partir do primeiro dia útil depois
-  dela. A data de uma reunião ainda não anunciada é estimada: a mesma reunião do ano
-  anterior, 52 semanas depois.
-- **Degraus.** O Copom faz 8 reuniões por ano, então um ano inteiro tem 8 degraus,
-  com cerca de 45 dias cada; quando a pesquisa termina no meio de um ano, ele tem um
-  por reunião que falta. O último acontece na última reunião do ano. São espaçados
-  por igual, não nas datas das reuniões.
-- **Taxa publicada.** Ela vale até a próxima mudança que a pesquisa prevê. Uma decisão
-  igual à prevista não muda nenhum resultado. Uma surpresa muda a curva uma vez: a
-  taxa nova vale até a mudança prevista seguinte, e a próxima pesquisa atualiza o
-  restante.
 
 ### Fonte do IPCA
 
@@ -509,66 +440,131 @@ Banco Central não publica. Provisoriamente, a importação repete o valor do di
 útil anterior nesses dias, para que a curva continue sem lacunas. A decisão
 pode ser revista (ver [Pendências de Produto](#pendências-de-produto)).
 
-## Previsão do Usuário
+## Previsão
 
-Decisão de 2026-12-24. Uma curva do usuário mistura um fato, o que o índice foi,
-com uma opinião, o que ele será. Para dizer "o CDI cai para 9%", era preciso informar
-também o passado; a cópia de uma curva do sistema nunca recebe os novos valores; e
-um passado inventado faz comparações parecerem válidas. Na previsão, o usuário escreve só a
-opinião.
+Decisão de 2026-12-24. Uma previsão diz o que se espera de um índice depois do último
+valor publicado: mudanças, cada uma com a data em que começa e o valor a partir dela, na
+[convenção do índice](#convenções). A do mercado e a do usuário são o mesmo conceito e seguem as mesmas regras.
 
-- Uma previsão tem um índice, que não muda depois da criação, um nome e de 1 a
-  120 mudanças previstas. Cada mudança diz "a partir desta data, este valor", na
-  [convenção do índice](#convenções). Não há data de fim, então não há lacunas nem
-  sobreposições.
-- Duas mudanças não podem começar na mesma data. No IPCA, cada uma começa no
-  primeiro dia de um mês, e seu valor é a variação de cada mês a partir dele.
-- A previsão é privada de quem a escreveu.
+|                    | Do mercado                                | Do usuário                                      |
+| ------------------ | ----------------------------------------- | ----------------------------------------------- |
+| Quem a escreve     | O sistema, a partir da pesquisa Focus     | O usuário                                       |
+| Quantas            | Uma por índice, que sempre existe         | Quantas quiser, cada uma com um nome            |
+| Quem a vê          | Todos, somente leitura                    | Só quem a escreveu                              |
+| Quando muda        | A cada nova pesquisa, uma vez por mês     | Quando o usuário a edita; ela não segue o Focus |
+| Mudanças previstas | As da pesquisa; nenhuma antes da primeira | De 1 a 120                                      |
 
-Os valores que um cálculo usa:
+Uma curva do usuário mistura um fato, o que o índice foi, com uma opinião, o que ele
+será. Para dizer "o CDI cai para 9%", era preciso informar também o passado; a cópia de uma curva
+do sistema nunca recebe os novos valores; e um passado inventado faz comparações parecerem válidas. Na
+previsão, o usuário escreve só a opinião.
 
-| Datas                                  | Valor                               |
-| -------------------------------------- | ----------------------------------- |
-| Até o último valor publicado           | O publicado, sempre.                |
-| Depois dele, antes da primeira mudança | O último publicado.                 |
-| A partir da primeira mudança           | O da última mudança que já começou. |
-| Depois da última mudança               | O dela, em diante.                  |
+### Os Valores que um Cálculo Usa
 
-Exemplo, com o CDI publicado até 23/12/2026 a 13,65%:
+Até o último valor publicado, vale sempre o publicado. Depois dele:
 
-| Previsão                                     | A partir de 24/12/2026     | A partir de 01/07/2027 |
-| -------------------------------------------- | -------------------------- | ---------------------: |
-| 9% a partir de 01/07/2027                    | 13,65%, o último publicado |                     9% |
-| 12% a partir de 01/12/2026, 9% de 01/07/2027 | 12%, a mudança já começou  |                     9% |
+| Índice     | Situação da previsão                         | Valor                                                        |
+| ---------- | -------------------------------------------- | ------------------------------------------------------------ |
+| CDI, SELIC | Ainda há mudança por vir                     | A taxa publicada até a próxima mudança; depois, cada mudança |
+| CDI, SELIC | Todas as mudanças já passaram                | O da última mudança                                          |
+| IPCA       | Uma mudança já começou                       | O da que está valendo em cada mês                            |
+| IPCA       | Nenhuma começou ainda                        | O último publicado, em cada mês até a primeira               |
+| Todos      | Não há mudanças (mercado, antes da pesquisa) | O último publicado                                           |
+
+O valor da última mudança vale em diante. Exemplo, com o CDI publicado até 23/12/2026 a 13,65%:
+
+| Previsão                                     | A partir de 24/12/2026               | A partir de 01/07/2027 |
+| -------------------------------------------- | ------------------------------------ | ---------------------: |
+| 9% a partir de 01/07/2027                    | 13,65%, a taxa publicada             |                     9% |
+| 12% a partir de 01/12/2026, 9% de 01/07/2027 | 13,65%: a mudança para 12% já passou |                     9% |
+| 12% a partir de 01/12/2026                   | 12%: é a última mudança              |                    12% |
 
 - **Os fatos vencem.** Um valor publicado substitui o previsto para a sua data,
   mesmo que os dois sejam diferentes.
-- **A opinião permanece.** Um valor publicado que contradiz a previsão muda só a sua
-  data: nas seguintes, a previsão continua valendo. Na previsão do mercado, uma taxa publicada
-  vale até a próxima mudança esperada. A do usuário não é renovada todo mês, e essa
-  regra apagaria uma previsão de uma única mudança.
-- **Ela não segue o Focus.** Só as curvas do sistema são atualizadas pelas
-  pesquisas. O usuário pode partir dos valores do Focus ao escrever a sua, mas depois eles
-  não mudam mais.
-- **Mudanças que já passaram** continuam na previsão. A última que começou vale para
-  as datas ainda não publicadas; as anteriores a ela não têm mais efeito.
-- **IPCA.** A variação de um mês, repetida, é uma projeção fraca (ver
-  [Previsão do Mercado](#previsão-do-mercado)). Quando a primeira mudança começa depois do
-  primeiro mês não publicado, os meses entre eles repetem a última variação publicada, e o
-  usuário é avisado.
+- **Uma taxa publicada vale até a próxima mudança.** Por isso, enquanto há outra por vir, uma mudança que já passou não tem
+  mais efeito. Para esperar outra taxa já nos próximos dias, a mudança precisa começar depois do último dia
+  publicado; se nesse dia sair outra taxa, vale a que saiu.
+- **No IPCA, um mês não diz nada do seguinte**, então a mudança que está valendo continua depois dele.
+- **IPCA que começa depois.** Quando a primeira mudança do usuário começa depois do
+  primeiro mês não publicado, os meses entre eles repetem a última variação publicada, uma
+  projeção fraca, e o usuário é avisado.
 - **O passado não é informado.** Um valor anterior ao primeiro publicado continua
   faltando, e a simulação que precisa dele requer ação.
+- Duas mudanças não podem começar na mesma data. No IPCA, cada uma começa no primeiro dia de um mês, e seu
+  valor é a variação de cada mês a partir dele. Não há data de fim, então não há lacunas nem sobreposições.
+- A previsão é sempre identificada, a do mercado com a data da pesquisa, e nunca se mistura com os valores publicados.
+- "Duplicar" uma curva do sistema copia os valores publicados e a previsão do mercado como
+  intervalos comuns: na cópia, eles são uma premissa do usuário.
 
-O que recalcula uma simulação que usa uma previsão:
+### O Que Recalcula uma Simulação
 
-| Acontecimento                      | Recalcula                                                               |
-| ---------------------------------- | ----------------------------------------------------------------------- |
-| O usuário muda o que espera        | As simulações nessa previsão. Renomeá-la não recalcula nenhuma.         |
-| Um valor do índice é publicado     | As simulações em previsões do índice que ainda usam valores a publicar. |
-| Uma nova pesquisa Focus é aplicada | Nenhuma: só as que seguem o mercado.                                    |
+| Acontecimento                      | Recalcula                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| O usuário muda o que espera        | As simulações nessa previsão. Renomeá-la não recalcula nenhuma.           |
+| Um valor do índice é publicado     | As simulações nas previsões que ele contradiz, do mercado ou de usuários. |
+| Uma nova pesquisa Focus é aplicada | As simulações que seguem o mercado.                                       |
+
+Um valor publicado contradiz uma previsão de CDI ou SELIC quando não é a taxa que ela supunha
+para o dia, quando uma mudança que ela previa até ali não aconteceu, ou quando ela não tem mais mudanças e a última taxa
+não é a publicada. No IPCA, quando a variação do mês não é a prevista, o que acontece em quase todos os meses. Um dia que sai como
+esperado, inclusive uma decisão do Copom igual à prevista, não muda nenhum resultado. Um resultado está
+atualizado enquanto os valores que ele usou são os mesmos.
 
 Uma previsão em uso não pode ser excluída: o usuário vê quantas simulações a usam,
 escolhe outra nelas ou as exclui, e então a exclui.
+
+### De Onde Vem a Previsão do Mercado
+
+Decisão de 2026-12-23 para o IPCA e de 2026-12-24 para o CDI e a SELIC. Ela segue as medianas
+da pesquisa Focus, do Banco Central, atualizada uma vez por mês: as medianas mudam com
+frequência, e cada atualização recalcula as simulações no mercado. Uma pesquisa mais antiga que a atual é ignorada.
+
+#### IPCA
+
+Manter a última variação por todo o prazo é uma projeção fraca: 0,36% equivale a
+4,4% ao ano, e a deflação de −0,32% de agosto de 2026 equivaleria a −3,8% ao ano.
+
+| Meses                                        | Variação prevista                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| Com mediana mensal na pesquisa (cerca de 25) | A mediana do mês.                                                   |
+| Seguintes, em ano com mediana anual          | A mediana do ano em variações mensais iguais: (1 + ano)^(1/12) − 1. |
+| Depois do último ano pesquisado              | A última, mantida.                                                  |
+
+- As medianas mensais costumam terminar no meio de um ano. Os outros meses desse
+  ano usam a taxa mensal equivalente do ano, sem forçar o total do ano a coincidir
+  com a mediana anual, o que distorceria os meses restantes.
+- A variação mensal calculada de um ano é arredondada em quatro casas do
+  percentual, a precisão mostrada nas telas. O efeito é menor que 0,001 ponto
+  percentual ao ano.
+- A atualização é feita depois da divulgação do IPCA do mês.
+
+#### CDI e SELIC
+
+Manter a última taxa por todo o prazo favorecia esses títulos nas comparações: em
+dezembro de 2026, o mercado esperava a meta SELIC em 13,75% até meados de 2027 e
+em 10% no fim de 2030.
+
+| Datas                                                      | Taxa prevista                                                                     |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Das reuniões do Copom na pesquisa (16, cerca de dois anos) | A mediana da meta em cada reunião, menos 0,10 ponto.                              |
+| Seguintes, até o último ano pesquisado                     | Degraus iguais até a mediana do fim de cada ano, um por reunião que falta no ano. |
+| Depois do último ano pesquisado                            | A última taxa, mantida.                                                           |
+
+- **0,10 ponto abaixo da meta.** A pesquisa pergunta pela meta SELIC, não pelo CDI
+  nem pela SELIC efetiva. As duas ficaram exatamente 0,10 ponto abaixo dela em
+  todos os dias úteis desde 01/10/2018 (CDI) e 30/04/2015 (SELIC). A taxa prevista
+  nunca é negativa.
+- **O CDI segue a SELIC.** Quando a previsão da SELIC recebe uma nova pesquisa, a do CDI
+  recebe a mesma logo depois.
+- **Vigência.** A decisão de uma reunião vale a partir do primeiro dia útil depois
+  dela. A data de uma reunião ainda não anunciada é estimada: a mesma reunião do ano
+  anterior, 52 semanas depois.
+- **Degraus.** O Copom faz 8 reuniões por ano, então um ano inteiro tem 8 degraus,
+  com cerca de 45 dias cada; quando a pesquisa termina no meio de um ano, ele tem um
+  por reunião que falta. O último acontece na última reunião do ano. São espaçados
+  por igual, não nas datas das reuniões.
+- **Uma surpresa do Copom** muda os valores uma vez: a taxa nova vale até a mudança prevista seguinte, e a
+  próxima pesquisa atualiza o restante.
 
 ## Relação com os Cálculos
 
@@ -731,8 +727,8 @@ depois do fim é regra da curva, sempre identificada.
 - Detalhamento técnico de classes, APIs e persistência neste documento.
 - Importação de outros índices e fontes além do CDI, da SELIC efetiva, da meta
   SELIC, do dólar PTAX e do IPCA do Banco Central.
-- Previsões próprias ou curvas a termo; a previsão é a pesquisa Focus, com as regras
-  de [Previsão do Mercado](#previsão-do-mercado).
+- Previsões calculadas pelo sistema ou curvas a termo; a do mercado é a pesquisa Focus (ver
+  [De Onde Vem a Previsão do Mercado](#de-onde-vem-a-previsão-do-mercado)).
 - Preenchimento automático de dados ausentes.
 - Substituição automática de um índice por outro.
 - Resgate, recebimento antecipado e reinvestimento.

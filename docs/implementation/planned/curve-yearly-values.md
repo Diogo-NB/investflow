@@ -22,7 +22,7 @@ compounding is a rule of the index that should not depend on the client.
   if it lasts a year, not what the values of a year add up to.
 
 - It covers a [user's forecast](./user-index-forecasts.md) as well as the market's, from the
-  same index values a calculation reads.
+  same index values a calculation reads, which are now one concept, `IndexForecast`, with one reading rule.
 
 ## Open decisions
 
