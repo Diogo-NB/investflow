@@ -33,9 +33,9 @@ export const investmentSimulatorSections: readonly InvestmentSimulatorSection[] 
       Icon: OfferIcon,
     },
     {
-      path: '/curvas',
+      path: '/indices',
       relatedPaths: ['/previsoes'],
-      label: 'Curvas',
+      label: 'Índices',
       Icon: CurveIcon,
     },
   ];

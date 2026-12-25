@@ -14,13 +14,13 @@ const november: CurveInterval = {
 };
 describe('curveChartData', () => {
   it('steps each interval up to the day after its end, then holds the last', () => {
-    const data = curveChartData([november, october]);
+    const data = curveChartData([november, october], []);
     const point = (
       day: string,
       value: number | null,
       heldValue: number | null,
       interval: CurveInterval,
-      basis = 'DECLARED',
+      basis = 'PUBLISHED',
     ) => ({
       day: dayNumber(day),
       value,
@@ -56,8 +56,8 @@ describe('curveChartData', () => {
         basis,
       ]),
     ).toEqual([
-      [dayNumber('2026-10-01'), 12, null, null, 'DECLARED'],
-      [dayNumber('2026-11-01'), 12, 12, null, 'DECLARED'],
+      [dayNumber('2026-10-01'), 12, null, null, 'PUBLISHED'],
+      [dayNumber('2026-11-01'), 12, 12, null, 'PUBLISHED'],
       [dayNumber('2026-11-01'), null, 11.5, null, 'FORECAST'],
       [dayNumber('2026-12-01'), null, 11.5, 11.5, 'FORECAST'],
       [dayNumber('2027-01-01'), null, null, 11.5, 'HELD'],
@@ -76,7 +76,7 @@ describe('curveChartData', () => {
       endDate: '2026-11-30',
       value: '0.11',
     };
-    const data = curveChartData([untilFriday, fromTuesday]);
+    const data = curveChartData([untilFriday, fromTuesday], []);
 
     expect(data?.points.map((point) => [point.day, point.value])).toEqual([
       [dayNumber('2026-10-26'), 12],
@@ -87,17 +87,18 @@ describe('curveChartData', () => {
     ]);
   });
 
-  it('labels months for short curves and years for long ones', () => {
-    expect(curveChartData([october, november])?.ticks).toEqual([
+  it('labels months for short histories and years for long ones', () => {
+    expect(curveChartData([october, november], [])?.ticks).toEqual([
       { day: dayNumber('2026-10-01'), label: 'out/26' },
       { day: dayNumber('2026-11-01'), label: 'nov/26' },
       { day: dayNumber('2026-12-01'), label: 'dez/26' },
       { day: dayNumber('2027-01-01'), label: 'jan/27' },
     ]);
 
-    const fiveYears = curveChartData([
-      { startDate: '2024-01-01', endDate: '2028-12-31', value: '0.1365' },
-    ]);
+    const fiveYears = curveChartData(
+      [{ startDate: '2024-01-01', endDate: '2028-12-31', value: '0.1365' }],
+      [],
+    );
     expect(fiveYears?.ticks.map((tick) => tick.label)).toEqual([
       '2024',
       '2025',
@@ -108,16 +109,17 @@ describe('curveChartData', () => {
     ]);
   });
 
-  it('labels the first and last days of a curve shorter than a month', () => {
-    const data = curveChartData([
-      { startDate: '2026-10-05', endDate: '2026-10-20', value: '0.12' },
-    ]);
+  it('labels the first and last days of a history shorter than a month', () => {
+    const data = curveChartData(
+      [{ startDate: '2026-10-05', endDate: '2026-10-20', value: '0.12' }],
+      [],
+    );
 
     expect(data?.ticks.map((tick) => tick.label)).toEqual(['05/10', '20/10']);
   });
 
   it('has nothing to plot without intervals', () => {
-    expect(curveChartData([])).toBeNull();
+    expect(curveChartData([], [])).toBeNull();
   });
 });
 
@@ -144,9 +146,9 @@ describe('monthlyCurveChartData', () => {
         basis,
       ]),
     ).toEqual([
-      ['2026-01', 0.4, null, 'DECLARED'],
-      ['2026-02', 0.4, null, 'DECLARED'],
-      ['2026-03', 0.4, null, 'DECLARED'],
+      ['2026-01', 0.4, null, 'PUBLISHED'],
+      ['2026-02', 0.4, null, 'PUBLISHED'],
+      ['2026-03', 0.4, null, 'PUBLISHED'],
       ['2026-04', null, -0.25, 'FORECAST'],
       ['2026-05', null, null, 'HELD'],
       ['2026-06', null, null, 'HELD'],
@@ -155,10 +157,11 @@ describe('monthlyCurveChartData', () => {
     expect(data?.heldValue).toBe(-0.25);
   });
 
-  it('labels years on long curves', () => {
-    const data = monthlyCurveChartData([
-      { startDate: '2024-01-01', endDate: '2028-12-31', value: '0.004' },
-    ]);
+  it('labels years on long histories', () => {
+    const data = monthlyCurveChartData(
+      [{ startDate: '2024-01-01', endDate: '2028-12-31', value: '0.004' }],
+      [],
+    );
 
     // A sixth of 60 months is held.
     expect(data?.heldMonths).toBe(10);
@@ -173,6 +176,6 @@ describe('monthlyCurveChartData', () => {
   });
 
   it('has nothing to plot without intervals', () => {
-    expect(monthlyCurveChartData([])).toBeNull();
+    expect(monthlyCurveChartData([], [])).toBeNull();
   });
 });

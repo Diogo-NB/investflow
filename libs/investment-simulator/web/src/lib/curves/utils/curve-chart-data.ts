@@ -9,7 +9,7 @@ import type { CurveInterval } from '../models/curve.types';
 
 export interface CurveChartPoint {
   readonly day: number;
-  // Percent, for plotting only. The curve's own values, its forecast, and the
+  // Percent, for plotting only. The published values, the forecast, and the
   // last value held onwards are drawn apart; the point where one gives way to
   // the next carries both, so the lines meet.
   readonly value: number | null;
@@ -18,13 +18,7 @@ export interface CurveChartPoint {
   // The interval the point belongs to; the readout shows its exact value.
   readonly interval: CurveInterval;
   // HELD is past the last end, where the last value holds.
-  readonly basis: 'DECLARED' | 'FORECAST' | 'HELD';
-}
-
-// How the legend names the values before and after they are forecast.
-export interface CurveChartLabels {
-  readonly values: string;
-  readonly forecast: string;
+  readonly basis: 'PUBLISHED' | 'FORECAST' | 'HELD';
 }
 
 export interface CurveChartTick {
@@ -46,7 +40,7 @@ export interface MonthlyCurveChartPoint {
   readonly value: number | null;
   readonly forecastValue: number | null;
   readonly interval: CurveInterval;
-  readonly basis: 'DECLARED' | 'FORECAST' | 'HELD';
+  readonly basis: 'PUBLISHED' | 'FORECAST' | 'HELD';
 }
 
 export interface MonthlyCurveChartData {
@@ -113,7 +107,7 @@ function monthAfter(isoMonth: string, months: number): string {
  */
 export function curveChartData(
   intervals: readonly CurveInterval[],
-  forecastIntervals: readonly CurveInterval[] = [],
+  forecastIntervals: readonly CurveInterval[],
 ): CurveChartData | null {
   const sorted = [...intervals, ...forecastIntervals].sort((a, b) =>
     a.startDate.localeCompare(b.startDate),
@@ -140,7 +134,7 @@ export function curveChartData(
       forecastValue: isForecast ? value : null,
       heldValue: null,
       interval,
-      basis: isForecast ? 'FORECAST' : 'DECLARED',
+      basis: isForecast ? 'FORECAST' : 'PUBLISHED',
     } as const;
     points.push({ ...point, day: dayNumber(interval.startDate) });
     points.push({
@@ -186,10 +180,10 @@ export function curveChartData(
  */
 export function monthlyCurveChartData(
   intervals: readonly CurveInterval[],
-  forecastIntervals: readonly CurveInterval[] = [],
+  forecastIntervals: readonly CurveInterval[],
 ): MonthlyCurveChartData | null {
   const points: MonthlyCurveChartPoint[] = [
-    ...intervals.map((interval) => ({ interval, basis: 'DECLARED' as const })),
+    ...intervals.map((interval) => ({ interval, basis: 'PUBLISHED' as const })),
     ...forecastIntervals.map((interval) => ({
       interval,
       basis: 'FORECAST' as const,
@@ -203,7 +197,7 @@ export function monthlyCurveChartData(
         interval.endDate.slice(0, 7),
       ).map((month) => ({
         month,
-        value: basis === 'DECLARED' ? value : null,
+        value: basis === 'PUBLISHED' ? value : null,
         forecastValue: basis === 'FORECAST' ? value : null,
         interval,
         basis,

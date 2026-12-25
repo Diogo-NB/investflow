@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { useMarketCurveId } from '../../curves/feature/use-market-curve';
 import { ApiError } from '../../http/api-error';
 import { useApiFetch } from '../../routes/investment-simulator-deps';
 import { simulationKeys } from '../../simulations/api/simulation-api';
@@ -23,9 +22,7 @@ export function useIndexForecastDetails(forecastId: string) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const query = useQuery(indexForecastDetailQuery(fetchFn, forecastId));
-  const simulations = useLinkedSimulations({ forecastId });
-  const indexCurveId = useMarketCurveId(query.data?.index);
-  const indexPath = indexCurveId && `/curvas/${indexCurveId}`;
+  const simulations = useLinkedSimulations(forecastId);
 
   const remove = useMutation({
     retry: 0,
@@ -39,7 +36,7 @@ export function useIndexForecastDetails(forecastId: string) {
       ]);
       // Dropped only once the next page has replaced this one, which would
       // refetch it while still mounted.
-      await navigate(indexPath ?? '/curvas');
+      await navigate(query.data ? `/indices/${query.data.index}` : '/indices');
       queryClient.removeQueries({
         queryKey: indexForecastKeys.detail(forecastId),
       });
@@ -59,8 +56,6 @@ export function useIndexForecastDetails(forecastId: string) {
 
   return {
     state,
-    // The page of its index, once known.
-    indexPath,
     retry: () => void query.refetch(),
     simulations,
     remove: {

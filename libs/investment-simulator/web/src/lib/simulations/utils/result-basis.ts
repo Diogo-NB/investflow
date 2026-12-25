@@ -29,18 +29,12 @@ const ANNUAL_RETURN_NOTES: Record<RemunerationKind, string> = {
 export function describeResultBasis({
   isSettled,
   offer,
-  curve,
   forecast,
   priceIndexUpdate,
   custodyFeeRule,
 }: Pick<
   SimulationWorkspace,
-  | 'isSettled'
-  | 'offer'
-  | 'curve'
-  | 'forecast'
-  | 'priceIndexUpdate'
-  | 'custodyFeeRule'
+  'isSettled' | 'offer' | 'forecast' | 'priceIndexUpdate' | 'custodyFeeRule'
 >): {
   readonly notes: readonly string[];
   readonly annualReturnNote: string | null;
@@ -54,7 +48,6 @@ export function describeResultBasis({
         (offer.titleType === 'TREASURY_BOND'
           ? `${describePriceIndexUpdate(priceIndexUpdate)}.`
           : `${describePriceIndexUpdate(priceIndexUpdate)}, a regra padrão da B3. Confira a do seu título.`),
-      curve && describeCurveValues(curve),
       forecast && describeForecastValues(forecast),
     ].filter((note) => note !== null),
     annualReturnNote: ANNUAL_RETURN_NOTES[offer.remunerationTerms.kind],
@@ -71,13 +64,12 @@ export function describeCustodyFee({
     : `${fee} sobre o saldo de cada dia, descontados no vencimento.`;
 }
 
-// What the current result assumes after the values published or declared; null
+// What the current result assumes after the published values; null
 // when it assumes nothing, or is not current.
 export function indexValuesAssumption({
   isSettled,
-  curve,
   forecast,
-}: Pick<SimulationWorkspace, 'isSettled' | 'curve' | 'forecast'>):
+}: Pick<SimulationWorkspace, 'isSettled' | 'forecast'>):
   | 'MARKET_FORECAST'
   | 'FORECAST'
   | 'HELD_VALUE'
@@ -86,18 +78,7 @@ export function indexValuesAssumption({
   if (forecast?.usedFrom) {
     return forecast.origin === 'SYSTEM' ? 'MARKET_FORECAST' : 'FORECAST';
   }
-  return (forecast ?? curve)?.heldFrom ? 'HELD_VALUE' : null;
-}
-
-/** What a result on a curve assumes after its values; null when nothing. */
-export function describeCurveValues({
-  lastIntervalEnd,
-  heldFrom,
-}: NonNullable<SimulationWorkspace['curve']>): string | null {
-  return (
-    heldFrom &&
-    `A curva tem valores até ${formatIsoDate(lastIntervalEnd)}; depois, o último valor é mantido.`
-  );
+  return forecast?.heldFrom ? 'HELD_VALUE' : null;
 }
 
 /** What a result on a forecast assumes after the published values; null when nothing. */

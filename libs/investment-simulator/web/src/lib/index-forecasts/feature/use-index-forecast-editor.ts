@@ -82,7 +82,7 @@ export function useIndexForecastEditor(forecastId: string | undefined) {
     enabled: forecastId !== undefined,
   });
   const market = useMarketForecast(newIndex);
-  const simulations = useLinkedSimulations({ forecastId });
+  const simulations = useLinkedSimulations(forecastId);
   // Bumped after a reload so the editor restarts from the version read.
   const [loadGeneration, setLoadGeneration] = useState(0);
 

@@ -65,7 +65,7 @@ describe('useSimulationTermsActions', () => {
     expect(following.result.current.base).toBeUndefined();
   });
 
-  it('returns to the offer with a curve its index accepts', async () => {
+  it('returns to the offer with a forecast its index accepts', async () => {
     const api = fakeApi({
       [`PATCH ${API}/simulations/sim`]: { revision: 4 },
     });
@@ -80,7 +80,6 @@ describe('useSimulationTermsActions', () => {
         investment: {
           principal: '10000',
           investmentDate: '2026-01-02',
-          curveId: null,
           forecastId: 'cdi-market',
         },
         revision: 3,

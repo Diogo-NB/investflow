@@ -87,7 +87,7 @@ export function indexForecastFormSchema({
       const { steps } = values;
       const report = (path: (string | number)[], message: string) =>
         ctx.addIssue({ code: 'custom', path, message });
-      // One that came from a longer curve keeps its changes, and can be renamed.
+      // One from before the limit keeps its changes, and can be renamed.
       if (
         steps.length > STEP_LIMIT &&
         (baseline === null || changesSteps(baseline, values))

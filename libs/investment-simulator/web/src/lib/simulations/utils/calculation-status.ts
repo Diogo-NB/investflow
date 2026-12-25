@@ -56,8 +56,6 @@ export function describeReason(
   switch (reason.code) {
     case 'OFFER_NOT_FOUND':
       return 'Sem oferta, escolha outra.';
-    case 'CURVE_NOT_FOUND':
-      return 'Sem curva, escolha outra.';
     case 'INDEX_FORECAST_NOT_FOUND':
       return 'Sem previsão, escolha outra.';
     case 'INVESTMENT_CURVE_REQUIRED': {
@@ -84,7 +82,7 @@ export function describeReason(
         ? ranges.filter(isMissingRange)
         : [];
       if (missing.length === 0) {
-        return 'Faltam valores do índice para o período. Escolha outra previsão ou ajuste o período.';
+        return 'Faltam valores do índice para o período. Mude as datas da simulação.';
       }
       const [first] = missing;
       const more = missing.length - 1;
@@ -92,7 +90,7 @@ export function describeReason(
         more === 0
           ? ''
           : ` e em mais ${more} ${more === 1 ? 'período' : 'períodos'}`;
-      return `Faltam valores do índice entre ${formatIsoDate(first.start)} e ${formatIsoDate(first.end)}${rest}. Escolha outra previsão ou ajuste o período.`;
+      return `Faltam valores do índice entre ${formatIsoDate(first.start)} e ${formatIsoDate(first.end)}${rest}. Mude as datas da simulação.`;
     }
     default:
       return 'Os dados da simulação não permitem o cálculo. Revise e salve novamente.';

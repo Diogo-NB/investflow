@@ -46,11 +46,6 @@ const ConfirmDialog = lazy(() =>
   })),
 );
 
-const CHART_LABELS = {
-  values: 'Publicado',
-  forecast: 'Sua previsão',
-} as const;
-
 function ForecastValues({
   forecast,
 }: {
@@ -95,7 +90,7 @@ function ForecastValues({
         >
           <Chart
             index={index}
-            labels={CHART_LABELS}
+            forecastLabel="Sua previsão"
             intervals={published}
             // The charts hold the last value onwards after its end.
             forecastIntervals={rows.map(({ startDate, endDate, value }) => ({
@@ -171,19 +166,15 @@ function RepeatedMonthsWarning({
 
 export function IndexForecastDetailsPage() {
   const { forecastId = '' } = useParams();
-  const { state, indexPath, retry, simulations, remove } =
+  const { state, retry, simulations, remove } =
     useIndexForecastDetails(forecastId);
   const [deleting, setDeleting] = useState(false);
   const inUse =
     simulations.state.status === 'ready' ? simulations.state.total : 0;
 
   // The market's is shown with the published values, on its index's page.
-  if (
-    state.status === 'ready' &&
-    state.forecast.origin === 'SYSTEM' &&
-    indexPath
-  ) {
-    return <Navigate replace to={indexPath} />;
+  if (state.status === 'ready' && state.forecast.origin === 'SYSTEM') {
+    return <Navigate replace to={`/indices/${state.forecast.index}`} />;
   }
   return (
     <section aria-labelledby="forecast-title" className="grid gap-6">
@@ -212,8 +203,8 @@ export function IndexForecastDetailsPage() {
             Ela pode ter sido excluída. As outras continuam na página de cada
             índice.
           </p>
-          <Link to="/curvas" className={secondaryButton}>
-            Ver curvas
+          <Link to="/indices" className={secondaryButton}>
+            Ver índices
           </Link>
         </div>
       )}
@@ -232,7 +223,7 @@ export function IndexForecastDetailsPage() {
           </button>
         </div>
       )}
-      {state.status === 'ready' && state.forecast.origin === 'OWN' && (
+      {state.status === 'ready' && (
         <>
           <header className="flex flex-wrap items-start justify-between gap-4">
             <PageTitle
@@ -283,7 +274,7 @@ export function IndexForecastDetailsPage() {
           <LinkedSimulations
             title="Simulações com esta previsão"
             emptyText="Nenhuma das suas simulações usa esta previsão."
-            listSearch={`forecastId=${forecastId}`}
+            forecastId={forecastId}
             state={simulations.state}
             onRetry={simulations.retry}
           />

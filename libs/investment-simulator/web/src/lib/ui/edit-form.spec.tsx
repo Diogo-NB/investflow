@@ -15,7 +15,7 @@ describe('EditForm', () => {
         <button type="submit">
           <span>Salvar</span>
         </button>
-        <a href="/curvas">Cancelar</a>
+        <a href="/ofertas">Cancelar</a>
       </EditForm>,
     );
 

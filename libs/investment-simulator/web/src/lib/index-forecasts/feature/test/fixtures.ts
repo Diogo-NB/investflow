@@ -1,4 +1,3 @@
-import type { CurveSummary } from '../../../curves/models/curve.types';
 import type { IndexForecastDetail } from '../../models/index-forecast.types';
 
 export const API = '/api/investment-simulator';
@@ -53,23 +52,7 @@ export const marketForecast: IndexForecastDetail = {
   heldValue: { value: '0.12', annualEquivalent: '0.12' },
 };
 
-const publishedCurve: CurveSummary = {
-  id: 'market',
-  index: 'CDI',
-  name: 'CDI',
-  description: null,
-  origin: 'SYSTEM',
-  marketForecast: { id: 'market-forecast', survey: marketForecast.survey },
-  revision: 1,
-  coverage: { startDate: '2026-01-02', endDate: '2026-12-23' },
-};
-
 export const marketRoutes = {
-  // An own curve listed first is not the index's page.
-  [`GET ${API}/curves?index=CDI`]: [
-    { ...publishedCurve, id: 'own', origin: 'OWN', marketForecast: null },
-    publishedCurve,
-  ],
   [`GET ${FORECASTS}?index=CDI`]: [marketForecast, forecast].map(
     ({ steps, valuesUsed: _, heldValue: __, ...summary }) => ({
       ...summary,

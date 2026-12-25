@@ -8,30 +8,31 @@ const VIEWER = 'viewer-id';
 const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 function setup() {
-  const curves = [
+  const histories = [
     {
-      id: 'base',
       index: 'CDI',
-      name: 'CDI',
-      description: null,
-      ownerId: null,
-      revision: 1,
       intervals: [
-        { startDate: date('2024-01-01'), endDate: date('2026-12-31') },
-        { startDate: date('2027-01-01'), endDate: date('2028-12-31') },
+        { startDate: date('2024-01-02'), endDate: date('2025-12-31') },
+        { startDate: date('2026-01-02'), endDate: date('2026-03-20') },
       ],
     },
+  ];
+  const forecasts = [
     {
-      id: 'own',
+      id: 'market',
       index: 'CDI',
-      name: 'Minha CDI',
-      description: 'Própria',
+      name: 'Do mercado',
+      ownerId: null,
+      surveyDate: date('2026-03-20'),
+      surveyEndDate: date('2030-12-31'),
+    },
+    {
+      id: 'fall',
+      index: 'CDI',
+      name: 'Queda lenta',
       ownerId: VIEWER,
-      revision: 3,
-      intervals: [
-        { startDate: date('2026-01-01'), endDate: date('2026-01-31') },
-        { startDate: date('2026-03-01'), endDate: date('2026-03-31') },
-      ],
+      surveyDate: null,
+      surveyEndDate: null,
     },
   ];
   const offer = (id: string, titleType: string, remunerationType: string) => ({
@@ -52,30 +53,8 @@ function setup() {
     offer('lci', 'LCI', 'PREFIXED'),
   ];
   const client = {
-    curve: { findMany: vi.fn().mockResolvedValue(curves) },
-    indexForecast: {
-      // The market's summaries are read apart from the visible forecasts.
-      findMany: vi.fn(async ({ where }) =>
-        where.ownerId === null
-          ? [
-              {
-                id: 'market',
-                index: 'CDI',
-                surveyDate: date('2026-03-20'),
-                surveyEndDate: date('2030-12-31'),
-              },
-            ]
-          : [
-              { id: 'market', index: 'CDI', name: 'Do mercado', ownerId: null },
-              {
-                id: 'fall',
-                index: 'CDI',
-                name: 'Queda lenta',
-                ownerId: VIEWER,
-              },
-            ],
-      ),
-    },
+    curve: { findMany: vi.fn().mockResolvedValue(histories) },
+    indexForecast: { findMany: vi.fn().mockResolvedValue(forecasts) },
     offer: { findMany: vi.fn().mockResolvedValue(offers) },
   };
   return {
@@ -87,77 +66,33 @@ function setup() {
 }
 
 describe('GetSimulationOptionsQueryHandler', () => {
-  it('pairs each remuneration kind with its index and visible curves', async () => {
+  it('pairs each remuneration kind with what is published and expected of its index', async () => {
     const { handler } = setup();
 
     const { remunerations } = (await handler.execute({ viewerId: VIEWER }))
       .value;
 
+    const cdi = {
+      index: 'CDI',
+      publishedCoverage: { startDate: '2024-01-02', endDate: '2026-03-20' },
+      forecasts: [
+        {
+          id: 'market',
+          name: 'Do mercado',
+          origin: 'SYSTEM',
+          survey: { date: '2026-03-20', endDate: '2030-12-31' },
+        },
+        { id: 'fall', name: 'Queda lenta', origin: 'OWN', survey: null },
+      ],
+    };
+    const without = { publishedCoverage: null, forecasts: [] };
     expect(remunerations).toEqual([
-      { kind: 'PREFIXED', index: null, curves: [], forecasts: [] },
-      {
-        kind: 'CDI_PERCENTAGE',
-        index: 'CDI',
-        forecasts: [
-          { id: 'market', name: 'Do mercado', origin: 'SYSTEM' },
-          { id: 'fall', name: 'Queda lenta', origin: 'OWN' },
-        ],
-        curves: [
-          {
-            id: 'base',
-            index: 'CDI',
-            name: 'CDI',
-            description: null,
-            origin: 'SYSTEM',
-            revision: 1,
-            coverage: { startDate: '2024-01-01', endDate: '2028-12-31' },
-            marketForecast: {
-              id: 'market',
-              survey: { date: '2026-03-20', endDate: '2030-12-31' },
-            },
-          },
-          {
-            id: 'own',
-            index: 'CDI',
-            name: 'Minha CDI',
-            description: 'Própria',
-            origin: 'OWN',
-            revision: 3,
-            coverage: { startDate: '2026-01-01', endDate: '2026-03-31' },
-            marketForecast: null,
-          },
-        ],
-      },
-      {
-        kind: 'SELIC_PERCENTAGE',
-        index: 'SELIC',
-        curves: [],
-        forecasts: [],
-      },
-      {
-        kind: 'CDI_PLUS',
-        index: 'CDI',
-        forecasts: [
-          expect.objectContaining({ id: 'market' }),
-          expect.objectContaining({ id: 'fall' }),
-        ],
-        curves: [
-          expect.objectContaining({ id: 'base' }),
-          expect.objectContaining({ id: 'own' }),
-        ],
-      },
-      {
-        kind: 'SELIC_PLUS',
-        index: 'SELIC',
-        curves: [],
-        forecasts: [],
-      },
-      {
-        kind: 'IPCA_PLUS',
-        index: 'IPCA',
-        curves: [],
-        forecasts: [],
-      },
+      { kind: 'PREFIXED', index: null, ...without },
+      { kind: 'CDI_PERCENTAGE', ...cdi },
+      { kind: 'SELIC_PERCENTAGE', index: 'SELIC', ...without },
+      { kind: 'CDI_PLUS', ...cdi },
+      { kind: 'SELIC_PLUS', index: 'SELIC', ...without },
+      { kind: 'IPCA_PLUS', index: 'IPCA', ...without },
     ]);
   });
 
@@ -172,14 +107,6 @@ describe('GetSimulationOptionsQueryHandler', () => {
         where: {
           deletedAt: null,
           scope: 'CATALOG',
-          OR: [{ ownerId: null }, { ownerId: VIEWER }],
-        },
-      }),
-    );
-    expect(client.curve.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          deletedAt: null,
           OR: [{ ownerId: null }, { ownerId: VIEWER }],
         },
       }),

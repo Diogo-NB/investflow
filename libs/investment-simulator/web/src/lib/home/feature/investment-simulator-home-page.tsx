@@ -387,9 +387,9 @@ export function InvestmentSimulatorHomePage() {
             <OfferIcon className="size-4 shrink-0" />
             Gerenciar ofertas
           </Link>
-          <Link to="/curvas" className={`${quietButton} gap-2`}>
+          <Link to="/indices" className={`${quietButton} gap-2`}>
             <CurveIcon className="size-4 shrink-0" />
-            Gerenciar curvas
+            Ver índices
           </Link>
         </span>
       </nav>

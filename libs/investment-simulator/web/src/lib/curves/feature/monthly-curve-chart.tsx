@@ -20,7 +20,6 @@ import type { CurveInterval } from '../models/curve.types';
 import { ChartReadout } from '../ui/chart-readout';
 import {
   monthlyCurveChartData,
-  type CurveChartLabels,
   type MonthlyCurveChartPoint,
 } from '../utils/curve-chart-data';
 
@@ -33,7 +32,7 @@ function ActiveMonthReadout({ index }: { readonly index: EconomicIndex }) {
   if (!point) return null;
   const month = formatMonth(point.month);
   const period = {
-    DECLARED: month,
+    PUBLISHED: month,
     FORECAST: `${month} (previsão)`,
     HELD: `após ${formatShortMonth(point.interval.endDate.slice(0, 7))} (valor mantido)`,
   }[point.basis];
@@ -73,12 +72,13 @@ function HeldValueLine({
 
 export function MonthlyCurveChart({
   index,
-  labels: series,
+  forecastLabel,
   intervals,
   forecastIntervals,
 }: {
   readonly index: EconomicIndex;
-  readonly labels: CurveChartLabels;
+  // Names the forecast in the legend and to screen readers.
+  readonly forecastLabel: string;
   readonly intervals: readonly CurveInterval[];
   readonly forecastIntervals: readonly CurveInterval[];
 }) {
@@ -95,7 +95,7 @@ export function MonthlyCurveChart({
       <figcaption className="sr-only">
         Gráfico de barras da variação de cada mês
         {hasForecast &&
-          `, com ${series.forecast.toLowerCase()} em barras listradas`}
+          `, com ${forecastLabel.toLowerCase()} em barras listradas`}
         , e uma linha tracejada para o último valor, que vale em diante; os
         valores exatos estão na tabela a seguir
       </figcaption>
@@ -158,11 +158,11 @@ export function MonthlyCurveChart({
         />
       </BarChart>
       <ChartLegend>
-        <ChartLegendKey label={series.values}>
+        <ChartLegendKey label="Publicado">
           <rect x="4" width="8" height="12" fill="var(--color-accent)" />
         </ChartLegendKey>
         {hasForecast && (
-          <ChartLegendKey label={series.forecast}>
+          <ChartLegendKey label={forecastLabel}>
             <rect x="4" width="8" height="12" fill={hatch} />
           </ChartLegendKey>
         )}

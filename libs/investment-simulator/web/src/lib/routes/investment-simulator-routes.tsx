@@ -25,11 +25,6 @@ const investmentPlanEditor = () =>
     (module) => ({ Component: module.InvestmentPlanEditorPage }),
   );
 
-const curveEditor = () =>
-  import('../curves/feature/curve-editor-page').then((module) => ({
-    Component: module.CurveEditorPage,
-  }));
-
 const indexForecastEditor = () =>
   import('../index-forecasts/feature/index-forecast-editor-page').then(
     (module) => ({ Component: module.IndexForecastEditorPage }),
@@ -150,33 +145,33 @@ export function investmentSimulatorRoutes(
       ],
     },
     {
-      path: 'curvas',
+      path: 'indices',
       element: withDeps,
       children: [
         {
           index: true,
           lazy: () =>
-            import('../curves/feature/curve-list-page').then((module) => ({
-              Component: module.CurveListPage,
+            import('../indexes/feature/index-list-page').then((module) => ({
+              Component: module.IndexListPage,
             })),
         },
-        { path: 'nova', lazy: curveEditor },
         {
-          path: ':curveId',
+          path: ':index',
           lazy: () =>
-            import('../curves/feature/curve-details-page').then((module) => ({
-              Component: module.CurveDetailsPage,
+            import('../indexes/feature/index-details-page').then((module) => ({
+              Component: module.IndexDetailsPage,
             })),
         },
-        { path: ':curveId/editar', lazy: curveEditor },
       ],
     },
+    // Bookmarks and links from before the index pages.
+    { path: 'curvas/*', element: <Navigate replace to="/indices" /> },
     {
       path: 'previsoes',
       element: withDeps,
       children: [
         // Each index's page lists its forecasts.
-        { index: true, element: <Navigate replace to="/curvas" /> },
+        { index: true, element: <Navigate replace to="/indices" /> },
         { path: 'nova', lazy: indexForecastEditor },
         {
           path: ':forecastId',

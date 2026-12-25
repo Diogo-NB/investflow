@@ -40,16 +40,13 @@ describe('useIndexForecastDetails', () => {
     });
     const { result } = render(api);
     await waitFor(() => expect(result.current.hook.state.status).toBe('ready'));
-    await waitFor(() =>
-      expect(result.current.hook.indexPath).toBe('/curvas/market'),
-    );
 
     act(() => {
       result.current.hook.remove.run();
     });
 
     await waitFor(() =>
-      expect(result.current.location.pathname).toBe('/curvas/market'),
+      expect(result.current.location.pathname).toBe('/indices/CDI'),
     );
     expect(
       api.calls().filter((call) => call.startsWith('DELETE')),

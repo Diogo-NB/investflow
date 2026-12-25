@@ -10,7 +10,6 @@ import {
 } from 'react-hook-form';
 import { Link, Navigate, useParams } from 'react-router';
 import { acceptedDates } from '../../business-calendar/business-calendar';
-import { useMarketCurveId } from '../../curves/feature/use-market-curve';
 import {
   formatCurveValue,
   formatIndexDate,
@@ -516,16 +515,9 @@ function CancelLink({
 }: {
   readonly start: IndexForecastEditorStart;
 }) {
-  const curveId = useMarketCurveId(index);
   return (
     <Link
-      to={
-        forecast
-          ? `/previsoes/${forecast.id}`
-          : curveId
-            ? `/curvas/${curveId}`
-            : '/curvas'
-      }
+      to={forecast ? `/previsoes/${forecast.id}` : `/indices/${index}`}
       className={secondaryButton}
     >
       Cancelar
@@ -539,7 +531,7 @@ export function IndexForecastEditorPage() {
   const { setup } = editor;
 
   if (setup.status === 'index-missing') {
-    return <Navigate replace to="/curvas" />;
+    return <Navigate replace to="/indices" />;
   }
   if (setup.status === 'read-only') {
     return <Navigate replace to={`/previsoes/${forecastId}`} />;
@@ -565,8 +557,8 @@ export function IndexForecastEditorPage() {
             Previsão não encontrada
           </h1>
           <p className="m-0 text-muted">Ela pode ter sido excluída.</p>
-          <Link to="/curvas" className={secondaryButton}>
-            Ver curvas
+          <Link to="/indices" className={secondaryButton}>
+            Ver índices
           </Link>
         </div>
       )}

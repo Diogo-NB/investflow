@@ -15,7 +15,6 @@ import type { CurveInterval } from '../models/curve.types';
 import { ChartReadout } from '../ui/chart-readout';
 import {
   curveChartData,
-  type CurveChartLabels,
   type CurveChartPoint,
 } from '../utils/curve-chart-data';
 
@@ -32,7 +31,7 @@ function ActiveIntervalReadout({ index }: { readonly index: EconomicIndex }) {
       ? formatIsoDate(startDate)
       : `${formatIsoDate(startDate)} a ${formatIsoDate(endDate)}`;
   const period = {
-    DECLARED: dates,
+    PUBLISHED: dates,
     FORECAST: `${dates} (previsão)`,
     HELD: `após ${formatIsoDate(endDate)} (valor mantido)`,
   }[point.basis];
@@ -43,12 +42,13 @@ function ActiveIntervalReadout({ index }: { readonly index: EconomicIndex }) {
 
 export function CurveChart({
   index,
-  labels: series,
+  forecastLabel,
   intervals,
   forecastIntervals,
 }: {
   readonly index: EconomicIndex;
-  readonly labels: CurveChartLabels;
+  // Names the forecast in the legend and to screen readers.
+  readonly forecastLabel: string;
   readonly intervals: readonly CurveInterval[];
   readonly forecastIntervals: readonly CurveInterval[];
 }) {
@@ -60,7 +60,7 @@ export function CurveChart({
       <figcaption className="sr-only">
         Gráfico da taxa anual em cada intervalo
         {forecastIntervals.length > 0 &&
-          `, com ${series.forecast.toLowerCase()} pontilhada`}
+          `, com ${forecastLabel.toLowerCase()} pontilhada`}
         , com o último valor tracejado depois do fim porque vale em diante; os
         valores exatos estão na tabela a seguir
       </figcaption>
@@ -132,9 +132,9 @@ export function CurveChart({
       </LineChart>
       <ChartLegend>
         {[
-          { label: series.values, dash: undefined },
+          { label: 'Publicado', dash: undefined },
           ...(forecastIntervals.length > 0
-            ? [{ label: series.forecast, dash: '2 3' }]
+            ? [{ label: forecastLabel, dash: '2 3' }]
             : []),
           { label: 'Valor mantido', dash: '6 4' },
         ].map(({ label, dash }) => (

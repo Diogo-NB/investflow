@@ -63,19 +63,18 @@ export function useSimulationTermsActions({
     await onDone();
   };
 
-  // Points the simulation at the base, keeping the values its index accepts.
+  // Points the simulation at the base, keeping the forecast its index accepts.
   const followBase = (target: OfferSummary) => {
     const saved = simulationValues(workspace, options.remunerations);
-    const { curveId, forecastId } = offerTermValues({
+    const { forecastId } = offerTermValues({
       offer: target,
-      current: saved,
+      currentForecastId: saved.forecastId,
       remunerations: options.remunerations,
     });
     return editSimulation(fetchFn, simulation.id, {
       offerId: target.id,
       investment: {
         ...simulation.investment,
-        curveId: curveId || null,
         forecastId: forecastId || null,
       },
       revision,

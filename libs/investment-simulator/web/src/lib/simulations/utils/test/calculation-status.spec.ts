@@ -41,7 +41,7 @@ describe('calculation status', () => {
         metadata: { missingRanges: [gap, gap, gap] },
       }),
     ).toBe(
-      'Faltam valores do índice entre 02/01/2029 e 28/12/2029 e em mais 2 períodos. Escolha outra previsão ou ajuste o período.',
+      'Faltam valores do índice entre 02/01/2029 e 28/12/2029 e em mais 2 períodos. Mude as datas da simulação.',
     );
     expect(
       describeReason({
@@ -49,7 +49,7 @@ describe('calculation status', () => {
         metadata: { missingRanges: [gap] },
       }),
     ).toBe(
-      'Faltam valores do índice entre 02/01/2029 e 28/12/2029. Escolha outra previsão ou ajuste o período.',
+      'Faltam valores do índice entre 02/01/2029 e 28/12/2029. Mude as datas da simulação.',
     );
   });
 
@@ -81,9 +81,6 @@ describe('calculation status', () => {
   it('asks for another premise when one is gone', () => {
     expect(describeReason({ code: 'OFFER_NOT_FOUND', metadata: {} })).toBe(
       'Sem oferta, escolha outra.',
-    );
-    expect(describeReason({ code: 'CURVE_NOT_FOUND', metadata: {} })).toBe(
-      'Sem curva, escolha outra.',
     );
     expect(
       describeReason({ code: 'INDEX_FORECAST_NOT_FOUND', metadata: {} }),

@@ -9,7 +9,7 @@ import { parsePage } from '../../../pagination/page-search';
 import { useSimulationList } from '../use-simulation-list';
 
 const OFFER_ID = 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c';
-const CURVE_ID = '3bdb3c5d-fb4d-4a52-82a3-8122493ffc7e';
+const FORECAST_ID = '3bdb3c5d-fb4d-4a52-82a3-8122493ffc7e';
 
 const listUrl = (page: number, filters = '') =>
   `GET /api/investment-simulator/simulations?page=${page}&pageSize=20${filters}`;
@@ -138,17 +138,17 @@ describe('useSimulationList', () => {
   });
 
   it('sends every valid filter from the URL to the request', async () => {
-    const filters = `&q=Banco+X&offerId=${OFFER_ID}&curveId=${CURVE_ID}&titleType=LCI&remunerationKind=CDI_PERCENTAGE&calculationStatus=INVALID`;
+    const filters = `&q=Banco+X&offerId=${OFFER_ID}&forecastId=${FORECAST_ID}&titleType=LCI&remunerationKind=CDI_PERCENTAGE&calculationStatus=INVALID`;
     const api = fakeApi({ [listUrl(2, filters)]: emptyPage });
     const { result } = render(
       api,
-      `/simulacoes?calculationStatus=INVALID&q=Banco+X&page=2&titleType=LCI&curveId=${CURVE_ID}&remunerationKind=CDI_PERCENTAGE&offerId=${OFFER_ID}`,
+      `/simulacoes?calculationStatus=INVALID&q=Banco+X&page=2&titleType=LCI&forecastId=${FORECAST_ID}&remunerationKind=CDI_PERCENTAGE&offerId=${OFFER_ID}`,
     );
 
     expect(result.current.filters).toEqual({
       q: 'Banco X',
       offerId: OFFER_ID,
-      curveId: CURVE_ID,
+      forecastId: FORECAST_ID,
       titleType: 'LCI',
       remunerationKind: 'CDI_PERCENTAGE',
       calculationStatus: 'INVALID',
@@ -161,7 +161,7 @@ describe('useSimulationList', () => {
     const api = fakeApi({ [listUrl(2, '&titleType=CDB')]: emptyPage });
     const { result } = render(
       api,
-      '/simulacoes?offerId=nope&titleType=CDB&calculationStatus=DONE&remunerationKind=x&curveId=1&page=2&tab=x',
+      '/simulacoes?offerId=nope&titleType=CDB&calculationStatus=DONE&remunerationKind=x&forecastId=1&page=2&tab=x',
     );
 
     expect(result.current.filters).toEqual({ titleType: 'CDB' });

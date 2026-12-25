@@ -5,7 +5,7 @@ import type {
   RemunerationTerms,
   TitleType,
 } from '../../offers/models/offer-terms';
-import type { MarketForecast } from '../../curves/models/curve.types';
+import type { ForecastSurvey } from '../../index-forecasts/models/index-forecast.types';
 import type {
   ContentOrigin,
   OfferSummary,
@@ -49,11 +49,7 @@ export interface SimulationListItem {
   readonly titleType: TitleType;
   readonly issuerName: string | null;
   readonly remunerationTerms: RemunerationTerms;
-  // Both null for fixed rates; otherwise one of them.
-  readonly curve: {
-    readonly name: string;
-    readonly deleted: boolean;
-  } | null;
+  // Null for fixed rates.
   readonly forecast: {
     readonly name: string;
     readonly origin: ContentOrigin;
@@ -71,28 +67,23 @@ export interface SimulationListItem {
   } | null;
 }
 
-export interface CurveOption {
-  readonly id: string;
-  readonly name: string;
-  readonly description: string | null;
-  readonly origin: ContentOrigin;
-  // Null unless the curve has the published values of its index.
-  readonly marketForecast: MarketForecast | null;
-  readonly coverage: { readonly startDate: string; readonly endDate: string };
-}
-
 export interface ForecastOption {
   readonly id: string;
   readonly name: string;
   // SYSTEM for the market's.
   readonly origin: ContentOrigin;
+  // Null on a user's, and on the market's before the first one.
+  readonly survey: ForecastSurvey | null;
 }
 
 export interface RemunerationOption {
   readonly kind: RemunerationKind;
   readonly index: EconomicIndex | null;
-  // Visible curves of this kind's index.
-  readonly curves: readonly CurveOption[];
+  // The dates with a published value of the index; null without one.
+  readonly publishedCoverage: {
+    readonly startDate: string;
+    readonly endDate: string;
+  } | null;
   // The forecasts of it, the market's first.
   readonly forecasts: readonly ForecastOption[];
 }
@@ -220,8 +211,7 @@ export interface SimulationResult {
 export interface Investment {
   readonly principal: string;
   readonly investmentDate: string;
-  // Both null for fixed rates; otherwise one of them.
-  readonly curveId: string | null;
+  // Null for fixed rates.
   readonly forecastId: string | null;
 }
 
@@ -252,16 +242,6 @@ export interface SimulationWorkspace {
   // simulation's own terms, basedOn is the offer they came from (also when
   // deleted), or null when they were typed from scratch.
   readonly offer: SimulationOffer;
-  readonly curve: {
-    readonly id: string;
-    readonly name: string;
-    readonly deleted: boolean;
-    // The curve's last declared date.
-    readonly lastIntervalEnd: string;
-    // The first date read, until the current maturity, that only holds its last
-    // value; null when none does.
-    readonly heldFrom: string | null;
-  } | null;
   readonly forecast: {
     readonly id: string;
     readonly name: string;
@@ -272,7 +252,8 @@ export interface SimulationWorkspace {
     // The day after the last published value; null when the current terms
     // read nothing from it.
     readonly usedFrom: string | null;
-    // As a curve's.
+    // The first date read, until the current maturity, that only holds the last
+    // value; null when none does.
     readonly heldFrom: string | null;
   } | null;
   // When a price index corrects the balance; null for other remunerations.

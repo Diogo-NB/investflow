@@ -13,7 +13,7 @@ import type { SimulationOptions } from '../models/simulation.types';
 import type { SaveProblem } from '../utils/simulation-save-problem';
 import {
   changesOfferTerms,
-  defaultIndexValues,
+  defaultForecastId,
   offerTermValues,
   remunerationOption,
   simulationFormSchema,
@@ -54,16 +54,6 @@ export function useSimulationForm({
     values.remunerationKind,
   );
   const forecastOptions = remuneration?.forecasts ?? [];
-  // The published values are read through a forecast, so their curve is not a
-  // choice of its own.
-  const curveOptions =
-    remuneration?.curves.filter((option) => !option.marketForecast) ?? [];
-  const publishedCurve = remuneration?.curves.find(
-    (option) => option.marketForecast,
-  );
-  const curve = values.forecastId
-    ? publishedCurve
-    : curveOptions.find((option) => option.id === values.curveId);
   const isOwnTerms =
     ownTermsOffer !== null && values.offerId === ownTermsOffer.id;
   const offer: OfferSummary | undefined = isOwnTerms
@@ -82,7 +72,7 @@ export function useSimulationForm({
     setValues({
       remunerationKind: next,
       rate: '',
-      ...defaultIndexValues(next, remunerations),
+      forecastId: defaultForecastId(next, remunerations),
     });
   }
 
@@ -93,16 +83,12 @@ export function useSimulationForm({
       ...terms,
       ...(terms.remunerationKind === values.remunerationKind
         ? {}
-        : defaultIndexValues(terms.remunerationKind, remunerations)),
-    });
-  }
-
-  /** The ids are unique, so the one field that shows both takes either. */
-  function chooseIndexValues(id: string) {
-    const isForecast = forecastOptions.some((option) => option.id === id);
-    setValues({
-      curveId: isForecast ? '' : id,
-      forecastId: isForecast ? id : '',
+        : {
+            forecastId: defaultForecastId(
+              terms.remunerationKind,
+              remunerations,
+            ),
+          }),
     });
   }
 
@@ -112,10 +98,7 @@ export function useSimulationForm({
       offerId: chosen.id,
       ...offerTermValues({
         offer: chosen,
-        current: {
-          curveId: form.getValues('curveId'),
-          forecastId: form.getValues('forecastId'),
-        },
+        currentForecastId: form.getValues('forecastId'),
         remunerations,
       }),
     });
@@ -142,15 +125,11 @@ export function useSimulationForm({
     termsChanged: changesOfferTerms(offer, values),
     title: titleTypeOption(titleTypes, values.titleType),
     index: remuneration?.index ?? null,
-    curveOptions,
     forecastOptions,
-    // Of the market's forecast; null before the first survey.
-    surveyDate: publishedCurve?.marketForecast?.survey?.date ?? null,
-    // The curve chosen, or the one whose published values a forecast follows.
-    curve,
+    // Null for a fixed rate.
+    publishedCoverage: remuneration?.publishedCoverage ?? null,
     changeKind,
     changeTitleType,
-    chooseIndexValues,
     chooseOffer,
     showProblem,
   };

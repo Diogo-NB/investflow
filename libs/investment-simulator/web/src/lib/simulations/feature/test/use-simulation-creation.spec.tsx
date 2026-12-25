@@ -27,7 +27,6 @@ const values: SimulationFormValues = {
   rate: '105',
   maturityDate: '2026-03-02',
   redemptionKind: 'DAILY',
-  curveId: '',
   forecastId: 'cdi-market',
 };
 
@@ -138,7 +137,7 @@ describe('useSimulationCreation', () => {
     });
   });
 
-  it('duplicates a saved simulation with the same offer, curve and investment', async () => {
+  it('duplicates a saved simulation with the same offer, forecast and investment', async () => {
     const { result } = render(
       fakeApi(templateRoutes),
       '/simulacoes/nova?a-partir-de=sim',
@@ -231,7 +230,6 @@ describe('useSimulationCreation', () => {
         investment: {
           principal: '10000',
           investmentDate: '2026-01-02',
-          curveId: null,
           forecastId: 'cdi-market',
         },
       },

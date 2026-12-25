@@ -120,15 +120,13 @@ function withUnlisted(
     : groups;
 }
 
-// Each kind of an index lists the same values, so they are kept once.
+// Each kind of an index lists the same forecasts, so they are kept once.
 function indexForecastGroups({
   remunerations,
 }: SimulationOptions): SelectGroup[] {
   const market = new Map<string, SelectOption>();
   const ownForecasts = new Map<string, SelectOption>();
-  const own = new Map<string, SelectOption>();
-  const others = new Map<string, SelectOption>();
-  for (const { index, curves, forecasts } of remunerations) {
+  for (const { index, forecasts } of remunerations) {
     if (!index) continue;
     for (const { id, name, origin } of forecasts) {
       if (origin === 'SYSTEM') {
@@ -137,17 +135,10 @@ function indexForecastGroups({
         ownForecasts.set(id, { value: id, label: name, detail: index });
       }
     }
-    for (const { id, name, origin, marketForecast } of curves) {
-      if (marketForecast) continue;
-      const group = origin === 'OWN' ? own : others;
-      group.set(id, { value: id, label: name });
-    }
   }
   return [
     { label: 'Do mercado', options: [...market.values()] },
     { label: 'Minhas previsões', options: [...ownForecasts.values()] },
-    { label: 'Minhas curvas', options: [...own.values()] },
-    { label: 'Outras curvas', options: [...others.values()] },
   ].filter(({ options }) => options.length > 0);
 }
 
@@ -296,26 +287,18 @@ export function SimulationListFilterBar({
         <FilterSelect
           label="Previsão"
           icon={CurveIcon}
-          value={filters.forecastId ?? filters.curveId}
+          value={filters.forecastId}
           groups={
             options.data
               ? withUnlisted(
                   indexForecastGroups(options.data),
-                  filters.forecastId ?? filters.curveId,
+                  filters.forecastId,
                   'Previsão excluída',
                 )
               : []
           }
           disabled={!options.data}
-          onChange={(value) => {
-            const isForecast = options.data?.remunerations.some(
-              ({ forecasts }) => forecasts.some(({ id }) => id === value),
-            );
-            onChange({
-              curveId: isForecast ? null : value,
-              forecastId: isForecast ? value : null,
-            });
-          }}
+          onChange={(value) => onChange({ forecastId: value })}
         />
         <FilterSelect
           label="Título"

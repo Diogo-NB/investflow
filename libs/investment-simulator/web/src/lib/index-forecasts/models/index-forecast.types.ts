@@ -1,4 +1,4 @@
-import type { CurveInterval, HeldValue } from '../../curves/models/curve.types';
+import type { CurveInterval } from '../../curves/models/curve.types';
 import type { EconomicIndex } from '../../offers/models/offer-terms';
 import type { ContentOrigin } from '../../offers/models/offer.types';
 
@@ -35,6 +35,11 @@ export interface ExpectedInterval {
   // Null for the last one, which has no end.
   readonly endDate: string | null;
   readonly value: string;
+}
+
+export interface HeldValue {
+  readonly value: string;
+  readonly annualEquivalent: string;
 }
 
 export interface IndexForecastDetail {
