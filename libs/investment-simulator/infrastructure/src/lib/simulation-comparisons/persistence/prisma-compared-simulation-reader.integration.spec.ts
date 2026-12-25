@@ -30,7 +30,6 @@ import Decimal from 'decimal.js';
 import { PrismaOfferRepository } from '../../offers/persistence/prisma-offer.repository';
 import { PrismaSimulationRepository } from '../../simulations/persistence/prisma-simulation.repository';
 import { GetSimulationComparisonQueryHandler } from '../queries/get-simulation-comparison.query-handler';
-import { PrismaSimulationInputFingerprintReader } from '../../simulations/persistence/prisma-simulation-input-fingerprint-reader';
 import { PrismaComparedSimulationReader } from './prisma-compared-simulation-reader';
 import { PrismaSimulationAssumptionsReader } from '../../simulations/persistence/prisma-simulation-assumptions-reader';
 
@@ -175,10 +174,7 @@ describe('Compared simulations PostgreSQL read', () => {
       prisma,
       clock,
       new BuildSimulationComparisonUseCase(
-        new PrismaComparedSimulationReader(
-          prisma,
-          new PrismaSimulationInputFingerprintReader(prisma),
-        ),
+        new PrismaComparedSimulationReader(prisma),
       ),
       new PrismaSimulationAssumptionsReader(prisma),
     );
@@ -201,10 +197,7 @@ describe('Compared simulations PostgreSQL read', () => {
     });
 
     const found = (
-      await new PrismaComparedSimulationReader(
-        prisma,
-        new PrismaSimulationInputFingerprintReader(prisma),
-      ).findOwned(ownerId, [
+      await new PrismaComparedSimulationReader(prisma).findOwned(ownerId, [
         kept.id,
         waiting.id,
         gone.id,

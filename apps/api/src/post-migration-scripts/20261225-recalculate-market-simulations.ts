@@ -7,8 +7,9 @@ import { EEconomicIndex } from '@investflow/investment-simulator-domain';
 import { Result } from '@investflow/shared-domain';
 import type { PostMigrationScript } from '@investflow/shared-infrastructure';
 
-// Results on the market recorded the revision of a curve, and now record the
-// values read, so every one of them is outdated until it is calculated again.
+// Results on the market recorded the values revision of a curve, and now record
+// that of its forecast, so every one of them is outdated until it is calculated
+// again.
 export const recalculateMarketSimulations: PostMigrationScript = {
   id: '20261225-recalculate-market-simulations',
   async run(app) {

@@ -88,11 +88,8 @@ export class IndexValuesUsed extends ValueObject<IndexValuesUsed> {
 
   // The value first read from a date on, and each one that differs from the one
   // before it, so two of them give the same list exactly when every value read is
-  // the same. Without a last date, it goes on to the last value.
-  changesBetween(
-    from: CalendarDate,
-    to: CalendarDate | null = null,
-  ): readonly IndexValueChange[] {
+  // the same.
+  changesFrom(from: CalendarDate): readonly IndexValueChange[] {
     const convention = INDEX_VALUE_CONVENTIONS[this.index];
     const last = this.intervals.length - 1;
     const changes: IndexValueChange[] = [];
@@ -101,7 +98,6 @@ export class IndexValuesUsed extends ValueObject<IndexValuesUsed> {
       const date = convention.firstDateReadFrom(
         range.start.isBefore(from) ? from : range.start,
       );
-      if (to && date.isAfter(to)) break;
       // An interval of days nobody reads gives way to the next one.
       if (changes.at(-1)?.date.equals(date)) changes.pop();
       if (!changes.at(-1)?.value.equals(value)) changes.push({ date, value });

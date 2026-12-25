@@ -27,6 +27,9 @@ export class SimulationCalculationPremisesLoader {
   }: Simulation): Promise<Result<SimulationCalculationPremises, AppError>> {
     const offer = await this.offerRepository.findById(offerId);
     if (offer.isErr()) return offer;
+    // Before the curve: published values are committed before they raise the
+    // forecast's revision, so whoever reads the new revision finds them. A result
+    // read the other way around could keep old values under it.
     const forecast = forecastId
       ? await this.forecastRepository.findById(forecastId)
       : Result.ok(null);

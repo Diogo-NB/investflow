@@ -47,11 +47,6 @@ export abstract class Indexation extends ValueObject<Indexation> {
     return last.valuePeriod;
   }
 
-  // The earliest one, for a title bought on this date.
-  abstract firstValuePeriodFrom(
-    investmentDate: CalendarDate,
-  ): CalendarDateRange;
-
   // Whole periods from the last one back, without end, since a title may be
   // bought at any time.
   protected abstract periodsBackFromMaturity(): Iterable<IndexationPeriod>;
@@ -74,11 +69,6 @@ export class DailyIndexation extends Indexation {
       throw unsuitableIndex(index);
     }
     return new DailyIndexation(index, maturityDate);
-  }
-
-  firstValuePeriodFrom(investmentDate: CalendarDate): CalendarDateRange {
-    const day = BusinessDayCalendar.businessDayOnOrAfter(investmentDate);
-    return CalendarDateRange.of(day, day);
   }
 
   protected *periodsBackFromMaturity(): Iterable<IndexationPeriod> {
@@ -128,13 +118,6 @@ export class MonthlyIndexation extends Indexation {
   // Or the last day of a shorter month.
   get anniversaryDay(): number {
     return this.maturityDate.day;
-  }
-
-  firstValuePeriodFrom(investmentDate: CalendarDate): CalendarDateRange {
-    const day = BusinessDayCalendar.businessDayOnOrAfter(investmentDate);
-    let monthsBefore = 0;
-    while (this.anniversary(monthsBefore + 1).isAfter(day)) monthsBefore++;
-    return this.monthAppliedOn(this.anniversary(monthsBefore)).days;
   }
 
   // Spreads each month's variation evenly over all the business days between

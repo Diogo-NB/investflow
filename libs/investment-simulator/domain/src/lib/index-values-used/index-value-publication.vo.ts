@@ -49,11 +49,11 @@ export class IndexValuePublication extends ValueObject<IndexValuePublication> {
     const before = IndexValuesUsedBuilder.build(
       this.previous,
       forecast,
-    ).changesBetween(firstDate);
+    ).changesFrom(firstDate);
     const after = IndexValuesUsedBuilder.build(
       this.current,
       forecast,
-    ).changesBetween(firstDate);
+    ).changesFrom(firstDate);
     return (
       before.length !== after.length ||
       before.some(

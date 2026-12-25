@@ -10,10 +10,11 @@ import { Prisma } from '@prisma/client';
 import { SimulationQueryError } from '../queries/simulation-query.error';
 import {
   inputFingerprintSelect,
-  PrismaSimulationInputFingerprintReader,
-} from './prisma-simulation-input-fingerprint-reader';
+  SimulationInputFingerprintMapper,
+} from './simulation-input-fingerprint.mapper';
 
 const resultValiditySelect = {
+  id: true,
   ...inputFingerprintSelect,
   calculation: { select: { status: true } },
   result: { select: { inputFingerprint: true } },
@@ -28,10 +29,7 @@ type ResultValidityRecord = Prisma.SimulationGetPayload<{
 export class PrismaSimulationResultValidityReader
   implements SimulationResultValidityReader
 {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly fingerprints: PrismaSimulationInputFingerprintReader,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   findOwned(
     ownerId: string,
@@ -45,28 +43,23 @@ export class PrismaSimulationResultValidityReader
           where: { id: { in: [...simulationIds] }, ownerId, deletedAt: null },
           select: resultValiditySelect,
         });
-        const current = await this.fingerprints.readFor(records);
         return new Map(
-          records.map((record) => [
-            record.id,
-            this.toDomain(record, current.get(record.id) as InputFingerprint),
-          ]),
+          records.map((record) => [record.id, this.toDomain(record)]),
         );
       },
       (cause) => new SimulationQueryError(cause),
     );
   }
 
-  private toDomain(
-    { id, calculation, result }: ResultValidityRecord,
-    currentInputFingerprint: InputFingerprint,
-  ): SimulationResultValidity {
+  private toDomain(record: ResultValidityRecord): SimulationResultValidity {
+    const { id, calculation, result } = record;
     if (!calculation) {
       throw new Error(`Simulation ${id} without a calculation row`);
     }
     return SimulationResultValidity.create({
       calculationStatus: calculation.status as ESimulationCalculationStatus,
-      currentInputFingerprint,
+      currentInputFingerprint:
+        SimulationInputFingerprintMapper.toDomain(record),
       resultInputFingerprint: result
         ? InputFingerprint.restore(result.inputFingerprint)
         : null,

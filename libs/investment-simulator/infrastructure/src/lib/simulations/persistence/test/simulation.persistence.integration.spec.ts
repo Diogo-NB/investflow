@@ -1,10 +1,4 @@
-import {
-  CalculateSimulationCommand,
-  CalculateSimulationUseCase,
-  PUBLISHED_CURVE_NAMES,
-  RemunerationCodec,
-  SimulationCalculationPremisesLoader,
-} from '@investflow/investment-simulator-application';
+import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
   EEconomicIndex,
   ETitleType,
@@ -46,10 +40,6 @@ import { ListSimulationMonthlyBalancesQueryHandler } from '../../queries/list-si
 import { ListSimulationsQueryHandler } from '../../queries/list-simulations.query-handler';
 import { PrismaIndexForecastRepository } from '../../../index-forecasts/persistence/prisma-index-forecast.repository';
 import { PrismaSimulationRepository } from '../prisma-simulation.repository';
-import {
-  inputFingerprintSelect,
-  PrismaSimulationInputFingerprintReader,
-} from '../prisma-simulation-input-fingerprint-reader';
 import { PrismaSimulationResultValidityReader } from '../prisma-simulation-result-validity-reader';
 import { PrismaSimulationAssumptionsReader } from '../prisma-simulation-assumptions-reader';
 
@@ -60,7 +50,7 @@ if (!connectionString) {
   );
 }
 
-// As publishedCurve() leaves every index.
+// The last date of the curve of savedSimulation().
 const PUBLISHED_THROUGH = CalendarDate.of('2026-12-31');
 
 const calculation = new SimulationCalculationService(
@@ -246,36 +236,6 @@ describe('Simulation PostgreSQL persistence', () => {
       forecastId: null,
     });
   }
-
-  // The curve that publishes an index, which every forecast of it reads.
-  async function publishedCurve(
-    index: EEconomicIndex.CDI | EEconomicIndex.SELIC,
-  ) {
-    const curve = Curve.create(
-      {
-        ownerId: null,
-        index,
-        name: PUBLISHED_CURVE_NAMES[index],
-        intervals: [
-          CurveInterval.create(
-            CalendarDateRange.of(
-              CalendarDate.of('2026-01-01'),
-              CalendarDate.of('2026-12-31'),
-            ),
-            IndexValue.of('0.1415'),
-          ),
-        ],
-      },
-      at('2026-10-09'),
-    ).value;
-    curveIds.push(curve.id);
-    expect((await curves.save(curve)).isOk()).toBe(true);
-    return curve;
-  }
-
-  let selic: Promise<Curve> | undefined;
-  // Created once: an index has a single published curve.
-  const publishedSelic = () => (selic ??= publishedCurve(EEconomicIndex.SELIC));
 
   async function load(id: string) {
     return (await simulations.findOwned(id, ownerId)).value;
@@ -570,10 +530,7 @@ describe('Simulation PostgreSQL persistence', () => {
 
   it('reads the result as unsettled after its offer changes until it is calculated again', async () => {
     const { simulation, offer, curve } = await savedSimulation();
-    const validities = new PrismaSimulationResultValidityReader(
-      prisma,
-      new PrismaSimulationInputFingerprintReader(prisma),
-    );
+    const validities = new PrismaSimulationResultValidityReader(prisma);
     const workspace = new GetSimulationWorkspaceQueryHandler(
       prisma,
       { today: () => CalendarDate.of('2026-10-16') } as Clock,
@@ -693,10 +650,10 @@ describe('Simulation PostgreSQL persistence', () => {
       expect(saved.isOk()).toBe(true);
 
       const validity = (
-        await new PrismaSimulationResultValidityReader(
-          prisma,
-          new PrismaSimulationInputFingerprintReader(prisma),
-        ).findOwned(ownerId, [simulation.id])
+        await new PrismaSimulationResultValidityReader(prisma).findOwned(
+          ownerId,
+          [simulation.id],
+        )
       ).value.get(simulation.id);
 
       expect(validity).toMatchObject({
@@ -721,10 +678,7 @@ describe('Simulation PostgreSQL persistence', () => {
         )
       ).isOk(),
     ).toBe(true);
-    const reader = new PrismaSimulationResultValidityReader(
-      prisma,
-      new PrismaSimulationInputFingerprintReader(prisma),
-    );
+    const reader = new PrismaSimulationResultValidityReader(prisma);
     const ids = [simulation.id, deleted.id, generateUuid()];
 
     const found = (await reader.findOwned(ownerId, ids)).value;
@@ -854,9 +808,8 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(await found(EEconomicIndex.CDI)).toEqual([]);
   });
 
-  it('keeps a result on a forecast until a value it read changes', async () => {
+  it('keeps a result on a forecast until its values change', async () => {
     const { simulation: onCurve, offer, curve } = await savedSimulation();
-    const published = await publishedCurve(EEconomicIndex.CDI);
     const forecast = IndexForecast.create({
       ownerId,
       index: EEconomicIndex.CDI,
@@ -867,13 +820,6 @@ describe('Simulation PostgreSQL persistence', () => {
       publishedThrough: PUBLISHED_THROUGH,
     }).value;
     expect((await forecasts.save(forecast)).isOk()).toBe(true);
-    // The title reads until 2 January 2030, after the last published value.
-    const longer = (await offers.findById(offer.id)).value;
-    longer.edit(
-      { maturityDate: CalendarDate.of('2030-01-03') },
-      at('2026-10-09'),
-    );
-    expect((await offers.save(longer)).isOk()).toBe(true);
     const created = Simulation.create(
       {
         ownerId,
@@ -889,11 +835,8 @@ describe('Simulation PostgreSQL persistence', () => {
       at('2026-10-09'),
     );
     expect((await simulations.save(created)).isOk()).toBe(true);
-    await calculated(created.id, longer, published, '2026-10-09', forecast);
-    const validities = new PrismaSimulationResultValidityReader(
-      prisma,
-      new PrismaSimulationInputFingerprintReader(prisma),
-    );
+    await calculated(created.id, offer, curve, '2026-10-09', forecast);
+    const validities = new PrismaSimulationResultValidityReader(prisma);
     const isSettled = async () =>
       (await validities.findOwned(ownerId, [created.id])).value.get(created.id)
         ?.isSettled;
@@ -943,123 +886,34 @@ describe('Simulation PostgreSQL persistence', () => {
     );
     expect((await forecasts.save(edited)).isOk()).toBe(true);
     expect(await isSettled()).toBe(false);
-    await calculated(created.id, longer, published, '2026-10-11', edited);
+    await calculated(created.id, offer, curve, '2026-10-11', edited);
     expect(await isSettled()).toBe(true);
 
-    const publish = async (date: string, value: string) => {
-      const current = (await curves.findById(published.id)).value;
-      const applied = current.applyPublishedValues(
-        [
-          {
-            referenceDate: CalendarDate.of(date),
-            value: IndexValue.of(value),
-          },
-        ],
-        at('2026-10-12'),
-      );
-      expect(applied.isOk()).toBe(true);
-      expect((await curves.save(current)).isOk()).toBe(true);
-    };
-    await publish('2027-01-04', '0.1415');
-    expect(await isSettled()).toBe(true);
-    await publish('2027-01-05', '0.139');
+    // As when the simulation is saved while the forecast is being deleted.
+    const deleted = (await forecasts.findById(forecast.id)).value;
+    deleted.delete(ownerId, 0, at('2026-10-12'));
+    expect((await forecasts.save(deleted)).isOk()).toBe(true);
     expect(await isSettled()).toBe(false);
   });
 
-  // The calculation records the fingerprint from what it loaded, and the reader
-  // tells from its own query whether that is still current.
-  it.each([
-    ['a forecast', /offerTerms:1\|indexValues:"2026-01-02=0.1415/],
-    ['a curve', /offerTerms:1\|curveValues:1/],
-    ['a fixed rate', /offerTerms:1\|curveValues:null/],
-    ['a deleted offer', /offerTerms:null\|curveValues:null/],
-    ['a deleted curve', /offerTerms:null\|curveValues:null/],
-    ['a deleted forecast', /offerTerms:null\|curveValues:null/],
-  ] as const)(
-    'reads the fingerprint the calculation records on %s',
-    async (premise, text) => {
-      const { offer: onCdi, curve } = await savedSimulation();
-      const isFixed = premise === 'a fixed rate';
-      const isOnForecast =
-        premise === 'a forecast' || premise === 'a deleted forecast';
-      const offer = isFixed
-        ? Offer.create(
-            {
-              ownerId: null,
-              titleType: ETitleType.CDB,
-              name: 'Integration 12% a.a.',
-              issuerName,
-              maturityDate: CalendarDate.of('2027-01-04'),
-              redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-              remunerationTerms: RemunerationCodec.decode({
-                kind: 'PREFIXED',
-                rate: '0.12',
-              }),
-            },
-            at('2026-10-09'),
-          ).value
-        : onCdi;
-      if (isFixed) expect((await offers.save(offer)).isOk()).toBe(true);
-      const forecast = IndexForecast.create({
-        ownerId,
-        index: EEconomicIndex.SELIC,
-        name: 'Queda lenta',
-        steps: [
-          ForecastStep.of(CalendarDate.of('2027-01-01'), IndexValue.of('0.12')),
-        ],
-        publishedThrough: PUBLISHED_THROUGH,
-      }).value;
-      expect((await forecasts.save(forecast)).isOk()).toBe(true);
-      if (isOnForecast) await publishedSelic();
-      const simulation = Simulation.create(
-        {
-          ownerId,
-          offerId: offer.id,
-          investment: InvestmentInputs.create({
-            principal: Money.of('1000'),
-            investmentDate: CalendarDate.of('2026-01-02'),
-            curveId: isFixed || isOnForecast ? null : curve.id,
-            forecastId: isOnForecast ? forecast.id : null,
-          }),
-        },
-        cause(),
-        at('2026-10-09'),
-      );
-      expect((await simulations.save(simulation)).isOk()).toBe(true);
-      if (premise === 'a deleted offer') {
-        await offers.save(offer.delete(at('2026-10-10')));
-      }
-      if (premise === 'a deleted curve') {
-        await curves.save(curve.delete(at('2026-10-10')));
-      }
-      if (premise === 'a deleted forecast') {
-        // As when the simulation is saved while the forecast is being deleted.
-        await forecasts.save(
-          forecast.delete(ownerId, 0, at('2026-10-10')).value,
-        );
-      }
+  it.each(['offer', 'curve'] as const)(
+    'reads a calculated result as current until its %s is deleted',
+    async (premise) => {
+      const { simulation, offer, curve } = await savedSimulation();
+      const validities = new PrismaSimulationResultValidityReader(prisma);
+      const isSettled = async () =>
+        (await validities.findOwned(ownerId, [simulation.id])).value.get(
+          simulation.id,
+        )?.isSettled;
+      expect(await isSettled()).toBe(true);
 
-      const calculated = await new CalculateSimulationUseCase(
-        simulations,
-        new SimulationCalculationPremisesLoader(offers, curves, forecasts),
-        calculation,
-        clock,
-      ).execute(CalculateSimulationCommand.of(simulation.id));
-      expect(calculated.isOk()).toBe(true);
-      const recorded = (
-        await load(simulation.id)
-      ).calculation.inputFingerprint?.toString();
-      const read = await new PrismaSimulationInputFingerprintReader(
-        prisma,
-      ).readFor(
-        await prisma.client.simulation.findMany({
-          where: { id: simulation.id },
-          select: inputFingerprintSelect,
-        }),
-      );
+      const deleted =
+        premise === 'offer'
+          ? await offers.save(offer.delete(at('2026-10-10')))
+          : await curves.save(curve.delete(at('2026-10-10')));
 
-      expect(read.get(simulation.id)?.toString()).toBe(recorded);
-      expect(recorded).toMatch(text);
+      expect(deleted.isOk()).toBe(true);
+      expect(await isSettled()).toBe(false);
     },
   );
 
@@ -1078,10 +932,7 @@ describe('Simulation PostgreSQL persistence', () => {
     const { simulation } = await savedSimulation();
     const list = new ListSimulationsQueryHandler(
       prisma,
-      new PrismaSimulationResultValidityReader(
-        prisma,
-        new PrismaSimulationInputFingerprintReader(prisma),
-      ),
+      new PrismaSimulationResultValidityReader(prisma),
     );
     const ids = async (q: string) =>
       (
@@ -1116,10 +967,7 @@ describe('Simulation PostgreSQL persistence', () => {
     expect((await simulations.save(uncalculated)).isOk()).toBe(true);
     const list = new ListSimulationsQueryHandler(
       prisma,
-      new PrismaSimulationResultValidityReader(
-        prisma,
-        new PrismaSimulationInputFingerprintReader(prisma),
-      ),
+      new PrismaSimulationResultValidityReader(prisma),
     );
 
     const { items, total } = (

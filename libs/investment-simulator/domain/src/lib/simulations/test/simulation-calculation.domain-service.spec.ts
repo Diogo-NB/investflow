@@ -131,11 +131,7 @@ describe('SimulationCalculationService', () => {
               forecastId: null,
             },
             {
-              offer: {
-                titleType: ETitleType.CDB,
-                termsRevision: 1,
-                maturityDate: CalendarDate.of('2030-01-02'),
-              },
+              offer: { titleType: ETitleType.CDB, termsRevision: 1 },
               curve,
               forecast: null,
             },
@@ -164,11 +160,7 @@ describe('SimulationCalculationService', () => {
               forecastId: null,
             },
             {
-              offer: {
-                titleType: ETitleType.CDB,
-                termsRevision: 1,
-                maturityDate: CalendarDate.of('2030-01-02'),
-              },
+              offer: { titleType: ETitleType.CDB, termsRevision: 1 },
               curve: null,
               forecast: null,
             },
@@ -221,11 +213,7 @@ describe('SimulationCalculationService', () => {
               forecastId: forecast.id,
             },
             {
-              offer: {
-                titleType: ETitleType.CDB,
-                termsRevision: 1,
-                maturityDate: CalendarDate.of('2026-01-06'),
-              },
+              offer: { titleType: ETitleType.CDB, termsRevision: 1 },
               curve,
               forecast,
             },

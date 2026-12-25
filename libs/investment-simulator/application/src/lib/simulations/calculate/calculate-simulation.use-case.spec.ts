@@ -7,6 +7,7 @@ import {
   SimulationCalculationService,
   SimulationCalculationStaleError,
   FoundPremises,
+  IndexForecast,
   Simulation,
   SimulationResult,
 } from '@investflow/investment-simulator-domain';
@@ -130,6 +131,49 @@ describe('CalculateSimulationUseCase', () => {
     expect(simulation.calculation.status).toBe(
       ESimulationCalculationStatus.CALCULATED,
     );
+  });
+
+  it('outdates a result when values that contradict its forecast are published while it is read', async () => {
+    const market = (valuesRevision: number) =>
+      IndexForecast.reconstitute({
+        id: 'market-cdi',
+        ownerId: null,
+        index: EEconomicIndex.CDI,
+        name: 'Do mercado',
+        steps: [],
+        survey: null,
+        revision: valuesRevision,
+        valuesRevision,
+        valuesRevisionPublishedThrough: null,
+        deletedAt: null,
+      });
+    const { simulation, offers, curves, forecasts, execute } = setup(
+      null,
+      'market-cdi',
+    );
+    const offer = cdiOffer();
+    offers.findById.mockResolvedValue(Result.ok(offer));
+    let stored = { curve: cdiCurve(), forecast: market(1) };
+    // The publication is committed between the two reads, whichever comes first.
+    const readThenPublish = <T>(value: T) => {
+      stored = { curve: cdiCurve(null, '2025-12-01'), forecast: market(2) };
+      return Promise.resolve(Result.ok(value));
+    };
+    forecasts.findById.mockImplementation(() =>
+      readThenPublish(stored.forecast),
+    );
+    curves.findSystemCurve.mockImplementation(() =>
+      readThenPublish(stored.curve),
+    );
+
+    expect((await execute()).isOk()).toBe(true);
+
+    expect(simulation.result?.inputFingerprint.toString()).toBe(
+      recordedFrom(simulation, { offer, forecast: market(1) }),
+    );
+    expect(
+      SimulationCalculationService.isCurrent(simulation, { offer, ...stored }),
+    ).toBe(false);
   });
 
   it('records an uncovered period as invalid without retrying', async () => {

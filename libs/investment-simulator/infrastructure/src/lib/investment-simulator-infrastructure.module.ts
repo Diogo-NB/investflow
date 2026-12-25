@@ -31,7 +31,6 @@ import { SimulationRecalculationConsumer } from './simulations/messaging/simulat
 import { SimulationCalculationConsumer } from './simulations/messaging/simulation-calculation.consumer';
 import { PrismaSimulationRepository } from './simulations/persistence/prisma-simulation.repository';
 import { PrismaSimulationAssumptionsReader } from './simulations/persistence/prisma-simulation-assumptions-reader';
-import { PrismaSimulationInputFingerprintReader } from './simulations/persistence/prisma-simulation-input-fingerprint-reader';
 import { PrismaSimulationResultValidityReader } from './simulations/persistence/prisma-simulation-result-validity-reader';
 import { ListSimulationMonthlyBalancesQueryHandler } from './simulations/queries/list-simulation-monthly-balances.query-handler';
 import { ListSimulationsQueryHandler } from './simulations/queries/list-simulations.query-handler';
@@ -89,7 +88,6 @@ import { IndexForecastsModule } from './index-forecasts/index-forecasts.module';
       provide: SimulationAssumptionsReader,
       useClass: PrismaSimulationAssumptionsReader,
     },
-    PrismaSimulationInputFingerprintReader,
     {
       provide: SimulationResultValidityReader,
       useClass: PrismaSimulationResultValidityReader,

@@ -49,7 +49,7 @@ function nextPeriod(curve: PublishedIndexValues): CalendarDateRange {
 
 const valuesRead = (curve: PublishedIndexValues, forecast: IndexForecast) =>
   IndexValuesUsedBuilder.build(curve, forecast)
-    .changesBetween(START)
+    .changesFrom(START)
     .map(({ date, value }) => `${date.toIsoString()}=${value.value}`)
     .join();
 

@@ -30,11 +30,7 @@ function fingerprint(simulationRevision: number) {
       forecastId: null,
     },
     {
-      offer: {
-        titleType: ETitleType.CDB,
-        termsRevision: 1,
-        maturityDate: CalendarDate.of('2030-01-02'),
-      },
+      offer: { titleType: ETitleType.CDB, termsRevision: 1 },
       curve: null,
       forecast: null,
     },

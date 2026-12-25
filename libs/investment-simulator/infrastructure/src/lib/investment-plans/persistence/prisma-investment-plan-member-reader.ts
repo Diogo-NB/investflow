@@ -15,8 +15,8 @@ import { PrismaService } from '@investflow/shared-infrastructure';
 import { Prisma } from '@prisma/client';
 import {
   inputFingerprintSelect,
-  PrismaSimulationInputFingerprintReader,
-} from '../../simulations/persistence/prisma-simulation-input-fingerprint-reader';
+  SimulationInputFingerprintMapper,
+} from '../../simulations/persistence/simulation-input-fingerprint.mapper';
 import { InvestmentPlanQueryError } from '../queries/investment-plan-query.error';
 
 const memberSelect = {
@@ -55,10 +55,7 @@ type MemberRecord = Prisma.InvestmentPlanSimulationGetPayload<{
 export class PrismaInvestmentPlanMemberReader
   implements InvestmentPlanMemberReader
 {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly fingerprints: PrismaSimulationInputFingerprintReader,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   findByPlans(
     ownerId: string,
@@ -85,20 +82,10 @@ export class PrismaInvestmentPlanMemberReader
             },
           },
         });
-        const current = await this.fingerprints.readFor(
-          plans.flatMap(({ simulations }) =>
-            simulations.map(({ simulation }) => simulation),
-          ),
-        );
         return new Map(
           plans.map(({ id, simulations }) => [
             id,
-            simulations.map(({ simulation }) =>
-              this.toDomain(
-                simulation,
-                current.get(simulation.id) as InputFingerprint,
-              ),
-            ),
+            simulations.map((record) => this.toDomain(record)),
           ]),
         );
       },
@@ -106,16 +93,15 @@ export class PrismaInvestmentPlanMemberReader
     );
   }
 
-  private toDomain(
-    { offer, calculation, result }: MemberRecord['simulation'],
-    currentInputFingerprint: InputFingerprint,
-  ): InvestmentPlanMember {
+  private toDomain({ simulation }: MemberRecord): InvestmentPlanMember {
+    const { offer, calculation, result } = simulation;
     if (!calculation) {
       throw new Error('A plan member without a calculation row');
     }
     return InvestmentPlanMember.create({
       calculationStatus: calculation.status as ESimulationCalculationStatus,
-      currentInputFingerprint,
+      currentInputFingerprint:
+        SimulationInputFingerprintMapper.toDomain(simulation),
       redemptionTerms: RedemptionTerms.create(offer.redemptionType),
       lastResult: result && {
         inputFingerprint: InputFingerprint.restore(result.inputFingerprint),

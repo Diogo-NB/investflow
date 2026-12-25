@@ -16,11 +16,12 @@ import { Prisma } from '@prisma/client';
 import Decimal from 'decimal.js';
 import {
   inputFingerprintSelect,
-  PrismaSimulationInputFingerprintReader,
-} from '../../simulations/persistence/prisma-simulation-input-fingerprint-reader';
+  SimulationInputFingerprintMapper,
+} from '../../simulations/persistence/simulation-input-fingerprint.mapper';
 import { SimulationComparisonQueryError } from '../queries/simulation-comparison-query.error';
 
 const comparedSimulationSelect = {
+  id: true,
   ...inputFingerprintSelect,
   calculation: { select: { status: true } },
   result: {
@@ -46,10 +47,7 @@ type ComparedSimulationRecord = Prisma.SimulationGetPayload<{
 export class PrismaComparedSimulationReader
   implements ComparedSimulationReader
 {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly fingerprints: PrismaSimulationInputFingerprintReader,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   findOwned(
     ownerId: string,
@@ -66,29 +64,24 @@ export class PrismaComparedSimulationReader
           where: { id: { in: [...simulationIds] }, ownerId, deletedAt: null },
           select: comparedSimulationSelect,
         });
-        const current = await this.fingerprints.readFor(records);
         return new Map(
-          records.map((record) => [
-            record.id,
-            this.toDomain(record, current.get(record.id) as InputFingerprint),
-          ]),
+          records.map((record) => [record.id, this.toDomain(record)]),
         );
       },
       (cause) => new SimulationComparisonQueryError(cause),
     );
   }
 
-  private toDomain(
-    { id, calculation, result }: ComparedSimulationRecord,
-    currentInputFingerprint: InputFingerprint,
-  ): ComparedSimulation {
+  private toDomain(record: ComparedSimulationRecord): ComparedSimulation {
+    const { id, calculation, result } = record;
     if (!calculation) {
       throw new Error(`Simulation ${id} without a calculation row`);
     }
     return ComparedSimulation.create({
       id,
       calculationStatus: calculation.status as ESimulationCalculationStatus,
-      currentInputFingerprint,
+      currentInputFingerprint:
+        SimulationInputFingerprintMapper.toDomain(record),
       lastResult: result && {
         inputFingerprint: InputFingerprint.restore(result.inputFingerprint),
         principal: Money.of(result.principal.toFixed()),

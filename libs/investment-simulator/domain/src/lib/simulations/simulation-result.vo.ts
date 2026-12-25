@@ -5,13 +5,6 @@ import {
   ValueObject,
 } from '@investflow/shared-domain';
 import { InvestmentProjection } from '../calculations/investment-projection.vo';
-import {
-  type ExpectedIndexSteps,
-  IndexValuesUsedBuilder,
-  type PublishedIndexValues,
-} from '../index-values-used/index-values-used-builder.domain-service';
-import type { IndexValuesUsed } from '../index-values-used/index-values-used.vo';
-import { Indexation } from '../offers/terms/indexation/indexation.vo';
 import { TITLE_TYPE_RULES } from '../offers/title-type-rules';
 import { ETitleType } from '../offers/title-type.enum';
 
@@ -29,13 +22,9 @@ export interface FoundPremises {
   readonly offer: {
     readonly titleType: ETitleType;
     readonly termsRevision: number;
-    readonly maturityDate: CalendarDate;
   } | null;
-  // With a forecast, the curve with the published values of its index.
-  readonly curve:
-    | (PublishedIndexValues & { readonly valuesRevision: number })
-    | null;
-  readonly forecast: ExpectedIndexSteps | null;
+  readonly curve: { readonly valuesRevision: number } | null;
+  readonly forecast: { readonly valuesRevision: number } | null;
 }
 
 const NOTHING_FOUND: FoundPremises = {
@@ -66,26 +55,18 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     { revision, investmentDate, curveId, forecastId }: SimulationReferences,
     found: FoundPremises,
   ): InputFingerprint {
-    const readsIndex = curveId !== null || forecastId !== null;
     const isComplete =
       found.offer !== null &&
-      (found.curve !== null || !readsIndex) &&
+      (found.curve !== null || curveId === null) &&
       (found.forecast !== null || forecastId === null);
     const { offer, curve, forecast } = isComplete ? found : NOTHING_FOUND;
     return InputFingerprint.of(1, {
       simulation: revision,
       offerTerms: offer?.termsRevision ?? null,
-      // A user's own curve has a revision for all its values. On a forecast they
-      // come from two aggregates that change without changing what a title
-      // reads, so the values themselves tell.
-      ...(offer && curve && forecast
-        ? {
-            indexValues: SimulationResult.valuesRead(
-              IndexValuesUsedBuilder.build(curve, forecast),
-              investmentDate,
-              offer.maturityDate,
-            ),
-          }
+      // A forecast is read with the published values of its index, and its
+      // revision rises when either changes a value, so that curve is left out.
+      ...(forecast
+        ? { forecastValues: forecast.valuesRevision }
         : { curveValues: curve?.valuesRevision ?? null }),
       methodology: offer
         ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
@@ -93,28 +74,6 @@ export class SimulationResult extends ValueObject<SimulationResult> {
           )
         : null,
     });
-  }
-
-  // The values from the first to the last date the title reads, so a result
-  // stays current while they are the same, whatever was published or edited.
-  private static valuesRead(
-    valuesUsed: IndexValuesUsed,
-    investmentDate: CalendarDate,
-    maturityDate: CalendarDate,
-  ): string {
-    const indexation = Indexation.underB3Default(
-      valuesUsed.index,
-      maturityDate,
-    );
-    return valuesUsed
-      .changesBetween(
-        indexation.firstValuePeriodFrom(investmentDate).start,
-        indexation.lastValuePeriod.end,
-      )
-      .map(
-        ({ date, value }) => `${date.toIsoString()}=${value.value.toFixed()}`,
-      )
-      .join(',');
   }
 
   get inputFingerprint(): InputFingerprint {

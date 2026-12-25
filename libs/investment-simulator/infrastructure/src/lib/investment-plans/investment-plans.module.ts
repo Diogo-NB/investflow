@@ -12,7 +12,6 @@ import {
   SimulationRepository,
 } from '@investflow/investment-simulator-application';
 import { InvestmentPlanTotalsCalculator } from '@investflow/investment-simulator-domain';
-import { PrismaSimulationInputFingerprintReader } from '../simulations/persistence/prisma-simulation-input-fingerprint-reader';
 import { PrismaSimulationRepository } from '../simulations/persistence/prisma-simulation.repository';
 import { InvestmentPlanController } from './http/investment-plan.controller';
 import { PrismaInvestmentPlanMemberReader } from './persistence/prisma-investment-plan-member-reader';
@@ -30,7 +29,6 @@ import { ListInvestmentPlansQueryHandler } from './queries/list-investment-plans
       useClass: PrismaInvestmentPlanRepository,
     },
     { provide: SimulationRepository, useClass: PrismaSimulationRepository },
-    PrismaSimulationInputFingerprintReader,
     {
       provide: InvestmentPlanMemberReader,
       useClass: PrismaInvestmentPlanMemberReader,
