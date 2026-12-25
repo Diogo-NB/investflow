@@ -7,7 +7,6 @@ import {
   EditSimulationUseCase,
   CalculateSimulationUseCase,
   FailSimulationCalculationUseCase,
-  IndexForecastsInUseReader,
   RecalculateCurveSimulationsUseCase,
   ReportForecastsChangedByPublicationUseCase,
   RecalculateOfferSimulationsUseCase,
@@ -44,7 +43,6 @@ import { GetSimulationWorkspaceQueryHandler } from './simulation-workspaces/quer
 import { CurvesModule } from './curves/curves.module';
 import { InvestmentPlansModule } from './investment-plans/investment-plans.module';
 import { OffersModule } from './offers/offers.module';
-import { PrismaIndexForecastsInUseReader } from './index-forecasts/persistence/prisma-index-forecasts-in-use-reader';
 import { IndexForecastsModule } from './index-forecasts/index-forecasts.module';
 
 @Module({
@@ -83,10 +81,6 @@ import { IndexForecastsModule } from './index-forecasts/index-forecasts.module';
     RecalculateOfferSimulationsUseCase,
     RecalculateCurveSimulationsUseCase,
     RecalculateForecastSimulationsUseCase,
-    {
-      provide: IndexForecastsInUseReader,
-      useClass: PrismaIndexForecastsInUseReader,
-    },
     ReportForecastsChangedByPublicationUseCase,
     SimulationRecalculationConsumer,
     {

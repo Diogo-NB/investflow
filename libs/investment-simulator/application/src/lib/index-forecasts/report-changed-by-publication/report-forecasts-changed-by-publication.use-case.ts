@@ -10,7 +10,7 @@ import {
   Result,
 } from '@investflow/shared-domain';
 import { CurveRepository } from '../../curves/curve.repository';
-import { IndexForecastsInUseReader } from '../index-forecasts-in-use-reader.port';
+import { IndexForecastRepository } from '../index-forecast.repository';
 import { ReportForecastsChangedByPublicationCommand } from './report-forecasts-changed-by-publication.command';
 
 // Runs when values of an index were published. A forecast keeps its steps, so
@@ -23,7 +23,7 @@ export class ReportForecastsChangedByPublicationUseCase
 {
   constructor(
     private readonly curveRepository: CurveRepository,
-    private readonly forecastsInUse: IndexForecastsInUseReader,
+    private readonly forecastRepository: IndexForecastRepository,
     private readonly events: DomainEventRecorder,
     private readonly clock: Clock,
   ) {}
@@ -38,7 +38,9 @@ export class ReportForecastsChangedByPublicationUseCase
       command.previousPublishedThrough,
     );
 
-    const inUse = await this.forecastsInUse.findByIndex(publication.index);
+    const inUse = await this.forecastRepository.findInUseByIndex(
+      publication.index,
+    );
     if (inUse.isErr()) return inUse;
 
     const changed = inUse.value.filter((forecast) =>

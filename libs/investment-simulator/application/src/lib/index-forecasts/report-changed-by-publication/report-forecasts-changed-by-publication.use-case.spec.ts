@@ -4,6 +4,7 @@ import {
   CurveInterval,
   EEconomicIndex,
   ForecastStep,
+  IndexForecast,
   IndexForecastValuesChanged,
   IndexValue,
 } from '@investflow/investment-simulator-domain';
@@ -18,15 +19,12 @@ import {
   UtcInstant,
 } from '@investflow/shared-domain';
 import { CurveRepository } from '../../curves/curve.repository';
-import {
-  IndexForecastInUse,
-  IndexForecastsInUseReader,
-} from '../index-forecasts-in-use-reader.port';
+import { indexForecastFixture } from '../shared/index-forecast-fixture';
 import { ReportForecastsChangedByPublicationCommand } from './report-forecasts-changed-by-publication.command';
 import { ReportForecastsChangedByPublicationUseCase } from './report-forecasts-changed-by-publication.use-case';
 
 const NOW = UtcInstant.ofIso('2026-12-24T12:00:00Z');
-const { CDI } = EEconomicIndex;
+const { CDI, SELIC } = EEconomicIndex;
 
 const interval = (start: string, end: string, value: string) =>
   CurveInterval.create(
@@ -48,18 +46,20 @@ const CURVE = Curve.create(
   NOW,
 ).value;
 
-const forecast = (id: string, startDate: string, value: string) => ({
-  id,
-  index: CDI,
-  steps: [ForecastStep.of(CalendarDate.of(startDate), IndexValue.of(value))],
-});
+const forecast = (startDate: string, value: string, index = CDI) =>
+  IndexForecast.create({
+    ownerId: 'user-1',
+    index,
+    name: 'Queda lenta',
+    steps: [ForecastStep.of(CalendarDate.of(startDate), IndexValue.of(value))],
+  }).value.markPersisted();
 
-function setup(inUse: Result<readonly IndexForecastInUse[], AppError>) {
-  const findByIndex = vi.fn().mockResolvedValue(inUse);
+function setup(...inUse: readonly IndexForecast[]) {
+  const { forecastRepository } = indexForecastFixture(vi.fn, ...inUse);
   const events = { record: vi.fn() } as Mocked<DomainEventRecorder>;
   const useCase = new ReportForecastsChangedByPublicationUseCase(
     { findById: async () => Result.ok(CURVE) } as unknown as CurveRepository,
-    { findByIndex } satisfies IndexForecastsInUseReader,
+    forecastRepository,
     events,
     { now: () => NOW } as unknown as Clock,
   );
@@ -70,31 +70,34 @@ function setup(inUse: Result<readonly IndexForecastInUse[], AppError>) {
         previousPublishedThrough: '2026-12-22',
       }),
     );
-  return { findByIndex, events, execute };
+  return { forecastRepository, events, execute };
 }
 
 describe('ReportForecastsChangedByPublicationUseCase', () => {
-  it('raises one event for each forecast whose values changed', async () => {
-    const { findByIndex, events, execute } = setup(
-      Result.ok([
-        forecast('expected-it', '2026-12-23', '0.134'),
-        forecast('expected-later', '2027-08-05', '0.134'),
-        forecast('expected-another', '2026-12-23', '0.13'),
-      ]),
+  it('raises one event for each forecast whose values changed, saving none', async () => {
+    const expectedIt = forecast('2026-12-23', '0.134');
+    const expectedLater = forecast('2027-08-05', '0.134');
+    const expectedAnother = forecast('2026-12-23', '0.13');
+    const ofAnotherIndex = forecast('2026-12-23', '0.13', SELIC);
+    const { forecastRepository, events, execute } = setup(
+      expectedIt,
+      expectedLater,
+      expectedAnother,
+      ofAnotherIndex,
     );
 
     expect((await execute()).value).toBe(2);
 
-    expect(findByIndex).toHaveBeenCalledWith(CDI);
     const recorded = events.record.mock.calls.flat();
     expect(recorded).toEqual([
       expect.any(IndexForecastValuesChanged),
       expect.any(IndexForecastValuesChanged),
     ]);
     expect(recorded.map(({ aggregateId }) => aggregateId)).toEqual([
-      'expected-later',
-      'expected-another',
+      expectedLater.id,
+      expectedAnother.id,
     ]);
+    expect(forecastRepository.save).not.toHaveBeenCalled();
   });
 
   it('returns a failed read so the queue retries', async () => {
@@ -103,6 +106,12 @@ describe('ReportForecastsChangedByPublicationUseCase', () => {
       kind: 'infrastructure',
     });
 
-    expect((await setup(Result.err(failure)).execute()).error).toBe(failure);
+    const { forecastRepository, events, execute } = setup();
+    vi.spyOn(forecastRepository, 'findInUseByIndex').mockResolvedValue(
+      Result.err(failure) as never,
+    );
+
+    expect((await execute()).error).toBe(failure);
+    expect(events.record).not.toHaveBeenCalled();
   });
 });

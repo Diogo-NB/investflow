@@ -10,4 +10,9 @@ export abstract class IndexForecastRepository extends Repository<IndexForecast> 
   abstract findMarketForecast(
     index: EEconomicIndex,
   ): Promise<Result<IndexForecast, AppError>>;
+
+  // Those a live simulation refers to, the market's and the users'.
+  abstract findInUseByIndex(
+    index: EEconomicIndex,
+  ): Promise<Result<readonly IndexForecast[], AppError>>;
 }

@@ -204,7 +204,7 @@ which side owns the knowledge, and say so in the plan:
 - Every port parameter or limit sits on the side that owns it.
 - No ORM type, native `Date`, or Decimal leaks out of a handler or
   repository.
-- No repository grew a list, count, or existence helper.
+- No repository grew a list for a screen, or a count or existence helper.
 - A boolean that reports success or failure is a `Result` instead.
 - A new or changed query handler that serves a screen computes its business
   facts, not its formatting.

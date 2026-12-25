@@ -138,8 +138,8 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
     forecast differs when the month is not the one expected, or when months that repeat the last published value now repeat another.
   - The event carries `previousPublishedThrough`, the last date published before. A consumer cannot read it from the
     curve, which has moved on. Several days at once, after a stop of the importer, are one comparison.
-  - **Only the domain decides which forecasts changed.** The query returns every forecast of the index that a live
-    simulation refers to and holds no part of the rule. It is optimized only when it becomes slow (see
+  - **Only the domain decides which forecasts changed.** `IndexForecastRepository.findInUseByIndex()` loads every
+    forecast of the index that a live simulation refers to, and its query holds no part of the rule. It is optimized only when it becomes slow (see
     [Fan-out at Scale](../implementation/planned/fan-out-at-scale.md)).
   - A title that matured before the change is requested too: its fingerprint did not change, so the worker stops after one read.
   - Replayed on the four real Focus surveys the tests hold, a normal day and a Copom decision that came as surveyed

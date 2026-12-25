@@ -161,9 +161,10 @@ carries per-type variation and why it is the minimum.
   `@investflow/shared-domain` and declare only what it lacks, such as an
   owner-scoped `findOwned()` beside `findById()`. They do aggregate lookup
   and persistence only, no list, count, existence, or read-model helpers.
-  The one exception is a criteria
-  lookup returning the ids of the repository's own aggregates for a
-  command-side flow, such as a fan-out (`findIdsByOffer()`). Screens read
+  The one exception is a lookup by criteria, which are stored facts and never a
+  domain rule. It returns the ids of the repository's own aggregates for a
+  command-side flow (`findIdsByOffer()`), or the aggregates themselves for a
+  background one (`findInUseByIndex()`), and never serves a screen. Screens read
   through query handlers in infrastructure, never by loading aggregates; a
   domain concept they show that spans aggregates is built by a read use case
   from a read port in domain terms (`BuildInvestmentPlanTotalsUseCase`,
@@ -217,7 +218,7 @@ Review your own diff for the mistakes this codebase has had to correct:
 - A rule checked by a use case or consumer before it calls the domain method
   that should refuse by itself.
 - Two aggregates changed in one use case or transaction.
-- A list, count, or existence helper on a command repository.
+- A list for a screen, or a count or existence helper, on a command repository.
 - One operation hidden behind a `kind`, a mode flag, or several factories.
 - A stored field that could be derived, or a new aggregate or table where a
   column works.

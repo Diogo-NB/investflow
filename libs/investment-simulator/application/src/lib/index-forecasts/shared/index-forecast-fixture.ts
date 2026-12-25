@@ -66,6 +66,14 @@ export function indexForecastFixture(
         ? Result.ok(forecast)
         : Result.err(new IndexForecastNotFoundError(index));
     }),
+    // The fixture has no simulations: every live forecast stored counts as used.
+    findInUseByIndex: spy(async (index: EEconomicIndex) =>
+      Result.ok(
+        [...forecasts.values()].filter(
+          (stored) => !stored.deletedAt && stored.index === index,
+        ),
+      ),
+    ),
     save: spy(async (forecast: IndexForecast) => {
       forecasts.set(forecast.id, forecast);
       forecast.markPersisted();

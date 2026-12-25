@@ -22,6 +22,7 @@ import {
 import {
   IndexForecastMapper,
   indexForecastInclude,
+  type IndexForecastRecord,
 } from './index-forecast.mapper';
 
 @Injectable()
@@ -56,6 +57,25 @@ export class PrismaIndexForecastRepository
     );
   }
 
+  findInUseByIndex(
+    index: EEconomicIndex,
+  ): Promise<Result<readonly IndexForecast[], RepositoryFindError>> {
+    return Result.fromPromise(
+      async () => {
+        const records = await this.prisma.client.indexForecast.findMany({
+          where: {
+            index: index as PersistedEconomicIndex,
+            deletedAt: null,
+            simulations: { some: { deletedAt: null } },
+          },
+          include: indexForecastInclude,
+        });
+        return records.map((record) => this.restore(record));
+      },
+      (error) => new RepositoryFindError('IndexForecast', index, error),
+    );
+  }
+
   private async findOne(
     where: Prisma.IndexForecastWhereInput,
     identity: string,
@@ -68,7 +88,7 @@ export class PrismaIndexForecastRepository
           where: { ...where, deletedAt: null },
           include: indexForecastInclude,
         });
-        return record ? IndexForecastMapper.toDomain(record) : null;
+        return record ? this.restore(record) : null;
       },
       (error) => new RepositoryFindError('IndexForecast', identity, error),
     );
@@ -76,8 +96,13 @@ export class PrismaIndexForecastRepository
     if (!result.value) {
       return Result.err(new IndexForecastNotFoundError(identity));
     }
-    this.storedRevisions.set(result.value, result.value.revision);
     return Result.ok(result.value);
+  }
+
+  private restore(record: IndexForecastRecord): IndexForecast {
+    const forecast = IndexForecastMapper.toDomain(record);
+    this.storedRevisions.set(forecast, forecast.revision);
+    return forecast;
   }
 
   protected async persistAggregate(

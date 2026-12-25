@@ -45,7 +45,6 @@ import { GetSimulationWorkspaceQueryHandler } from '../../../simulation-workspac
 import { ListSimulationMonthlyBalancesQueryHandler } from '../../queries/list-simulation-monthly-balances.query-handler';
 import { ListSimulationsQueryHandler } from '../../queries/list-simulations.query-handler';
 import { PrismaIndexForecastRepository } from '../../../index-forecasts/persistence/prisma-index-forecast.repository';
-import { PrismaIndexForecastsInUseReader } from '../../../index-forecasts/persistence/prisma-index-forecasts-in-use-reader';
 import { PrismaSimulationRepository } from '../prisma-simulation.repository';
 import {
   inputFingerprintSelect,
@@ -805,7 +804,7 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(byOffer).not.toContain(other.simulation.id);
   });
 
-  it('reads the forecasts of an index that a live simulation refers to', async () => {
+  it('finds the forecasts of an index that a live simulation refers to', async () => {
     const { offer } = await savedSimulation();
     const savedForecast = async (index: EEconomicIndex) => {
       const forecast = IndexForecast.create({
@@ -837,9 +836,8 @@ describe('Simulation PostgreSQL persistence', () => {
       at('2026-10-09'),
     );
     expect((await simulations.save(simulation)).isOk()).toBe(true);
-    const reader = new PrismaIndexForecastsInUseReader(prisma);
     const found = async (index: EEconomicIndex) =>
-      (await reader.findByIndex(index)).value.filter(({ id }) =>
+      (await forecasts.findInUseByIndex(index)).value.filter(({ id }) =>
         [inUse.id, unused.id].includes(id),
       );
 
@@ -856,6 +854,8 @@ describe('Simulation PostgreSQL persistence', () => {
       ['2028-07-01', 0.1],
     ]);
     expect(await found(EEconomicIndex.SELIC)).toEqual([]);
+    forecast.edit(ownerId, { name: 'Outro nome' }, at('2026-10-10'));
+    expect((await forecasts.save(forecast)).isOk()).toBe(true);
 
     const saved = (await simulations.findById(simulation.id)).value;
     expect(
