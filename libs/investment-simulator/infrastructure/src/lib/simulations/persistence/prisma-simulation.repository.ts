@@ -109,7 +109,7 @@ export class PrismaSimulationRepository
       if (simulation.ownTerms) {
         await client.titleTerms.create({
           data: {
-            ownerId: simulation.id,
+            holderId: simulation.id,
             simulationId: simulation.id,
             ...TitleTermsMapper.toPersistence(simulation.ownTerms),
           },
@@ -140,7 +140,7 @@ export class PrismaSimulationRepository
         await client.titleTerms.upsert({
           where: { simulationId: simulation.id },
           create: {
-            ownerId: simulation.id,
+            holderId: simulation.id,
             simulationId: simulation.id,
             ...terms,
           },

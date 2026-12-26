@@ -133,7 +133,7 @@ describe('PrismaOfferRepository', () => {
         name: 'CDB prefixado',
         terms: {
           create: expect.objectContaining({
-            ownerId: offer.id,
+            holderId: offer.id,
             rateValue: '0.12',
           }),
         },

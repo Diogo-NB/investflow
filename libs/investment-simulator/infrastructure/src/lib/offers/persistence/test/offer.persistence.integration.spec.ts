@@ -188,12 +188,12 @@ describe('Offer PostgreSQL persistence', () => {
 
     const terms = await prisma.client.titleTerms.findMany({
       where: { offerId: { in: [original.id, copy.id] } },
-      select: { ownerId: true, offerId: true, simulationId: true },
+      select: { holderId: true, offerId: true, simulationId: true },
     });
     expect(terms).toEqual(
       expect.arrayContaining([
-        { ownerId: original.id, offerId: original.id, simulationId: null },
-        { ownerId: copy.id, offerId: copy.id, simulationId: null },
+        { holderId: original.id, offerId: original.id, simulationId: null },
+        { holderId: copy.id, offerId: copy.id, simulationId: null },
       ]),
     );
   });

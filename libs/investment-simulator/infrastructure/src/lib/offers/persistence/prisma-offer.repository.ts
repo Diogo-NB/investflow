@@ -62,7 +62,7 @@ export class PrismaOfferRepository
       await client.offer.create({
         data: {
           ...data,
-          terms: { create: { ownerId: offer.id, ...terms } },
+          terms: { create: { holderId: offer.id, ...terms } },
         },
       });
     } else {

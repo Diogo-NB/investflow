@@ -418,19 +418,19 @@ describe('Simulation PostgreSQL persistence', () => {
     ).toBe(4);
   });
 
-  it('rejects a title terms row with no owner, two owners, or the wrong key', async () => {
+  it('rejects a title terms row with no holder, two holders, or the wrong key', async () => {
     const { simulation, offer } = await savedSimulation();
     for (const update of [
       { offerId: null },
       { simulationId: simulation.id },
-      { ownerId: generateUuid() },
+      { holderId: generateUuid() },
     ]) {
       await expect(
         prisma.client.titleTerms.update({
-          where: { ownerId: offer.id },
+          where: { holderId: offer.id },
           data: update,
         }),
-      ).rejects.toThrow('title_terms_one_owner_check');
+      ).rejects.toThrow('title_terms_one_holder_check');
     }
   });
 

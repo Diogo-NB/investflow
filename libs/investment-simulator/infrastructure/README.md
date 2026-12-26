@@ -309,7 +309,7 @@ pickers; the last answer is cached.
 ## Persistence notes
 
 Each `title_terms` row belongs to one offer or one simulation. A database
-constraint checks that the row key is the sole owner's ID. The repositories
+constraint checks that `holder_id`, the row's key, is the ID of that one. The repositories
 write or remove the row with its aggregate in the same transaction.
 
 `simulation_result_monthly_balance` keeps the business days and closing balance

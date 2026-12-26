@@ -89,7 +89,7 @@ export class TitleTermsMapper {
       rateValue: remuneration.rate,
     } satisfies Omit<
       Prisma.TitleTermsUncheckedCreateInput,
-      'ownerId' | 'offerId' | 'simulationId'
+      'holderId' | 'offerId' | 'simulationId'
     >;
   }
 }

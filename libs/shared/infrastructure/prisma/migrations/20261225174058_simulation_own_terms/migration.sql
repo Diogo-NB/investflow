@@ -41,7 +41,7 @@ DROP TYPE "offer_scope";
 
 -- CreateTable
 CREATE TABLE "title_terms" (
-    "owner_id" UUID NOT NULL,
+    "holder_id" UUID NOT NULL,
     "offer_id" UUID,
     "simulation_id" UUID,
     "title_type" "investment_title_type" NOT NULL,
@@ -51,7 +51,7 @@ CREATE TABLE "title_terms" (
     "remuneration_type" "investment_remuneration_type" NOT NULL,
     "rate_value" DECIMAL(65,30) NOT NULL,
 
-    CONSTRAINT "title_terms_pkey" PRIMARY KEY ("owner_id")
+    CONSTRAINT "title_terms_pkey" PRIMARY KEY ("holder_id")
 );
 
 -- CreateIndex
@@ -69,6 +69,6 @@ ALTER TABLE "title_terms" ADD CONSTRAINT "title_terms_simulation_id_fkey" FOREIG
 -- AddForeignKey
 ALTER TABLE "simulation" ADD CONSTRAINT "simulation_based_on_offer_id_fkey" FOREIGN KEY ("based_on_offer_id") REFERENCES "offer"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
--- Prisma cannot declare that the key belongs to exactly one owner.
-ALTER TABLE "title_terms" ADD CONSTRAINT "title_terms_one_owner_check"
-CHECK (num_nonnulls("offer_id", "simulation_id") = 1 AND "owner_id" = COALESCE("offer_id", "simulation_id"));
+-- Prisma cannot declare that the key belongs to exactly one holder.
+ALTER TABLE "title_terms" ADD CONSTRAINT "title_terms_one_holder_check"
+CHECK (num_nonnulls("offer_id", "simulation_id") = 1 AND "holder_id" = COALESCE("offer_id", "simulation_id"));

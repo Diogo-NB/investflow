@@ -48,7 +48,7 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   owns a `TitleTerms`, with an optional reference to the offer they came from.
   That reference can survive deletion of the original offer. `TitleTerms`
   validates title type, issuer, maturity, remuneration, and liquidity together
-  for both owners. Saving the simulation and its terms is one request and one
+  for both. Saving the simulation and its terms is one request and one
   aggregate transaction. Applying terms to an offer or creating an offer from
   them changes the offer. Following it is a separate choice.
 - Ownership is the Keycloak `sub` (`AuthenticatedUser.userId`); `null` means
