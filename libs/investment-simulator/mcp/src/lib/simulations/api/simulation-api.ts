@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type {
   remunerationKind,
   titleType,
+  titleTerms,
 } from '../../offers/api/offer.schema';
 import {
   monthlyBalance,
@@ -31,14 +32,21 @@ export interface SimulationSearch {
   readonly sort?: 'netAnnualReturn';
 }
 
-export interface SimulationInput {
-  readonly offerId: string;
+export type SimulationInput = (
+  | { readonly offerId: string }
+  | {
+      readonly ownTerms: Omit<z.infer<typeof titleTerms>, 'issuerName'> & {
+        readonly issuerName?: string | null;
+      };
+      readonly basedOnOfferId?: string;
+    }
+) & {
   readonly investment: {
     readonly principal: string;
     readonly investmentDate: string;
     readonly forecastId: string | null;
   };
-}
+};
 
 @Injectable()
 export class SimulationApi {

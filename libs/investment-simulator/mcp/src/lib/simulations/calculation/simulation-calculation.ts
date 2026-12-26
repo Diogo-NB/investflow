@@ -45,7 +45,7 @@ export function outdatedResultWarning({
 // that result may come from others, such as another index.
 export function resultBasisNotes({
   isSettled,
-  offer,
+  terms,
   result,
   forecast,
   priceIndexUpdate,
@@ -53,7 +53,7 @@ export function resultBasisNotes({
 }: Pick<
   Simulation,
   | 'isSettled'
-  | 'offer'
+  | 'terms'
   | 'result'
   | 'forecast'
   | 'priceIndexUpdate'
@@ -87,7 +87,7 @@ export function resultBasisNotes({
       `The balance is corrected every month on day ${dayOfMonth} by the ${index} of ` +
         `${indexLagMonths} month(s) before` +
         // Each bank writes its own contract; every bond follows this one.
-        (offer.titleType === 'TREASURY_BOND'
+        (terms.titleType === 'TREASURY_BOND'
           ? '.'
           : ", the default contract of B3. The user's title may use another one, and should " +
             'be checked.'),

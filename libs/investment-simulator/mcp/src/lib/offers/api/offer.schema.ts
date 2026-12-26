@@ -44,16 +44,21 @@ export const redemptionKind = z
 
 export const redemptionTerms = z.object({ kind: redemptionKind });
 
-export const offer = z.object({
-  id: z.string(),
+export const titleTerms = z.object({
   titleType,
-  name: z.string().nullable(),
   issuerName: z.string().nullable(),
   maturityDate: calendarDate,
   redemptionTerms,
   remunerationTerms,
+});
+
+export const offerReference = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
   origin: z
     .enum(['SYSTEM', 'OWN'])
     .describe('SYSTEM offers are visible to everybody and read-only'),
   revision: z.int(),
 });
+
+export const offer = offerReference.extend(titleTerms.shape);

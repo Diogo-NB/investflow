@@ -11,7 +11,7 @@ export class EditSimulationRequest extends ToolRequest({
     .describe('simulation.revision, as last read with get_simulation'),
   terms: simulationTerms.describe(
     'OFFER with offer.id to keep the terms, with another offer to follow it instead, or with ' +
-      'offer.basedOn.id to go back to the original one; OWN for new terms',
+      'basedOnOffer.id to go back to the original one; OWN to keep or replace own terms',
   ),
   investment: InvestmentRequest.schema.describe(
     'To keep the index values read with get_simulation: MARKET when forecast.origin is ' +

@@ -25,11 +25,6 @@ export const simulationTerms = z.discriminatedUnion('kind', [
             'without an offer',
         ),
       titleType,
-      name: z
-        .string()
-        .max(100)
-        .optional()
-        .describe('Only with basedOnOfferId: the name of that offer, if any'),
       issuerName: z
         .string()
         .max(100)
@@ -49,3 +44,25 @@ export const simulationTerms = z.discriminatedUnion('kind', [
 ]);
 
 export type SimulationTerms = z.output<typeof simulationTerms>;
+
+export function toSimulationTermsInput(terms: SimulationTerms) {
+  if (terms.kind === 'OFFER') return { offerId: terms.offerId };
+  const {
+    basedOnOfferId,
+    titleType,
+    issuerName,
+    maturityDate,
+    redemptionTerms,
+    remunerationTerms,
+  } = terms;
+  return {
+    basedOnOfferId,
+    ownTerms: {
+      titleType,
+      issuerName,
+      maturityDate,
+      redemptionTerms,
+      remunerationTerms,
+    },
+  };
+}
