@@ -78,8 +78,8 @@ export class OfferTools {
     title: 'Excluir oferta',
     description:
       "Permanently deletes one of the user's own offers. The simulations that use it stay, " +
-      'but cannot be calculated until edit_simulation gives them another offer, so check ' +
-      'them first with list_simulations (offerId). It cannot be undone: confirm with the ' +
+      'but cannot be calculated until edit_simulation gives them another offer or keeps ' +
+      "the deleted one's terms as their own (OWN), so check them first with list_simulations (offerId). It cannot be undone: confirm with the " +
       'user, naming the offer and how many simulations use it.',
     effect: 'change',
     output: z.object({ deletedOfferId: z.string() }),

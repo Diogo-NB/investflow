@@ -38,7 +38,7 @@ export type SimulationInput = (
       readonly ownTerms: Omit<z.infer<typeof titleTerms>, 'issuerName'> & {
         readonly issuerName?: string | null;
       };
-      readonly basedOnOfferId?: string;
+      readonly basedOnOfferId?: string | null;
     }
 ) & {
   readonly investment: {

@@ -1,8 +1,8 @@
 import { ToolRequest } from '@investflow/shared-mcp';
 import { InvestmentRequest } from './investment.request';
-import { simulationTerms } from './simulation-terms';
+import { newSimulationTerms } from './simulation-terms';
 
 export class CreateSimulationRequest extends ToolRequest({
-  terms: simulationTerms,
+  terms: newSimulationTerms,
   investment: InvestmentRequest.schema,
 }) {}

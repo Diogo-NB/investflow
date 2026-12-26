@@ -117,7 +117,8 @@ export class SimulationTools {
     description:
       'Replaces the terms and investment of a simulation, recalculates it, and returns it ' +
       'with its result. Read it with get_simulation first and send every field, keeping the ' +
-      'values that do not change. Send OWN to replace or keep own terms, or OFFER to follow an ' +
+      'values that do not change. Send OWN to replace or keep own terms, copying ' +
+      'terms.issuerName and basedOnOffer.id, also of a deleted offer, or OFFER to follow an ' +
       'offer. SIMULATION_REVISION_CONFLICT means it was changed ' +
       'elsewhere: read it again and confirm with the user before saving over that change.',
     effect: 'change',

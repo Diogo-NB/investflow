@@ -500,7 +500,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     const { answer } = await tools.call('edit_simulation', {
       simulationId: SIMULATION_ID,
       revision: 1,
-      terms: { kind: 'OWN', ...ownTerms, issuerName: undefined },
+      terms: { kind: 'OWN', ...ownTerms, basedOnOfferId: null },
       investment,
     });
 
@@ -513,14 +513,54 @@ describe('InvestmentSimulatorMcpModule', () => {
         route,
         body: {
           revision: 1,
-          ownTerms: expect.objectContaining({
-            remunerationTerms: ownTerms.remunerationTerms,
-          }),
+          basedOnOfferId: null,
+          ownTerms,
           investment: savedInvestment,
         },
       },
       { route: WORKSPACE, body: null },
     ]);
+  });
+
+  describe('the issuer and the original offer of own terms being edited', () => {
+    const route = `PATCH ${BASE}/simulations/${SIMULATION_ID}`;
+    const { terms } = simulationAnswer();
+    const kept = { issuerName: 'Banco X', basedOnOfferId: OFFER_ID };
+    const edit = (identification: Record<string, unknown>) =>
+      tools.call('edit_simulation', {
+        simulationId: SIMULATION_ID,
+        revision: 1,
+        terms: { kind: 'OWN', ...terms, ...identification },
+        investment,
+      });
+
+    it.each(['issuerName', 'basedOnOfferId'])(
+      'saves nothing when %s is missing',
+      async (field) => {
+        await bench({ [route]: {}, [WORKSPACE]: { body: simulationAnswer() } });
+
+        const { isError, text } = await edit({ ...kept, [field]: undefined });
+
+        expect(isError).toBe(true);
+        expect(text).toContain(field);
+        expect(tools.requests).toEqual([]);
+      },
+    );
+
+    it.each([
+      ['keeps them', kept],
+      ['clears them with null', { issuerName: null, basedOnOfferId: null }],
+    ])('%s', async (_, identification) => {
+      await bench({ [route]: {}, [WORKSPACE]: { body: simulationAnswer() } });
+
+      await edit(identification);
+
+      const { issuerName, basedOnOfferId } = identification;
+      expect(tools.requests[0].body).toMatchObject({
+        basedOnOfferId,
+        ownTerms: { issuerName },
+      });
+    });
   });
 
   it('sends only the offer fields that change, and null to clear one', async () => {
