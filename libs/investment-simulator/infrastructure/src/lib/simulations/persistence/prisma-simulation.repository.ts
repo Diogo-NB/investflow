@@ -189,7 +189,9 @@ export class PrismaSimulationRepository
     });
   }
 
-  // A failure is recorded only over the calculation the use case read: the
+  // The outcome is of the simulation revision read, which the calculation read
+  // with it can be ahead of: they are separate statements, and an edit can
+  // commit in between. A failure is recorded only over the calculation the use case read: the
   // dead-letter consumer and the worker read different queues, so an outcome
   // can land in between. Every transition sets changedAt.
   private async recordOutcome(
@@ -198,7 +200,7 @@ export class PrismaSimulationRepository
     stored: StoredState,
   ): Promise<void> {
     const { simulationId, ...calculation } = data.calculation;
-    const { simulationRevision } = stored.calculation;
+    const { revision: simulationRevision } = stored;
     const { count } = await client.simulationCalculation.updateMany({
       where: {
         simulationId,

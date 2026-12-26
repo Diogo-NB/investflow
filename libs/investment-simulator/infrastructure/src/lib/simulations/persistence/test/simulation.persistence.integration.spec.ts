@@ -370,11 +370,12 @@ describe('Simulation PostgreSQL persistence', () => {
     expect((await simulations.save(own)).isOk()).toBe(true);
     expect((await load(first.id)).ownTerms?.equals(replacement)).toBe(true);
     expect((await load(first.id)).revision).toBe(3);
+    const lateTerms = ownTerms.with({ issuerName: 'Banco atrasado' }).value;
     expect(
       stale
         .edit({
           ...edited,
-          termsSource: { ...edited.termsSource, ownTerms: replacement },
+          termsSource: { ...edited.termsSource, ownTerms: lateTerms },
         })
         .isOk(),
     ).toBe(true);
@@ -473,6 +474,55 @@ describe('Simulation PostgreSQL persistence', () => {
         fingerprintOf({ simulationRevision: 1, offer, forecast }),
       ),
     ).toBe(true);
+  });
+
+  it('discards an outcome when an edit commits while the simulation is read', async () => {
+    const { simulation, offer, forecast } = await savedSimulation();
+    const user = await load(simulation.id);
+    user.edit({
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast, '20000'),
+      cause: EDITED,
+      occurredAt: at('2026-10-10'),
+    });
+    // Prisma reads the simulation's row before its calculation's, in separate
+    // statements that see different commits.
+    const { client } = prisma;
+    const findFirst = async (query: Prisma.SimulationFindFirstArgs) => {
+      const record = await client.simulation.findFirst(query);
+      expect((await simulations.save(user)).isOk()).toBe(true);
+      const calculation = await client.simulationCalculation.findUnique({
+        where: { simulationId: simulation.id },
+      });
+      return { ...record, calculation };
+    };
+    const clientOfRead = vi
+      .spyOn(prisma, 'client', 'get')
+      .mockReturnValueOnce({ simulation: { findFirst } } as never);
+    const worker = await load(simulation.id);
+    clientOfRead.mockRestore();
+    expect(worker.revision).toBe(1);
+    expect(worker.calculation.simulationRevision).toBe(2);
+
+    worker.recordCalculation(
+      calculation.calculate({
+        simulation: worker,
+        premises: {
+          offer,
+          terms: offer.terms,
+          indexValues: { history, forecast },
+        },
+        calculatedAt: at('2026-10-10'),
+      }),
+      at('2026-10-10'),
+    );
+
+    expect((await simulations.save(worker)).error.code).toBe(
+      EAppErrorCode.SIMULATION_CALCULATION_STALE,
+    );
+    const reloaded = await load(simulation.id);
+    expect(reloaded.calculation.simulationRevision).toBe(2);
+    expect(reloaded.calculation.isPending).toBe(true);
   });
 
   it('records a failure only over the calculation it read', async () => {
