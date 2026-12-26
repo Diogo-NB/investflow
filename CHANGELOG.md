@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.0.0](https://github.com/Diogo-NB/investflow/compare/v1.2.0...v2.0.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* store own terms with the simulation ([#56](https://github.com/Diogo-NB/investflow/issues/56))
+* replace users' curves with index forecasts ([#55](https://github.com/Diogo-NB/investflow/issues/55))
+
+### Features
+
+* follow the market forecast in the CDI and SELIC curves ([#50](https://github.com/Diogo-NB/investflow/issues/50)) ([2f8ef00](https://github.com/Diogo-NB/investflow/commit/2f8ef00d802e4deeb22f888fc5495eb35632d5a0))
+* replace users' curves with index forecasts ([#55](https://github.com/Diogo-NB/investflow/issues/55)) ([881488e](https://github.com/Diogo-NB/investflow/commit/881488ec15cab26284aedcaf340f78360c4a696f))
+* run post-migration scripts in the deploy ([#53](https://github.com/Diogo-NB/investflow/issues/53)) ([086cc59](https://github.com/Diogo-NB/investflow/commit/086cc5960b88d7c128fa7c5540fcd904c45f8f38))
+* show monthly balances and monthly index values as bars ([#47](https://github.com/Diogo-NB/investflow/issues/47)) ([9400fc1](https://github.com/Diogo-NB/investflow/commit/9400fc18883e7f49c91b9e85b5668deaf6f580fb))
+* simulate Tesouro Direto bonds ([#49](https://github.com/Diogo-NB/investflow/issues/49)) ([dce7574](https://github.com/Diogo-NB/investflow/commit/dce7574d832436981c3dda9753d49da99658faae))
+* simulate with the market's or the user's index forecast ([#54](https://github.com/Diogo-NB/investflow/issues/54)) ([b4ef4f4](https://github.com/Diogo-NB/investflow/commit/b4ef4f42c2fd7e9ff9bcac01f73f1c058fe56690))
+* store own terms with the simulation ([#56](https://github.com/Diogo-NB/investflow/issues/56)) ([10efc2b](https://github.com/Diogo-NB/investflow/commit/10efc2bdf378a401bf6898dfd484949bb778e471))
+
 ## [1.2.0](https://github.com/Diogo-NB/investflow/compare/v1.1.0...v1.2.0) (2026-12-24)
 
 
