@@ -118,6 +118,14 @@ In this order:
    docker exec -i <postgres container> pg_restore --list < investflow-v1.2.0.dump | grep -c 'TABLE DATA'
    ```
 
+   The wipe also deletes the system offers, the ones every user sees, and no later step creates them again. Keep this
+   list if it answers any, to decide what to create after the release:
+
+   ```sh
+   docker exec <postgres container> psql -U investflow investflow -c "SELECT title_type, issuer_name, maturity_date,
+     redemption_type, remuneration_type, rate_value FROM offer WHERE owner_id IS NULL AND deleted_at IS NULL"
+   ```
+
 4. **Deploy the AWS stack**, from `main`:
 
    ```sh

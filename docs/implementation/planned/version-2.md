@@ -1,6 +1,6 @@
 # Version 2.0.0
 
-> **Status: agreed 2026-12-24; items 1–3 and 5 are built and unreleased.** What the version contains, its order, and
+> **Status: agreed 2026-12-24; items 1–4 are built and unreleased.** What the version contains, its order, and
 > what holds across its features. Each feature's file owns its design. Delete this file once
 > the version is released.
 
@@ -13,16 +13,20 @@ breaking change (`feat!`).
 1. [Post-migration scripts](../../architecture/deployment.md#post-migration-scripts), built: the deploy runs data changes that need the app's code.
 2. Index forecasts, built: one [forecast](../../product/index-values.md#previsão) for the market and for users.
 3. The end of the users' curves (`feat!`), built: users write forecasts instead, and "Curvas" became "Índices".
-4. [Index Yearly Values](./index-yearly-values.md).
-5. [Simulation own terms](../../architecture/recalculation.md#model), built (`feat!`).
-6. [Unlisted Simulations](./unlisted-simulations.md).
-7. [Return Above Inflation](./return-above-inflation.md).
+4. [Simulation own terms](../../architecture/recalculation.md#model), built (`feat!`).
+5. [Unlisted Simulations](./unlisted-simulations.md).
+6. [Return Above Inflation](./return-above-inflation.md).
 
-The order avoids building on what the version removes: 4 and 7 read index values through
-`IndexValuesUsed`, which 2 introduced, and 6 changes the same lists and tools as 2 and 3. Tesouro Direto and the market
+The order avoids building on what the version removes: 6 reads index values through
+`IndexValuesUsed`, which 2 introduced, and 5 changes the same lists and tools as 2 and 3. Tesouro Direto and the market
 forecast of the CDI and SELIC are already on `main` and unreleased.
 
-**Moved out (2026-12-24):** [Investment Plan Report](./investment-plan-report.md), to the backlog with no version.
+**Moved out:**
+
+- [Investment Plan Report](./investment-plan-report.md) (2026-12-24), to the backlog with no version.
+- The value of an index in each calendar year (2026-12-26). The CDI and the SELIC are already yearly rates, so only the
+  IPCA gained from it. It is a possible addition to
+  [Return Above Inflation](./return-above-inflation.md#possible-later-addition), which needs the same calculation.
 
 **Dropped:**
 
