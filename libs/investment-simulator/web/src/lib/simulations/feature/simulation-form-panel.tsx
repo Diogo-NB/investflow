@@ -278,12 +278,12 @@ function TermsActionsBar({
     if (!base) return '';
     const count =
       users.status !== 'ready'
-        ? 'As simulações que usam esta oferta serão recalculadas.'
+        ? 'As simulações que usam esta oferta serão recalculadas se o vencimento ou a remuneração mudar.'
         : users.total === 0
           ? 'Nenhuma outra simulação usa esta oferta.'
           : users.total === 1
-            ? 'A simulação que usa esta oferta será recalculada.'
-            : `As ${users.total} simulações que usam esta oferta serão recalculadas.`;
+            ? 'A simulação que usa esta oferta será recalculada se o vencimento ou a remuneração mudar.'
+            : `As ${users.total} simulações que usam esta oferta serão recalculadas se o vencimento ou a remuneração mudar.`;
     return `A oferta ${offerTermsLabel(base)} passa a ter os termos desta simulação. Para seguir a oferta depois, use "Voltar à oferta". ${count}`;
   })();
 
@@ -739,6 +739,9 @@ function SaveHint({
       return simulation.isOwnTerms
         ? 'Salvar altera os termos desta simulação e recalcula o resultado.'
         : 'Salvar guarda estes termos só nesta simulação e calcula o resultado.';
+    }
+    if (simulation.isOwnTerms) {
+      return 'Salvar recalcula o resultado com os termos próprios.';
     }
     return saved
       ? 'Salvar recalcula o resultado com a oferta e os valores atuais do índice.'
