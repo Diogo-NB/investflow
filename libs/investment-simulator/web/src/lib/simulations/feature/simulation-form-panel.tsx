@@ -111,18 +111,15 @@ function titleTypeHint({
 function OfferPicker({
   simulation,
   offers,
-  savedOffer,
   pending,
 }: {
   readonly simulation: SimulationForm;
   readonly offers: readonly OfferSummary[];
-  readonly savedOffer: SimulationWorkspace['offer'] | null;
   readonly pending: boolean;
 }) {
   const { form, values, isOwnTerms, offer } = simulation;
-  // A deleted offer is no longer listed but still names the saved choice.
-  const deleted =
-    savedOffer?.deleted === true && values.offerId === savedOffer.id;
+  // A deleted offer is no longer listed but is still the form's choice.
+  const deleted = values.offerId !== '' && !offer;
   return (
     <Controller
       control={form.control}
@@ -393,7 +390,6 @@ function OfferSection({
       <OfferPicker
         simulation={simulation}
         offers={options.offers}
-        savedOffer={saved?.offer ?? null}
         pending={pending}
       />
       {showsOwnTerms && saved && <TermsBase base={saved.basedOnOffer} />}
@@ -756,6 +752,8 @@ interface SimulationFormPanelProps {
   // The saved simulation; null while creating one.
   readonly saved: SimulationWorkspace | null;
   readonly pending: boolean;
+  // No field can change: a save or a terms action is pending.
+  readonly locked: boolean;
   readonly upToDate: boolean;
   // What a saved simulation with its own terms can do with them.
   readonly termsActions: TermsActions | null;
@@ -767,6 +765,7 @@ export function SimulationFormPanel({
   options,
   saved,
   pending,
+  locked,
   upToDate,
   termsActions,
   onSave,
@@ -787,16 +786,16 @@ export function SimulationFormPanel({
         simulation={simulation}
         options={options}
         saved={saved}
-        pending={pending}
+        pending={locked}
         termsActions={termsActions}
       />
-      <InvestmentFieldset simulation={simulation} pending={pending} />
+      <InvestmentFieldset simulation={simulation} pending={locked} />
 
       <div className="grid gap-2 border-t border-border pt-6">
         <button
           type="submit"
           className={primaryButton}
-          disabled={pending || upToDate}
+          disabled={locked || upToDate}
         >
           {pending ? (
             <>

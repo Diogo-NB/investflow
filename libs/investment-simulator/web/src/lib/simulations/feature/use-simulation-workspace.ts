@@ -13,7 +13,11 @@ import {
   simulationWorkspaceQuery,
   WORKSPACE_REFRESH_MS,
 } from '../api/simulation-api';
-import { simulationValues, withSavedForecast } from '../utils/simulation-form';
+import {
+  simulationValues,
+  withSavedForecast,
+  withSavedOffer,
+} from '../utils/simulation-form';
 import { listSearch } from '../utils/simulation-list-search';
 import {
   describeSaveProblem,
@@ -129,7 +133,10 @@ export function useSimulationWorkspace(simulationId: string) {
       loadGeneration,
       workspace: source.data,
       initialValues: simulationValues(source.data, options.data.remunerations),
-      options: withSavedForecast(options.data, source.data.forecast),
+      options: withSavedOffer(
+        withSavedForecast(options.data, source.data.forecast),
+        source.data,
+      ),
     } as const;
   })();
 

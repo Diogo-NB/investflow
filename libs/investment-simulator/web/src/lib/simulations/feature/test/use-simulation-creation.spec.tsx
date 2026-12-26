@@ -7,6 +7,7 @@ import {
 } from '../../../testing/simulator-harness';
 import {
   cdiOffer,
+  options,
   optionsRoute,
   ownTermsWorkspace,
   workspace,
@@ -260,11 +261,31 @@ describe('useSimulationCreation', () => {
 
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
     const setup = result.current.hook.setup;
-    expect(setup.status === 'ready' && setup.basedOnOfferId).toBe('cdi-offer');
-    expect(setup.status === 'ready' && setup.initialValues).toMatchObject({
-      offerId: '',
-      rate: '110',
+    if (setup.status !== 'ready') return;
+    const form = renderHook(() => useSimulationForm(setup)).result;
+    expect(form.current.toInput(form.current.values)).toMatchObject({
+      ownTerms: { remunerationTerms: { rate: '1.1' } },
+      basedOnOfferId: 'cdi-offer',
     });
+  });
+
+  it('follows the offer of the duplicated simulation when the options miss it', async () => {
+    const { result } = render(
+      fakeApi({
+        ...templateRoutes,
+        [`GET ${API}/simulation-options`]: { ...options, offers: [] },
+      }),
+      '/simulacoes/nova?a-partir-de=sim',
+    );
+
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const { setup } = result.current.hook;
+    if (setup.status !== 'ready') return;
+    const form = renderHook(() => useSimulationForm(setup)).result;
+    expect(form.current.toInput(form.current.values)).toHaveProperty(
+      'offerId',
+      'cdi-offer',
+    );
   });
 
   it('reports a missing template separately from a failed read', async () => {

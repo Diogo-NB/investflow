@@ -19,6 +19,7 @@ import {
   blankSimulationValues,
   simulationValues,
   withSavedForecast,
+  withSavedOffer,
 } from '../utils/simulation-form';
 import {
   describeSaveProblem,
@@ -171,10 +172,13 @@ export function useSimulationCreation() {
       status: 'ready',
       templateId,
       initialValues,
-      basedOnOfferId: workspace?.basedOnOffer?.deleted
-        ? null
-        : (workspace?.basedOnOffer?.id ?? null),
-      options: withSavedForecast(options.data, template.data?.forecast ?? null),
+      template: workspace,
+      options: workspace
+        ? withSavedOffer(
+            withSavedForecast(options.data, workspace.forecast),
+            workspace,
+          )
+        : options.data,
     } as const;
   })();
 

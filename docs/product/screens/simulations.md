@@ -1,8 +1,8 @@
 # Telas de Simulações
 
-Uma simulação sempre usa uma oferta e, quando a remuneração é indexada, os
-previsão do índice (a do mercado ou uma do usuário), e
-guarda o valor aplicado e a data da aplicação. Tudo isso é editável.
+Uma simulação segue uma oferta ou tem termos próprios. Quando a remuneração é
+indexada, usa também uma previsão do índice (a do mercado ou uma do usuário).
+Ela guarda o valor aplicado e a data da aplicação. Tudo isso é editável.
 Seu único resultado é recalculado de forma assíncrona sempre que algo muda. As
 regras estão no [PRD](../investment-simulator-prd.md).
 
@@ -108,7 +108,8 @@ valor aplicado, o período e a origem da oferta.
   - A simulação acompanha a oferta enquanto o usuário deixa seus termos intactos.
     Se a oferta for atualizada com o formulário aberto, ele mostra os novos termos
     e preserva o valor e a data da aplicação digitados. Se o usuário já alterou
-    termos, a tela conserva o que ele digitou e salva como termos próprios.
+    termos, a tela conserva o que ele digitou e salva como termos próprios. Se a
+    oferta for excluída, ficam os últimos termos dela, salvos como termos próprios.
   - Uma simulação salva com termos próprios mostra "Termos próprios" na
     escolha de oferta e, abaixo, "Baseados em CDB 110% do CDI" ("(excluída)"
     quando a oferta foi excluída); o tipo de título fica fixo. Termos próprios não aparecem em

@@ -276,9 +276,20 @@ describe('useSimulationTermsActions', () => {
     act(() => result.current.returnToOffer.run(cdiOffer));
     act(() => result.current.returnToOffer.run(cdiOffer));
     await waitFor(() => expect(api.calls()).toHaveLength(1));
+    // The form stays locked until the editor restarts from the saved version.
+    let restarted: (value: undefined) => void = () => undefined;
+    onDone.mockImplementation(
+      () =>
+        new Promise<undefined>((resolve) => {
+          restarted = resolve;
+        }),
+    );
     release();
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(result.current.pending).toBe(true);
+    restarted(undefined);
+    await waitFor(() => expect(result.current.pending).toBe(false));
     expect(api.calls()).toHaveLength(1);
   });
 });

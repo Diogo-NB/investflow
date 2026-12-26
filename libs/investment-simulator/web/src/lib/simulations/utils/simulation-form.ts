@@ -51,6 +51,16 @@ export interface SimulationFormValues {
   forecastId: string;
 }
 
+export type OfferTermValues = Pick<
+  SimulationFormValues,
+  | 'titleType'
+  | 'issuerName'
+  | 'remunerationKind'
+  | 'rate'
+  | 'maturityDate'
+  | 'redemptionKind'
+>;
+
 export type SimulationField = keyof SimulationFormValues;
 
 /** The remuneration option of a kind; every kind is listed by the API. */
@@ -148,8 +158,8 @@ export function ownTermsInput(
 }
 
 export function haveSameTerms(
-  first: ReturnType<typeof offerTermValues>,
-  second: ReturnType<typeof offerTermValues>,
+  first: OfferTermValues,
+  second: OfferTermValues,
 ): boolean {
   return (
     first.titleType === second.titleType &&
@@ -227,6 +237,26 @@ export function withSavedForecast(
   };
 }
 
+/**
+ * The options agreeing with a saved simulation about the offer it follows: read
+ * before it was created, edited, or deleted elsewhere, they miss it, have its
+ * older terms, or still list it.
+ */
+export function withSavedOffer(
+  options: SimulationOptions,
+  { offer, terms }: Pick<SimulationWorkspace, 'offer' | 'terms'>,
+): SimulationOptions {
+  if (!offer) return options;
+  const { deleted, ...reference } = offer;
+  const listed = options.offers.find(({ id }) => id === offer.id);
+  if (!deleted && listed && listed.revision >= offer.revision) return options;
+  const others = options.offers.filter(({ id }) => id !== offer.id);
+  return {
+    ...options,
+    offers: deleted ? others : [...others, { ...reference, ...terms }],
+  };
+}
+
 export function blankSimulationValues(
   today: string,
   options: SimulationOptions,
@@ -272,17 +302,7 @@ export function simulationValues(
 }
 
 /** The term fields an offer fills; the investment itself is kept. */
-export function offerTermValues(
-  terms: SimulationTitleTerms,
-): Pick<
-  SimulationFormValues,
-  | 'titleType'
-  | 'issuerName'
-  | 'remunerationKind'
-  | 'rate'
-  | 'maturityDate'
-  | 'redemptionKind'
-> {
+export function offerTermValues(terms: SimulationTitleTerms): OfferTermValues {
   return {
     titleType: terms.titleType,
     issuerName: terms.issuerName ?? '',

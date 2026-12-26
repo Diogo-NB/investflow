@@ -6,8 +6,10 @@ import {
   withLocation,
 } from '../../../testing/simulator-harness';
 import {
+  options,
   optionsRoute,
   ownTermsWorkspace,
+  selicOffer,
   workspace,
 } from '../../../testing/simulator-fixtures';
 import {
@@ -130,6 +132,31 @@ describe('useSimulationWorkspace', () => {
       setup.status === 'ready' &&
         setup.options.remunerations[1].forecasts.map(({ name }) => name),
     ).toEqual(['Do mercado', 'Queda lenta', 'Queda']);
+  });
+
+  it('keeps following an offer its options do not list yet', async () => {
+    const api = fakeApi({
+      ...savedRoutes,
+      [`GET ${API}/simulation-options`]: { ...options, offers: [selicOffer] },
+    });
+    const { result } = render(api, 'sim', '/simulacoes/sim');
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const { setup } = result.current.hook;
+    if (setup.status !== 'ready') return;
+    const form = renderHook(() => useSimulationForm(setup)).result;
+    const onValid = vi.fn();
+
+    act(() => form.current.form.setValue('principal', '20.000'));
+    await act(() => form.current.form.handleSubmit(onValid)());
+
+    expect(form.current.toInput(onValid.mock.calls[0][0])).toEqual({
+      offerId: 'cdi-offer',
+      investment: {
+        principal: '20000',
+        investmentDate: '2026-01-02',
+        forecastId: 'cdi-market',
+      },
+    });
   });
 
   it('writes nothing for an edit on a deleted forecast', async () => {

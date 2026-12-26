@@ -155,6 +155,7 @@ function SimulationEditorLayout({
           options={options}
           saved={workspace}
           pending={pending}
+          locked={pending || termsActions?.pending === true}
           upToDate={upToDate}
           termsActions={termsActions ?? null}
           onSave={onSave}
@@ -190,16 +191,16 @@ interface NewSimulationEditorProps {
   readonly initialValues: SimulationFormValues;
   readonly options: SimulationOptions;
   readonly create: Creation;
-  readonly basedOnOfferId: string | null;
+  readonly template: SimulationWorkspace | undefined;
 }
 
 export function NewSimulationEditor({
   initialValues,
   options,
   create,
-  basedOnOfferId,
+  template,
 }: NewSimulationEditorProps) {
-  const form = useSimulationForm({ initialValues, options, basedOnOfferId });
+  const form = useSimulationForm({ initialValues, options, template });
   const submit = form.form.handleSubmit((values) =>
     create.run(form.toInput(values), form.showProblem),
   );

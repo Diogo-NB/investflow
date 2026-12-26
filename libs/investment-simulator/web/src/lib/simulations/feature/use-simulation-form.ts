@@ -22,6 +22,7 @@ import {
   remunerationOption,
   simulationFormSchema,
   toSimulationInput,
+  type OfferTermValues,
   type SimulationFormValues,
 } from '../utils/simulation-form';
 
@@ -34,56 +35,63 @@ interface SimulationFormOptions {
     SimulationOptions,
     'offers' | 'remunerations' | 'titleTypes'
   >;
+  // The simulation being edited.
   readonly workspace?: SimulationWorkspace;
-  readonly basedOnOfferId?: string | null;
+  // The simulation a new one starts from.
+  readonly template?: SimulationWorkspace;
 }
 
 export function useSimulationForm({
   initialValues,
   options,
   workspace,
-  basedOnOfferId = null,
+  template,
 }: SimulationFormOptions) {
   const { offers, remunerations, titleTypes } = options;
-  const [followsOffer, setFollowsOffer] = useState(
-    initialValues.offerId !== '',
-  );
+  const source = workspace ?? template;
   const [savedValues, setSavedValues] = useState(initialValues);
+  // The terms last read of the offer followed, which outlive its deletion;
+  // undefined once the user's own replace them.
+  const [followedTerms, setFollowedTerms] = useState(() =>
+    latestTerms(initialValues.offerId),
+  );
 
-  function offerFor(offerId: string): OfferSummary | undefined {
-    const listed = offers.find((option) => option.id === offerId);
-    const saved = workspace?.offer;
-    if (!saved || saved.id !== offerId) return listed;
-    if (saved.deleted) return undefined;
-    return listed && listed.revision < saved.revision
-      ? { ...saved, ...workspace.terms }
-      : listed;
+  function latestTerms(offerId: string): OfferTermValues | undefined {
+    const terms =
+      offers.find(({ id }) => id === offerId) ??
+      (source?.offer?.id === offerId ? source.terms : undefined);
+    return terms && offerTermValues(terms);
   }
 
-  function resolve(raw: SimulationFormValues, follows: boolean) {
-    const offer = offerFor(raw.offerId);
-    if (!offer || !follows) return { values: raw, offer, followsOffer: false };
+  function resolve(
+    raw: SimulationFormValues,
+    followed: OfferTermValues | undefined,
+  ) {
+    const offer = offers.find(({ id }) => id === raw.offerId);
+    if (!followed) return { values: raw, offer, followsOffer: false };
     const index =
       remunerationOption(remunerations, raw.remunerationKind)?.index ?? null;
     return {
       values: {
         ...raw,
-        ...offerTermValues(offer),
+        // Equal terms keep the text being typed: "105,0" is on its way to
+        // "105,05".
+        ...(haveSameTerms(followed, raw) ? {} : followed),
         forecastId: forecastIdFor({
-          kind: offer.remunerationTerms.kind,
+          kind: followed.remunerationKind,
           chosen: index && { id: raw.forecastId, index },
           remunerations,
         }),
       },
       offer,
-      followsOffer: true,
+      followsOffer: offer !== undefined,
     };
   }
 
   const validate = zodResolver(simulationFormSchema(options));
   const form = useForm<SimulationFormValues>({
     resolver: (raw, context, settings) =>
-      validate(resolve(raw, followsOffer).values, context, settings),
+      validate(resolve(raw, followedTerms).values, context, settings),
     defaultValues: initialValues,
     mode: 'onTouched',
   });
@@ -92,11 +100,15 @@ export function useSimulationForm({
   const watched = useWatch({ control: form.control });
   // Every field is registered with a default, so the watched values are complete.
   const raw = { ...initialValues, ...watched };
+  const latest = latestTerms(raw.offerId);
+  if (followedTerms && latest && !haveSameTerms(followedTerms, latest)) {
+    setFollowedTerms(latest);
+  }
   const {
     values,
     offer,
     followsOffer: isFollowing,
-  } = resolve(raw, followsOffer);
+  } = resolve(raw, followedTerms);
   const remuneration = remunerationOption(
     remunerations,
     values.remunerationKind,
@@ -104,7 +116,7 @@ export function useSimulationForm({
   const index = remuneration?.index ?? null;
   const forecastOptions = remuneration?.forecasts ?? [];
   const isOwnTerms = workspace?.offer === null && values.offerId === '';
-  const baseline = resolve(savedValues, savedValues.offerId !== '');
+  const baseline = resolve(savedValues, latestTerms(savedValues.offerId));
 
   function setValues(next: Partial<SimulationFormValues>) {
     const changed = (
@@ -127,8 +139,9 @@ export function useSimulationForm({
 
   function changeTerms(next: Partial<SimulationFormValues>) {
     const edited = { ...values, ...next };
-    setFollowsOffer(
-      offer !== undefined && haveSameTerms(offerTermValues(offer), edited),
+    const offered = offer && offerTermValues(offer);
+    setFollowedTerms(
+      offered && haveSameTerms(offered, edited) ? offered : undefined,
     );
     setValues(edited);
   }
@@ -145,22 +158,28 @@ export function useSimulationForm({
   /** Terms the new title is not sold with give way to its own. */
   function changeTitleType(next: TitleType) {
     const terms = termsForTitleType(values, next, titleTypes);
+    // The issuer cannot be typed while an offer is chosen: it is always the
+    // offer's, also after a title with an issuer of its own.
+    const { issuerName } = offer
+      ? termsForTitleType(offerTermValues(offer), next, titleTypes)
+      : terms;
     changeTerms({
       ...terms,
+      issuerName,
       forecastId: forecastIdOfKind(terms.remunerationKind),
     });
   }
 
   /** Follows the offer: its terms replace the typed ones; the investment stays. */
   function chooseOffer(chosen: OfferSummary) {
-    const next = {
+    const terms = offerTermValues(chosen);
+    setFollowedTerms(terms);
+    setValues({
       ...values,
       offerId: chosen.id,
-      ...offerTermValues(chosen),
-      forecastId: forecastIdOfKind(chosen.remunerationTerms.kind),
-    };
-    setFollowsOffer(true);
-    setValues(next);
+      ...terms,
+      forecastId: forecastIdOfKind(terms.remunerationKind),
+    });
   }
 
   function changeForecast(forecastId: string) {
@@ -169,8 +188,19 @@ export function useSimulationForm({
 
   function reset(saved: SimulationFormValues) {
     setSavedValues(saved);
-    setFollowsOffer(saved.offerId !== '');
+    setFollowedTerms(latestTerms(saved.offerId));
     form.reset(saved);
+  }
+
+  /** The offer own terms are saved as based on. */
+  function baseOfferId(offerId: string): string | null {
+    // Only the simulation that followed a deleted offer can keep it.
+    if (offerId) {
+      return offer || workspace?.offer?.id === offerId ? offerId : null;
+    }
+    if (workspace) return workspace.basedOnOffer?.id ?? null;
+    const base = template?.basedOnOffer;
+    return base && !base.deleted ? base.id : null;
   }
 
   function showProblem(problem: SaveProblem) {
@@ -203,8 +233,7 @@ export function useSimulationForm({
       toSimulationInput({
         values: submitted,
         followsOffer: isFollowing,
-        basedOnOfferId:
-          submitted.offerId || workspace?.basedOnOffer?.id || basedOnOfferId,
+        basedOnOfferId: baseOfferId(submitted.offerId),
       }),
     title: titleTypeOption(titleTypes, values.titleType),
     index,
