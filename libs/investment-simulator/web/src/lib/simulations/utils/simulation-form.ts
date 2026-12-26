@@ -148,8 +148,8 @@ export function ownTermsInput(
 }
 
 export function haveSameTerms(
-  first: SimulationFormValues,
-  second: SimulationFormValues,
+  first: ReturnType<typeof offerTermValues>,
+  second: ReturnType<typeof offerTermValues>,
 ): boolean {
   return (
     first.titleType === second.titleType &&

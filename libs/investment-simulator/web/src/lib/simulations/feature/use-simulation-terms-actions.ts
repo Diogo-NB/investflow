@@ -13,7 +13,11 @@ import type {
   SimulationOptions,
   SimulationWorkspace,
 } from '../models/simulation.types';
-import { forecastIdFor } from '../utils/simulation-form';
+import {
+  forecastIdFor,
+  haveSameTerms,
+  offerTermValues,
+} from '../utils/simulation-form';
 
 interface TermsActionsOptions {
   readonly workspace: SimulationWorkspace;
@@ -48,7 +52,8 @@ export function useSimulationTermsActions({
   } | null>(null);
   const isOwnTerms = offer === null;
   const termsMatch =
-    created && JSON.stringify(created.terms) === JSON.stringify(terms);
+    created &&
+    haveSameTerms(offerTermValues(created.terms), offerTermValues(terms));
   if (created && (!isOwnTerms || !termsMatch)) setCreated(null);
 
   // The options and the workspace are read apart, so either may have the newer offer.

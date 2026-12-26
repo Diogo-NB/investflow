@@ -284,7 +284,7 @@ function TermsActionsBar({
           : users.total === 1
             ? 'A simulação que usa esta oferta será recalculada.'
             : `As ${users.total} simulações que usam esta oferta serão recalculadas.`;
-    return `A oferta ${offerTermsLabel(base)} passa a ter os termos desta simulação, Você pode voltar a seguir a oferta depois. ${count}`;
+    return `A oferta ${offerTermsLabel(base)} passa a ter os termos desta simulação. Para seguir a oferta depois, use "Voltar à oferta". ${count}`;
   })();
 
   return (
@@ -416,10 +416,7 @@ function OfferSection({
         )}
       </div>
       {showsOwnTerms && saved && termsActions && (
-        <TermsActionsBar
-          actions={termsActions}
-          dirty={simulation.form.formState.isDirty}
-        />
+        <TermsActionsBar actions={termsActions} dirty={simulation.isDirty} />
       )}
     </fieldset>
   );

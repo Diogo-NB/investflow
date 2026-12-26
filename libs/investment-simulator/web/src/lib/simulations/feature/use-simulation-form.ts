@@ -46,6 +46,7 @@ export function useSimulationForm({
 }: SimulationFormOptions) {
   const { offers, remunerations, titleTypes } = options;
   const [selectedTerms, setSelectedTerms] = useState(initialValues);
+  const [savedValues, setSavedValues] = useState(initialValues);
 
   function offerFor(offerId: string): OfferSummary | undefined {
     const listed = offers.find((option) => option.id === offerId);
@@ -65,9 +66,12 @@ export function useSimulationForm({
     );
   }
 
-  function currentValues(raw: SimulationFormValues): SimulationFormValues {
+  function currentValues(
+    raw: SimulationFormValues,
+    baseline = selectedTerms,
+  ): SimulationFormValues {
     const offer = offerFor(raw.offerId);
-    if (!offer || !haveSameTerms(selectedTerms, raw)) return raw;
+    if (!offer || !haveSameTerms(baseline, raw)) return raw;
     const index =
       remunerationOption(remunerations, raw.remunerationKind)?.index ?? null;
     return {
@@ -104,11 +108,17 @@ export function useSimulationForm({
   const offer = offerFor(values.offerId);
   const isFollowing = followsOffer(raw);
 
+  const baseline = currentValues(savedValues, savedValues);
+
   function setValues(next: Partial<SimulationFormValues>) {
-    for (const [field, value] of Object.entries(next)) {
-      form.setValue(field as keyof SimulationFormValues, value, EDIT);
+    const changed = (
+      Object.keys(next) as (keyof SimulationFormValues)[]
+    ).filter((field) => raw[field] !== next[field]);
+    for (const field of changed) {
+      const value = next[field];
+      if (value !== undefined) form.setValue(field, value, EDIT);
     }
-    form.clearErrors(Object.keys(next) as (keyof SimulationFormValues)[]);
+    if (changed.length > 0) form.clearErrors(changed);
   }
 
   // The form's forecast is always of the index its terms pay.
@@ -120,8 +130,13 @@ export function useSimulationForm({
     });
 
   function changeTerms(next: Partial<SimulationFormValues>) {
-    if (isFollowing) setSelectedTerms(values);
-    setValues({ ...values, ...next });
+    const edited = { ...values, ...next };
+    if (offer && haveSameTerms(offerTermValues(offer), edited)) {
+      setSelectedTerms(edited);
+    } else if (isFollowing) {
+      setSelectedTerms(values);
+    }
+    setValues(edited);
   }
 
   /** A new kind changes the rate's unit, so the rate starts over. */
@@ -160,6 +175,7 @@ export function useSimulationForm({
   }
 
   function reset(saved: SimulationFormValues) {
+    setSavedValues(saved);
     setSelectedTerms(saved);
     form.reset(saved);
   }
@@ -176,6 +192,13 @@ export function useSimulationForm({
   return {
     form,
     values,
+    isDirty:
+      values.offerId !== baseline.offerId ||
+      values.principal !== baseline.principal ||
+      values.investmentDate !== baseline.investmentDate ||
+      values.forecastId !== baseline.forecastId ||
+      (offer !== undefined && !isFollowing) ||
+      !haveSameTerms(baseline, values),
     // The offer the terms came from: a catalog offer or the simulation's own;
     // undefined for terms typed from scratch or a deleted offer.
     offer,

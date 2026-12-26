@@ -131,7 +131,7 @@ function SimulationEditorLayout({
   const [searchParams] = useSearchParams();
   const blocker = useUnsavedChangesGuard(guarding);
   const workspace = saved?.workspace ?? null;
-  const { isDirty } = form.form.formState;
+  const { isDirty } = form;
   const upToDate = !isDirty && workspace?.isSettled === true;
 
   return (
@@ -221,7 +221,7 @@ export function NewSimulationEditor({
       saved={null}
       pending={create.pending}
       problem={create.problem}
-      guarding={form.form.formState.isDirty && !create.pending}
+      guarding={form.isDirty && !create.pending}
       onSave={() => void submit()}
     />
   );
@@ -327,7 +327,7 @@ export function SavedSimulationEditor({
       }}
       pending={edit.pending}
       problem={edit.problem}
-      guarding={form.form.formState.isDirty && !edit.pending && !remove.pending}
+      guarding={form.isDirty && !edit.pending && !remove.pending}
       termsActions={termsActions}
       onSave={() => void submit()}
     >

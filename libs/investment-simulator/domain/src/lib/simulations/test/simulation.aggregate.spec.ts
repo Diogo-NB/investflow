@@ -49,7 +49,7 @@ function create(
 function calculated(simulation: Simulation, chosen: Offer = offer()) {
   return calculationService.calculate({
     simulation,
-    premises: { offer: chosen, indexValues: null },
+    premises: { offer: chosen, terms: chosen.terms, indexValues: null },
     calculatedAt: LATER,
   });
 }
@@ -65,7 +65,8 @@ function invalid(simulationRevision: number): SimulationCalculationOutcome {
         forecastId: null,
       },
       {
-        offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+        titleType: ETitleType.CDB,
+        offer: { termsRevision: 1 },
         forecast: null,
       },
     ),
@@ -186,7 +187,8 @@ describe('Simulation', () => {
             forecastId: null,
           },
           {
-            offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+            titleType: ETitleType.CDB,
+            offer: { termsRevision: 1 },
             forecast: null,
           },
         ),

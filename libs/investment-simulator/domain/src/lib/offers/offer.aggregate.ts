@@ -44,7 +44,6 @@ export type ReconstituteOfferProps = OfferProps & {
 };
 
 interface OfferEdit {
-  readonly expectedRevision?: number;
   readonly actorId: string | null;
   readonly name?: string | null;
   readonly terms?: Partial<TitleTermsProps>;
@@ -157,10 +156,6 @@ export class Offer extends AggregateRoot {
   edit(edit: OfferEdit): Result<this, DomainError> {
     if (!this.canBeChangedBy(edit.actorId))
       return Result.err(new OfferReadOnlyError(this.id));
-    if (edit.expectedRevision !== undefined) {
-      const current = this.assertRevision(edit.expectedRevision);
-      if (current.isErr()) return current;
-    }
     if (
       edit.terms?.titleType !== undefined &&
       edit.terms.titleType !== this.titleType

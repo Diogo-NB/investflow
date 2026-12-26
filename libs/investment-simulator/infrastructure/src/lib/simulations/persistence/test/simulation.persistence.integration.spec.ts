@@ -236,7 +236,11 @@ describe('Simulation PostgreSQL persistence', () => {
     simulation.recordCalculation(
       calculation.calculate({
         simulation,
-        premises: { offer, indexValues: forecast && { history, forecast } },
+        premises: {
+          offer,
+          terms: offer.terms,
+          indexValues: forecast && { history, forecast },
+        },
         calculatedAt: at(date),
       }),
       at(date),
@@ -275,7 +279,7 @@ describe('Simulation PostgreSQL persistence', () => {
         investmentDate: CalendarDate.of('2026-01-02'),
         forecastId: forecast.id,
       },
-      { offer, forecast },
+      { offer, forecast, titleType: offer.titleType },
     );
   }
 
@@ -330,7 +334,6 @@ describe('Simulation PostgreSQL persistence', () => {
   it('stores and edits own terms independently and removes their row when following again', async () => {
     const { simulation, offer } = await savedSimulation();
     const first = await load(simulation.id);
-    const stale = await load(simulation.id);
     const ownTerms = offer.terms.with({ issuerName: 'Banco próprio' }).value;
     const edited = {
       termsSource: { offerId: null, ownTerms, basedOnOfferId: offer.id },
@@ -339,7 +342,7 @@ describe('Simulation PostgreSQL persistence', () => {
       occurredAt: at('2026-10-10'),
     } as const;
 
-    first.edit(edited).value;
+    expect(first.edit(edited).isOk()).toBe(true);
     expect((await simulations.save(first)).isOk()).toBe(true);
     expect((await simulations.findIdsByOffer(offer.id)).value).not.toContain(
       first.id,
@@ -354,28 +357,44 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(own.offerId).toBeNull();
     expect(own.revision).toBe(2);
 
+    const stale = await load(first.id);
     const replacement = ownTerms.with({ issuerName: 'Outro banco' }).value;
-    stale.edit({
-      ...edited,
-      termsSource: { ...edited.termsSource, ownTerms: replacement },
-    }).value;
-    expect((await simulations.save(stale)).error.code).toBe(
-      EAppErrorCode.SIMULATION_REVISION_CONFLICT,
-    );
-    expect((await load(first.id)).ownTerms?.equals(ownTerms)).toBe(true);
-
-    own.edit({
-      ...edited,
-      termsSource: { ...edited.termsSource, ownTerms: replacement },
-    }).value;
+    expect(
+      own
+        .edit({
+          ...edited,
+          termsSource: { ...edited.termsSource, ownTerms: replacement },
+        })
+        .isOk(),
+    ).toBe(true);
     expect((await simulations.save(own)).isOk()).toBe(true);
     expect((await load(first.id)).ownTerms?.equals(replacement)).toBe(true);
     expect((await load(first.id)).revision).toBe(3);
+    expect(
+      stale
+        .edit({
+          ...edited,
+          termsSource: { ...edited.termsSource, ownTerms: replacement },
+        })
+        .isOk(),
+    ).toBe(true);
+    expect((await simulations.save(stale)).error.code).toBe(
+      EAppErrorCode.SIMULATION_REVISION_CONFLICT,
+    );
+    expect((await load(first.id)).ownTerms?.equals(replacement)).toBe(true);
 
-    own.edit({
-      ...edited,
-      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
-    }).value;
+    expect(
+      own
+        .edit({
+          ...edited,
+          termsSource: {
+            offerId: offer.id,
+            ownTerms: null,
+            basedOnOfferId: null,
+          },
+        })
+        .isOk(),
+    ).toBe(true);
     expect((await simulations.save(own)).isOk()).toBe(true);
     expect((await load(first.id)).offerId).toBe(offer.id);
     expect(
@@ -383,11 +402,19 @@ describe('Simulation PostgreSQL persistence', () => {
         where: { simulationId: first.id },
       }),
     ).toBe(0);
+    expect(own.edit(edited).isOk()).toBe(true);
+    expect((await simulations.save(own)).isOk()).toBe(true);
+    expect(
+      await prisma.client.titleTerms.count({
+        where: { simulationId: first.id },
+      }),
+    ).toBe(1);
+    expect((await load(first.id)).ownTerms?.equals(ownTerms)).toBe(true);
     expect(
       await prisma.client.outboxEvent.count({
         where: { aggregateId: first.id, eventType: 'SimulationEdited' },
       }),
-    ).toBe(3);
+    ).toBe(4);
   });
 
   it('rejects a title terms row with no owner, two owners, or the wrong key', async () => {
@@ -421,7 +448,11 @@ describe('Simulation PostgreSQL persistence', () => {
     worker.recordCalculation(
       calculation.calculate({
         simulation: worker,
-        premises: { offer, indexValues: { history, forecast } },
+        premises: {
+          offer,
+          terms: offer.terms,
+          indexValues: { history, forecast },
+        },
         calculatedAt: at('2026-10-10'),
       }),
       at('2026-10-10'),

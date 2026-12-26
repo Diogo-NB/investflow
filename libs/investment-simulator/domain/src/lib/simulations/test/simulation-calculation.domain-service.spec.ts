@@ -52,7 +52,7 @@ function calculate({
 }) {
   return calculationService.calculate({
     simulation: simulation(chosen, inputs),
-    premises: { offer: chosen, indexValues },
+    premises: { offer: chosen, terms: chosen.terms, indexValues },
     calculatedAt: CALCULATED_AT,
   });
 }
@@ -64,6 +64,7 @@ describe('SimulationCalculationService', () => {
         calculationService
           .validate(investment(), {
             offer: offer(),
+            terms: offer().terms,
             indexValues: null,
           })
           .isOk(),
@@ -74,18 +75,20 @@ describe('SimulationCalculationService', () => {
       expect(
         calculationService.validate(investment({ principal: Money.of('0') }), {
           offer: offer(),
+          terms: offer().terms,
           indexValues: null,
         }).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_PRINCIPAL_INVALID);
       expect(
         calculationService.validate(
           investment({ investmentDate: '2026-01-03' }),
-          { offer: offer(), indexValues: null },
+          { offer: offer(), terms: offer().terms, indexValues: null },
         ).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY);
       expect(
         calculationService.validate(investment(), {
           offer: offer(percentageOf(EEconomicIndex.CDI)),
+          terms: offer(percentageOf(EEconomicIndex.CDI)).terms,
           indexValues: null,
         }).error.code,
       ).toBe(EAppErrorCode.INVESTMENT_INDEX_FORECAST_REQUIRED);
@@ -103,6 +106,7 @@ describe('SimulationCalculationService', () => {
             }),
             {
               offer: offer(percentageOf(EEconomicIndex.CDI)),
+              terms: offer(percentageOf(EEconomicIndex.CDI)).terms,
               indexValues: { history: cdiIndexHistory(), forecast },
             },
           )
@@ -131,7 +135,8 @@ describe('SimulationCalculationService', () => {
               forecastId: forecast.id,
             },
             {
-              offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+              titleType: ETitleType.CDB,
+              offer: { termsRevision: 1 },
               forecast,
             },
           ),
@@ -162,7 +167,8 @@ describe('SimulationCalculationService', () => {
               forecastId: null,
             },
             {
-              offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+              titleType: ETitleType.CDB,
+              offer: { termsRevision: 1 },
               forecast: null,
             },
           ),
@@ -234,7 +240,7 @@ describe('SimulationCalculationService', () => {
       expect(
         SimulationCalculationService.isCurrent(
           simulation(chosen, investment()),
-          { offer: chosen, indexValues: null },
+          { offer: chosen, terms: chosen.terms, indexValues: null },
         ),
       ).toBe(false);
     });
@@ -251,7 +257,7 @@ describe('SimulationCalculationService', () => {
         recorded.recordCalculation(
           calculationService.calculate({
             simulation: recorded,
-            premises: { offer: chosen, indexValues: null },
+            premises: { offer: chosen, terms: chosen.terms, indexValues: null },
             calculatedAt: CALCULATED_AT,
           }),
           CALCULATED_AT,
@@ -260,6 +266,7 @@ describe('SimulationCalculationService', () => {
         expect(
           SimulationCalculationService.isCurrent(recorded, {
             offer: chosen,
+            terms: chosen.terms,
             indexValues: null,
           }),
         ).toBe(true);
@@ -272,7 +279,7 @@ describe('SimulationCalculationService', () => {
       recorded.recordCalculation(
         calculationService.calculate({
           simulation: recorded,
-          premises: { offer: chosen, indexValues: null },
+          premises: { offer: chosen, terms: chosen.terms, indexValues: null },
           calculatedAt: CALCULATED_AT,
         }),
         CALCULATED_AT,
@@ -289,6 +296,7 @@ describe('SimulationCalculationService', () => {
       expect(
         SimulationCalculationService.isCurrent(recorded, {
           offer: chosen,
+          terms: chosen.terms,
           indexValues: null,
         }),
       ).toBe(false);
@@ -300,7 +308,7 @@ describe('SimulationCalculationService', () => {
       recorded.recordCalculation(
         calculationService.calculate({
           simulation: recorded,
-          premises: { offer: chosen, indexValues: null },
+          premises: { offer: chosen, terms: chosen.terms, indexValues: null },
           calculatedAt: CALCULATED_AT,
         }),
         CALCULATED_AT,

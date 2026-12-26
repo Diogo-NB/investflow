@@ -21,9 +21,11 @@ export class EditOfferUseCase
     if (!offer.isVisibleTo(command.actorId)) {
       return Result.err(new OfferNotFoundError(offer.id));
     }
+    const current = offer.assertRevision(command.revision);
+    if (current.isErr()) return current;
+
     const edited = offer.edit({
       actorId: command.actorId,
-      expectedRevision: command.revision,
       name: command.name,
       terms: command.terms,
       occurredAt: this.clock.now(),

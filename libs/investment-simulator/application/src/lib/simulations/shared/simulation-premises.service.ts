@@ -36,18 +36,16 @@ export class SimulationPremisesService {
       ? await this.findVisibleOffer(ownerId, termsSource.offerId)
       : Result.ok(null);
     if (offer.isErr()) return offer;
-    const terms = SimulationCalculationService.termsOf(
-      termsSource,
-      offer.value,
-    );
-    const resolved = offer.value
-      ? { offer: offer.value }
-      : { offer: null, ownTerms: terms };
+    const terms = SimulationCalculationService.termsOf({
+      offer: offer.value,
+      ownTerms: termsSource.ownTerms,
+    });
     const { basis } = terms.remunerationTerms;
     const chosen = forecastId
       ? this.findVisibleForecast(ownerId, forecastId)
       : basis && this.forecastRepository.findMarketForecast(basis.index);
-    if (!chosen) return Result.ok({ ...resolved, indexValues: null });
+    if (!chosen)
+      return Result.ok({ offer: offer.value, terms, indexValues: null });
     const forecast = await chosen;
     if (forecast.isErr()) return forecast;
     // Of the index of the forecast, so that the domain refuses one of another
@@ -56,7 +54,8 @@ export class SimulationPremisesService {
       forecast.value.index,
     );
     return history.map((value) => ({
-      ...resolved,
+      offer: offer.value,
+      terms,
       indexValues: { history: value, forecast: forecast.value },
     }));
   }

@@ -46,15 +46,11 @@ export class SimulationInputFingerprintMapper {
         forecastId,
       },
       {
-        offer:
-          !offer || offer.deletedAt
-            ? null
-            : {
-                titleType: TitleTermsMapper.ofOffer(offer)
-                  .titleType as ETitleType,
-                termsRevision: offer.termsRevision,
-              },
-        ownTerms: ownTerms && { titleType: ownTerms.titleType as ETitleType },
+        offer: offer?.deletedAt ? null : offer,
+        titleType: offer?.deletedAt
+          ? null
+          : (TitleTermsMapper.ofSimulation({ offer, ownTerms })
+              .titleType as ETitleType),
         forecast: forecast?.deletedAt ? null : forecast,
       },
     );

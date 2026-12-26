@@ -164,7 +164,7 @@ describe('Compared simulations PostgreSQL read', () => {
     loaded.recordCalculation(
       calculation.calculate({
         simulation: loaded,
-        premises: { offer, indexValues: null },
+        premises: { offer, terms: offer.terms, indexValues: null },
         calculatedAt: at('2026-10-02'),
       }),
       at('2026-10-02'),

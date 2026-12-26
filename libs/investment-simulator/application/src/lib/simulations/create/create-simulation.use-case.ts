@@ -3,6 +3,8 @@ import {
   ESimulationCalculationCauseKind,
   Simulation,
   SimulationCalculationService,
+  TitleTerms,
+  type SimulationTermsSource,
 } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
@@ -29,8 +31,23 @@ export class CreateSimulationUseCase
   async execute(
     command: CreateSimulationCommand,
   ): Promise<Result<CreateSimulationOutput, AppError>> {
-    if (command.termsSource.isErr()) return command.termsSource;
-    const termsSource = command.termsSource.value;
+    const source = command.termsSource;
+    let termsSource: SimulationTermsSource;
+    if (source.ownTerms) {
+      const terms = TitleTerms.create(source.ownTerms);
+      if (terms.isErr()) return terms;
+      termsSource = {
+        offerId: null,
+        ownTerms: terms.value,
+        basedOnOfferId: source.basedOnOfferId,
+      };
+    } else {
+      termsSource = {
+        offerId: source.offerId,
+        ownTerms: null,
+        basedOnOfferId: null,
+      };
+    }
     const { basedOnOfferId } = termsSource;
     if (basedOnOfferId) {
       const base = await this.premises.findVisibleOffer(

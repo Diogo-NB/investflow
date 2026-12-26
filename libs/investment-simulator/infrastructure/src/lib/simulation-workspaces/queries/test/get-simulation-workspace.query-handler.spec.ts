@@ -22,7 +22,8 @@ const fingerprint = (simulationRevision: number) =>
       forecastId: null,
     },
     {
-      offer: { titleType: ETitleType.CDB, termsRevision: 3 },
+      titleType: ETitleType.CDB,
+      offer: { termsRevision: 3 },
       forecast: null,
     },
   );

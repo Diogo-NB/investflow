@@ -27,15 +27,12 @@ export class SimulationCalculationPremisesLoader {
       ? await this.offerRepository.findById(termsSource.offerId)
       : Result.ok(null);
     if (offer.isErr()) return offer;
-    const terms = SimulationCalculationService.termsOf(
-      termsSource,
-      offer.value,
-    );
-    const resolved = offer.value
-      ? { offer: offer.value }
-      : { offer: null, ownTerms: terms };
+    const terms = SimulationCalculationService.termsOf({
+      offer: offer.value,
+      ownTerms: termsSource.ownTerms,
+    });
     if (!forecastId) {
-      return Result.ok({ ...resolved, indexValues: null });
+      return Result.ok({ offer: offer.value, terms, indexValues: null });
     }
     // Before the published values: they are committed before they raise the
     // forecast's revision, so whoever reads the new revision finds them. A result
@@ -46,7 +43,8 @@ export class SimulationCalculationPremisesLoader {
       forecast.value.index,
     );
     return history.map((value) => ({
-      ...resolved,
+      offer: offer.value,
+      terms,
       indexValues: { history: value, forecast: forecast.value },
     }));
   }

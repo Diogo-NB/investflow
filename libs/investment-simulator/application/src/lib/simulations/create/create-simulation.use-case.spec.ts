@@ -79,7 +79,7 @@ describe('CreateSimulationCommand', () => {
       investment: investmentRequest({ forecastId: 'forecast-id' }),
     });
 
-    expect(created.termsSource.value.offerId).toBe('offer-id');
+    expect(created.termsSource.offerId).toBe('offer-id');
     expect(created.investment.principal.equals(Money.of('1000'))).toBe(true);
     expect(created.investment.forecastId).toBe('forecast-id');
   });

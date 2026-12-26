@@ -84,8 +84,7 @@ describe('useSimulationForm', () => {
 
   it('restarts the rate and the forecast when the remuneration kind changes', () => {
     const { result } = render();
-    // React Hook Form tracks dirtiness once it is read, as the editor does.
-    expect(result.current.form.formState.isDirty).toBe(false);
+    expect(result.current.isDirty).toBe(false);
 
     act(() => result.current.changeKind('SELIC_PERCENTAGE'));
 
@@ -95,7 +94,7 @@ describe('useSimulationForm', () => {
       forecastId: 'selic-market',
     });
     expect(result.current.index).toBe('SELIC');
-    expect(result.current.form.formState.isDirty).toBe(true);
+    expect(result.current.isDirty).toBe(true);
 
     act(() => result.current.changeKind('PREFIXED'));
     expect(result.current.values.forecastId).toBe('');
@@ -161,6 +160,41 @@ describe('useSimulationForm', () => {
       principal: '20.000',
       rate: '115',
     });
+  });
+
+  it('preserves edited terms on a refresh and recognizes an undo to the current terms', () => {
+    const refreshed = {
+      ...options,
+      offers: options.offers.map((offer) =>
+        offer.id === cdiOffer.id
+          ? {
+              ...cdiOffer,
+              remunerationTerms: {
+                kind: 'CDI_PERCENTAGE' as const,
+                rate: '1.15',
+              },
+            }
+          : offer,
+      ),
+    };
+    const { result, rerender } = renderHook(
+      (currentOptions) =>
+        useSimulationForm({ initialValues, options: currentOptions }),
+      { initialProps: options },
+    );
+
+    act(() => result.current.changeTerms({ rate: '108' }));
+    rerender(refreshed);
+    expect(result.current.values.rate).toBe('108');
+    expect(result.current.termsChanged).toBe(true);
+    expect(result.current.isDirty).toBe(true);
+    expect(result.current.toInput(result.current.values)).toMatchObject({
+      ownTerms: { remunerationTerms: { rate: '1.08' } },
+      basedOnOfferId: cdiOffer.id,
+    });
+
+    act(() => result.current.changeTerms({ rate: '115' }));
+    expect(result.current.isDirty).toBe(false);
   });
 
   it('treats terms typed without an offer as changed', () => {

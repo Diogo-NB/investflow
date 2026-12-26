@@ -16,31 +16,31 @@ import type { IndexForecast } from '../index-forecasts/index-forecast.aggregate'
 import type { InvestmentInputs } from './investment-inputs.vo';
 import type { SimulationCalculationOutcome } from './simulation-calculation.vo';
 import { SimulationResult } from './simulation-result.vo';
-import type { Simulation, SimulationTermsSource } from './simulation.aggregate';
+import type { Simulation } from './simulation.aggregate';
 
 // What a calculation reads besides the simulation; null when one of them was
 // deleted.
-export type SimulationCalculationPremises = (
-  | { readonly offer: Offer; readonly ownTerms?: never }
-  | { readonly offer: null; readonly ownTerms: TitleTerms }
-) & {
+export interface SimulationCalculationPremises {
+  readonly offer: Offer | null;
+  readonly terms: TitleTerms;
   // Null for a fixed rate.
   readonly indexValues: {
     readonly history: IndexHistory;
     readonly forecast: IndexForecast;
   } | null;
-};
+}
 
 export class SimulationCalculationService {
   constructor(private readonly calculator: InvestmentCalculator) {}
 
-  static termsOf(
-    source:
-      | Pick<SimulationTermsSource, 'ownTerms'>
-      | SimulationCalculationPremises,
-    offer: Offer | null,
-  ): TitleTerms {
-    const terms = source.ownTerms ?? offer?.terms;
+  static termsOf({
+    offer,
+    ownTerms,
+  }: {
+    readonly offer: Offer | null;
+    readonly ownTerms: TitleTerms | null;
+  }): TitleTerms {
+    const terms = ownTerms ?? offer?.terms;
     if (terms) return terms;
     throw new DomainError('Os termos da simulação estão indisponíveis.', {
       code: EAppErrorCode.INVESTMENT_SCENARIO_INVARIANT,
@@ -52,10 +52,8 @@ export class SimulationCalculationService {
   // needs the whole calculation and is found only by calculate().
   validate(
     investment: InvestmentInputs,
-    premises: SimulationCalculationPremises,
+    { terms, indexValues }: SimulationCalculationPremises,
   ): Result<InvestmentScenario, InvestmentCalculationError> {
-    const { offer, indexValues } = premises;
-    const terms = SimulationCalculationService.termsOf(premises, offer);
     return InvestmentScenario.create({
       principal: investment.principal,
       investmentDate: investment.investmentDate,
@@ -148,7 +146,7 @@ export class SimulationCalculationService {
       { revision: simulation.revision, investmentDate, forecastId },
       {
         offer: premises?.offer ?? null,
-        ownTerms: premises ? simulation.ownTerms : null,
+        titleType: premises?.terms.titleType ?? null,
         forecast: premises?.indexValues?.forecast ?? null,
       },
     );

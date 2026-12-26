@@ -63,7 +63,7 @@ function recordCalculated(simulation: Simulation, offer: Offer): void {
   simulation.recordCalculation(
     calculation.calculate({
       simulation,
-      premises: { offer, indexValues: null },
+      premises: { offer, terms: offer.terms, indexValues: null },
       calculatedAt: CALCULATED_AT,
     }),
     CALCULATED_AT,
