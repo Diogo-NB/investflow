@@ -14,11 +14,9 @@ the list, not what is in the database.
 
 ## Decided
 
-- **One fact on `Simulation`:** whether it is listed (`isListed`, name to confirm). It
-  follows simulation-scoped offers, which are stored and appear in no list until
-  "Salvar como oferta" (see "Model" in
-  [Recalculation](../../architecture/recalculation.md)). [Simulation Own Terms](./simulation-own-terms.md) comes first and
-  may change that model.
+- **One fact on `Simulation`:** whether it is listed (`isListed`, name to confirm).
+  A simulation with own terms uses the same model whether listed or unlisted.
+  See [Recalculation](../../architecture/recalculation.md#model).
 - **One path.** An unlisted simulation is validated, calculated, taxed, compared,
   and recalculated like any other. No rule is duplicated or gets a variant.
 - **Defaults:** the web app creates listed simulations, as today. The assistant
@@ -47,8 +45,7 @@ the list, not what is in the database.
   use it too, so those counts leave them out as well. The workspace, the
   comparison, and the monthly balances read by id and do not change.
 - The `SimulationRepository` lookups by offer and forecast keep returning them:
-  recalculation needs them, and so does the check that a simulation's own terms have
-  one user.
+  recalculation needs them.
 - The web app's simulation page shows that a simulation is not listed, with an action to
   keep it.
 - The API's creation accepts whether it is listed, and an operation of its own keeps one.

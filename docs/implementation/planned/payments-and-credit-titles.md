@@ -49,9 +49,8 @@ because an RDB is simulated today as a CDB.
 
 ## Terms with one owner
 
-Giving an offer's terms (title, maturity, and remuneration) one owner, an `OfferTerms` value object, was designed on
-2026-12-24 and postponed until a payment schedule is added, because until then no user benefits. The branch
-`refactor/offer-terms` holds its first commit.
+The existing [`TitleTerms` value object](../../architecture/recalculation.md#model)
+is shared by offers and simulations. A payment schedule belongs with those terms.
 
 ## Rules by title
 

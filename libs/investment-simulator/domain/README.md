@@ -17,17 +17,15 @@ calculator domain service, taxes, and calculation results.
 
 ## Offer catalog
 
-`Offer` is one aggregate with the same ownership and revision rules as
-`IndexForecast`: the title type (fixed, and through it the methodology and taxation),
-the editable name, optional issuer name, maturity, redemption, and
-remuneration, an owner, a revision, and soft deletion. The issuer is a plain
-name, not a separate aggregate. Variants from one issuer are separate offers;
-grouping them is left to screens. Changes raise `OfferCreated`,
-`OfferTermsChanged` (maturity, remuneration), `OfferDetailsChanged` (name,
-issuer, redemption), and `OfferDeleted` carrying only the offer's identity,
-and a stale client revision is `OFFER_REVISION_CONFLICT`. Besides the
-revision, `termsRevision` rises only with the terms, so results stay current
-when an offer is renamed.
+`Offer` holds its `TitleTerms`, editable name, owner, revisions, and soft
+deletion. `TitleTerms` validates title type, issuer, maturity, remuneration,
+and liquidity for both offers and simulations. `Offer.edit()` and `delete()`
+check who is asking. An offer's title type is fixed.
+
+The [event catalog](../../../docs/architecture/event-flow.md#event-catalog)
+lists its changes. `termsRevision` changes only when
+`TitleTerms.isCalculatedLike()` detects a change that affects a calculation.
+A stale client revision is `OFFER_REVISION_CONFLICT`.
 
 ## Remuneration and indexation
 
@@ -145,8 +143,7 @@ from lookups and report them as not found.
 ## Simulation inputs
 
 `InvestmentInputs` is what a simulation invests: the principal, the investment
-date, and the ID of the forecast to follow, null for a fixed rate. The terms come from the
-offer the simulation references.
+date, and the ID of the forecast to follow, null for a fixed rate.
 
 ## Investment calculation domain service
 
@@ -233,11 +230,11 @@ rounding. This does not reproduce B3-specific truncation and rounding.
 
 ## Simulations and results
 
-`Simulation` references an offer by ID and holds its `InvestmentInputs`, an
-owner, a revision, its `SimulationCalculation`, its last successful
-`SimulationResult`, and optional soft deletion that keeps the first instant.
-Changing the offer or the investment increments the revision; deleting does
-too. `assertRevision()` reports a stale client revision as
+`Simulation` holds its `SimulationTermsSource`, `InvestmentInputs`, owner,
+revision, `SimulationCalculation`, last successful `SimulationResult`, and
+optional soft deletion. `SimulationTermsSource` is either a followed offer ID
+or a `TitleTerms` with an optional base offer ID. Changing the source, the terms,
+or the investment increments the revision. Deletion increments it too. `assertRevision()` reports a stale client revision as
 `SIMULATION_REVISION_CONFLICT`.
 
 Calculation is asynchronous. `Simulation.create()`, `edit()`, and
@@ -251,7 +248,7 @@ the outcome is invalid. `markCalculationFailed()` applies only while the
 calculation is pending. `SimulationCalculation.appliesTo()` tells whether a
 `CALCULATED` or `INVALID` outcome was recorded for given inputs.
 
-`SimulationCalculationService` combines the offer's terms with the investment
+`SimulationCalculationService` combines the simulation's effective terms with the investment
 into the calculable `InvestmentScenario`. `validate()` returns the first rule
 that breaks: principal positive BRL, investment before maturity, minimum term,
 index values exactly when the remuneration requires them, of its index and not

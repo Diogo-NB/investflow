@@ -68,20 +68,10 @@ this file in the same change that ships or changes a built behavior.
   through the use case. The `/ofertas` screens list, search, show, create,
   edit, duplicate, and delete offers; an offer's page lists the user's
   simulations that use it, and its delete dialog and editor state how many.
-- **Simulations:** reference a visible offer and, for indexed remuneration, the values of
-  its index (the market's forecast when none is chosen, or a user's), plus the principal and investment date; all are
-  editable and the simulation has its own revision (`PATCH` with the revision,
-  `409` on mismatch). The workspace's terms are always editable: terms that
-  differ from the chosen offer are saved first as the simulation's own
-  (`POST /offers/simulation-scoped`, a `SIMULATION`-scoped offer with its
-  base) and edited in place afterwards (`PATCH /offers/:id`), then the
-  simulation is saved. Own terms offer "Voltar à oferta", "Aplicar à oferta",
-  and "Salvar como oferta" (`POST /offers/:id/move-to-catalog`, with an
-  optional name); Ofertas, the
-  offer pickers, and `GET /offers/:id` read the `CATALOG` scope only, and a
-  simulation-scoped offer is accepted for one simulation only. "Duplicar"
-  opens a new simulation with the same choices, own terms based on the same
-  offer. CDB, LCI, and LCA
+- **Simulations:** follow an offer or store their own terms. Creating and editing
+  saves the terms and investment together. See
+  [Recalculation](../architecture/recalculation.md#model) for the model and
+  [Simulações](../product/screens/simulations.md) for the editor actions. CDB, LCI, and LCA
   with a fixed rate, a percentage of the CDI or the effective SELIC, or the CDI, the
   effective SELIC, or the IPCA plus a rate, on the 252 business-day
   convention, with IOF and income tax: LCI and LCA are exempt when invested

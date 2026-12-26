@@ -42,8 +42,8 @@ nenhum agrupamento é guardado. As regras estão no
   termos mudarem, as N simulações que usam esta oferta serão recalculadas." ("Se os termos mudarem, a simulação que usa
   esta oferta será recalculada." para uma). Uma oferta que nenhuma simulação usa não mostra o aviso. "Duplicar" mantém o
   apelido com "(cópia)"; uma oferta sem apelido gera uma cópia sem apelido.
-- Termos próprios de uma simulação não aparecem em Ofertas; "Salvar como
-  oferta", na simulação, os traz para Minhas.
+- É possível criar uma oferta em Minhas a partir dos termos de uma simulação.
+  Veja [as ações de termos próprios](./simulations.md).
 - Uma oferta do sistema não tem editor. Se a oferta foi alterada em outro
   lugar enquanto o usuário editava, salvar avisa e mantém o que ele digitou
   até que recarregue.
