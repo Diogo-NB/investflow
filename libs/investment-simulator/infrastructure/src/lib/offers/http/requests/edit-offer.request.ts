@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  IsEmpty,
+  IsEnum,
+  ValidateIf,
   IsInt,
   IsOptional,
   IsString,
@@ -8,6 +9,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ETitleType } from '@investflow/investment-simulator-domain';
 import { EditOfferCommandInput } from '@investflow/investment-simulator-application';
 import { IsCalendarDate } from '@investflow/shared-infrastructure';
 import {
@@ -20,8 +22,9 @@ export class EditOfferRequest implements EditOfferCommandInput {
   @Min(1)
   revision!: number;
 
-  @IsEmpty({ message: 'titleType cannot be changed' })
-  titleType?: unknown;
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsEnum(ETitleType)
+  titleType?: ETitleType;
 
   // Null clears the name; omitting it keeps the current one.
   @Transform(({ value }: { value: unknown }) =>

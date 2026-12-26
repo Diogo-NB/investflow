@@ -7,28 +7,29 @@ import { GetOfferQueryHandler } from './get-offer.query-handler';
 const VIEWER = 'user-1';
 const VISIBLE = {
   deletedAt: null,
-  scope: 'CATALOG',
   OR: [{ ownerId: null }, { ownerId: VIEWER }],
 };
 
 const record = {
   id: 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c',
-  titleType: 'CDB',
   name: 'CDB 112% do CDI',
-  issuerName: 'Banco Local',
-  maturityDate: new Date('2028-12-31T00:00:00Z'),
-  redemptionType: 'DAILY',
-  remunerationType: 'CDI_PERCENTAGE',
-  rateValue: new Prisma.Decimal('1.12345678901234567890123456789'),
   ownerId: null,
   revision: 3,
+  terms: {
+    titleType: 'CDB',
+    issuerName: 'Banco Local',
+    maturityDate: new Date('2028-12-31T00:00:00Z'),
+    redemptionType: 'DAILY',
+    remunerationType: 'CDI_PERCENTAGE',
+    rateValue: new Prisma.Decimal('1.12345678901234567890123456789'),
+  },
 };
 
 const summary = {
   id: record.id,
   titleType: 'CDB',
   name: record.name,
-  issuerName: record.issuerName,
+  issuerName: record.terms.issuerName,
   maturityDate: '2028-12-31',
   redemptionTerms: { kind: 'DAILY' },
   remunerationTerms: {
@@ -70,12 +71,16 @@ describe('Offer reads', () => {
     const where = {
       AND: [
         VISIBLE,
-        { titleType: 'CDB' },
+        { terms: { is: { titleType: 'CDB' } } },
         {},
         {
           OR: [
             { name: { contains: 'local', mode: 'insensitive' } },
-            { issuerName: { contains: 'local', mode: 'insensitive' } },
+            {
+              terms: {
+                is: { issuerName: { contains: 'local', mode: 'insensitive' } },
+              },
+            },
           ],
         },
       ],
@@ -123,7 +128,10 @@ describe('Offer reads', () => {
     const f = fixture();
     f.findFirst.mockResolvedValue({
       ...record,
-      rateValue: new Prisma.Decimal('0.000000000000000000000000000001'),
+      terms: {
+        ...record.terms,
+        rateValue: new Prisma.Decimal('0.000000000000000000000000000001'),
+      },
     });
 
     const result = await f.get.execute({
@@ -154,7 +162,10 @@ describe('Offer reads', () => {
   it('maps database and conversion failures into query errors', async () => {
     const f = fixture();
     f.count.mockRejectedValue(new Error('database'));
-    f.findFirst.mockResolvedValue({ ...record, maturityDate: new Date('x') });
+    f.findFirst.mockResolvedValue({
+      ...record,
+      terms: { ...record.terms, maturityDate: new Date('x') },
+    });
 
     const list = await f.list.execute({
       viewerId: VIEWER,

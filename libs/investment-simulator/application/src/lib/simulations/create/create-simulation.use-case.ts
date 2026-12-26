@@ -29,11 +29,24 @@ export class CreateSimulationUseCase
   async execute(
     command: CreateSimulationCommand,
   ): Promise<Result<CreateSimulationOutput, AppError>> {
+    const source = SimulationPremisesService.validateTermsSource(
+      command.termsSource,
+    );
+    if (source.isErr()) return source;
+    const termsSource = source.value;
+    const { basedOnOfferId } = termsSource;
+    if (basedOnOfferId) {
+      const base = await this.premises.findVisibleOffer(
+        command.ownerId,
+        basedOnOfferId,
+      );
+      if (base.isErr()) return base;
+    }
+
     const premises = await this.premises.resolve({
       ownerId: command.ownerId,
-      offerId: command.offerId,
+      termsSource,
       forecastId: command.investment.forecastId,
-      simulationId: null,
     });
     if (premises.isErr()) return premises;
     const investment = command.investment.withForecast(
@@ -42,18 +55,16 @@ export class CreateSimulationUseCase
     const valid = this.calculation.validate(investment, premises.value);
     if (valid.isErr()) return valid;
 
-    const simulation = Simulation.create(
-      {
-        ownerId: command.ownerId,
-        offerId: premises.value.offer.id,
-        investment,
-      },
-      {
+    const simulation = Simulation.create({
+      ownerId: command.ownerId,
+      termsSource,
+      investment,
+      cause: {
         kind: ESimulationCalculationCauseKind.CREATED,
         actorId: command.ownerId,
       },
-      this.clock.now(),
-    );
+      occurredAt: this.clock.now(),
+    });
 
     const saved = await this.simulationRepository.save(simulation);
     return saved.map(() => ({ simulationId: simulation.id }));

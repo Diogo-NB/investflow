@@ -9,6 +9,7 @@ import {
   InvestmentCalculator,
   InvestmentInputs,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationService,
@@ -100,14 +101,20 @@ describe('Compared simulations PostgreSQL read', () => {
       await prisma.client.simulationResult.deleteMany({
         where: { simulation },
       });
+      await prisma.client.titleTerms.deleteMany({
+        where: { simulation: { is: simulation } },
+      });
       await prisma.client.simulation.deleteMany({ where: simulation });
       const offerIds = (
         await prisma.client.offer.findMany({
-          where: { issuerName },
+          where: { terms: { is: { issuerName } } },
           select: { id: true },
         })
       ).map(({ id }) => id);
-      await prisma.client.offer.deleteMany({ where: { issuerName } });
+      await prisma.client.titleTerms.deleteMany({
+        where: { offerId: { in: offerIds } },
+      });
+      await prisma.client.offer.deleteMany({ where: { id: { in: offerIds } } });
       await prisma.client.outboxEvent.deleteMany({
         where: { aggregateId: { in: [...offerIds, ...simulationIds] } },
       });
@@ -119,37 +126,35 @@ describe('Compared simulations PostgreSQL read', () => {
   const at = (iso: string) => UtcInstant.ofIso(`${iso}T12:00:00.000Z`);
 
   async function savedOffer(rate = '0.12') {
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'Integration prefixado',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'Integration prefixado',
         issuerName,
         maturityDate: CalendarDate.of('2027-01-04'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
         remunerationTerms: RemunerationCodec.decode({ kind: 'PREFIXED', rate }),
-      },
-      at('2026-10-01'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-01'),
+    });
     expect((await offers.save(offer)).isOk()).toBe(true);
     return offer;
   }
 
   // Waiting for its first calculation.
   async function savedSimulation(offer: Offer, owner = ownerId) {
-    const simulation = Simulation.create(
-      {
-        ownerId: owner,
-        offerId: offer.id,
-        investment: InvestmentInputs.create({
-          principal: Money.of('10000.01'),
-          investmentDate: CalendarDate.of('2026-01-02'),
-          forecastId: null,
-        }),
-      },
-      { kind: ESimulationCalculationCauseKind.CREATED, actorId: owner },
-      at('2026-10-01'),
-    );
+    const simulation = Simulation.create({
+      ownerId: owner,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: InvestmentInputs.create({
+        principal: Money.of('10000.01'),
+        investmentDate: CalendarDate.of('2026-01-02'),
+        forecastId: null,
+      }),
+      cause: { kind: ESimulationCalculationCauseKind.CREATED, actorId: owner },
+      occurredAt: at('2026-10-01'),
+    });
     expect((await simulations.save(simulation)).isOk()).toBe(true);
     return simulation;
   }
@@ -159,7 +164,7 @@ describe('Compared simulations PostgreSQL read', () => {
     loaded.recordCalculation(
       calculation.calculate({
         simulation: loaded,
-        premises: { offer, indexValues: null },
+        premises: { offer, terms: offer.terms, indexValues: null },
         calculatedAt: at('2026-10-02'),
       }),
       at('2026-10-02'),
@@ -234,15 +239,16 @@ describe('Compared simulations PostgreSQL read', () => {
     await calculated(stale, changing);
     await calculated(current, steady);
     const edited = (await offers.findById(changing.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.11',
         }),
       },
-      at('2026-10-03'),
-    );
+      occurredAt: at('2026-10-03'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
 
     const comparison = (

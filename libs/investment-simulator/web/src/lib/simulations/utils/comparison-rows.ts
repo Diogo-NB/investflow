@@ -71,7 +71,7 @@ const ROW_GROUPS: readonly ComparisonRowGroup[] = [
       },
       {
         label: 'Liquidez',
-        value: ({ offer }) => REDEMPTION_LABELS[offer.redemptionTerms.kind],
+        value: ({ terms }) => REDEMPTION_LABELS[terms.redemptionTerms.kind],
       },
       {
         label: 'Valor aplicado',
@@ -84,18 +84,18 @@ const ROW_GROUPS: readonly ComparisonRowGroup[] = [
       },
       {
         label: 'Vencimento',
-        value: ({ offer, result, isSettled }) =>
-          isSettled && result && result.term.paymentDate !== offer.maturityDate
-            ? `${formatIsoDate(offer.maturityDate)}, pago em ${formatIsoDate(result.term.paymentDate)}`
-            : formatIsoDate(offer.maturityDate),
+        value: ({ terms, result, isSettled }) =>
+          isSettled && result && result.term.paymentDate !== terms.maturityDate
+            ? `${formatIsoDate(terms.maturityDate)}, pago em ${formatIsoDate(result.term.paymentDate)}`
+            : formatIsoDate(terms.maturityDate),
       },
       {
         label: 'Prazo restante',
-        value: ({ remainingTerm, simulation, offer }) =>
+        value: ({ remainingTerm, simulation, terms }) =>
           remainingTerm
             ? describeRemainingTerm(remainingTerm, {
                 investmentDate: simulation.investment.investmentDate,
-                maturityDate: offer.maturityDate,
+                maturityDate: terms.maturityDate,
               })
             : NONE,
       },
@@ -235,11 +235,16 @@ export interface ComparisonLabel {
 export function comparisonLabels(
   simulations: readonly ComparedSimulation[],
 ): ReadonlyMap<string, ComparisonLabel> {
-  const parts = simulations.map(({ offer, simulation }) => [
-    offerTermsLabel(offer),
-    issuerAndNameLabel(offer),
-    `${formatMoney(simulation.investment.principal)} de ${formatIsoDate(simulation.investment.investmentDate)}`,
-  ]);
+  const parts = simulations.map(
+    ({ offer, basedOnOffer, terms, simulation }) => [
+      offerTermsLabel(terms),
+      issuerAndNameLabel({
+        issuerName: terms.issuerName,
+        name: (offer ?? basedOnOffer)?.name ?? null,
+      }),
+      `${formatMoney(simulation.investment.principal)} de ${formatIsoDate(simulation.investment.investmentDate)}`,
+    ],
+  );
   const prefix = (own: string[], length: number) =>
     own.slice(0, length).join(' · ');
   return new Map(

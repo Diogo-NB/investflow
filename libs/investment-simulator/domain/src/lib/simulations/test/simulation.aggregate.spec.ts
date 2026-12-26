@@ -31,15 +31,17 @@ const EDITED = cause(ESimulationCalculationCauseKind.SIMULATION_EDITED);
 function create(
   options: { offer?: Offer; investment?: InvestmentInputs } = {},
 ) {
-  const simulation = Simulation.create(
-    {
-      ownerId: 'owner-id',
+  const simulation = Simulation.create({
+    ownerId: 'owner-id',
+    termsSource: {
       offerId: (options.offer ?? offer()).id,
-      investment: options.investment ?? investment(),
+      ownTerms: null,
+      basedOnOfferId: null,
     },
-    cause(),
-    CALCULATED_AT,
-  );
+    investment: options.investment ?? investment(),
+    cause: cause(),
+    occurredAt: CALCULATED_AT,
+  });
   simulation.markPersisted();
   return simulation;
 }
@@ -47,7 +49,7 @@ function create(
 function calculated(simulation: Simulation, chosen: Offer = offer()) {
   return calculationService.calculate({
     simulation,
-    premises: { offer: chosen, indexValues: null },
+    premises: { offer: chosen, terms: chosen.terms, indexValues: null },
     calculatedAt: LATER,
   });
 }
@@ -63,7 +65,8 @@ function invalid(simulationRevision: number): SimulationCalculationOutcome {
         forecastId: null,
       },
       {
-        offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+        titleType: ETitleType.CDB,
+        offer: { termsRevision: 1 },
         forecast: null,
       },
     ),
@@ -79,11 +82,13 @@ describe('Simulation', () => {
   it('is created at revision 1 waiting for its calculation', () => {
     const chosen = offer();
 
-    const simulation = Simulation.create(
-      { ownerId: 'owner-id', offerId: chosen.id, investment: investment() },
-      cause(),
-      CALCULATED_AT,
-    );
+    const simulation = Simulation.create({
+      ownerId: 'owner-id',
+      termsSource: { offerId: chosen.id, ownTerms: null, basedOnOfferId: null },
+      investment: investment(),
+      cause: cause(),
+      occurredAt: CALCULATED_AT,
+    });
 
     expect(simulation.ownerId).toBe('owner-id');
     expect(simulation.offerId).toBe(chosen.id);
@@ -105,11 +110,12 @@ describe('Simulation', () => {
     const simulation = create();
     const other = offer();
 
-    simulation.edit(
-      { offerId: other.id, investment: investment() },
-      EDITED,
-      LATER,
-    );
+    simulation.edit({
+      termsSource: { offerId: other.id, ownTerms: null, basedOnOfferId: null },
+      investment: investment(),
+      cause: EDITED,
+      occurredAt: LATER,
+    });
 
     expect(simulation.offerId).toBe(other.id);
     expect(simulation.revision).toBe(2);
@@ -128,11 +134,12 @@ describe('Simulation', () => {
     const simulation = create({ offer: chosen });
     simulation.recordCalculation(calculated(simulation, chosen), LATER);
 
-    simulation.edit(
-      { offerId: chosen.id, investment: investment() },
-      EDITED,
-      LATER,
-    );
+    simulation.edit({
+      termsSource: { offerId: chosen.id, ownTerms: null, basedOnOfferId: null },
+      investment: investment(),
+      cause: EDITED,
+      occurredAt: LATER,
+    });
 
     expect(simulation.revision).toBe(1);
     expect(simulation.calculation.status).toBe(
@@ -180,7 +187,8 @@ describe('Simulation', () => {
             forecastId: null,
           },
           {
-            offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+            titleType: ETitleType.CDB,
+            offer: { termsRevision: 1 },
             forecast: null,
           },
         ),
@@ -225,14 +233,12 @@ describe('Simulation', () => {
   it('refuses an outcome for another revision or once deleted', () => {
     const simulation = create();
     const outcome = calculated(simulation);
-    simulation.edit(
-      {
-        offerId: simulation.offerId,
-        investment: investment({ principal: Money.of('2000') }),
-      },
-      EDITED,
-      LATER,
-    );
+    simulation.edit({
+      termsSource: simulation.termsSource,
+      investment: investment({ principal: Money.of('2000') }),
+      cause: EDITED,
+      occurredAt: LATER,
+    });
 
     expect(simulation.recordCalculation(outcome, LATER).error.code).toBe(
       EAppErrorCode.SIMULATION_CALCULATION_STALE,
@@ -262,33 +268,47 @@ describe('Simulation', () => {
   });
 
   it('gives all changes before a save one revision, and a new one after it', () => {
-    const fresh = Simulation.create(
-      { ownerId: 'owner-id', offerId: offer().id, investment: investment() },
-      cause(),
-      CALCULATED_AT,
-    );
-    fresh.edit(
-      { offerId: offer().id, investment: investment() },
-      EDITED,
-      LATER,
-    );
+    const fresh = Simulation.create({
+      ownerId: 'owner-id',
+      termsSource: {
+        offerId: offer().id,
+        ownTerms: null,
+        basedOnOfferId: null,
+      },
+      investment: investment(),
+      cause: cause(),
+      occurredAt: CALCULATED_AT,
+    });
+    fresh.edit({
+      termsSource: {
+        offerId: offer().id,
+        ownTerms: null,
+        basedOnOfferId: null,
+      },
+      investment: investment(),
+      cause: EDITED,
+      occurredAt: LATER,
+    });
     expect(fresh.revision).toBe(1);
     expect(fresh.calculation.simulationRevision).toBe(1);
 
     const simulation = create();
-    simulation.edit(
-      { offerId: offer().id, investment: investment() },
-      EDITED,
-      LATER,
-    );
-    simulation.edit(
-      {
-        offerId: simulation.offerId,
-        investment: investment({ principal: Money.of('2000') }),
+    simulation.edit({
+      termsSource: {
+        offerId: offer().id,
+        ownTerms: null,
+        basedOnOfferId: null,
       },
-      EDITED,
-      LATER,
-    );
+      investment: investment(),
+      cause: EDITED,
+      occurredAt: LATER,
+    });
+    simulation.edit({
+      termsSource: simulation.termsSource,
+      investment: investment({ principal: Money.of('2000') }),
+      cause: EDITED,
+      occurredAt: LATER,
+    });
     expect(simulation.revision).toBe(2);
     expect(simulation.calculation.simulationRevision).toBe(2);
 
@@ -310,11 +330,12 @@ describe('Simulation', () => {
     simulation.delete(CALCULATED_AT);
 
     expect(
-      simulation.edit(
-        { offerId: simulation.offerId, investment: investment() },
-        EDITED,
-        LATER,
-      ).error.code,
+      simulation.edit({
+        termsSource: simulation.termsSource,
+        investment: investment(),
+        cause: EDITED,
+        occurredAt: LATER,
+      }).error.code,
     ).toBe(EAppErrorCode.SIMULATION_DELETED);
     expect(simulation.requestCalculation(EDITED, LATER).error.code).toBe(
       EAppErrorCode.SIMULATION_DELETED,
@@ -336,7 +357,11 @@ describe('Simulation', () => {
     const simulation = Simulation.reconstitute({
       id: 'simulation-id',
       ownerId: 'owner-id',
-      offerId: 'offer-id',
+      termsSource: {
+        offerId: 'offer-id',
+        ownTerms: null,
+        basedOnOfferId: null,
+      },
       investment: investment(),
       revision: 4,
       calculation,

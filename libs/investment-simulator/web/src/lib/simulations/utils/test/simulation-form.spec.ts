@@ -1,7 +1,5 @@
 import {
-  cdiOffer,
   options,
-  ownTermsWorkspace,
   remunerations,
   selicOffer,
   workspace,
@@ -10,7 +8,6 @@ import type {
   EconomicIndex,
   RemunerationKind,
 } from '../../../offers/models/offer-terms';
-import { toOfferInput } from '../../../offers/utils/offer-form';
 import type {
   SimulationOptions,
   SimulationWorkspace,
@@ -19,12 +16,11 @@ import {
   blankSimulationValues,
   forecastIdFor,
   offerTermValues,
-  changesOfferTerms,
-  duplicateValues,
+  haveSameTerms,
+  ownTermsInput,
   simulationFormSchema,
   simulationValues,
   toSimulationInput,
-  offerFormValues,
   withSavedForecast,
   type SimulationFormValues,
 } from '../simulation-form';
@@ -38,7 +34,6 @@ const offer = {
 
 const valid: SimulationFormValues = {
   offerId: '',
-  offerName: ' CDB digitado ',
   principal: '10.000,50',
   investmentDate: '2026-01-02',
   titleType: 'CDB',
@@ -49,9 +44,6 @@ const valid: SimulationFormValues = {
   redemptionKind: 'DAILY',
   forecastId: 'cdi-market',
 };
-
-const typedOffer = (values: SimulationFormValues) =>
-  toOfferInput(offerFormValues(values));
 
 function errors(values: SimulationFormValues) {
   const result = simulationFormSchema(options).safeParse(values);
@@ -65,9 +57,8 @@ function errors(values: SimulationFormValues) {
 describe('simulation form', () => {
   it('accepts typed terms and builds the new offer payload', () => {
     expect(errors(valid)).toEqual({});
-    expect(typedOffer(valid)).toEqual({
+    expect(ownTermsInput(valid)).toEqual({
       titleType: 'CDB',
-      name: 'CDB digitado',
       issuerName: 'Banco Local',
       maturityDate: '2026-03-02',
       redemptionTerms: { kind: 'DAILY' },
@@ -76,49 +67,35 @@ describe('simulation form', () => {
   });
 
   it('tells terms that differ from their offer, however they were typed', () => {
-    const offer = { ...cdiOffer };
     const same = simulationValues(workspace, remunerations);
 
-    expect(changesOfferTerms(offer, same)).toBe(false);
-    expect(changesOfferTerms(offer, { ...same, rate: '105,0' })).toBe(false);
-    expect(changesOfferTerms(offer, { ...same, rate: '110' })).toBe(true);
-    // A rate not yet valid differs too.
-    expect(changesOfferTerms(offer, { ...same, rate: 'abc' })).toBe(true);
-    expect(changesOfferTerms(undefined, same)).toBe(true);
-  });
-
-  it('counts the title type as a term and never the apelido', () => {
-    const same = simulationValues(workspace, remunerations);
-
-    expect(changesOfferTerms(cdiOffer, { ...same, titleType: 'LCA' })).toBe(
-      true,
-    );
-    expect(changesOfferTerms(cdiOffer, { ...same, offerName: 'Outro' })).toBe(
-      false,
-    );
+    expect(haveSameTerms(same, { ...same, rate: '105,0' })).toBe(true);
+    expect(haveSameTerms(same, { ...same, rate: '110' })).toBe(false);
+    expect(haveSameTerms(same, { ...same, rate: 'abc' })).toBe(false);
+    expect(haveSameTerms(same, { ...same, titleType: 'LCA' })).toBe(false);
   });
 
   it('sends only the id of an existing offer and no forecast for a fixed rate', () => {
-    // The form clears the forecast whenever the kind changes.
     const input = toSimulationInput({
-      ...valid,
-      offerId: 'offer',
-      remunerationKind: 'PREFIXED',
-      rate: '12,5',
-      forecastId: '',
+      values: {
+        ...valid,
+        offerId: 'offer',
+        remunerationKind: 'PREFIXED',
+        rate: '12,5',
+        forecastId: '',
+      },
+      followsOffer: true,
+      basedOnOfferId: null,
     });
-    expect(input.offerId).toBe('offer');
-    expect(input.investment).toMatchObject({ forecastId: null });
+    expect(input).toMatchObject({
+      offerId: 'offer',
+      investment: { forecastId: null },
+    });
   });
 
   it('sends typed terms without an issuer', () => {
     expect(errors({ ...valid, issuerName: '  ' })).toEqual({});
-    expect(typedOffer({ ...valid, issuerName: '  ' }).issuerName).toBeNull();
-  });
-
-  it('needs neither an offer nor a name for typed terms', () => {
-    expect(errors({ ...valid, offerName: ' ' })).toEqual({});
-    expect(typedOffer({ ...valid, offerName: ' ' }).name).toBeNull();
+    expect(ownTermsInput({ ...valid, issuerName: '  ' }).issuerName).toBeNull();
   });
 
   it('explains every invalid input in Portuguese', () => {
@@ -183,25 +160,9 @@ describe('simulation form', () => {
     ).toEqual({
       ...valid,
       offerId: 'cdi-offer',
-      offerName: 'Reserva',
       principal: '10000,5',
       rate: '105',
     });
-  });
-
-  it('duplicates own terms based on their offer, never sharing them', () => {
-    expect(duplicateValues(ownTermsWorkspace, remunerations)).toMatchObject({
-      offerId: 'cdi-offer',
-      rate: '110',
-    });
-    const deletedBase = {
-      ...ownTermsWorkspace,
-      offer: {
-        ...ownTermsWorkspace.offer,
-        basedOn: { ...workspace.offer, deleted: true },
-      },
-    };
-    expect(duplicateValues(deletedBase, remunerations).offerId).toBe('');
   });
 
   it.each<[string, RemunerationKind, EconomicIndex | null, string]>([
@@ -225,7 +186,7 @@ describe('simulation form', () => {
       deleted = false,
     ): SimulationWorkspace => ({
       ...workspace,
-      offer: { ...workspace.offer, remunerationTerms: { kind, rate: '1' } },
+      terms: { ...workspace.terms, remunerationTerms: { kind, rate: '1' } },
       forecast: {
         id: 'elsewhere',
         name: 'Queda',
@@ -238,19 +199,16 @@ describe('simulation form', () => {
       },
     });
 
-    it.each([simulationValues, duplicateValues])(
-      'keeps it, deleted or not, only while the offer pays its index',
-      (valuesOf) => {
-        const forecastIds = (deleted: boolean) =>
-          (['CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'PREFIXED'] as const).map(
-            (kind) =>
-              valuesOf(savedOn(kind, deleted), remunerations).forecastId,
-          );
-        expect(forecastIds(false)).toEqual(['elsewhere', 'selic-market', '']);
-        // The form asks for another in place of a deleted one of its index.
-        expect(forecastIds(true)).toEqual(['elsewhere', 'selic-market', '']);
-      },
-    );
+    it('keeps it, deleted or not, only while the offer pays its index', () => {
+      const forecastIds = (deleted: boolean) =>
+        (['CDI_PERCENTAGE', 'SELIC_PERCENTAGE', 'PREFIXED'] as const).map(
+          (kind) =>
+            simulationValues(savedOn(kind, deleted), remunerations).forecastId,
+        );
+      expect(forecastIds(false)).toEqual(['elsewhere', 'selic-market', '']);
+      // The form asks for another in place of a deleted one of its index.
+      expect(forecastIds(true)).toEqual(['elsewhere', 'selic-market', '']);
+    });
 
     it('offers it by name only until it is deleted', () => {
       const listedIn = (

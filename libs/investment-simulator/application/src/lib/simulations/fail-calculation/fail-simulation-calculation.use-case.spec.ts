@@ -63,7 +63,7 @@ function recordCalculated(simulation: Simulation, offer: Offer): void {
   simulation.recordCalculation(
     calculation.calculate({
       simulation,
-      premises: { offer, indexValues: null },
+      premises: { offer, terms: offer.terms, indexValues: null },
       calculatedAt: CALCULATED_AT,
     }),
     CALCULATED_AT,
@@ -87,7 +87,11 @@ describe('FailSimulationCalculationUseCase', () => {
     const { offer, simulation, simulations, execute } = setup();
     recordCalculated(simulation, offer);
     offer.markPersisted();
-    offer.edit({ maturityDate: CalendarDate.of('2031-01-02') }, NOW);
+    offer.edit({
+      actorId: offer.ownerId,
+      terms: { maturityDate: CalendarDate.of('2031-01-02') },
+      occurredAt: NOW,
+    });
 
     expect((await execute()).isOk()).toBe(true);
 
@@ -114,7 +118,7 @@ describe('FailSimulationCalculationUseCase', () => {
 
   it('leaves the invalid outcome recorded for a deleted offer', async () => {
     const { simulation, simulations, offers, execute } = setup();
-    const missing = new OfferNotFoundError(simulation.offerId);
+    const missing = new OfferNotFoundError('offer-id');
     offers.findById.mockResolvedValue(Result.err(missing));
     simulation.recordCalculation(
       {

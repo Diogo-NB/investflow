@@ -1,8 +1,8 @@
 # Telas de Simulações
 
-Uma simulação sempre usa uma oferta e, quando a remuneração é indexada, os
-previsão do índice (a do mercado ou uma do usuário), e
-guarda o valor aplicado e a data da aplicação. Tudo isso é editável.
+Uma simulação segue uma oferta ou tem termos próprios. Quando a remuneração é
+indexada, usa também uma previsão do índice (a do mercado ou uma do usuário).
+Ela guarda o valor aplicado e a data da aplicação. Tudo isso é editável.
 Seu único resultado é recalculado de forma assíncrona sempre que algo muda. As
 regras estão no [PRD](../investment-simulator-prd.md).
 
@@ -102,16 +102,14 @@ valor aplicado, o período e a origem da oferta.
   prazo mínimo. No Tesouro Direto, mostra também a taxa de custódia, e os termos
   seguem as regras do editor de [ofertas](./offers.md). "Escolha uma
   oferta ou preencha os termos" também aceita termos digitados sem oferta.
-  - Emissor e apelido vêm da oferta e aparecem abaixo da escolha ("Banco X ·
-    Reserva"), sem edição: não são termos, então mudá-los nunca dá termos
-    próprios à simulação. Termos próprios mantêm os da oferta em que se
-    baseiam. Só termos digitados sem oferta pedem o emissor (opcional), e
-    nunca um apelido; para nomear termos, "Salvar como oferta" os leva a
-    Ofertas.
-  - Enquanto os termos são os da oferta, a simulação segue a oferta: mudanças
-    nela recalculam a simulação. Alterar um termo mostra "Ao salvar, esta
-    simulação passa a ter termos próprios. A oferta não muda." (ou "Ao salvar,
-    estes termos ficam só nesta simulação." sem oferta).
+  - Emissor e apelido aparecem abaixo da oferta escolhida ("Banco X · Reserva").
+    Termos próprios guardam o emissor. O apelido exibido vem da oferta de origem.
+    Termos digitados sem oferta pedem o emissor (opcional).
+  - A simulação acompanha a oferta enquanto o usuário deixa seus termos intactos.
+    Se a oferta for atualizada com o formulário aberto, ele mostra os novos termos
+    e preserva o valor e a data da aplicação digitados. Se o usuário já alterou
+    termos, a tela conserva o que ele digitou e salva como termos próprios. Se a
+    oferta for excluída, ficam os últimos termos dela, salvos como termos próprios.
   - Uma simulação salva com termos próprios mostra "Termos próprios" na
     escolha de oferta e, abaixo, "Baseados em CDB 110% do CDI" ("(excluída)"
     quando a oferta foi excluída); o tipo de título fica fixo. Termos próprios não aparecem em
@@ -123,13 +121,13 @@ valor aplicado, o período e a origem da oferta.
     antes."):
     - "Voltar à oferta" pede confirmação, descarta os termos próprios e volta
       a seguir a oferta original; só aparece enquanto ela existe.
-    - "Aplicar à oferta" pede confirmação ("A oferta CDB 110% do CDI passa a
-      ter os termos desta simulação, que volta a segui-la. As 3 simulações
-      que usam esta oferta serão recalculadas."); só aparece quando a oferta
-      original é do usuário e do mesmo tipo de título.
-    - "Salvar como oferta" leva os termos para Ofertas › Minhas, e a
-      simulação passa a seguir a nova oferta ("Oferta CDB 115% do CDI salva
-      em Minhas", com "Ver oferta").
+    - "Aplicar à oferta" pede confirmação, atualiza a oferta e preserva seu
+      apelido e emissor. Só aparece quando a oferta original é do usuário e do
+      mesmo tipo de título. Para segui-la depois, use "Voltar à oferta".
+    - "Salvar como oferta" cria uma oferta em Ofertas › Minhas, com o apelido da
+      oferta original, se houver. A tela confirma a criação com "Ver oferta" e
+      troca o botão por "Seguir a oferta". Se os termos próprios mudarem, volta
+      a oferecer "Salvar como oferta".
   - Uma oferta excluída mostra "Oferta excluída. Escolha outra ou salve para
     manter estes termos só nesta simulação."
   - Abaixo da taxa, o último valor publicado serve de referência, como no editor
@@ -145,7 +143,7 @@ valor aplicado, o período e a origem da oferta.
   vem "Minhas previsões", só do mesmo índice.
   - Mudar os termos, em qualquer campo ou escolhendo uma oferta, mantém a previsão escolhida enquanto o índice
     é o mesmo ("110% do CDI" para "CDI + 1%"). Se o índice muda, ela volta para "Do mercado"; num título
-    prefixado, não há previsão. "Voltar à oferta" e "Aplicar à oferta" seguem a mesma regra.
+    prefixado, não há previsão. "Voltar à oferta" e "Seguir a oferta" seguem a mesma regra.
   - No lugar de uma previsão excluída, o campo fica vazio e pede outra ("Sem previsão, escolha outra.").
   - Abaixo do campo, "Ver previsão" abre a escolhida e "Criar previsão" abre o
     editor já com o índice, ambos em outra aba. Ao voltar, a nova previsão já está entre

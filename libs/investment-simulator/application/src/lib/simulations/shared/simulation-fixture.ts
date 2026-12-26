@@ -6,6 +6,7 @@ import {
   IndexHistory,
   IndexValue,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   InvestmentInputs,
   Simulation,
@@ -24,11 +25,11 @@ import { RemunerationCodec } from '../../offers/shared/remuneration-codec';
 export const OWNER_ID = 'owner-id';
 
 export function catalogOffer(ownerId: string | null = null) {
-  return Offer.create(
-    {
-      ownerId,
+  return Offer.create({
+    ownerId,
+    name: 'CDB prefixado',
+    terms: TitleTerms.create({
       titleType: ETitleType.CDB,
-      name: 'CDB prefixado',
       issuerName: 'Banco Local',
       maturityDate: CalendarDate.of('2030-01-02'),
       redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
@@ -36,35 +37,26 @@ export function catalogOffer(ownerId: string | null = null) {
         kind: 'PREFIXED',
         rate: '0.12',
       }),
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+    }).value,
+    occurredAt: UtcInstant.ofIso('2026-01-01T00:00:00Z'),
+  });
 }
 
 // A simulation's own terms, based on a catalog offer.
-export function simulationScopedOffer() {
-  return Offer.createSimulationScoped(
-    {
-      ownerId: OWNER_ID,
-      basedOnOfferId: 'base-offer',
-      titleType: ETitleType.CDB,
-      maturityDate: CalendarDate.of('2030-01-02'),
-      redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
-      remunerationTerms: RemunerationCodec.decode({
-        kind: 'PREFIXED',
-        rate: '0.13',
-      }),
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
-}
+export const ownTermsRequest = {
+  titleType: ETitleType.CDB,
+  issuerName: 'Banco de teste',
+  maturityDate: '2030-01-02',
+  redemptionTerms: { kind: 'DAILY' },
+  remunerationTerms: { kind: 'PREFIXED', rate: '0.12' },
+} as const;
 
 export function cdiOffer() {
-  return Offer.create(
-    {
-      ownerId: null,
+  return Offer.create({
+    ownerId: null,
+    name: 'CDB CDI',
+    terms: TitleTerms.create({
       titleType: ETitleType.CDB,
-      name: 'CDB CDI',
       issuerName: 'Banco Local',
       maturityDate: CalendarDate.of('2031-01-02'),
       redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
@@ -72,9 +64,9 @@ export function cdiOffer() {
         kind: 'CDI_PERCENTAGE',
         rate: '1',
       }),
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+    }).value,
+    occurredAt: UtcInstant.ofIso('2026-01-01T00:00:00Z'),
+  });
 }
 
 // A later start leaves the fixture simulation's investment date uncovered.
@@ -113,7 +105,7 @@ export function ownedSimulation({
   return Simulation.reconstitute({
     id: 'simulation-id',
     ownerId: OWNER_ID,
-    offerId,
+    termsSource: { offerId: offerId, ownTerms: null, basedOnOfferId: null },
     investment: InvestmentInputs.create({
       principal: Money.of('1000'),
       investmentDate: CalendarDate.of('2026-01-02'),

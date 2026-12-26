@@ -5,7 +5,6 @@ import {
 } from '@investflow/shared-mcp';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { OfferApi } from '../../offers/api/offer-api';
 import { SimulationApi } from '../api/simulation-api';
 import {
   monthlyBalance,
@@ -25,13 +24,12 @@ import { EditSimulationRequest } from './requests/edit-simulation.request';
 import { toInvestmentInput } from './requests/investment.request';
 import { ListSimulationsRequest } from './requests/list-simulations.request';
 import { SimulationIdRequest } from './requests/simulation-id.request';
-import type { SimulationTerms } from './requests/simulation-terms';
+import { toSimulationTermsInput } from './requests/simulation-terms';
 
 @Injectable()
 export class SimulationTools {
   constructor(
     private readonly simulations: SimulationApi,
-    private readonly offers: OfferApi,
     private readonly results: SimulationResultReader,
     private readonly pendingWork: PendingWorkWaiter,
   ) {}
@@ -79,9 +77,9 @@ export class SimulationTools {
       'Reads one simulation: its investment, offer, index values (what the market expects ' +
       "or a forecast of the user's), revision, and result at " +
       'maturity, gross and net of IOF, income tax, and the custody fee ' +
-      'of the titles that have one. offer.scope is CATALOG when it follows ' +
-      'an offer, and SIMULATION when its terms are its own, with offer.basedOn the offer they ' +
-      'came from. When warning is not null, the result is not current: tell the user why. Tell ' +
+      'of the titles that have one. Read terms for the effective title terms. When offer is null ' +
+      'the simulation has its own terms, and basedOnOffer names their source if there is one. ' +
+      'When warning is not null, the result is not current: tell the user why. Tell ' +
       'the user what its notes say.',
     effect: 'read',
     output: pendingWorkAnswer(calculatedSimulation),
@@ -107,7 +105,7 @@ export class SimulationTools {
   })
   async create({ terms, investment }: CreateSimulationRequest) {
     const { simulationId } = await this.simulations.create({
-      offerId: await this.saveTerms(terms),
+      ...toSimulationTermsInput(terms),
       investment: toInvestmentInput(investment),
     });
     return this.results.readAfterSaving(simulationId);
@@ -119,8 +117,9 @@ export class SimulationTools {
     description:
       'Replaces the terms and investment of a simulation, recalculates it, and returns it ' +
       'with its result. Read it with get_simulation first and send every field, keeping the ' +
-      'values that do not change. If offer.scope is SIMULATION, it already has terms of its ' +
-      'own: change them with edit_offer instead. SIMULATION_REVISION_CONFLICT means it was changed ' +
+      'values that do not change. Send OWN to replace or keep own terms, copying ' +
+      'terms.issuerName and basedOnOffer.id, also of a deleted offer, or OFFER to follow an ' +
+      'offer. SIMULATION_REVISION_CONFLICT means it was changed ' +
       'elsewhere: read it again and confirm with the user before saving over that change.',
     effect: 'change',
     output: pendingWorkAnswer(calculatedSimulation),
@@ -133,7 +132,7 @@ export class SimulationTools {
   }: EditSimulationRequest) {
     await this.simulations.edit(simulationId, {
       revision,
-      offerId: await this.saveTerms(terms),
+      ...toSimulationTermsInput(terms),
       investment: toInvestmentInput(investment),
     });
     return this.results.readAfterSaving(simulationId);
@@ -181,21 +180,5 @@ export class SimulationTools {
         months: await this.simulations.listMonthlyBalances(simulationId),
       }),
     });
-  }
-
-  // Own terms are saved first, one aggregate per request. If the simulation is
-  // then refused, they stay unused and invisible, as after leaving own terms.
-  private async saveTerms(terms: SimulationTerms): Promise<string> {
-    if (terms.kind === 'OFFER') return terms.offerId;
-    const { offerId } = await this.offers.createSimulationScoped({
-      basedOnOfferId: terms.basedOnOfferId,
-      titleType: terms.titleType,
-      name: terms.name,
-      issuerName: terms.issuerName,
-      maturityDate: terms.maturityDate,
-      redemptionTerms: terms.redemptionTerms,
-      remunerationTerms: terms.remunerationTerms,
-    });
-    return offerId;
   }
 }

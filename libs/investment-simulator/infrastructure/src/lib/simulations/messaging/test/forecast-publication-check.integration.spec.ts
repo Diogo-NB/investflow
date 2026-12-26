@@ -21,6 +21,7 @@ import {
   InvestmentCalculator,
   InvestmentInputs,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationService,
@@ -99,10 +100,16 @@ describe('Check of a forecast against a publication', () => {
       await prisma.client.simulationResult.deleteMany({
         where: { simulation },
       });
+      await prisma.client.titleTerms.deleteMany({
+        where: { simulation: { is: simulation } },
+      });
       await prisma.client.simulation.deleteMany({ where: simulation });
       const offers = await prisma.client.offer.findMany({
         where: { ownerId },
         select: { id: true },
+      });
+      await prisma.client.titleTerms.deleteMany({
+        where: { offer: { is: { ownerId } } },
       });
       await prisma.client.offer.deleteMany({ where: { ownerId } });
       const forecast = { ownerId };
@@ -241,11 +248,11 @@ describe('Check of a forecast against a publication', () => {
     const forecastId = await savedForecast();
     const simulations = () => new PrismaSimulationRepository(prisma, events);
     const offers = new PrismaOfferRepository(prisma, events);
-    const offer = Offer.create(
-      {
-        ownerId,
+    const offer = Offer.create({
+      ownerId,
+      name: 'CDB IPCA + 6%',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'CDB IPCA + 6%',
         issuerName: 'Banco Local',
         maturityDate: day('2030-01-15'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
@@ -253,23 +260,24 @@ describe('Check of a forecast against a publication', () => {
           kind: 'IPCA_PLUS',
           rate: '0.06',
         }),
-      },
-      NOW,
-    ).value;
+      }).value,
+      occurredAt: NOW,
+    });
     await saved(() => offers.save(offer));
-    const created = Simulation.create(
-      {
-        ownerId,
-        offerId: offer.id,
-        investment: InvestmentInputs.create({
-          principal: Money.of('1000'),
-          investmentDate: day('2026-12-24'),
-          forecastId,
-        }),
+    const created = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: InvestmentInputs.create({
+        principal: Money.of('1000'),
+        investmentDate: day('2026-12-24'),
+        forecastId,
+      }),
+      cause: {
+        kind: ESimulationCalculationCauseKind.CREATED,
+        actorId: ownerId,
       },
-      { kind: ESimulationCalculationCauseKind.CREATED, actorId: ownerId },
-      NOW,
-    );
+      occurredAt: NOW,
+    });
     await saved(() => simulations().save(created));
     const calculate = async () => {
       const calculated = await unitOfWork.run(() =>

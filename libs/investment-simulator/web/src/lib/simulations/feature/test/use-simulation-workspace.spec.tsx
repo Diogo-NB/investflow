@@ -6,12 +6,16 @@ import {
   withLocation,
 } from '../../../testing/simulator-harness';
 import {
-  cdiOffer,
+  options,
   optionsRoute,
   ownTermsWorkspace,
+  selicOffer,
   workspace,
 } from '../../../testing/simulator-fixtures';
-import type { SimulationFormValues } from '../../utils/simulation-form';
+import {
+  toSimulationInput,
+  type SimulationFormValues,
+} from '../../utils/simulation-form';
 import { useSimulationForm } from '../use-simulation-form';
 import { useSimulationWorkspace } from '../use-simulation-workspace';
 
@@ -19,7 +23,6 @@ const API = '/api/investment-simulator';
 
 const values: SimulationFormValues = {
   offerId: 'cdi-offer',
-  offerName: 'Reserva',
   principal: '10.000',
   investmentDate: '2026-01-02',
   titleType: 'CDB',
@@ -34,15 +37,14 @@ const values: SimulationFormValues = {
 // The offer's terms with the rate changed from 105% to 110%.
 const changed: SimulationFormValues = { ...values, rate: '110' };
 
-// The form's values following cdiOffer.
-const request = (formValues: SimulationFormValues, revision: number) => ({
-  values: formValues,
-  offer: cdiOffer,
-  isOwnTerms: false,
+const request = (
+  values: SimulationFormValues,
+  revision: number,
+  followsOffer = true,
+) => ({
+  ...toSimulationInput({ values, followsOffer, basedOnOfferId: 'cdi-offer' }),
   revision,
 });
-
-const ownTerms = { ...cdiOffer, id: 'own-terms', revision: 1 };
 
 const callbacks = () => ({
   onSaved: vi.fn(),
@@ -132,28 +134,48 @@ describe('useSimulationWorkspace', () => {
     ).toEqual(['Do mercado', 'Queda lenta', 'Queda']);
   });
 
+  it('keeps following an offer its options do not list yet', async () => {
+    const api = fakeApi({
+      ...savedRoutes,
+      [`GET ${API}/simulation-options`]: { ...options, offers: [selicOffer] },
+    });
+    const { result } = render(api, 'sim', '/simulacoes/sim');
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const { setup } = result.current.hook;
+    if (setup.status !== 'ready') return;
+    const form = renderHook(() => useSimulationForm(setup)).result;
+    const onValid = vi.fn();
+
+    act(() => form.current.form.setValue('principal', '20.000'));
+    await act(() => form.current.form.handleSubmit(onValid)());
+
+    expect(form.current.toInput(onValid.mock.calls[0][0])).toEqual({
+      offerId: 'cdi-offer',
+      investment: {
+        principal: '20000',
+        investmentDate: '2026-01-02',
+        forecastId: 'cdi-market',
+      },
+    });
+  });
+
   it('writes nothing for an edit on a deleted forecast', async () => {
     const api = fakeApi({
       ...optionsRoute,
       [`GET ${API}/simulation-workspaces/sim`]: onDeletedForecast,
-      [`PATCH ${API}/offers/own-terms`]: undefined,
       [`PATCH ${API}/simulations/sim`]: { revision: 4 },
     });
     const { result } = render(api, 'sim', '/simulacoes/sim');
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
     const { setup, edit } = result.current.hook;
     if (setup.status !== 'ready') return;
-    const form = renderHook(() =>
-      useSimulationForm({ ...setup, ownTermsOffer: setup.workspace.offer }),
-    ).result;
+    const form = renderHook(() => useSimulationForm(setup)).result;
     const submit = () =>
       act(() =>
         form.current.form.handleSubmit((submitted) =>
           edit.run(
             {
-              values: submitted,
-              offer: form.current.offer,
-              isOwnTerms: form.current.isOwnTerms,
+              ...form.current.toInput(submitted),
               revision: 3,
             },
             callbacks(),
@@ -162,17 +184,14 @@ describe('useSimulationWorkspace', () => {
       );
     const writes = () => api.calls().filter((call) => call.startsWith('PATCH'));
 
-    act(() => form.current.form.setValue('rate', '112'));
+    act(() => form.current.changeTerms({ rate: '112' }));
     await submit();
     expect(writes()).toEqual([]);
 
     act(() => form.current.form.setValue('forecastId', 'cdi-market'));
     await submit();
     await waitFor(() =>
-      expect(writes()).toEqual([
-        `PATCH ${API}/offers/own-terms`,
-        `PATCH ${API}/simulations/sim`,
-      ]),
+      expect(writes()).toEqual([`PATCH ${API}/simulations/sim`]),
     );
   });
 
@@ -192,7 +211,7 @@ describe('useSimulationWorkspace', () => {
       }),
     );
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(values, 3));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(3));
     expect(api.bodies(`PATCH ${API}/simulations/sim`)).toEqual([
       {
         revision: 2,
@@ -231,78 +250,35 @@ describe('useSimulationWorkspace', () => {
     expect(saving.onSaved).not.toHaveBeenCalled();
   });
 
-  it('saves changed terms as own terms, then the edit using them', async () => {
+  it.each([
+    ['starts own terms based on an offer', changed],
+    ['replaces the simulation’s own terms', { ...changed, offerId: '' }],
+  ])('%s in one request', async (_, values) => {
     const api = fakeApi({
       ...savedRoutes,
-      [`POST ${API}/offers/simulation-scoped`]: { offerId: 'own-terms' },
       [`PATCH ${API}/simulations/sim`]: { revision: 4 },
     });
     const saving = callbacks();
     const { result } = render(api, 'sim', '/simulacoes/sim');
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
 
-    act(() => result.current.hook.edit.run(request(changed, 3), saving));
+    act(() => result.current.hook.edit.run(request(values, 3, false), saving));
 
-    await waitFor(() => expect(saving.onSaved).toHaveBeenCalled());
-    expect(api.bodies(`POST ${API}/offers/simulation-scoped`)).toEqual([
-      {
-        titleType: 'CDB',
-        name: 'Reserva',
-        issuerName: 'Banco Local',
-        maturityDate: '2026-03-02',
-        redemptionTerms: { kind: 'DAILY' },
-        remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
-        basedOnOfferId: 'cdi-offer',
-      },
-    ]);
-    // The form restarts from the own terms, so the next save edits them.
-    expect(saving.onSaved).toHaveBeenCalledWith(
-      { ...changed, offerId: 'own-terms' },
-      4,
-    );
+    await waitFor(() => expect(saving.onSaved).toHaveBeenCalledWith(4));
     expect(api.bodies(`PATCH ${API}/simulations/sim`)).toEqual([
-      expect.objectContaining({ revision: 3, offerId: 'own-terms' }),
-    ]);
-    expect(api.calls().filter((call) => !call.startsWith('GET'))).toEqual([
-      `POST ${API}/offers/simulation-scoped`,
-      `PATCH ${API}/simulations/sim`,
-    ]);
-  });
-
-  it('edits its own terms in place before the simulation', async () => {
-    const api = fakeApi({
-      ...savedRoutes,
-      [`PATCH ${API}/offers/own-terms`]: undefined,
-      [`PATCH ${API}/simulations/sim`]: { revision: 4 },
-    });
-    const saving = callbacks();
-    const { result } = render(api, 'sim', '/simulacoes/sim');
-    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
-
-    act(() =>
-      result.current.hook.edit.run(
-        {
-          values: { ...values, offerId: 'own-terms', rate: '120' },
-          offer: {
-            ...ownTerms,
-            remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
-          },
-          isOwnTerms: true,
-          revision: 3,
+      expect.objectContaining({
+        revision: 3,
+        basedOnOfferId: 'cdi-offer',
+        ownTerms: {
+          titleType: 'CDB',
+          issuerName: 'Banco Local',
+          maturityDate: '2026-03-02',
+          redemptionTerms: { kind: 'DAILY' },
+          remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
         },
-        saving,
-      ),
-    );
-
-    await waitFor(() => expect(saving.onSaved).toHaveBeenCalled());
-    expect(api.bodies(`PATCH ${API}/offers/own-terms`)).toEqual([
-      {
-        revision: 1,
-        remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.2' },
-      },
+      }),
     ]);
     expect(api.calls().filter((call) => !call.startsWith('GET'))).toEqual([
-      `PATCH ${API}/offers/own-terms`,
       `PATCH ${API}/simulations/sim`,
     ]);
   });
@@ -329,20 +305,20 @@ describe('useSimulationWorkspace', () => {
     ]);
   });
 
-  it('saves no simulation when its own terms are rejected', async () => {
+  it('reports a failed edit of own terms', async () => {
     const api = fakeApi({
       ...savedRoutes,
-      [`POST ${API}/offers/simulation-scoped`]: apiFailure(400, 'INVALID_RATE'),
+      [`PATCH ${API}/simulations/sim`]: apiFailure(400, 'INVALID_RATE'),
     });
     const saving = callbacks();
     const { result } = render(api, 'sim', '/simulacoes/sim');
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
 
-    act(() => result.current.hook.edit.run(request(changed, 3), saving));
+    act(() => result.current.hook.edit.run(request(changed, 3, false), saving));
 
     await waitFor(() => expect(saving.onProblem).toHaveBeenCalled());
     expect(saving.onProblem.mock.calls[0][0]).toMatchObject({ field: 'rate' });
-    expect(api.calls()).not.toContain(`PATCH ${API}/simulations/sim`);
+    expect(saving.onSaved).not.toHaveBeenCalled();
   });
 
   it('reports a revision conflict and reloads the saved version', async () => {

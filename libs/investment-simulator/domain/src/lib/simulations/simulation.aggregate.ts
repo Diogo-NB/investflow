@@ -5,6 +5,7 @@ import {
   Revision,
   UtcInstant,
 } from '@investflow/shared-domain';
+import type { TitleTerms } from '../offers/title-terms.vo';
 import { InvestmentInputs } from './investment-inputs.vo';
 import {
   SimulationCalculation,
@@ -26,7 +27,7 @@ import {
 // Changed only by behavior methods; readonly fields never change.
 interface SimulationProps {
   readonly ownerId: string;
-  offerId: string;
+  termsSource: SimulationTermsSource;
   investment: InvestmentInputs;
   calculation: SimulationCalculation;
   // The last successful calculation; null until the first one.
@@ -34,12 +35,29 @@ interface SimulationProps {
   deletedAt: UtcInstant | null;
 }
 
+export type SimulationTermsSource =
+  | {
+      readonly offerId: string;
+      readonly ownTerms: null;
+      readonly basedOnOfferId: null;
+    }
+  | {
+      readonly offerId: null;
+      readonly ownTerms: TitleTerms;
+      readonly basedOnOfferId: string | null;
+    };
+
 export interface SimulationPremisesProps {
-  readonly offerId: string;
+  readonly termsSource: SimulationTermsSource;
   readonly investment: InvestmentInputs;
 }
 
-export interface CreateSimulationProps extends SimulationPremisesProps {
+interface EditSimulationProps extends SimulationPremisesProps {
+  readonly cause: SimulationCalculationCause;
+  readonly occurredAt: UtcInstant;
+}
+
+interface CreateSimulationProps extends EditSimulationProps {
   readonly ownerId: string;
 }
 
@@ -57,24 +75,26 @@ export class Simulation extends AggregateRoot {
     super(id, revision);
   }
 
-  static create(
-    props: CreateSimulationProps,
-    cause: SimulationCalculationCause,
-    at: UtcInstant,
-  ): Simulation {
+  static create({
+    ownerId,
+    termsSource,
+    investment,
+    cause,
+    occurredAt,
+  }: CreateSimulationProps): Simulation {
     const simulation = new Simulation(
       generateUuid(),
       {
-        ownerId: props.ownerId,
-        offerId: props.offerId,
-        investment: props.investment,
-        calculation: SimulationCalculation.pending(cause, 1, at),
+        ownerId,
+        termsSource: { ...termsSource },
+        investment,
+        calculation: SimulationCalculation.pending(cause, 1, occurredAt),
         result: null,
         deletedAt: null,
       },
       Revision.initial(),
     );
-    return simulation.apply(new SimulationCreated(simulation.id, at));
+    return simulation.apply(new SimulationCreated(simulation.id, occurredAt));
   }
 
   static reconstitute(props: ReconstituteSimulationProps): Simulation {
@@ -86,8 +106,24 @@ export class Simulation extends AggregateRoot {
     return this.props.ownerId;
   }
 
-  get offerId(): string {
-    return this.props.offerId;
+  get termsSource(): SimulationTermsSource {
+    return this.props.termsSource;
+  }
+
+  get offerId(): string | null {
+    return this.termsSource.offerId;
+  }
+
+  get ownTerms(): TitleTerms | null {
+    return this.termsSource.ownTerms;
+  }
+
+  get basedOnOfferId(): string | null {
+    return this.termsSource.basedOnOfferId;
+  }
+
+  isBasedOn(offerId: string): boolean {
+    return this.basedOnOfferId === offerId || this.offerId === offerId;
   }
 
   get investment(): InvestmentInputs {
@@ -116,22 +152,27 @@ export class Simulation extends AggregateRoot {
 
   // Queues a calculation even when nothing changed, so saving again picks up
   // edits to the offer and forecast.
-  edit(
-    props: SimulationPremisesProps,
-    cause: SimulationCalculationCause,
-    at: UtcInstant,
-  ): Result<this, SimulationDeletedError> {
+  edit({
+    termsSource,
+    investment,
+    cause,
+    occurredAt,
+  }: EditSimulationProps): Result<this, SimulationDeletedError> {
     if (this.props.deletedAt) {
       return Result.err(new SimulationDeletedError(this.id));
     }
-    const unchanged =
-      props.offerId === this.props.offerId &&
-      props.investment.equals(this.props.investment);
-    this.props.offerId = props.offerId;
-    this.props.investment = props.investment;
-    if (!unchanged) this.revisionTracker.increment();
-    this.queueCalculation(cause, at);
-    return Result.ok(this.apply(new SimulationEdited(this.id, at)));
+    const isUnchanged =
+      termsSource.offerId === this.offerId &&
+      termsSource.basedOnOfferId === this.basedOnOfferId &&
+      (this.ownTerms
+        ? termsSource.ownTerms?.equals(this.ownTerms)
+        : termsSource.ownTerms === null) &&
+      investment.equals(this.investment);
+    this.props.termsSource = { ...termsSource };
+    this.props.investment = investment;
+    if (!isUnchanged) this.revisionTracker.increment();
+    this.queueCalculation(cause, occurredAt);
+    return Result.ok(this.apply(new SimulationEdited(this.id, occurredAt)));
   }
 
   requestCalculation(

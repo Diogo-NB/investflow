@@ -7,7 +7,6 @@ import { CreateOfferRequest } from './requests/create-offer.request';
 import { EditOfferRequest } from './requests/edit-offer.request';
 import { ListOffersRequest } from './requests/list-offers.request';
 import { OfferIdRequest } from './requests/offer-id.request';
-import { SaveTermsAsOfferRequest } from './requests/save-terms-as-offer.request';
 
 @Injectable()
 export class OfferTools {
@@ -19,7 +18,7 @@ export class OfferTools {
     description:
       'Searches the fixed-income offers the user can simulate: their own (OWN) and the ' +
       'read-only ones everybody sees (SYSTEM). It returns the offerId and terms ' +
-      'create_simulation needs. The terms a simulation keeps for itself are not listed.',
+      'create_simulation needs.',
     effect: 'read',
     output: offerPage,
   })
@@ -30,10 +29,7 @@ export class OfferTools {
   @InvestFlowTool({
     name: 'get_offer',
     title: 'Ver oferta',
-    description:
-      'Reads the current terms and revision of one offer. The terms a simulation keeps ' +
-      'for itself (offer scope SIMULATION) are not found here; read them with ' +
-      'get_simulation.',
+    description: 'Reads the current terms and revision of one offer.',
     effect: 'read',
     output: offer,
   })
@@ -47,7 +43,9 @@ export class OfferTools {
     description:
       "Saves a fixed-income offer in the user's catalog, visible only to them, and returns " +
       'its offerId for create_simulation. Use it for an offer the user wants to keep; to ' +
-      'only try some terms, give them to create_simulation. Look for one with the same terms in ' +
+      'only try some terms, give them to create_simulation. To save a simulation’s own terms as an offer, ' +
+      'create the offer from those terms, then use edit_simulation if the user wants to follow it. ' +
+      'Look for one with the same terms in ' +
       'list_offers first, and do not guess terms the user did not give.',
     effect: 'create',
     output: z.object({ offerId: z.string() }),
@@ -57,27 +55,10 @@ export class OfferTools {
   }
 
   @InvestFlowTool({
-    name: 'save_terms_as_offer',
-    title: 'Salvar termos como oferta',
-    description:
-      "Turns a simulation's own terms into an offer of the user's catalog, which the " +
-      'simulation then follows and others can use, with the name the user gave it. The ' +
-      'link to the offer the terms were based on is lost, so do it only when the user asks. ' +
-      'OFFER_REVISION_CONFLICT means the terms were changed elsewhere: read them again.',
-    effect: 'change',
-    output: z.object({ offerId: z.string() }),
-  })
-  async saveTermsAsOffer({ offerId, ...input }: SaveTermsAsOfferRequest) {
-    await this.offers.moveToCatalog(offerId, input);
-    return { offerId };
-  }
-
-  @InvestFlowTool({
     name: 'edit_offer',
     title: 'Editar oferta',
     description:
-      "Changes one of the user's own offers, or the terms a simulation keeps for itself " +
-      '(offer.scope SIMULATION in get_simulation); the fields left out keep their values. When ' +
+      "Changes one of the user's own offers; the fields left out keep their values. When " +
       'its maturity or remuneration changes, every simulation that uses it is recalculated ' +
       'in the background: check them first with list_simulations (offerId), tell the user, ' +
       'and read them afterwards with get_simulation. To try other terms without changing ' +
@@ -97,8 +78,8 @@ export class OfferTools {
     title: 'Excluir oferta',
     description:
       "Permanently deletes one of the user's own offers. The simulations that use it stay, " +
-      'but cannot be calculated until edit_simulation gives them another offer, so check ' +
-      'them first with list_simulations (offerId). It cannot be undone: confirm with the ' +
+      'but cannot be calculated until edit_simulation gives them another offer or keeps ' +
+      "the deleted one's terms as their own (OWN), so check them first with list_simulations (offerId). It cannot be undone: confirm with the " +
       'user, naming the offer and how many simulations use it.',
     effect: 'change',
     output: z.object({ deletedOfferId: z.string() }),

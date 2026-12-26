@@ -83,15 +83,15 @@ it('describes when a price index corrects the balance', () => {
 });
 
 const CDI: Partial<SimulationWorkspace> = {
-  offer: {
-    ...workspace.offer,
+  terms: {
+    ...workspace.terms,
     remunerationTerms: { kind: 'CDI_PLUS', rate: '0.01' },
   },
   forecast: UNSURVEYED,
 };
 const IPCA: Partial<SimulationWorkspace> = {
-  offer: {
-    ...workspace.offer,
+  terms: {
+    ...workspace.terms,
     remunerationTerms: { kind: 'IPCA_PLUS', rate: '0.06' },
   },
   forecast: MARKET,
@@ -129,7 +129,7 @@ describe('describeResultBasis', () => {
         ...workspace,
         ...IPCA,
         forecast: null,
-        offer: { ...workspace.offer, ...treasuryOffer },
+        terms: { ...workspace.terms, ...treasuryOffer },
         custodyFeeRule: { annualRate: '0.002', exemptBalance },
       }).notes;
 

@@ -174,8 +174,8 @@ describe('InvestmentSimulatorMcpModule', () => {
     const answered = simulationAnswer();
     const simulation = {
       ...answered,
-      offer: {
-        ...answered.offer,
+      terms: {
+        ...answered.terms,
         titleType: 'TREASURY_BOND',
         issuerName: 'Tesouro Nacional',
         maturityDate: '2025-03-01',
@@ -456,7 +456,7 @@ describe('InvestmentSimulatorMcpModule', () => {
     });
   });
 
-  it('saves own terms apart from the offers, then the simulation that uses them', async () => {
+  it('sends own terms and the investment in one create request', async () => {
     const terms = {
       titleType: 'CDB',
       maturityDate: '2028-12-21',
@@ -464,9 +464,6 @@ describe('InvestmentSimulatorMcpModule', () => {
       remunerationTerms: { kind: 'PREFIXED', rate: '0.12' },
     };
     await bench({
-      [`POST ${BASE}/offers/simulation-scoped`]: {
-        body: { offerId: OFFER_ID },
-      },
       [`POST ${BASE}/simulations`]: { body: { simulationId: SIMULATION_ID } },
       [WORKSPACE]: { body: simulationAnswer() },
     });
@@ -478,29 +475,92 @@ describe('InvestmentSimulatorMcpModule', () => {
 
     expect(answer).toMatchObject({ state: 'DONE' });
     expect(tools.requests).toEqual([
-      { route: `POST ${BASE}/offers/simulation-scoped`, body: terms },
       {
         route: `POST ${BASE}/simulations`,
-        body: { offerId: OFFER_ID, investment: savedInvestment },
+        body: { ownTerms: terms, investment: savedInvestment },
       },
       { route: WORKSPACE, body: null },
     ]);
   });
 
-  it('saves and names terms as an offer in one request', async () => {
-    const route = `POST ${BASE}/offers/${OFFER_ID}/move-to-catalog`;
-    await bench({ [route]: {} });
-
-    const { answer } = await tools.call('save_terms_as_offer', {
-      offerId: OFFER_ID,
-      revision: 1,
-      name: 'CDB do banco',
+  it('replaces own terms and investment in one edit request', async () => {
+    const { terms } = simulationAnswer();
+    const ownTerms = {
+      ...terms,
+      remunerationTerms: { kind: 'PREFIXED', rate: '0.13' },
+    };
+    const route = `PATCH ${BASE}/simulations/${SIMULATION_ID}`;
+    await bench({
+      [route]: {},
+      [WORKSPACE]: {
+        body: { ...simulationAnswer(), offer: null, terms: ownTerms },
+      },
     });
 
-    expect(answer).toEqual({ offerId: OFFER_ID });
+    const { answer } = await tools.call('edit_simulation', {
+      simulationId: SIMULATION_ID,
+      revision: 1,
+      terms: { kind: 'OWN', ...ownTerms, basedOnOfferId: null },
+      investment,
+    });
+
+    expect(answer).toMatchObject({
+      state: 'DONE',
+      outcome: { offer: null, terms: ownTerms },
+    });
     expect(tools.requests).toEqual([
-      { route, body: { revision: 1, name: 'CDB do banco' } },
+      {
+        route,
+        body: {
+          revision: 1,
+          basedOnOfferId: null,
+          ownTerms,
+          investment: savedInvestment,
+        },
+      },
+      { route: WORKSPACE, body: null },
     ]);
+  });
+
+  describe('the issuer and the original offer of own terms being edited', () => {
+    const route = `PATCH ${BASE}/simulations/${SIMULATION_ID}`;
+    const { terms } = simulationAnswer();
+    const kept = { issuerName: 'Banco X', basedOnOfferId: OFFER_ID };
+    const edit = (identification: Record<string, unknown>) =>
+      tools.call('edit_simulation', {
+        simulationId: SIMULATION_ID,
+        revision: 1,
+        terms: { kind: 'OWN', ...terms, ...identification },
+        investment,
+      });
+
+    it.each(['issuerName', 'basedOnOfferId'])(
+      'saves nothing when %s is missing',
+      async (field) => {
+        await bench({ [route]: {}, [WORKSPACE]: { body: simulationAnswer() } });
+
+        const { isError, text } = await edit({ ...kept, [field]: undefined });
+
+        expect(isError).toBe(true);
+        expect(text).toContain(field);
+        expect(tools.requests).toEqual([]);
+      },
+    );
+
+    it.each([
+      ['keeps them', kept],
+      ['clears them with null', { issuerName: null, basedOnOfferId: null }],
+    ])('%s', async (_, identification) => {
+      await bench({ [route]: {}, [WORKSPACE]: { body: simulationAnswer() } });
+
+      await edit(identification);
+
+      const { issuerName, basedOnOfferId } = identification;
+      expect(tools.requests[0].body).toMatchObject({
+        basedOnOfferId,
+        ownTerms: { issuerName },
+      });
+    });
   });
 
   it('sends only the offer fields that change, and null to clear one', async () => {

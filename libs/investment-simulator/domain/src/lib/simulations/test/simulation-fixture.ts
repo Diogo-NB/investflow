@@ -10,6 +10,7 @@ import { IndexHistory } from '../../index-histories/index-history.aggregate';
 import { IndexValueInterval } from '../../index-histories/index-value-interval.vo';
 import { IndexValue } from '../../index-histories/index-value.vo';
 import { Offer } from '../../offers/offer.aggregate';
+import { TitleTerms } from '../../offers/title-terms.vo';
 import { RedemptionTerms } from '../../offers/terms/redemption/redemption-terms.vo';
 import type { RemunerationTerms } from '../../offers/terms/remuneration/remuneration-terms.vo';
 import { fixedRate } from '../../offers/terms/remuneration/test/remuneration-fixture';
@@ -57,18 +58,18 @@ export function offer(
   ownerId: string | null = null,
   maturityDate = '2026-01-06',
 ): Offer {
-  return Offer.create(
-    {
+  return Offer.create({
+    ownerId,
+    name: 'CDB Banco Local',
+    terms: TitleTerms.create({
       titleType: ETitleType.CDB,
-      ownerId,
-      name: 'CDB Banco Local',
       issuerName: 'Banco Local',
       maturityDate: CalendarDate.of(maturityDate),
       redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
       remunerationTerms,
-    },
-    UtcInstant.ofIso('2026-01-01T00:00:00Z'),
-  ).value;
+    }).value,
+    occurredAt: UtcInstant.ofIso('2026-01-01T00:00:00Z'),
+  });
 }
 
 // Repeats the last published value until 5 January, then expects another.

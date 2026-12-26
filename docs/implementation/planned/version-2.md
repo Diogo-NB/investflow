@@ -1,6 +1,6 @@
 # Version 2.0.0
 
-> **Status: agreed 2026-12-24; the first three items are built, not released.** What the version contains, its order, and
+> **Status: agreed 2026-12-24; items 1–3 and 5 are built and unreleased.** What the version contains, its order, and
 > what holds across its features. Each feature's file owns its design. Delete this file once
 > the version is released.
 
@@ -14,7 +14,7 @@ breaking change (`feat!`).
 2. Index forecasts, built: one [forecast](../../product/index-values.md#previsão) for the market and for users.
 3. The end of the users' curves (`feat!`), built: users write forecasts instead, and "Curvas" became "Índices".
 4. [Index Yearly Values](./index-yearly-values.md).
-5. [Simulation Own Terms](./simulation-own-terms.md), in a pull request of its own, before the next one, which builds on them.
+5. [Simulation own terms](../../architecture/recalculation.md#model), built (`feat!`).
 6. [Unlisted Simulations](./unlisted-simulations.md).
 7. [Return Above Inflation](./return-above-inflation.md).
 
@@ -22,8 +22,7 @@ The order avoids building on what the version removes: 4 and 7 read index values
 `IndexValuesUsed`, which 2 introduced, and 6 changes the same lists and tools as 2 and 3. Tesouro Direto and the market
 forecast of the CDI and SELIC are already on `main` and unreleased.
 
-**Moved out (2026-12-24):** [Investment Plan Report](./investment-plan-report.md), to the backlog with no version, and the
-`OfferTerms` refactor, postponed with [Payments Before Maturity](./payments-and-credit-titles.md#terms-with-one-owner).
+**Moved out (2026-12-24):** [Investment Plan Report](./investment-plan-report.md), to the backlog with no version.
 
 **Dropped:**
 

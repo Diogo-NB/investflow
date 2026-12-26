@@ -7,6 +7,7 @@ import {
   Simulation,
   SimulationCalculation,
   SimulationResult,
+  type SimulationTermsSource,
 } from '@investflow/investment-simulator-domain';
 import {
   AppErrorMetadata,
@@ -23,7 +24,13 @@ import {
   balanceEvolutionSelect,
 } from './balance-evolution.mapper';
 
+import {
+  TitleTermsMapper,
+  titleTermsSelect,
+} from '../../offers/persistence/title-terms.mapper';
+
 export const simulationInclude = {
+  ownTerms: { select: titleTermsSelect },
   calculation: true,
   result: {
     include: { monthlyBalances: balanceEvolutionSelect.monthlyBalances },
@@ -53,10 +60,23 @@ function money(value: Prisma.Decimal): Money {
 
 export class SimulationMapper {
   static toDomain(record: SimulationRecord): Simulation {
+    const termsSource: SimulationTermsSource =
+      record.offerId !== null
+        ? { offerId: record.offerId, ownTerms: null, basedOnOfferId: null }
+        : {
+            offerId: null,
+            ownTerms: TitleTermsMapper.toDomain(
+              TitleTermsMapper.ofSimulation({
+                offer: null,
+                ownTerms: record.ownTerms,
+              }),
+            ),
+            basedOnOfferId: record.basedOnOfferId,
+          };
     return Simulation.reconstitute({
       id: record.id,
       ownerId: record.ownerId,
-      offerId: record.offerId,
+      termsSource,
       investment: InvestmentInputs.create({
         principal: money(record.principal),
         investmentDate: CalendarDate.fromUtcDate(record.investmentDate).value,
@@ -80,6 +100,7 @@ export class SimulationMapper {
         id: simulation.id,
         ownerId: simulation.ownerId,
         offerId: simulation.offerId,
+        basedOnOfferId: simulation.basedOnOfferId,
         forecastId: investment.forecastId,
         principal: investment.principal.amount.toFixed(),
         investmentDate: investment.investmentDate.toUtcDate(),

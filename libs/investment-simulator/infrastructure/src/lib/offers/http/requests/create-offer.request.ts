@@ -15,17 +15,11 @@ import {
   RemunerationTermsRequest,
 } from './terms/offer-terms.request';
 
-export class CreateOfferRequest implements CreateOfferCommandInput {
+export class TitleTermsRequest
+  implements Omit<CreateOfferCommandInput, 'name'>
+{
   @IsEnum(ETitleType)
   titleType!: ETitleType;
-
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || null : value,
-  )
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  name?: string | null;
 
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() || null : value,
@@ -47,4 +41,17 @@ export class CreateOfferRequest implements CreateOfferCommandInput {
   @ValidateNested()
   @Type(() => RemunerationTermsRequest)
   remunerationTerms!: RemunerationTermsRequest;
+}
+
+export class CreateOfferRequest
+  extends TitleTermsRequest
+  implements CreateOfferCommandInput
+{
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string | null;
 }

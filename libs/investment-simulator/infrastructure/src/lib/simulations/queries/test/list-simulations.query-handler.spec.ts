@@ -26,7 +26,8 @@ const fingerprint = (simulationRevision: number) =>
       forecastId: null,
     },
     {
-      offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+      titleType: ETitleType.CDB,
+      offer: { termsRevision: 1 },
       forecast: null,
     },
   );
@@ -96,24 +97,32 @@ describe('ListSimulationsQueryHandler', () => {
     expect(await whereFor({})).toEqual([OWNED]);
   });
 
+  const terms = (filter: Prisma.TitleTermsWhereInput) => ({
+    OR: [
+      { ownTerms: { is: filter } },
+      { offer: { is: { terms: { is: filter } } } },
+    ],
+  });
+
   it.each([
     [{ offerId: OFFER_ID }, { offerId: OFFER_ID }],
     [{ forecastId: FORECAST_ID }, { forecastId: FORECAST_ID }],
-    [{ titleType: 'LCI' }, { offer: { titleType: 'LCI' } }],
+    [{ titleType: 'LCI' }, terms({ titleType: 'LCI' })],
     [
       { remunerationKind: 'SELIC_PERCENTAGE' },
-      { offer: { remunerationType: 'SELIC_PERCENTAGE' } },
+      terms({ remunerationType: 'SELIC_PERCENTAGE' }),
     ],
     [{ calculationStatus: 'INVALID' }, { calculation: { status: 'INVALID' } }],
     [
       { q: 'banco' },
       {
-        offer: {
-          OR: [
-            { name: { contains: 'banco', mode: 'insensitive' } },
-            { issuerName: { contains: 'banco', mode: 'insensitive' } },
-          ],
-        },
+        OR: [
+          { offer: { name: { contains: 'banco', mode: 'insensitive' } } },
+          {
+            basedOnOffer: { name: { contains: 'banco', mode: 'insensitive' } },
+          },
+          terms({ issuerName: { contains: 'banco', mode: 'insensitive' } }),
+        ],
       },
     ],
   ] as const)('filters by %o within the owner scope', async (filter, part) => {
@@ -131,8 +140,8 @@ describe('ListSimulationsQueryHandler', () => {
     ).toEqual([
       OWNED,
       { offerId: OFFER_ID },
-      { offer: { titleType: 'CDB' } },
-      { offer: { remunerationType: 'CDI_PERCENTAGE' } },
+      terms({ titleType: 'CDB' }),
+      terms({ remunerationType: 'CDI_PERCENTAGE' }),
       { calculation: { status: 'PENDING' } },
     ]);
   });
@@ -177,12 +186,17 @@ describe('ListSimulationsQueryHandler', () => {
       investmentDate: new Date('2026-01-02T00:00:00.000Z'),
       offer: {
         name: 'CDB',
-        titleType: 'CDB',
-        issuerName: null,
-        maturityDate: new Date('2027-01-04T00:00:00.000Z'),
-        remunerationType: 'PREFIXED',
-        rateValue: new Prisma.Decimal('0.12'),
+        terms: {
+          titleType: 'CDB',
+          issuerName: null,
+          maturityDate: new Date('2027-01-04T00:00:00.000Z'),
+          redemptionType: 'DAILY',
+          remunerationType: 'PREFIXED',
+          rateValue: new Prisma.Decimal('0.12'),
+        },
       },
+      ownTerms: null,
+      basedOnOffer: null,
       calculation: { status: netAnnualReturn ? 'CALCULATED' : 'PENDING' },
       result: netAnnualReturn && {
         calculatedAt: new Date('2026-10-10T12:00:00.000Z'),

@@ -65,8 +65,9 @@ The offer list takes:
 - `q`, matching name or issuer case-insensitively;
 - `titleType` and `origin`.
 
-It is ordered by title type, system offers first, then name.
-An offer's `titleType` cannot change, and PATCH rejects it. Every change writes
+It is ordered by title type, origin (system first), remuneration kind, rate
+(highest first), and maturity. A PATCH may include the current `titleType`.
+Changing it returns `OFFER_TITLE_TYPE_CHANGE`. Every change writes
 an identifier-only event to the outbox.
 
 ### Indexes
@@ -122,12 +123,25 @@ Simulations belong to their owner only; another user's id answers 404
 
 **Creating and editing.**
 
-- POST and PATCH take an `offerId` and an `investment` (`principal`,
-  `investmentDate`, and `forecastId`). PATCH also takes the `revision`.
-- Without a `forecastId`, an indexed offer follows the market's forecast of its index.
-- `offerId` is a visible offer or the simulation's own terms, which are saved first, with a request of
-  their own (see "Simulation-scoped offers" in
-  [Recalculation](../../../docs/architecture/recalculation.md)).
+- POST and PATCH take `investment` (`principal`, `investmentDate`, and
+  `forecastId`) and exactly one of `offerId` and `ownTerms`. PATCH also takes
+  the `revision`. `basedOnOfferId` is optional and allowed only with own terms.
+  Without a `forecastId`, indexed terms use the market's forecast.
+- Own terms have the same fields as an offer's terms. For example:
+
+  ```json
+  {
+    "ownTerms": {
+      "titleType": "CDB",
+      "issuerName": "Banco X",
+      "maturityDate": "2028-12-21",
+      "redemptionTerms": { "kind": "DAILY" },
+      "remunerationTerms": { "kind": "PREFIXED", "rate": "0.12" }
+    },
+    "investment": { "principal": "10000", "investmentDate": "2026-12-21" }
+  }
+  ```
+
 - Every rule except the coverage of the index values is checked on the request. The calculation
   is then stored `PENDING` and runs asynchronously; see
   [Event Flow](../../../docs/architecture/event-flow.md).
@@ -143,18 +157,20 @@ Simulations belong to their owner only; another user's id answers 404
   are ordered by the last successful result's net annual return, descending;
   those without a result come last, newest first. Any other `sort` value
   answers 400.
-- Each item carries its offer's terms, the calculation status, and `result`
+- Each item carries its effective terms, `hasOwnTerms`, the calculation status, and `result`
   (`calculatedAt`, `outdated`, `netBalance`, `netAnnualReturn`) or null.
 
 **Simulation page** (`GET /simulation-workspaces/:simulationId`):
 
-- It returns the simulation and its investment, the offer and the `forecast` it follows (also when
-  deleted; `forecast` is null for a fixed rate), the calculation status with its cause and reason, and
-  `remainingTerm`.
-- `remainingTerm` is computed from today's UTC date and the current dates, in
-  any status. It has a `phase` (`NOT_STARTED`, `RUNNING` or `MATURED`) and the
-  calendar days left, split into years, months and days. It is null without an
-  offer.
+- It returns the simulation and its investment, the effective `terms`, and
+  nullable `offer`, `basedOnOffer`, and `forecast` references. `offer` identifies
+  the followed offer. For own terms, `basedOnOffer` includes the terms of the
+  original offer so the editor can return to it using the latest revision it read.
+  Offer and forecast references can be marked deleted.
+- `remainingTerm` is computed from today's UTC date and the current dates. It
+  has a phase (`NOT_STARTED`, `RUNNING` or `MATURED`) and the remaining calendar
+  days, split into years, months and days. A deleted followed offer or a
+  maturity before the investment date leaves it empty.
 - `usedFrom` and `heldFrom` of the forecast, `priceIndexUpdate` and `custodyFeeRule` come from `SimulationAssumptionsReader`, which
   answers the domain's `SimulationAssumptions`.
 - `result` is the last successful calculation, or null; `isSettled` is false
@@ -280,8 +296,8 @@ Each title type also says what its offers accept. For Tesouro Direto:
 
 - `maturityDay` is null when a title can mature on any day, and `custodyFee` when it
   pays none.
-- Other terms answer 422 `OFFER_REMUNERATION_NOT_ALLOWED`,
-  `OFFER_MATURITY_DAY_NOT_ALLOWED` or `OFFER_REDEMPTION_NOT_ALLOWED`. An `issuerName`
+- Other terms answer 422 `TITLE_REMUNERATION_NOT_ALLOWED`,
+  `TITLE_MATURITY_DAY_NOT_ALLOWED` or `TITLE_REDEMPTION_NOT_ALLOWED`. An `issuerName`
   sent for a title with a fixed issuer is ignored.
 
 ### Business calendar
@@ -291,6 +307,10 @@ weekday national holidays in that range. Browsers use it for their date
 pickers; the last answer is cached.
 
 ## Persistence notes
+
+Each `title_terms` row belongs to one offer or one simulation. A database
+constraint checks that `holder_id`, the row's key, is the ID of that one. The repositories
+write or remove the row with its aggregate in the same transaction.
 
 `simulation_result_monthly_balance` keeps the business days and closing balance
 of each month of a result. The domain derives the earnings from them, so they

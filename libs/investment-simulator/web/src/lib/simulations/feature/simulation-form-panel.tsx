@@ -48,7 +48,6 @@ import {
 import type { OfferSummary } from '../../offers/models/offer.types';
 import type {
   CustodyFeeRule,
-  SimulationOffer,
   SimulationOptions,
   SimulationWorkspace,
   TaxRules,
@@ -112,18 +111,15 @@ function titleTypeHint({
 function OfferPicker({
   simulation,
   offers,
-  savedOffer,
   pending,
 }: {
   readonly simulation: SimulationForm;
   readonly offers: readonly OfferSummary[];
-  readonly savedOffer: SimulationWorkspace['offer'] | null;
   readonly pending: boolean;
 }) {
   const { form, values, isOwnTerms, offer } = simulation;
-  // A deleted offer is no longer listed but still names the saved choice.
-  const deleted =
-    savedOffer?.deleted === true && values.offerId === savedOffer.id;
+  // A deleted offer is no longer listed but is still the form's choice.
+  const deleted = values.offerId !== '' && !offer;
   return (
     <Controller
       control={form.control}
@@ -199,13 +195,13 @@ function TitleTypeField({
                 aria-describedby={control['aria-describedby']}
                 className="m-0 font-medium"
               >
-                {TITLE_TYPE_LABELS[field.value]}
+                {TITLE_TYPE_LABELS[values.titleType]}
               </p>
             ) : (
               <SelectField
                 {...control}
                 ref={field.ref}
-                value={field.value}
+                value={values.titleType}
                 placeholder="Escolha"
                 disabled={pending}
                 options={options.titleTypes.map(({ titleType }) => ({
@@ -226,7 +222,11 @@ function TitleTypeField({
 }
 
 // The picker already says "Termos próprios"; this names where they came from.
-function TermsBase({ base }: { readonly base: SimulationOffer['basedOn'] }) {
+function TermsBase({
+  base,
+}: {
+  readonly base: SimulationWorkspace['basedOnOffer'];
+}) {
   if (!base) return null;
   return (
     <p className="m-0 flex items-start gap-2 text-sm text-muted">
@@ -275,13 +275,13 @@ function TermsActionsBar({
     if (!base) return '';
     const count =
       users.status !== 'ready'
-        ? 'As simulações que usam esta oferta serão recalculadas.'
+        ? 'As simulações que usam esta oferta serão recalculadas se o vencimento ou a remuneração mudar.'
         : users.total === 0
           ? 'Nenhuma outra simulação usa esta oferta.'
           : users.total === 1
-            ? 'A simulação que usa esta oferta será recalculada.'
-            : `As ${users.total} simulações que usam esta oferta serão recalculadas.`;
-    return `A oferta ${offerTermsLabel(base)} passa a ter os termos desta simulação, que volta a segui-la. ${count}`;
+            ? 'A simulação que usa esta oferta será recalculada se o vencimento ou a remuneração mudar.'
+            : `As ${users.total} simulações que usam esta oferta serão recalculadas se o vencimento ou a remuneração mudar.`;
+    return `A oferta ${offerTermsLabel(base)} passa a ter os termos desta simulação. Para seguir a oferta depois, use "Voltar à oferta". ${count}`;
   })();
 
   return (
@@ -313,12 +313,15 @@ function TermsActionsBar({
           type="button"
           className={secondaryButton}
           disabled={disabled}
-          onClick={actions.moveToCatalog.run}
+          onClick={actions.savedOffer?.follow ?? actions.saveAsOffer}
         >
           <PlusIcon className="size-4 shrink-0" />
-          Salvar como oferta
+          {actions.savedOffer ? 'Seguir a oferta' : 'Salvar como oferta'}
         </button>
       </div>
+      {actions.savedOffer?.failed && (
+        <p role="alert">{actions.savedOffer.failed}</p>
+      )}
       {dirty && (
         <p className="m-0 text-sm text-muted">Salve as alterações antes.</p>
       )}
@@ -344,7 +347,9 @@ function TermsActionsBar({
             confirmLabel={actions.pending ? 'Aplicando…' : 'Aplicar à oferta'}
             pending={actions.pending}
             error={actions.applyToOffer.failed ?? undefined}
-            onConfirm={() => actions.applyToOffer.run(base)}
+            onConfirm={() =>
+              actions.applyToOffer.run({ target: base, onApplied: close })
+            }
           />
         </>
       )}
@@ -369,12 +374,11 @@ function OfferSection({
   // No offer is behind terms typed from scratch, so the issuer is typed too.
   const issuerEditable =
     !simulation.title?.fixedIssuerName &&
-    (!simulation.offer || (simulation.isOwnTerms && !saved?.offer.basedOn));
+    !simulation.offer &&
+    !saved?.basedOnOffer;
   // Own terms as saved; a chosen offer replaces them until the next save.
   const showsOwnTerms =
-    saved !== null &&
-    saved.offer.scope === 'SIMULATION' &&
-    simulation.isOwnTerms;
+    saved !== null && saved.offer === null && simulation.isOwnTerms;
   return (
     <fieldset disabled={pending} className="m-0 grid gap-4 border-0 p-0">
       <legend className={legendClass}>
@@ -386,10 +390,9 @@ function OfferSection({
       <OfferPicker
         simulation={simulation}
         offers={options.offers}
-        savedOffer={saved?.offer ?? null}
         pending={pending}
       />
-      {showsOwnTerms && saved && <TermsBase base={saved.offer.basedOn} />}
+      {showsOwnTerms && saved && <TermsBase base={saved.basedOnOffer} />}
       <TitleTypeField
         simulation={simulation}
         options={options}
@@ -409,10 +412,7 @@ function OfferSection({
         )}
       </div>
       {showsOwnTerms && saved && termsActions && (
-        <TermsActionsBar
-          actions={termsActions}
-          dirty={simulation.form.formState.isDirty}
-        />
+        <TermsActionsBar actions={termsActions} dirty={simulation.isDirty} />
       )}
     </fieldset>
   );
@@ -453,6 +453,10 @@ function OfferTermFields({
               <input
                 {...control}
                 {...form.register('issuerName')}
+                value={values.issuerName}
+                onChange={(event) =>
+                  simulation.changeTerms({ issuerName: event.target.value })
+                }
                 type="text"
                 maxLength={100}
                 placeholder="Sem emissor"
@@ -473,7 +477,7 @@ function OfferTermFields({
                 <SelectField
                   {...control}
                   ref={field.ref}
-                  value={field.value}
+                  value={values.remunerationKind}
                   placeholder="Escolha"
                   disabled={pending}
                   options={kindOptions}
@@ -495,6 +499,10 @@ function OfferTermFields({
             <DecimalInput
               {...control}
               {...form.register('rate')}
+              value={values.rate}
+              onChange={(event) =>
+                simulation.changeTerms({ rate: event.target.value })
+              }
               // Decimal keypads have no minus sign.
               inputMode={
                 REMUNERATIONS[kind].isRateOverIndex ? 'text' : 'decimal'
@@ -522,8 +530,10 @@ function OfferTermFields({
                   {...control}
                   maturityDay={maturityDay}
                   ref={field.ref}
-                  value={field.value}
-                  onChange={field.onChange}
+                  value={values.maturityDate}
+                  onChange={(maturityDate) =>
+                    simulation.changeTerms({ maturityDate })
+                  }
                   onBlur={field.onBlur}
                   disabled={pending}
                 />
@@ -540,14 +550,19 @@ function OfferTermFields({
                 <SelectField
                   {...control}
                   ref={field.ref}
-                  value={field.value}
+                  value={values.redemptionKind}
                   placeholder="Escolha"
                   disabled={pending}
                   options={(title?.redemptionKinds ?? []).map((option) => ({
                     value: option,
                     label: REDEMPTION_LABELS[option],
                   }))}
-                  onValueChange={field.onChange}
+                  onValueChange={(redemptionKind) =>
+                    simulation.changeTerms({
+                      redemptionKind:
+                        redemptionKind as typeof values.redemptionKind,
+                    })
+                  }
                   onBlur={field.onBlur}
                 />
               )}
@@ -687,7 +702,7 @@ function InvestmentFieldset({
                 <SelectField
                   {...control}
                   ref={field.ref}
-                  value={deletedMessage ? '' : field.value}
+                  value={deletedMessage ? '' : values.forecastId}
                   placeholder="Escolha a previsão"
                   disabled={pending}
                   options={forecastsOf('SYSTEM')}
@@ -696,7 +711,7 @@ function InvestmentFieldset({
                       ? [{ label: 'Minhas previsões', options: ownOptions }]
                       : []
                   }
-                  onValueChange={field.onChange}
+                  onValueChange={simulation.changeForecast}
                   onBlur={field.onBlur}
                 />
               )}
@@ -721,6 +736,9 @@ function SaveHint({
         ? 'Salvar altera os termos desta simulação e recalcula o resultado.'
         : 'Salvar guarda estes termos só nesta simulação e calcula o resultado.';
     }
+    if (simulation.isOwnTerms) {
+      return 'Salvar recalcula o resultado com os termos próprios.';
+    }
     return saved
       ? 'Salvar recalcula o resultado com a oferta e os valores atuais do índice.'
       : 'Salvar cria a simulação e calcula o resultado.';
@@ -734,6 +752,8 @@ interface SimulationFormPanelProps {
   // The saved simulation; null while creating one.
   readonly saved: SimulationWorkspace | null;
   readonly pending: boolean;
+  // No field can change: a save or a terms action is pending.
+  readonly locked: boolean;
   readonly upToDate: boolean;
   // What a saved simulation with its own terms can do with them.
   readonly termsActions: TermsActions | null;
@@ -745,6 +765,7 @@ export function SimulationFormPanel({
   options,
   saved,
   pending,
+  locked,
   upToDate,
   termsActions,
   onSave,
@@ -765,16 +786,16 @@ export function SimulationFormPanel({
         simulation={simulation}
         options={options}
         saved={saved}
-        pending={pending}
+        pending={locked}
         termsActions={termsActions}
       />
-      <InvestmentFieldset simulation={simulation} pending={pending} />
+      <InvestmentFieldset simulation={simulation} pending={locked} />
 
       <div className="grid gap-2 border-t border-border pt-6">
         <button
           type="submit"
           className={primaryButton}
-          disabled={pending || upToDate}
+          disabled={locked || upToDate}
         >
           {pending ? (
             <>

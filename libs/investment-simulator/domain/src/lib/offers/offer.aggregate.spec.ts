@@ -4,13 +4,11 @@ import {
   UtcInstant,
 } from '@investflow/shared-domain';
 import { EEconomicIndex } from '../index-histories/economic-index.enum';
-import { CreateOfferProps, Offer } from './offer.aggregate';
-import { EOfferScope } from './offer-scope.enum';
+import { Offer } from './offer.aggregate';
 import {
   OfferCreated,
   OfferDeleted,
   OfferDetailsChanged,
-  OfferMovedToCatalog,
   OfferTermsChanged,
 } from './offer.events';
 import { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
@@ -19,13 +17,19 @@ import {
   indexPlus,
   percentageOf,
 } from './terms/remuneration/test/remuneration-fixture';
+import { TitleTerms, type TitleTermsProps } from './title-terms.vo';
 import { ETitleType } from './title-type.enum';
 
 const AT = UtcInstant.ofIso('2026-10-04T12:00:00Z');
 const LATER = UtcInstant.ofIso('2026-10-05T12:00:00Z');
 const MATURITY = CalendarDate.of('2030-01-02');
 
-function props(overrides: Partial<CreateOfferProps> = {}): CreateOfferProps {
+type OfferFixture = TitleTermsProps & {
+  ownerId: string | null;
+  name: string | null;
+};
+
+function props(overrides: Partial<OfferFixture> = {}): OfferFixture {
   return {
     titleType: ETitleType.CDB,
     ownerId: 'user-1',
@@ -38,30 +42,30 @@ function props(overrides: Partial<CreateOfferProps> = {}): CreateOfferProps {
   };
 }
 
-function create(overrides: Partial<CreateOfferProps> = {}) {
-  return Offer.create(props(overrides), AT).value;
+function create(overrides: Partial<OfferFixture> = {}) {
+  const { ownerId, name, ...terms } = props(overrides);
+  return Offer.create({
+    ownerId,
+    name,
+    terms: TitleTerms.create(terms).value,
+    occurredAt: AT,
+  });
 }
 
 function restore(offer: Offer): Offer {
   return Offer.reconstitute({
     id: offer.id,
-    titleType: offer.titleType,
     ownerId: offer.ownerId,
     name: offer.name,
-    issuerName: offer.issuerName,
-    maturityDate: offer.maturityDate,
-    redemptionTerms: offer.redemptionTerms,
-    remunerationTerms: offer.remunerationTerms,
+    terms: offer.terms,
     revision: offer.revision,
     termsRevision: offer.termsRevision,
-    scope: offer.scope,
-    basedOnOfferId: offer.basedOnOfferId,
     deletedAt: offer.deletedAt,
   });
 }
 
-const treasuryBond = (overrides: Partial<CreateOfferProps> = {}) =>
-  Offer.create(
+const treasuryBond = (overrides: Partial<OfferFixture> = {}) =>
+  TitleTerms.create(
     props({
       titleType: ETitleType.TREASURY_BOND,
       name: null,
@@ -70,18 +74,13 @@ const treasuryBond = (overrides: Partial<CreateOfferProps> = {}) =>
       remunerationTerms: indexPlus(EEconomicIndex.IPCA, '0.0743'),
       ...overrides,
     }),
-    AT,
   );
 
-describe('Offer of Tesouro Direto', () => {
+describe('TitleTerms of Tesouro Direto', () => {
   it('is always issued by the Tesouro Nacional', () => {
-    const offer = restore(treasuryBond({ issuerName: 'Banco Local' }).value);
-    expect(offer.issuerName).toBe('Tesouro Nacional');
-
-    offer.edit({ issuerName: null }, LATER);
-
-    expect(offer.issuerName).toBe('Tesouro Nacional');
-    expect(offer.getDomainEvents()).toEqual([]);
+    const terms = treasuryBond({ issuerName: 'Banco Local' }).value;
+    expect(terms.issuerName).toBe('Tesouro Nacional');
+    expect(terms.with({ issuerName: null }).value.equals(terms)).toBe(true);
   });
 
   it.each([
@@ -95,7 +94,7 @@ describe('Offer of Tesouro Direto', () => {
     expect(
       treasuryBond({ remunerationTerms, maturityDate: maturityDate.addDays(1) })
         .error.code,
-    ).toBe(EAppErrorCode.OFFER_MATURITY_DAY_NOT_ALLOWED);
+    ).toBe(EAppErrorCode.TITLE_MATURITY_DAY_NOT_ALLOWED);
   });
 
   it.each([
@@ -104,7 +103,7 @@ describe('Offer of Tesouro Direto', () => {
     indexPlus(EEconomicIndex.CDI),
   ])('refuses a remuneration no bond pays', (remunerationTerms) => {
     expect(treasuryBond({ remunerationTerms }).error.code).toBe(
-      EAppErrorCode.OFFER_REMUNERATION_NOT_ALLOWED,
+      EAppErrorCode.TITLE_REMUNERATION_NOT_ALLOWED,
     );
   });
 
@@ -112,43 +111,24 @@ describe('Offer of Tesouro Direto', () => {
     expect(
       treasuryBond({ redemptionTerms: RedemptionTerms.create('AT_MATURITY') })
         .error.code,
-    ).toBe(EAppErrorCode.OFFER_REDEMPTION_NOT_ALLOWED);
+    ).toBe(EAppErrorCode.TITLE_REDEMPTION_NOT_ALLOWED);
   });
 
-  it("refuses the same terms as a simulation's own", () => {
-    expect(
-      Offer.createSimulationScoped(
-        {
-          ...props({ titleType: ETitleType.TREASURY_BOND }),
-          ownerId: 'user-1',
-          basedOnOfferId: null,
-        },
-        AT,
-      ).error.code,
-    ).toBe(EAppErrorCode.OFFER_REMUNERATION_NOT_ALLOWED);
-  });
-
-  it('changes the bond and its maturity together, never one alone', () => {
-    const offer = restore(treasuryBond().value);
+  it('changes the bond and its maturity together', () => {
+    const terms = treasuryBond().value;
     const remunerationTerms = indexPlus(EEconomicIndex.SELIC, '0.0007');
 
-    expect(offer.edit({ remunerationTerms }, LATER).error.code).toBe(
-      EAppErrorCode.OFFER_MATURITY_DAY_NOT_ALLOWED,
+    expect(terms.with({ remunerationTerms }).error.code).toBe(
+      EAppErrorCode.TITLE_MATURITY_DAY_NOT_ALLOWED,
     );
-    expect(offer.revision).toBe(1);
-    expect(offer.remunerationTerms.basis).toEqual(
-      indexPlus(EEconomicIndex.IPCA).basis,
-    );
-
     expect(
-      offer
-        .edit(
-          { remunerationTerms, maturityDate: CalendarDate.of('2031-03-01') },
-          LATER,
-        )
+      terms
+        .with({
+          remunerationTerms,
+          maturityDate: CalendarDate.of('2031-03-01'),
+        })
         .isOk(),
     ).toBe(true);
-    expect(offer.termsRevision).toBe(2);
   });
 });
 
@@ -198,15 +178,12 @@ describe('Offer', () => {
     expect(own.isVisibleTo('user-1')).toBe(true);
     expect(own.isVisibleTo('user-2')).toBe(false);
     expect(own.isVisibleTo(null)).toBe(false);
-    expect(own.canBeChangedBy('user-1')).toBe(true);
     expect(system.isVisibleTo('user-2')).toBe(true);
-    expect(system.canBeChangedBy('user-2')).toBe(false);
-    expect(system.canBeChangedBy(null)).toBe(true);
   });
 
   it("duplicates into the actor's private copy with the same terms", () => {
     const source = create({ ownerId: null });
-    const copy = source.duplicateFor('user-2', LATER);
+    const copy = source.duplicateFor({ ownerId: 'user-2', occurredAt: LATER });
 
     expect(copy.id).not.toBe(source.id);
     expect(copy.ownerId).toBe('user-2');
@@ -223,7 +200,30 @@ describe('Offer', () => {
   it('duplicates an offer without a name into a copy without one', () => {
     const source = create({ name: null });
 
-    expect(source.duplicateFor('user-2', LATER).name).toBeNull();
+    expect(
+      source.duplicateFor({ ownerId: 'user-2', occurredAt: LATER }).name,
+    ).toBeNull();
+  });
+
+  it('refuses to edit or delete a system offer', () => {
+    const offer = restore(create({ ownerId: null }));
+    const change = { actorId: 'user-1', occurredAt: LATER };
+
+    expect(offer.edit(change).error.code).toBe(EAppErrorCode.OFFER_READ_ONLY);
+    expect(offer.delete(change).error.code).toBe(EAppErrorCode.OFFER_READ_ONLY);
+    expect(offer.getDomainEvents()).toEqual([]);
+  });
+
+  it('refuses to change the title type', () => {
+    const offer = restore(create());
+
+    const edited = offer.edit({
+      actorId: offer.ownerId,
+      occurredAt: LATER,
+      terms: { titleType: ETitleType.LCI },
+    });
+    expect(edited.error.code).toBe(EAppErrorCode.OFFER_TITLE_TYPE_CHANGE);
+    expect(offer.getDomainEvents()).toEqual([]);
   });
 
   it('accepts the current revision and reports a conflict otherwise', () => {
@@ -239,16 +239,17 @@ describe('Offer', () => {
     const offer = restore(create());
     const remuneration = fixedRate('0.12');
 
-    offer.edit(
-      {
-        name: 'Prefixado',
+    offer.edit({
+      actorId: offer.ownerId,
+      occurredAt: LATER,
+      name: 'Prefixado',
+      terms: {
         issuerName: null,
         maturityDate: CalendarDate.of('2031-02-03'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
         remunerationTerms: remuneration,
       },
-      LATER,
-    );
+    });
 
     expect(offer.revision).toBe(2);
     expect(offer.termsRevision).toBe(2);
@@ -275,7 +276,8 @@ describe('Offer', () => {
   ])('keeps the terms revision for a details-only edit of %o', (edit) => {
     const offer = restore(create());
 
-    offer.edit(edit, LATER);
+    const { name, ...terms } = { name: undefined, ...edit };
+    offer.edit({ actorId: offer.ownerId, name, terms, occurredAt: LATER });
 
     expect(offer.revision).toBe(2);
     expect(offer.termsRevision).toBe(1);
@@ -290,7 +292,8 @@ describe('Offer', () => {
   ])('raises the terms revision for a terms-only edit of %o', (edit) => {
     const offer = restore(create());
 
-    offer.edit(edit, LATER);
+    const { name, ...terms } = { name: undefined, ...edit };
+    offer.edit({ actorId: offer.ownerId, name, terms, occurredAt: LATER });
 
     expect(offer.revision).toBe(2);
     expect(offer.termsRevision).toBe(2);
@@ -311,7 +314,8 @@ describe('Offer', () => {
     (edit) => {
       const offer = restore(create());
 
-      offer.edit(edit, LATER);
+      const { name, ...terms } = { name: undefined, ...edit };
+      offer.edit({ actorId: offer.ownerId, name, terms, occurredAt: LATER });
 
       expect(offer.revision).toBe(1);
       expect(offer.getDomainEvents()).toEqual([]);
@@ -321,7 +325,7 @@ describe('Offer', () => {
   it('clears the name when edited to blank', () => {
     const offer = restore(create());
 
-    offer.edit({ name: ' ' }, LATER);
+    offer.edit({ actorId: offer.ownerId, name: ' ', occurredAt: LATER });
 
     expect(offer.name).toBeNull();
     expect(offer.getDomainEvents()).toEqual([expect.any(OfferDetailsChanged)]);
@@ -329,35 +333,49 @@ describe('Offer', () => {
 
   it('gives all changes before a save one revision, and a new one after it', () => {
     const fresh = create();
-    fresh.edit({ name: 'Renomeada' }, AT);
+    fresh.edit({ actorId: fresh.ownerId, name: 'Renomeada', occurredAt: AT });
     expect(fresh.revision).toBe(1);
 
     const offer = restore(fresh);
-    offer.edit({ name: 'CDB curto' }, AT);
-    offer.delete(LATER);
+    offer.edit({ actorId: offer.ownerId, name: 'CDB curto', occurredAt: AT });
+    offer.delete({ actorId: offer.ownerId, occurredAt: LATER });
     expect(offer.revision).toBe(2);
 
-    offer.markPersisted().edit({ name: 'CDB longo' }, LATER);
+    offer
+      .markPersisted()
+      .edit({ actorId: offer.ownerId, name: 'CDB longo', occurredAt: LATER });
     expect(offer.revision).toBe(3);
   });
 
   it('gives all terms changes before a save one terms revision, and a new one after it', () => {
     const offer = restore(create());
-    offer.edit({ maturityDate: CalendarDate.of('2031-01-02') }, AT);
-    offer.edit({ maturityDate: CalendarDate.of('2032-01-02') }, AT);
+    offer.edit({
+      actorId: offer.ownerId,
+      terms: { maturityDate: CalendarDate.of('2031-01-02') },
+      occurredAt: AT,
+    });
+    offer.edit({
+      actorId: offer.ownerId,
+      terms: { maturityDate: CalendarDate.of('2032-01-02') },
+      occurredAt: AT,
+    });
     expect(offer.termsRevision).toBe(2);
 
-    offer
-      .markPersisted()
-      .edit({ maturityDate: CalendarDate.of('2033-01-02') }, LATER);
+    offer.markPersisted().edit({
+      actorId: offer.ownerId,
+      terms: { maturityDate: CalendarDate.of('2033-01-02') },
+      occurredAt: LATER,
+    });
     expect(offer.termsRevision).toBe(3);
   });
 
   it('deletes once, incrementing the revision', () => {
     const offer = restore(create());
 
-    expect(offer.delete(AT)).toBe(offer);
-    offer.delete(LATER);
+    expect(offer.delete({ actorId: offer.ownerId, occurredAt: AT }).value).toBe(
+      offer,
+    );
+    offer.delete({ actorId: offer.ownerId, occurredAt: LATER });
 
     expect(offer.deletedAt).toBe(AT);
     expect(offer.revision).toBe(2);
@@ -366,72 +384,5 @@ describe('Offer', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toBeInstanceOf(OfferDeleted);
     expect(events[0]).toMatchObject({ aggregateId: offer.id, occurredAt: AT });
-  });
-
-  describe('scope', () => {
-    const simulationScoped = (basedOnOfferId: string | null = 'base-offer') =>
-      Offer.createSimulationScoped(
-        { ...props(), ownerId: 'user-1', basedOnOfferId },
-        AT,
-      ).value;
-
-    it('creates catalog offers without a base', () => {
-      const offer = create();
-
-      expect(offer.scope).toBe(EOfferScope.CATALOG);
-      expect(offer.basedOnOfferId).toBeNull();
-    });
-
-    it("creates a simulation's own terms with their base and a creation event", () => {
-      const offer = simulationScoped();
-
-      expect(offer.scope).toBe(EOfferScope.SIMULATION);
-      expect(offer.basedOnOfferId).toBe('base-offer');
-      expect(offer.getDomainEvents()).toEqual([expect.any(OfferCreated)]);
-      expect(simulationScoped(null).basedOnOfferId).toBeNull();
-    });
-
-    it('moves to the catalog once, clearing the base and raising an event', () => {
-      const offer = restore(simulationScoped());
-
-      expect(offer.moveToCatalog(LATER)).toBe(offer);
-      offer.moveToCatalog(LATER);
-
-      expect(offer.scope).toBe(EOfferScope.CATALOG);
-      expect(offer.basedOnOfferId).toBeNull();
-      expect(offer.revision).toBe(2);
-      // Moving changes no term a calculation reads.
-      expect(offer.termsRevision).toBe(1);
-      const events = offer.getDomainEvents();
-      expect(events).toHaveLength(1);
-      expect(events[0]).toBeInstanceOf(OfferMovedToCatalog);
-      expect(events[0]).toMatchObject({
-        aggregateId: offer.id,
-        occurredAt: LATER,
-      });
-    });
-
-    it('leaves a catalog offer unchanged when moved to the catalog', () => {
-      const offer = restore(create());
-
-      offer.moveToCatalog(LATER);
-
-      expect(offer.revision).toBe(1);
-      expect(offer.getDomainEvents()).toEqual([]);
-    });
-
-    it("duplicates a simulation's own terms as own terms with the same base", () => {
-      const copy = simulationScoped().duplicateFor('user-1', LATER);
-
-      expect(copy.scope).toBe(EOfferScope.SIMULATION);
-      expect(copy.basedOnOfferId).toBe('base-offer');
-    });
-
-    it('duplicates catalog offers into the catalog', () => {
-      const copy = create().duplicateFor('user-1', LATER);
-
-      expect(copy.scope).toBe(EOfferScope.CATALOG);
-      expect(copy.basedOnOfferId).toBeNull();
-    });
   });
 });

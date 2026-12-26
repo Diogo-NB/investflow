@@ -8,7 +8,7 @@ import {
   OfferSummary,
   offerSummarySelect,
   toOfferSummary,
-  catalogOfferWhere,
+  visibleOfferWhere,
 } from './offer-projection';
 
 export interface GetOfferQuery {
@@ -30,7 +30,7 @@ export class GetOfferQueryHandler
     const result = await Result.fromPromise(
       async () => {
         const record = await this.prisma.client.offer.findFirst({
-          where: { id: query.offerId, ...catalogOfferWhere(query.viewerId) },
+          where: { id: query.offerId, ...visibleOfferWhere(query.viewerId) },
           select: offerSummarySelect,
         });
         return record ? toOfferSummary(record) : null;

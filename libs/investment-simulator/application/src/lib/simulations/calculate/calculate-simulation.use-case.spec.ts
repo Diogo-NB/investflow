@@ -10,6 +10,7 @@ import {
   IndexForecast,
   Simulation,
   SimulationResult,
+  type Offer,
 } from '@investflow/investment-simulator-domain';
 import { Clock } from '@investflow/shared-application';
 import {
@@ -46,11 +47,16 @@ const FAILURE = new AppError('Falhou.', {
 // What the first revision of a simulation records, given what was found.
 const recordedFrom = (
   { investment: { investmentDate, forecastId } }: Simulation,
-  found: Partial<FoundPremises>,
+  found: Partial<Omit<FoundPremises, 'offer'>> & { offer?: Offer },
 ) =>
   SimulationResult.inputFingerprintFor(
     { revision: 1, investmentDate, forecastId },
-    { offer: null, forecast: null, ...found },
+    {
+      offer: null,
+      forecast: null,
+      ...found,
+      titleType: found.offer?.titleType ?? null,
+    },
   ).toString();
 
 function setup(forecastId: string | null = null) {
@@ -169,6 +175,7 @@ describe('CalculateSimulationUseCase', () => {
     expect(
       SimulationCalculationService.isCurrent(simulation, {
         offer,
+        terms: offer.terms,
         indexValues: stored,
       }),
     ).toBe(false);
@@ -240,7 +247,11 @@ describe('CalculateSimulationUseCase', () => {
     [
       'a renamed offer',
       (deps: ReturnType<typeof setup>) =>
-        deps.offer.markPersisted().edit({ name: 'Renomeada' }, NOW),
+        deps.offer.markPersisted().edit({
+          actorId: deps.offer.ownerId,
+          name: 'Renomeada',
+          occurredAt: NOW,
+        }),
     ],
   ])(
     'skips a calculation already recorded for the current inputs after %s',
@@ -260,9 +271,11 @@ describe('CalculateSimulationUseCase', () => {
   it('recalculates after an offer terms change', async () => {
     const { offer, simulation, simulations, execute } = setup();
     await execute();
-    offer
-      .markPersisted()
-      .edit({ maturityDate: offer.maturityDate.addDays(-1) }, NOW);
+    offer.markPersisted().edit({
+      actorId: offer.ownerId,
+      terms: { maturityDate: offer.maturityDate.addDays(-1) },
+      occurredAt: NOW,
+    });
 
     expect((await execute()).isOk()).toBe(true);
 

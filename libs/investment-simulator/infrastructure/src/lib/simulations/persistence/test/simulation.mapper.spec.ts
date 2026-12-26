@@ -31,6 +31,8 @@ const calculation: NonNullable<SimulationRecord['calculation']> = {
 const record: SimulationRecord = {
   id,
   ownerId: 'owner-id',
+  ownTerms: null,
+  basedOnOfferId: null,
   offerId: 'b51b8f16-2b90-4d24-a2f9-5923eb77c16c',
   forecastId: 'd51b8f16-2b90-4d24-a2f9-5923eb77c16c',
   principal: decimal('1000.123456789012345678901234567891'),
@@ -87,6 +89,7 @@ describe('SimulationMapper', () => {
     );
     const data = SimulationMapper.toPersistence(simulation);
     expect(data.simulation).toEqual({
+      basedOnOfferId: null,
       id,
       ownerId: 'owner-id',
       offerId: record.offerId,

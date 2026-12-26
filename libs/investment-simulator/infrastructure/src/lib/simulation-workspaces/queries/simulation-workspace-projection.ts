@@ -12,9 +12,18 @@ import { Prisma } from '@prisma/client';
 import type { IndexForecastOrigin } from '../../index-forecasts/queries/index-forecast-projection';
 import {
   OfferSummary,
+  OfferReference,
+  offerReferenceSelect,
+  toOfferReference,
   offerSummarySelect,
   toOfferSummary,
 } from '../../offers/queries/offer-projection';
+
+import {
+  TitleTermsMapper,
+  titleTermsSelect,
+  type TitleTermsOutput,
+} from '../../offers/persistence/title-terms.mapper';
 
 // Shared by the workspace and the comparison, which show each simulation the
 // same way.
@@ -105,15 +114,9 @@ export interface SimulationWorkspaceProjection {
     readonly revision: number;
     readonly investment: InvestmentOutput;
   };
-  // Also when deleted, so the screen can ask for another one. A
-  // simulation-scoped offer holds the simulation's own terms; basedOn is the
-  // offer they came from, also when deleted, and null for terms typed from
-  // scratch.
-  readonly offer: OfferSummary & {
-    readonly deleted: boolean;
-    readonly scope: 'CATALOG' | 'SIMULATION';
-    readonly basedOn: (OfferSummary & { readonly deleted: boolean }) | null;
-  };
+  readonly terms: TitleTermsOutput;
+  readonly offer: (OfferReference & { readonly deleted: boolean }) | null;
+  readonly basedOnOffer: (OfferSummary & { readonly deleted: boolean }) | null;
   // What the title's index is expected to be after its published values: the
   // market's forecast, or one of the user's. Null for fixed rates.
   readonly forecast: {
@@ -224,12 +227,13 @@ export const simulationWorkspaceSelect = {
   forecastId: true,
   offer: {
     select: {
-      ...offerSummarySelect,
+      ...offerReferenceSelect,
+      terms: { select: titleTermsSelect },
       deletedAt: true,
-      scope: true,
-      basedOnOffer: { select: { ...offerSummarySelect, deletedAt: true } },
     },
   },
+  ownTerms: { select: titleTermsSelect },
+  basedOnOffer: { select: { ...offerSummarySelect, deletedAt: true } },
   forecast: {
     select: {
       id: true,
@@ -258,19 +262,25 @@ export type SimulationWorkspaceRecord = Prisma.SimulationGetPayload<{
 
 type ResultRecord = NonNullable<SimulationWorkspaceRecord['result']>;
 
-export function toSimulationWorkspace(
-  record: SimulationWorkspaceRecord,
-  validity: SimulationResultValidity,
-  { indexation, assumedValues, custodyFee }: SimulationAssumptions,
-  today: CalendarDate,
-): SimulationWorkspaceProjection {
-  const { offer, forecast, calculation } = record;
+export function toSimulationWorkspace({
+  record,
+  validity,
+  assumptions: { indexation, assumedValues, custodyFee },
+  today,
+}: {
+  readonly record: SimulationWorkspaceRecord;
+  readonly validity: SimulationResultValidity;
+  readonly assumptions: SimulationAssumptions;
+  readonly today: CalendarDate;
+}): SimulationWorkspaceProjection {
+  const { offer, basedOnOffer, forecast, calculation } = record;
   if (!calculation) {
     throw new Error(`Simulation ${record.id} without a calculation row`);
   }
   const investmentDate = CalendarDate.fromUtcDate(record.investmentDate).value;
-  const maturityDate = CalendarDate.fromUtcDate(offer.maturityDate).value;
-  const remainingTerm = offer.deletedAt
+  const terms = TitleTermsMapper.ofSimulation(record);
+  const maturityDate = CalendarDate.fromUtcDate(terms.maturityDate).value;
+  const remainingTerm = offer?.deletedAt
     ? null
     : RemainingTerm.at(today, investmentDate, maturityDate);
   return {
@@ -283,14 +293,14 @@ export function toSimulationWorkspace(
         forecastId: record.forecastId,
       },
     },
-    offer: {
-      ...toOfferSummary(offer),
+    terms: TitleTermsMapper.toOutput(terms),
+    offer: offer && {
+      ...toOfferReference(offer),
       deleted: offer.deletedAt !== null,
-      scope: offer.scope,
-      basedOn: offer.basedOnOffer && {
-        ...toOfferSummary(offer.basedOnOffer),
-        deleted: offer.basedOnOffer.deletedAt !== null,
-      },
+    },
+    basedOnOffer: basedOnOffer && {
+      ...toOfferSummary(basedOnOffer),
+      deleted: basedOnOffer.deletedAt !== null,
     },
     forecast: forecast && {
       id: forecast.id,

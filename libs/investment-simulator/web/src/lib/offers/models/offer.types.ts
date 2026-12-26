@@ -29,6 +29,6 @@ export interface OfferTermsInput {
 }
 
 // Omitted fields keep their value; a null name or issuer clears it.
-export type OfferEdit = Partial<Omit<OfferTermsInput, 'titleType'>> & {
+export type OfferEdit = Partial<OfferTermsInput> & {
   readonly revision: number;
 };

@@ -15,6 +15,7 @@ export function NewSimulationPage() {
       // A fresh form for each template.
       key={setup.templateId ?? ''}
       initialValues={setup.initialValues}
+      template={setup.template}
       options={setup.options}
       create={create}
     />

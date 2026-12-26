@@ -12,7 +12,7 @@ import {
   offerSummaryOrder,
   offerSummarySelect,
   toOfferSummary,
-  catalogOfferWhere,
+  visibleOfferWhere,
 } from './offer-projection';
 
 export interface ListOffersQuery {
@@ -40,8 +40,10 @@ export class ListOffersQueryHandler
       async () => {
         const where: Prisma.OfferWhereInput = {
           AND: [
-            catalogOfferWhere(query.viewerId),
-            query.titleType ? { titleType: query.titleType } : {},
+            visibleOfferWhere(query.viewerId),
+            query.titleType
+              ? { terms: { is: { titleType: query.titleType } } }
+              : {},
             query.origin
               ? { ownerId: query.origin === 'OWN' ? query.viewerId : null }
               : {},
@@ -49,7 +51,16 @@ export class ListOffersQueryHandler
               ? {
                   OR: [
                     { name: { contains: query.q, mode: 'insensitive' } },
-                    { issuerName: { contains: query.q, mode: 'insensitive' } },
+                    {
+                      terms: {
+                        is: {
+                          issuerName: {
+                            contains: query.q,
+                            mode: 'insensitive',
+                          },
+                        },
+                      },
+                    },
                   ],
                 }
               : {},

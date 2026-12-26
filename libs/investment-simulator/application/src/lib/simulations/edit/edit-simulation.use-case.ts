@@ -37,11 +37,24 @@ export class EditSimulationUseCase
     const current = found.value.assertRevision(command.revision);
     if (current.isErr()) return current;
 
+    const source = SimulationPremisesService.validateTermsSource(
+      command.termsSource,
+    );
+    if (source.isErr()) return source;
+    const termsSource = source.value;
+    const { basedOnOfferId } = termsSource;
+    if (basedOnOfferId && !current.value.isBasedOn(basedOnOfferId)) {
+      const base = await this.premises.findVisibleOffer(
+        command.ownerId,
+        basedOnOfferId,
+      );
+      if (base.isErr()) return base;
+    }
+
     const premises = await this.premises.resolve({
       ownerId: command.ownerId,
-      offerId: command.offerId,
+      termsSource,
       forecastId: command.investment.forecastId,
-      simulationId: command.simulationId,
     });
     if (premises.isErr()) return premises;
     const investment = command.investment.withForecast(
@@ -50,14 +63,15 @@ export class EditSimulationUseCase
     const valid = this.calculation.validate(investment, premises.value);
     if (valid.isErr()) return valid;
 
-    const edited = current.value.edit(
-      { offerId: premises.value.offer.id, investment },
-      {
+    const edited = current.value.edit({
+      termsSource,
+      investment,
+      cause: {
         kind: ESimulationCalculationCauseKind.SIMULATION_EDITED,
         actorId: command.ownerId,
       },
-      this.clock.now(),
-    );
+      occurredAt: this.clock.now(),
+    });
     if (edited.isErr()) return edited;
 
     const saved = await this.simulationRepository.save(edited.value);

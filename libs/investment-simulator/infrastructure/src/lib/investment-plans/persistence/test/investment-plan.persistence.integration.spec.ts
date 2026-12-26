@@ -6,6 +6,7 @@ import {
   InvestmentPlan,
   InvestmentPlanTotalsCalculator,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationService,
@@ -119,14 +120,20 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
       await prisma.client.simulationResult.deleteMany({
         where: { simulation },
       });
+      await prisma.client.titleTerms.deleteMany({
+        where: { simulation: { is: simulation } },
+      });
       await prisma.client.simulation.deleteMany({ where: simulation });
       const offerIds = (
         await prisma.client.offer.findMany({
-          where: { issuerName },
+          where: { terms: { is: { issuerName } } },
           select: { id: true },
         })
       ).map(({ id }) => id);
-      await prisma.client.offer.deleteMany({ where: { issuerName } });
+      await prisma.client.titleTerms.deleteMany({
+        where: { offerId: { in: offerIds } },
+      });
+      await prisma.client.offer.deleteMany({ where: { id: { in: offerIds } } });
       await prisma.client.outboxEvent.deleteMany({
         where: { aggregateId: { in: [...offerIds, ...simulationIds] } },
       });
@@ -150,11 +157,11 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     maturityDate?: string;
     redemption?: 'AT_MATURITY' | 'DAILY';
   } = {}) {
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'Integration prefixado',
+      terms: TitleTerms.create({
         titleType,
-        name: 'Integration prefixado',
         issuerName,
         maturityDate: CalendarDate.of(maturityDate),
         redemptionTerms: RedemptionTerms.create(redemption),
@@ -162,9 +169,9 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
           kind: 'PREFIXED',
           rate: '0.12',
         }),
-      },
-      at('2026-10-01'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-01'),
+    });
     expect((await offers.save(offer)).isOk()).toBe(true);
     return offer;
   }
@@ -175,19 +182,17 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     owner = ownerId,
     principal = '10000',
   ) {
-    const simulation = Simulation.create(
-      {
-        ownerId: owner,
-        offerId: offer.id,
-        investment: InvestmentInputs.create({
-          principal: Money.of(principal),
-          investmentDate: CalendarDate.of('2026-01-02'),
-          forecastId: null,
-        }),
-      },
-      cause,
-      at('2026-10-01'),
-    );
+    const simulation = Simulation.create({
+      ownerId: owner,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: InvestmentInputs.create({
+        principal: Money.of(principal),
+        investmentDate: CalendarDate.of('2026-01-02'),
+        forecastId: null,
+      }),
+      cause: cause,
+      occurredAt: at('2026-10-01'),
+    });
     expect((await simulations.save(simulation)).isOk()).toBe(true);
     return simulation;
   }
@@ -197,7 +202,7 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     loaded.recordCalculation(
       calculation.calculate({
         simulation: loaded,
-        premises: { offer, indexValues: null },
+        premises: { offer, terms: offer.terms, indexValues: null },
         calculatedAt: at('2026-10-02'),
       }),
       at('2026-10-02'),
@@ -382,15 +387,16 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     ).toBe(true);
     const gone = await savedSimulation(offer);
     const edited = (await offers.findById(changingOffer.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.13',
         }),
       },
-      at('2026-10-03'),
-    );
+      occurredAt: at('2026-10-03'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
     const memberIds = [current, outdated, calculating, failing, gone].map(
       ({ id }) => id,
@@ -552,19 +558,27 @@ describe('InvestmentPlan PostgreSQL persistence', () => {
     const gone = await savedSimulation(atMaturity);
     await calculated(gone, atMaturity);
     const edited = (await offers.findById(changing.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.13',
         }),
       },
-      at('2026-10-03'),
-    );
+      occurredAt: at('2026-10-03'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
     const deletedOffer = (await offers.findById(removedOffer.id)).value;
     expect(
-      (await offers.save(deletedOffer.delete(at('2026-10-03')))).isOk(),
+      (
+        await offers.save(
+          deletedOffer.delete({
+            actorId: deletedOffer.ownerId,
+            occurredAt: at('2026-10-03'),
+          }).value,
+        )
+      ).isOk(),
     ).toBe(true);
     const plan = await savedPlan(
       'Totais',

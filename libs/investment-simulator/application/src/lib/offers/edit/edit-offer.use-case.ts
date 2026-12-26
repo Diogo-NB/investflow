@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { OfferReadOnlyError } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { OfferNotFoundError } from '../offer-not-found.error';
@@ -22,22 +21,15 @@ export class EditOfferUseCase
     if (!offer.isVisibleTo(command.actorId)) {
       return Result.err(new OfferNotFoundError(offer.id));
     }
-    if (!offer.canBeChangedBy(command.actorId)) {
-      return Result.err(new OfferReadOnlyError(offer.id));
-    }
     const current = offer.assertRevision(command.revision);
     if (current.isErr()) return current;
 
-    const edited = offer.edit(
-      {
-        name: command.name,
-        issuerName: command.issuerName,
-        maturityDate: command.maturityDate,
-        redemptionTerms: command.redemptionTerms,
-        remunerationTerms: command.remunerationTerms,
-      },
-      this.clock.now(),
-    );
+    const edited = offer.edit({
+      actorId: command.actorId,
+      name: command.name,
+      terms: command.terms,
+      occurredAt: this.clock.now(),
+    });
     if (edited.isErr()) return edited;
     return this.offerRepository.save(offer);
   }

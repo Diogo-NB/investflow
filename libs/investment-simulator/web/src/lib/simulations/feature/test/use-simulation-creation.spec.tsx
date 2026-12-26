@@ -7,11 +7,15 @@ import {
 } from '../../../testing/simulator-harness';
 import {
   cdiOffer,
+  options,
   optionsRoute,
   ownTermsWorkspace,
   workspace,
 } from '../../../testing/simulator-fixtures';
-import type { SimulationFormValues } from '../../utils/simulation-form';
+import {
+  toSimulationInput,
+  type SimulationFormValues,
+} from '../../utils/simulation-form';
 import { useSimulationCreation } from '../use-simulation-creation';
 import { useSimulationForm } from '../use-simulation-form';
 
@@ -19,7 +23,6 @@ const API = '/api/investment-simulator';
 
 const values: SimulationFormValues = {
   offerId: 'cdi-offer',
-  offerName: 'Reserva',
   principal: '10.000',
   investmentDate: '2026-01-02',
   titleType: 'CDB',
@@ -35,20 +38,24 @@ const values: SimulationFormValues = {
 const typed: SimulationFormValues = {
   ...values,
   offerId: '',
-  offerName: ' LCI digitada ',
   titleType: 'LCI',
 };
 
-const saveCallbacks = (onProblem = vi.fn()) => ({ onProblem });
+const saveCallbacks = (onProblem = vi.fn()) => onProblem;
+
+const input = (values: SimulationFormValues, followsOffer = true) =>
+  toSimulationInput({
+    values,
+    followsOffer,
+    basedOnOfferId: values.offerId || null,
+  });
 
 const typedOfferBody = {
   titleType: 'LCI',
-  name: 'LCI digitada',
   issuerName: 'Banco Local',
   maturityDate: '2026-03-02',
   redemptionTerms: { kind: 'DAILY' },
   remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.05' },
-  basedOnOfferId: null,
 };
 
 const templateRoutes = {
@@ -137,7 +144,7 @@ async function createFrom(rendered: Rendered, onProblem = vi.fn()) {
   );
   act(() =>
     rendered.result.current.hook.create.run(
-      { values, offer: cdiOffer, isOwnTerms: false },
+      input(values),
       saveCallbacks(onProblem),
     ),
   );
@@ -213,7 +220,6 @@ describe('useSimulationCreation', () => {
         ...optionsRoute,
         ...emptyList,
         [`GET ${API}/simulation-workspaces/sim`]: onDeletedForecast,
-        [`POST ${API}/offers/simulation-scoped`]: { offerId: 'copied-terms' },
         [`POST ${API}/simulations`]: { simulationId: 'sim' },
       });
       const { result } = render(api, '/simulacoes/nova?a-partir-de=sim');
@@ -226,14 +232,7 @@ describe('useSimulationCreation', () => {
       const submit = () =>
         act(() =>
           form.current.form.handleSubmit((submitted) =>
-            create.run(
-              {
-                values: submitted,
-                offer: form.current.offer,
-                isOwnTerms: false,
-              },
-              saveCallbacks(),
-            ),
+            create.run(form.current.toInput(submitted), saveCallbacks()),
           )(),
         );
       const writes = () =>
@@ -262,11 +261,31 @@ describe('useSimulationCreation', () => {
 
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
     const setup = result.current.hook.setup;
-    // Never the original's own offer: saving gives the duplicate its own.
-    expect(setup.status === 'ready' && setup.initialValues).toMatchObject({
-      offerId: 'cdi-offer',
-      rate: '110',
+    if (setup.status !== 'ready') return;
+    const form = renderHook(() => useSimulationForm(setup)).result;
+    expect(form.current.toInput(form.current.values)).toMatchObject({
+      ownTerms: { remunerationTerms: { rate: '1.1' } },
+      basedOnOfferId: 'cdi-offer',
     });
+  });
+
+  it('follows the offer of the duplicated simulation when the options miss it', async () => {
+    const { result } = render(
+      fakeApi({
+        ...templateRoutes,
+        [`GET ${API}/simulation-options`]: { ...options, offers: [] },
+      }),
+      '/simulacoes/nova?a-partir-de=sim',
+    );
+
+    await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
+    const { setup } = result.current.hook;
+    if (setup.status !== 'ready') return;
+    const form = renderHook(() => useSimulationForm(setup)).result;
+    expect(form.current.toInput(form.current.values)).toHaveProperty(
+      'offerId',
+      'cdi-offer',
+    );
   });
 
   it('reports a missing template separately from a failed read', async () => {
@@ -301,30 +320,24 @@ describe('useSimulationCreation', () => {
     const api = fakeApi({
       ...templateRoutes,
       ...emptyList,
-      [`POST ${API}/offers/simulation-scoped`]: { offerId: 'typed-offer' },
       [`POST ${API}/simulations`]: { simulationId: 'sim' },
     });
     const { result, added } = render(api);
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
 
     act(() =>
-      result.current.hook.create.run(
-        { values: typed, offer: undefined, isOwnTerms: false },
-        saveCallbacks(),
-      ),
+      result.current.hook.create.run(input(typed, false), saveCallbacks()),
     );
 
     await waitFor(() =>
       expect(result.current.location.pathname).toBe('/simulacoes/sim'),
     );
-    expect(api.bodies(`POST ${API}/offers/simulation-scoped`)).toEqual([
-      typedOfferBody,
-    ]);
     // Own terms never reach Ofertas, so nothing announces them.
     expect(added).not.toHaveBeenCalled();
     expect(api.bodies(`POST ${API}/simulations`)).toEqual([
       {
-        offerId: 'typed-offer',
+        ownTerms: typedOfferBody,
+        basedOnOfferId: null,
         investment: {
           principal: '10000',
           investmentDate: '2026-01-02',
@@ -339,7 +352,6 @@ describe('useSimulationCreation', () => {
     const api = fakeApi({
       ...templateRoutes,
       ...emptyList,
-      [`POST ${API}/offers/simulation-scoped`]: { offerId: 'own-terms' },
       [`POST ${API}/simulations`]: { simulationId: 'sim' },
     });
     const { result } = render(api);
@@ -347,11 +359,7 @@ describe('useSimulationCreation', () => {
 
     act(() =>
       result.current.hook.create.run(
-        {
-          values: { ...values, rate: '110' },
-          offer: cdiOffer,
-          isOwnTerms: false,
-        },
+        input({ ...values, rate: '110' }, false),
         saveCallbacks(),
       ),
     );
@@ -359,18 +367,19 @@ describe('useSimulationCreation', () => {
     await waitFor(() =>
       expect(result.current.location.pathname).toBe('/simulacoes/sim'),
     );
-    expect(api.bodies(`POST ${API}/offers/simulation-scoped`)).toEqual([
-      expect.objectContaining({ basedOnOfferId: 'cdi-offer' }),
-    ]);
     expect(api.bodies(`POST ${API}/simulations`)).toEqual([
-      expect.objectContaining({ offerId: 'own-terms' }),
+      expect.objectContaining({
+        basedOnOfferId: 'cdi-offer',
+        ownTerms: expect.objectContaining({
+          remunerationTerms: { kind: 'CDI_PERCENTAGE', rate: '1.1' },
+        }),
+      }),
     ]);
   });
 
-  it('reports a simulation rejected after its own terms were saved', async () => {
+  it('reports a rejected save that includes own terms', async () => {
     const api = fakeApi({
       ...optionsRoute,
-      [`POST ${API}/offers/simulation-scoped`]: { offerId: 'typed-offer' },
       [`POST ${API}/simulations`]: apiFailure(422, 'INVESTMENT_TERM_TOO_SHORT'),
     });
     const onProblem = vi.fn();
@@ -379,7 +388,7 @@ describe('useSimulationCreation', () => {
 
     act(() =>
       result.current.hook.create.run(
-        { values: typed, offer: undefined, isOwnTerms: false },
+        input(typed, false),
         saveCallbacks(onProblem),
       ),
     );
@@ -391,10 +400,10 @@ describe('useSimulationCreation', () => {
     expect(result.current.location.pathname).toBe('/simulacoes/nova');
   });
 
-  it('saves no simulation when the typed offer is rejected', async () => {
+  it('sends one request when the typed terms are rejected', async () => {
     const api = fakeApi({
       ...optionsRoute,
-      [`POST ${API}/offers/simulation-scoped`]: apiFailure(400, 'INVALID_RATE'),
+      [`POST ${API}/simulations`]: apiFailure(400, 'INVALID_RATE'),
     });
     const onProblem = vi.fn();
     const { result } = render(api);
@@ -402,7 +411,7 @@ describe('useSimulationCreation', () => {
 
     act(() =>
       result.current.hook.create.run(
-        { values: typed, offer: undefined, isOwnTerms: false },
+        input(typed, false),
         saveCallbacks(onProblem),
       ),
     );
@@ -410,7 +419,9 @@ describe('useSimulationCreation', () => {
     await waitFor(() => expect(onProblem).toHaveBeenCalled());
     expect(onProblem.mock.calls[0][0]).toMatchObject({ field: 'rate' });
     expect(result.current.hook.create.problem?.field).toBe('rate');
-    expect(api.calls()).not.toContain(`POST ${API}/simulations`);
+    expect(api.calls().filter((call) => call.startsWith('POST'))).toEqual([
+      `POST ${API}/simulations`,
+    ]);
   });
 
   it('opens the created simulation even when reading it ahead fails', async () => {
@@ -428,10 +439,7 @@ describe('useSimulationCreation', () => {
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
 
     act(() =>
-      result.current.hook.create.run(
-        { values, offer: cdiOffer, isOwnTerms: false },
-        saveCallbacks(onProblem),
-      ),
+      result.current.hook.create.run(input(values), saveCallbacks(onProblem)),
     );
 
     await waitFor(() =>
@@ -455,10 +463,7 @@ describe('useSimulationCreation', () => {
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
 
     act(() =>
-      result.current.hook.create.run(
-        { values, offer: cdiOffer, isOwnTerms: false },
-        saveCallbacks(onProblem),
-      ),
+      result.current.hook.create.run(input(values), saveCallbacks(onProblem)),
     );
 
     await waitFor(() => expect(onProblem).toHaveBeenCalled());
@@ -485,18 +490,8 @@ describe('useSimulationCreation', () => {
     const { result } = render(api);
     await waitFor(() => expect(result.current.hook.setup.status).toBe('ready'));
 
-    act(() =>
-      result.current.hook.create.run(
-        { values, offer: cdiOffer, isOwnTerms: false },
-        saveCallbacks(),
-      ),
-    );
-    act(() =>
-      result.current.hook.create.run(
-        { values, offer: cdiOffer, isOwnTerms: false },
-        saveCallbacks(),
-      ),
-    );
+    act(() => result.current.hook.create.run(input(values), saveCallbacks()));
+    act(() => result.current.hook.create.run(input(values), saveCallbacks()));
     await waitFor(() =>
       expect(api.calls()).toContain(`POST ${API}/simulations`),
     );

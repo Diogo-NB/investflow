@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { OfferReadOnlyError } from '@investflow/investment-simulator-domain';
 import { Clock, CommandHandler } from '@investflow/shared-application';
 import { AppError, Result } from '@investflow/shared-domain';
 import { OfferNotFoundError } from '../offer-not-found.error';
@@ -22,9 +21,11 @@ export class DeleteOfferUseCase
     if (!offer.isVisibleTo(command.actorId)) {
       return Result.err(new OfferNotFoundError(offer.id));
     }
-    if (!offer.canBeChangedBy(command.actorId)) {
-      return Result.err(new OfferReadOnlyError(offer.id));
-    }
-    return this.offerRepository.save(offer.delete(this.clock.now()));
+    const deleted = offer.delete({
+      actorId: command.actorId,
+      occurredAt: this.clock.now(),
+    });
+    if (deleted.isErr()) return deleted;
+    return this.offerRepository.save(offer);
   }
 }

@@ -29,7 +29,8 @@ function fingerprint(simulationRevision: number) {
       forecastId: null,
     },
     {
-      offer: { titleType: ETitleType.CDB, termsRevision: 1 },
+      titleType: ETitleType.CDB,
+      offer: { termsRevision: 1 },
       forecast: null,
     },
   );

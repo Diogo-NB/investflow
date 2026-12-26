@@ -36,9 +36,9 @@ export interface OfferSaveProblem {
 // The API explains the failure; the form only needs to know where to point.
 const FIELD_BY_CODE: Readonly<Record<string, OfferField>> = {
   INVALID_RATE: 'rate',
-  OFFER_REMUNERATION_NOT_ALLOWED: 'remunerationKind',
-  OFFER_MATURITY_DAY_NOT_ALLOWED: 'maturityDate',
-  OFFER_REDEMPTION_NOT_ALLOWED: 'redemptionKind',
+  TITLE_REMUNERATION_NOT_ALLOWED: 'remunerationKind',
+  TITLE_MATURITY_DAY_NOT_ALLOWED: 'maturityDate',
+  TITLE_REDEMPTION_NOT_ALLOWED: 'redemptionKind',
 };
 
 function describeProblem(error: unknown): OfferSaveProblem {

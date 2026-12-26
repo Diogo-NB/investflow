@@ -8,65 +8,34 @@ import {
   UtcInstant,
 } from '@investflow/shared-domain';
 import {
-  OfferMaturityDayNotAllowedError,
-  OfferRedemptionNotAllowedError,
-  OfferRemunerationNotAllowedError,
+  OfferReadOnlyError,
+  OfferTitleTypeChangeError,
   OfferRevisionConflictError,
 } from './offer.error';
 import {
   OfferCreated,
   OfferDeleted,
   OfferDetailsChanged,
-  OfferMovedToCatalog,
   OfferTermsChanged,
 } from './offer.events';
-import { EOfferScope } from './offer-scope.enum';
 import type { RedemptionTerms } from './terms/redemption/redemption-terms.vo';
 import type { RemunerationTerms } from './terms/remuneration/remuneration-terms.vo';
 import { ETitleType } from './title-type.enum';
-import { TITLE_TYPE_RULES } from './title-type-rules';
+import { TitleTerms, type TitleTermsProps } from './title-terms.vo';
 
-export interface OfferContent {
-  // The user's own label; the terms already identify the offer.
-  readonly name: string | null;
-  readonly issuerName: string | null;
-  readonly maturityDate: CalendarDate;
-  readonly redemptionTerms: RedemptionTerms;
-  readonly remunerationTerms: RemunerationTerms;
-}
-
-// Changed only by behavior methods; readonly fields never change.
 interface OfferProps {
-  // Fixes the methodology and taxation.
-  readonly titleType: ETitleType;
   readonly ownerId: string | null;
   name: string | null;
-  issuerName: string | null;
-  maturityDate: CalendarDate;
-  redemptionTerms: RedemptionTerms;
-  remunerationTerms: RemunerationTerms;
-  // Where the offer can be used.
-  scope: EOfferScope;
-  // The offer a simulation's own terms came from; set only in the SIMULATION
-  // scope, and null for terms typed from scratch.
-  basedOnOfferId: string | null;
+  terms: TitleTerms;
   deletedAt: UtcInstant | null;
 }
 
-export type CreateOfferProps = Pick<
-  OfferProps,
-  | 'titleType'
-  | 'ownerId'
-  | 'maturityDate'
-  | 'redemptionTerms'
-  | 'remunerationTerms'
-> & { readonly name?: string | null; readonly issuerName?: string | null };
-
-export type CreateSimulationScopedOfferProps = CreateOfferProps & {
-  // Simulation-scoped offers always belong to a user.
-  readonly ownerId: string;
-  readonly basedOnOfferId: string | null;
-};
+export interface CreateOfferProps {
+  readonly ownerId: string | null;
+  readonly name?: string | null;
+  readonly terms: TitleTerms;
+  readonly occurredAt: UtcInstant;
+}
 
 export type ReconstituteOfferProps = OfferProps & {
   readonly id: string;
@@ -74,7 +43,12 @@ export type ReconstituteOfferProps = OfferProps & {
   readonly termsRevision: number;
 };
 
-export type OfferEdit = Partial<OfferContent>;
+interface OfferEdit {
+  readonly actorId: string | null;
+  readonly name?: string | null;
+  readonly terms?: Partial<TitleTermsProps>;
+  readonly occurredAt: UtcInstant;
+}
 
 export class Offer extends AggregateRoot {
   private constructor(
@@ -88,56 +62,13 @@ export class Offer extends AggregateRoot {
     super(id, revision);
   }
 
-  /** A catalog offer, listed in Ofertas. */
-  static create(
-    props: CreateOfferProps,
-    occurredAt: UtcInstant,
-  ): Result<Offer, DomainError> {
-    const termsError = Offer.checkTerms(props.titleType, props);
-    return termsError
-      ? Result.err(termsError)
-      : Result.ok(Offer.createIn(props, EOfferScope.CATALOG, null, occurredAt));
-  }
-
-  /** A simulation's own terms, used by that simulation only. */
-  static createSimulationScoped(
-    props: CreateSimulationScopedOfferProps,
-    occurredAt: UtcInstant,
-  ): Result<Offer, DomainError> {
-    const termsError = Offer.checkTerms(props.titleType, props);
-    return termsError
-      ? Result.err(termsError)
-      : Result.ok(
-          Offer.createIn(
-            props,
-            EOfferScope.SIMULATION,
-            props.basedOnOfferId,
-            occurredAt,
-          ),
-        );
-  }
-
-  private static createIn(
-    props: CreateOfferProps,
-    scope: EOfferScope,
-    basedOnOfferId: string | null,
-    occurredAt: UtcInstant,
-  ): Offer {
-    const content = Offer.normalize(props.titleType, {
-      name: props.name ?? null,
-      issuerName: props.issuerName ?? null,
-      maturityDate: props.maturityDate,
-      redemptionTerms: props.redemptionTerms,
-      remunerationTerms: props.remunerationTerms,
-    });
+  static create({ ownerId, name, terms, occurredAt }: CreateOfferProps): Offer {
     const offer = new Offer(
       generateUuid(),
       {
-        ...content,
-        titleType: props.titleType,
-        ownerId: props.ownerId,
-        scope,
-        basedOnOfferId,
+        ownerId,
+        name: name?.trim() || null,
+        terms,
         deletedAt: null,
       },
       Revision.initial(),
@@ -161,7 +92,11 @@ export class Offer extends AggregateRoot {
   }
 
   get titleType(): ETitleType {
-    return this.props.titleType;
+    return this.terms.titleType;
+  }
+
+  get terms(): TitleTerms {
+    return this.props.terms;
   }
 
   get ownerId(): string | null {
@@ -173,27 +108,19 @@ export class Offer extends AggregateRoot {
   }
 
   get issuerName(): string | null {
-    return this.props.issuerName;
+    return this.terms.issuerName;
   }
 
   get maturityDate(): CalendarDate {
-    return this.props.maturityDate;
+    return this.terms.maturityDate;
   }
 
   get redemptionTerms(): RedemptionTerms {
-    return this.props.redemptionTerms;
+    return this.terms.redemptionTerms;
   }
 
   get remunerationTerms(): RemunerationTerms {
-    return this.props.remunerationTerms;
-  }
-
-  get scope(): EOfferScope {
-    return this.props.scope;
-  }
-
-  get basedOnOfferId(): string | null {
-    return this.props.basedOnOfferId;
+    return this.terms.remunerationTerms;
   }
 
   get deletedAt(): UtcInstant | null {
@@ -204,7 +131,7 @@ export class Offer extends AggregateRoot {
     return this.props.ownerId === null || this.props.ownerId === actorId;
   }
 
-  canBeChangedBy(actorId: string | null): boolean {
+  private canBeChangedBy(actorId: string | null): boolean {
     return this.props.ownerId === actorId;
   }
 
@@ -214,129 +141,71 @@ export class Offer extends AggregateRoot {
       : Result.err(new OfferRevisionConflictError(this.id, expected));
   }
 
-  // A private copy for the actor, including of a system offer. A
-  // simulation's own terms stay simulation-scoped with the same base, so a
-  // duplicated simulation gets its own copy.
-  duplicateFor(ownerId: string | null, occurredAt: UtcInstant): Offer {
-    const scope = ownerId === null ? EOfferScope.CATALOG : this.props.scope;
-    return Offer.createIn(
-      {
-        titleType: this.props.titleType,
-        ownerId,
-        name: this.props.name && `${this.props.name} (cópia)`,
-        issuerName: this.props.issuerName,
-        maturityDate: this.props.maturityDate,
-        redemptionTerms: this.props.redemptionTerms,
-        remunerationTerms: this.props.remunerationTerms,
-      },
-      scope,
-      scope === EOfferScope.SIMULATION ? this.props.basedOnOfferId : null,
+  duplicateFor({
+    ownerId,
+    occurredAt,
+  }: Pick<CreateOfferProps, 'ownerId' | 'occurredAt'>): Offer {
+    return Offer.create({
+      ownerId,
+      name: this.name && `${this.name} (cópia)`,
+      terms: this.terms,
       occurredAt,
-    );
-  }
-
-  /** Lists a simulation's own terms in Ofertas; the simulation keeps using them. */
-  moveToCatalog(occurredAt: UtcInstant): this {
-    if (this.props.scope === EOfferScope.CATALOG) return this;
-    this.props.scope = EOfferScope.CATALOG;
-    this.props.basedOnOfferId = null;
-    this.revisionTracker.increment();
-    return this.apply(new OfferMovedToCatalog(this.id, occurredAt));
-  }
-
-  edit(edit: OfferEdit, occurredAt: UtcInstant): Result<this, DomainError> {
-    const content = Offer.normalize(this.props.titleType, {
-      name: edit.name === undefined ? this.props.name : edit.name,
-      issuerName:
-        edit.issuerName === undefined ? this.props.issuerName : edit.issuerName,
-      maturityDate: edit.maturityDate ?? this.props.maturityDate,
-      redemptionTerms: edit.redemptionTerms ?? this.props.redemptionTerms,
-      remunerationTerms: edit.remunerationTerms ?? this.props.remunerationTerms,
     });
-    const termsError = Offer.checkTerms(this.props.titleType, content);
-    if (termsError) return Result.err(termsError);
-    const termsChanged = !this.hasTerms(content);
-    const detailsChanged = !this.hasDetails(content);
-    if (!termsChanged && !detailsChanged) return Result.ok(this);
+  }
 
-    this.props.name = content.name;
-    this.props.issuerName = content.issuerName;
-    this.props.maturityDate = content.maturityDate;
-    this.props.redemptionTerms = content.redemptionTerms;
-    this.props.remunerationTerms = content.remunerationTerms;
+  edit(edit: OfferEdit): Result<this, DomainError> {
+    if (!this.canBeChangedBy(edit.actorId))
+      return Result.err(new OfferReadOnlyError(this.id));
+    if (
+      edit.terms?.titleType !== undefined &&
+      edit.terms.titleType !== this.titleType
+    ) {
+      return Result.err(new OfferTitleTypeChangeError());
+    }
+    const next = edit.terms
+      ? this.terms.with(edit.terms)
+      : Result.ok(this.terms);
+    if (next.isErr()) return next;
+    const terms = next.value;
+    const name =
+      edit.name === undefined ? this.name : edit.name?.trim() || null;
+    if (name === this.name && terms.equals(this.terms)) return Result.ok(this);
+
+    const termsChanged = !terms.isCalculatedLike(this.terms);
+    const detailsChanged =
+      name !== this.name ||
+      terms.issuerName !== this.terms.issuerName ||
+      !terms.redemptionTerms.equals(this.terms.redemptionTerms);
+
+    this.props.name = name;
+    this.props.terms = terms;
     this.revisionTracker.increment();
     if (termsChanged) {
       this.termsRevisionTracker.increment();
-      this.apply(new OfferTermsChanged(this.id, occurredAt));
+      this.apply(new OfferTermsChanged(this.id, edit.occurredAt));
     }
     if (detailsChanged)
-      this.apply(new OfferDetailsChanged(this.id, occurredAt));
+      this.apply(new OfferDetailsChanged(this.id, edit.occurredAt));
     return Result.ok(this);
   }
 
-  delete(at: UtcInstant): this {
-    if (this.props.deletedAt) return this;
-    this.props.deletedAt = at;
+  delete({
+    actorId,
+    occurredAt,
+  }: Pick<OfferEdit, 'actorId' | 'occurredAt'>): Result<
+    this,
+    OfferReadOnlyError
+  > {
+    if (!this.canBeChangedBy(actorId))
+      return Result.err(new OfferReadOnlyError(this.id));
+    if (this.deletedAt) return Result.ok(this);
+    this.props.deletedAt = occurredAt;
     this.revisionTracker.increment();
-    return this.apply(new OfferDeleted(this.id, at));
+    return Result.ok(this.apply(new OfferDeleted(this.id, occurredAt)));
   }
 
   override markPersisted(): this {
     this.termsRevisionTracker.markPersisted();
     return super.markPersisted();
-  }
-
-  // Liquidity is a detail until early redemption is calculated.
-  private hasTerms(content: OfferContent): boolean {
-    return (
-      content.maturityDate.equals(this.props.maturityDate) &&
-      content.remunerationTerms.equals(this.props.remunerationTerms)
-    );
-  }
-
-  private hasDetails(content: OfferContent): boolean {
-    return (
-      content.name === this.props.name &&
-      content.issuerName === this.props.issuerName &&
-      content.redemptionTerms.equals(this.props.redemptionTerms)
-    );
-  }
-
-  // Judges the terms together, so an edit can change the remuneration and the
-  // maturity that goes with it.
-  private static checkTerms(
-    titleType: ETitleType,
-    {
-      remunerationTerms,
-      maturityDate,
-      redemptionTerms,
-    }: Pick<
-      OfferContent,
-      'remunerationTerms' | 'maturityDate' | 'redemptionTerms'
-    >,
-  ): DomainError | null {
-    const { remunerations, redemptionKinds } = TITLE_TYPE_RULES[titleType];
-    const rule = remunerations.ruleFor(remunerationTerms);
-    if (!rule) return new OfferRemunerationNotAllowedError(titleType);
-    const { maturityDay } = rule;
-    if (maturityDay !== null && maturityDate.day !== maturityDay) {
-      return new OfferMaturityDayNotAllowedError(titleType, maturityDay);
-    }
-    return redemptionKinds.includes(redemptionTerms.kind)
-      ? null
-      : new OfferRedemptionNotAllowedError(titleType);
-  }
-
-  private static normalize(
-    titleType: ETitleType,
-    content: OfferContent,
-  ): OfferContent {
-    return {
-      ...content,
-      name: content.name?.trim() || null,
-      issuerName:
-        TITLE_TYPE_RULES[titleType].fixedIssuerName ??
-        (content.issuerName?.trim() || null),
-    };
   }
 }

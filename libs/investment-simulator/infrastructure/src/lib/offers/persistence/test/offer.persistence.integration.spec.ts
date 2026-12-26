@@ -1,8 +1,8 @@
 import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
-  EOfferScope,
   ETitleType,
   Offer,
+  TitleTerms,
   RedemptionTerms,
 } from '@investflow/investment-simulator-domain';
 import {
@@ -16,8 +16,6 @@ import {
   TransactionalDomainEventRecorder,
   UnitOfWork,
 } from '@investflow/shared-infrastructure';
-import { GetOfferQueryHandler } from '../../queries/get-offer.query-handler';
-import { ListOffersQueryHandler } from '../../queries/list-offers.query-handler';
 import { PrismaOfferRepository } from '../prisma-offer.repository';
 
 const connectionString = process.env['INTEGRATION_TEST_DATABASE_URL'];
@@ -58,10 +56,8 @@ describe('Offer PostgreSQL persistence', () => {
 
   afterAll(async () => {
     try {
-      // A base cannot be removed while an offer points at it.
-      await prisma.client.offer.updateMany({
-        where: { id: { in: offerIds } },
-        data: { basedOnOfferId: null },
+      await prisma.client.titleTerms.deleteMany({
+        where: { offerId: { in: offerIds } },
       });
       await prisma.client.offer.deleteMany({ where: { id: { in: offerIds } } });
       await prisma.client.outboxEvent.deleteMany({
@@ -73,11 +69,11 @@ describe('Offer PostgreSQL persistence', () => {
   });
 
   async function savedOffer() {
-    const offer = Offer.create(
-      {
-        ownerId: 'user-id',
+    const offer = Offer.create({
+      ownerId: 'user-id',
+      name: 'CDB 110% do CDI',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'CDB 110% do CDI',
         issuerName: 'Banco Local',
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -85,9 +81,9 @@ describe('Offer PostgreSQL persistence', () => {
           kind: 'CDI_PERCENTAGE',
           rate: '1.123456789012345678901234567891',
         }),
-      },
-      AT,
-    ).value;
+      }).value,
+      occurredAt: AT,
+    });
     offerIds.push(offer.id);
     const saved = await inUnitOfWork(
       unitOfWork,
@@ -132,8 +128,16 @@ describe('Offer PostgreSQL persistence', () => {
     const mine = (await first.findById(offer.id)).value;
     const theirs = (await second.findById(offer.id)).value;
 
-    mine.edit({ maturityDate: CalendarDate.of('2031-01-02') }, AT);
-    theirs.edit({ name: 'Concorrente' }, AT);
+    mine.edit({
+      actorId: mine.ownerId,
+      terms: { maturityDate: CalendarDate.of('2031-01-02') },
+      occurredAt: AT,
+    });
+    theirs.edit({
+      actorId: theirs.ownerId,
+      name: 'Concorrente',
+      occurredAt: AT,
+    });
 
     expect((await first.save(mine)).isOk()).toBe(true);
     const conflict = await second.save(theirs);
@@ -159,79 +163,38 @@ describe('Offer PostgreSQL persistence', () => {
     );
 
     const loaded = (await offers.findById(offer.id)).value;
-    expect((await offers.save(loaded.delete(AT))).isOk()).toBe(true);
+    expect(
+      (
+        await offers.save(
+          loaded.delete({ actorId: loaded.ownerId, occurredAt: AT }).value,
+        )
+      ).isOk(),
+    ).toBe(true);
 
     expect((await offers.findById(offer.id)).error.code).toBe(
       EAppErrorCode.OFFER_NOT_FOUND,
     );
   });
 
-  it("round trips a simulation's own terms with their base, then moves them to the catalog", async () => {
-    const base = await savedOffer();
-    const own = Offer.createSimulationScoped(
-      {
-        ownerId: 'user-id',
-        basedOnOfferId: base.id,
-        titleType: ETitleType.CDB,
-        maturityDate: CalendarDate.of('2030-05-20'),
-        redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationCodec.decode({
-          kind: 'CDI_PERCENTAGE',
-          rate: '1.2',
-        }),
-      },
-      AT,
-    ).value;
-    offerIds.push(own.id);
+  it('stores a distinct terms row when duplicating an offer', async () => {
+    const original = await savedOffer();
+    const copy = original.duplicateFor({ ownerId: 'user-id', occurredAt: AT });
+    offerIds.push(copy.id);
     const offers = inUnitOfWork(
       unitOfWork,
       new PrismaOfferRepository(prisma, events),
     );
-    expect((await offers.save(own)).isOk()).toBe(true);
+    expect((await offers.save(copy)).isOk()).toBe(true);
 
-    const loaded = (await offers.findById(own.id)).value;
-    expect(loaded.scope).toBe(EOfferScope.SIMULATION);
-    expect(loaded.basedOnOfferId).toBe(base.id);
-
-    expect((await offers.save(loaded.moveToCatalog(AT))).isOk()).toBe(true);
-    const moved = (await offers.findById(own.id)).value;
-    expect(moved.scope).toBe(EOfferScope.CATALOG);
-    expect(moved.basedOnOfferId).toBeNull();
-    expect(moved.revision).toBe(2);
-  });
-
-  it("keeps a simulation's own terms out of Ofertas", async () => {
-    const own = Offer.createSimulationScoped(
-      {
-        ownerId: 'scope-viewer',
-        basedOnOfferId: null,
-        titleType: ETitleType.LCA,
-        maturityDate: CalendarDate.of('2030-05-20'),
-        redemptionTerms: RedemptionTerms.create('DAILY'),
-        remunerationTerms: RemunerationCodec.decode({
-          kind: 'PREFIXED',
-          rate: '0.1',
-        }),
-      },
-      AT,
-    ).value;
-    offerIds.push(own.id);
-    await inUnitOfWork(
-      unitOfWork,
-      new PrismaOfferRepository(prisma, events),
-    ).save(own);
-
-    const listed = await new ListOffersQueryHandler(prisma).execute({
-      viewerId: 'scope-viewer',
-      page: 1,
-      pageSize: 100,
-      origin: 'OWN',
+    const terms = await prisma.client.titleTerms.findMany({
+      where: { offerId: { in: [original.id, copy.id] } },
+      select: { holderId: true, offerId: true, simulationId: true },
     });
-    expect(listed.value.items.map((item) => item.id)).not.toContain(own.id);
-    const read = await new GetOfferQueryHandler(prisma).execute({
-      viewerId: 'scope-viewer',
-      offerId: own.id,
-    });
-    expect(read.error.code).toBe(EAppErrorCode.OFFER_NOT_FOUND);
+    expect(terms).toEqual(
+      expect.arrayContaining([
+        { holderId: original.id, offerId: original.id, simulationId: null },
+        { holderId: copy.id, offerId: copy.id, simulationId: null },
+      ]),
+    );
   });
 });

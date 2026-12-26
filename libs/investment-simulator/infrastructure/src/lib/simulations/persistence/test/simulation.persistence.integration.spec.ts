@@ -12,6 +12,7 @@ import {
   InvestmentCalculator,
   InvestmentInputs,
   Offer,
+  TitleTerms,
   RedemptionTerms,
   Simulation,
   SimulationCalculationCause,
@@ -129,6 +130,9 @@ describe('Simulation PostgreSQL persistence', () => {
       await prisma.client.simulationResult.deleteMany({
         where: { simulation },
       });
+      await prisma.client.titleTerms.deleteMany({
+        where: { simulation: { is: simulation } },
+      });
       await prisma.client.simulation.deleteMany({ where: simulation });
       await prisma.client.indexForecastStep.deleteMany({
         where: { forecast: { ownerId } },
@@ -136,10 +140,13 @@ describe('Simulation PostgreSQL persistence', () => {
       await prisma.client.indexForecast.deleteMany({ where: { ownerId } });
       const offerIds = (
         await prisma.client.offer.findMany({
-          where: { OR: [{ issuerName }, { ownerId }] },
+          where: { OR: [{ terms: { is: { issuerName } } }, { ownerId }] },
           select: { id: true },
         })
       ).map(({ id }) => id);
+      await prisma.client.titleTerms.deleteMany({
+        where: { offerId: { in: offerIds } },
+      });
       await prisma.client.offer.deleteMany({
         where: { id: { in: offerIds } },
       });
@@ -176,11 +183,11 @@ describe('Simulation PostgreSQL persistence', () => {
   // A saved simulation of a CDI title over about one year of business days.
   async function savedSimulation(titleType = ETitleType.CDB) {
     const forecast = await savedForecast();
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'Integration 105% do CDI',
+      terms: TitleTerms.create({
         titleType,
-        name: 'Integration 105% do CDI',
         issuerName,
         maturityDate: CalendarDate.of('2027-01-04'),
         redemptionTerms: RedemptionTerms.create('AT_MATURITY'),
@@ -188,14 +195,16 @@ describe('Simulation PostgreSQL persistence', () => {
           kind: 'CDI_PERCENTAGE',
           rate: '1.05',
         }),
-      },
-      at('2026-10-09'),
-    ).value;
-    const created = Simulation.create(
-      { ownerId, offerId: offer.id, investment: investmentOf(forecast) },
-      cause(),
-      at('2026-10-09'),
-    );
+      }).value,
+      occurredAt: at('2026-10-09'),
+    });
+    const created = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
     for (const save of [
       () => offers.save(offer),
       () => simulations.save(created),
@@ -227,7 +236,11 @@ describe('Simulation PostgreSQL persistence', () => {
     simulation.recordCalculation(
       calculation.calculate({
         simulation,
-        premises: { offer, indexValues: forecast && { history, forecast } },
+        premises: {
+          offer,
+          terms: offer.terms,
+          indexValues: forecast && { history, forecast },
+        },
         calculatedAt: at(date),
       }),
       at(date),
@@ -266,7 +279,7 @@ describe('Simulation PostgreSQL persistence', () => {
         investmentDate: CalendarDate.of('2026-01-02'),
         forecastId: forecast.id,
       },
-      { offer, forecast },
+      { offer, forecast, titleType: offer.titleType },
     );
   }
 
@@ -290,11 +303,13 @@ describe('Simulation PostgreSQL persistence', () => {
 
   it('saves a new simulation waiting for its calculation with its event', async () => {
     const { offer, forecast } = await savedSimulation();
-    const created = Simulation.create(
-      { ownerId, offerId: offer.id, investment: investmentOf(forecast) },
-      cause(),
-      at('2026-10-09'),
-    );
+    const created = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
     const [event] = created.getDomainEvents();
 
     expect((await simulations.save(created)).isOk()).toBe(true);
@@ -316,21 +331,129 @@ describe('Simulation PostgreSQL persistence', () => {
     });
   });
 
+  it('stores and edits own terms independently and removes their row when following again', async () => {
+    const { simulation, offer } = await savedSimulation();
+    const first = await load(simulation.id);
+    const ownTerms = offer.terms.with({ issuerName: 'Banco próprio' }).value;
+    const edited = {
+      termsSource: { offerId: null, ownTerms, basedOnOfferId: offer.id },
+      investment: first.investment,
+      cause: EDITED,
+      occurredAt: at('2026-10-10'),
+    } as const;
+
+    expect(first.edit(edited).isOk()).toBe(true);
+    expect((await simulations.save(first)).isOk()).toBe(true);
+    expect((await simulations.findIdsByOffer(offer.id)).value).not.toContain(
+      first.id,
+    );
+    expect(
+      (await offers.findById(offer.id)).value.terms.equals(offer.terms),
+    ).toBe(true);
+
+    const own = await load(first.id);
+    expect(own.ownTerms?.equals(ownTerms)).toBe(true);
+    expect(own.basedOnOfferId).toBe(offer.id);
+    expect(own.offerId).toBeNull();
+    expect(own.revision).toBe(2);
+
+    const stale = await load(first.id);
+    const replacement = ownTerms.with({ issuerName: 'Outro banco' }).value;
+    expect(
+      own
+        .edit({
+          ...edited,
+          termsSource: { ...edited.termsSource, ownTerms: replacement },
+        })
+        .isOk(),
+    ).toBe(true);
+    expect((await simulations.save(own)).isOk()).toBe(true);
+    expect((await load(first.id)).ownTerms?.equals(replacement)).toBe(true);
+    expect((await load(first.id)).revision).toBe(3);
+    const lateTerms = ownTerms.with({ issuerName: 'Banco atrasado' }).value;
+    expect(
+      stale
+        .edit({
+          ...edited,
+          termsSource: { ...edited.termsSource, ownTerms: lateTerms },
+        })
+        .isOk(),
+    ).toBe(true);
+    expect((await simulations.save(stale)).error.code).toBe(
+      EAppErrorCode.SIMULATION_REVISION_CONFLICT,
+    );
+    expect((await load(first.id)).ownTerms?.equals(replacement)).toBe(true);
+
+    expect(
+      own
+        .edit({
+          ...edited,
+          termsSource: {
+            offerId: offer.id,
+            ownTerms: null,
+            basedOnOfferId: null,
+          },
+        })
+        .isOk(),
+    ).toBe(true);
+    expect((await simulations.save(own)).isOk()).toBe(true);
+    expect((await load(first.id)).offerId).toBe(offer.id);
+    expect(
+      await prisma.client.titleTerms.count({
+        where: { simulationId: first.id },
+      }),
+    ).toBe(0);
+    expect(own.edit(edited).isOk()).toBe(true);
+    expect((await simulations.save(own)).isOk()).toBe(true);
+    expect(
+      await prisma.client.titleTerms.count({
+        where: { simulationId: first.id },
+      }),
+    ).toBe(1);
+    expect((await load(first.id)).ownTerms?.equals(ownTerms)).toBe(true);
+    expect(
+      await prisma.client.outboxEvent.count({
+        where: { aggregateId: first.id, eventType: 'SimulationEdited' },
+      }),
+    ).toBe(4);
+  });
+
+  it('rejects a title terms row with no holder, two holders, or the wrong key', async () => {
+    const { simulation, offer } = await savedSimulation();
+    for (const update of [
+      { offerId: null },
+      { simulationId: simulation.id },
+      { holderId: generateUuid() },
+    ]) {
+      await expect(
+        prisma.client.titleTerms.update({
+          where: { holderId: offer.id },
+          data: update,
+        }),
+      ).rejects.toThrow('title_terms_one_holder_check');
+    }
+  });
+
   it('discards an outcome calculated before a later edit', async () => {
     const { simulation, offer, forecast } = await savedSimulation();
     const worker = await load(simulation.id);
     const user = await load(simulation.id);
-    user.edit(
-      { offerId: offer.id, investment: investmentOf(forecast, '20000') },
-      EDITED,
-      at('2026-10-10'),
-    );
+    user.edit({
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast, '20000'),
+      cause: EDITED,
+      occurredAt: at('2026-10-10'),
+    });
     expect((await simulations.save(user)).isOk()).toBe(true);
 
     worker.recordCalculation(
       calculation.calculate({
         simulation: worker,
-        premises: { offer, indexValues: { history, forecast } },
+        premises: {
+          offer,
+          terms: offer.terms,
+          indexValues: { history, forecast },
+        },
         calculatedAt: at('2026-10-10'),
       }),
       at('2026-10-10'),
@@ -351,6 +474,55 @@ describe('Simulation PostgreSQL persistence', () => {
         fingerprintOf({ simulationRevision: 1, offer, forecast }),
       ),
     ).toBe(true);
+  });
+
+  it('discards an outcome when an edit commits while the simulation is read', async () => {
+    const { simulation, offer, forecast } = await savedSimulation();
+    const user = await load(simulation.id);
+    user.edit({
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast, '20000'),
+      cause: EDITED,
+      occurredAt: at('2026-10-10'),
+    });
+    // Prisma reads the simulation's row before its calculation's, in separate
+    // statements that see different commits.
+    const { client } = prisma;
+    const findFirst = async (query: Prisma.SimulationFindFirstArgs) => {
+      const record = await client.simulation.findFirst(query);
+      expect((await simulations.save(user)).isOk()).toBe(true);
+      const calculation = await client.simulationCalculation.findUnique({
+        where: { simulationId: simulation.id },
+      });
+      return { ...record, calculation };
+    };
+    const clientOfRead = vi
+      .spyOn(prisma, 'client', 'get')
+      .mockReturnValueOnce({ simulation: { findFirst } } as never);
+    const worker = await load(simulation.id);
+    clientOfRead.mockRestore();
+    expect(worker.revision).toBe(1);
+    expect(worker.calculation.simulationRevision).toBe(2);
+
+    worker.recordCalculation(
+      calculation.calculate({
+        simulation: worker,
+        premises: {
+          offer,
+          terms: offer.terms,
+          indexValues: { history, forecast },
+        },
+        calculatedAt: at('2026-10-10'),
+      }),
+      at('2026-10-10'),
+    );
+
+    expect((await simulations.save(worker)).error.code).toBe(
+      EAppErrorCode.SIMULATION_CALCULATION_STALE,
+    );
+    const reloaded = await load(simulation.id);
+    expect(reloaded.calculation.simulationRevision).toBe(2);
+    expect(reloaded.calculation.isPending).toBe(true);
   });
 
   it('records a failure only over the calculation it read', async () => {
@@ -414,12 +586,11 @@ describe('Simulation PostgreSQL persistence', () => {
   });
 
   it('restores a Tesouro with its custody fee and the day it is paid', async () => {
-    const offer = Offer.create(
-      {
-        // Its issuer is fixed, so the cleanup finds it by owner.
-        ownerId,
+    const offer = Offer.create({
+      ownerId,
+      name: null,
+      terms: TitleTerms.create({
         titleType: ETitleType.TREASURY_BOND,
-        name: null,
         issuerName: null,
         maturityDate: CalendarDate.of('2026-01-01'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
@@ -427,23 +598,21 @@ describe('Simulation PostgreSQL persistence', () => {
           kind: 'PREFIXED',
           rate: '0.0968',
         }),
-      },
-      at('2026-10-09'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-09'),
+    });
     expect((await offers.save(offer)).isOk()).toBe(true);
-    const created = Simulation.create(
-      {
-        ownerId,
-        offerId: offer.id,
-        investment: InvestmentInputs.create({
-          principal: Money.of('10000'),
-          investmentDate: CalendarDate.of('2024-01-16'),
-          forecastId: null,
-        }),
-      },
-      cause(),
-      at('2026-10-09'),
-    );
+    const created = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: InvestmentInputs.create({
+        principal: Money.of('10000'),
+        investmentDate: CalendarDate.of('2024-01-16'),
+        forecastId: null,
+      }),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
     expect((await simulations.save(created)).isOk()).toBe(true);
     const { result } = await calculated({
       id: created.id,
@@ -489,25 +658,30 @@ describe('Simulation PostgreSQL persistence', () => {
   it('replaces the result and its balances when an edit is calculated', async () => {
     const { simulation, offer, forecast } = await savedSimulation();
     const loaded = await load(simulation.id);
-    const shorter = Offer.create(
-      {
-        ownerId,
+    const shorter = Offer.create({
+      ownerId,
+      name: 'Integration curta',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'Integration curta',
         issuerName,
         maturityDate: CalendarDate.of('2026-03-02'),
         redemptionTerms: offer.redemptionTerms,
         remunerationTerms: offer.remunerationTerms,
-      },
-      at('2026-10-10'),
-    ).value;
+      }).value,
+      occurredAt: at('2026-10-10'),
+    });
     expect((await offers.save(shorter)).isOk()).toBe(true);
 
-    loaded.edit(
-      { offerId: shorter.id, investment: investmentOf(forecast, '20000') },
-      EDITED,
-      at('2026-10-10'),
-    );
+    loaded.edit({
+      termsSource: {
+        offerId: shorter.id,
+        ownTerms: null,
+        basedOnOfferId: null,
+      },
+      investment: investmentOf(forecast, '20000'),
+      cause: EDITED,
+      occurredAt: at('2026-10-10'),
+    });
     expect((await simulations.save(loaded)).isOk()).toBe(true);
     const recalculated = await calculated({
       id: simulation.id,
@@ -536,11 +710,16 @@ describe('Simulation PostgreSQL persistence', () => {
     const first = await load(simulation.id);
     const second = await load(simulation.id);
     const edit = (target: Simulation, principal: string) =>
-      target.edit(
-        { offerId: offer.id, investment: investmentOf(forecast, principal) },
-        EDITED,
-        at('2026-10-10'),
-      );
+      target.edit({
+        termsSource: {
+          offerId: offer.id,
+          ownTerms: null,
+          basedOnOfferId: null,
+        },
+        investment: investmentOf(forecast, principal),
+        cause: EDITED,
+        occurredAt: at('2026-10-10'),
+      });
 
     edit(first, '20000');
     expect((await simulations.save(first)).isOk()).toBe(true);
@@ -610,22 +789,27 @@ describe('Simulation PostgreSQL persistence', () => {
     });
 
     const renamed = (await offers.findById(offer.id)).value;
-    renamed.edit({ name: 'Integration renomeada' }, at('2026-10-09'));
+    renamed.edit({
+      actorId: renamed.ownerId,
+      name: 'Integration renomeada',
+      occurredAt: at('2026-10-09'),
+    });
     expect((await offers.save(renamed)).isOk()).toBe(true);
     const afterRename = await read();
     expect(afterRename.workspace.isSettled).toBe(true);
     expect(afterRename.listed?.isSettled).toBe(true);
 
     const edited = (await offers.findById(offer.id)).value;
-    edited.edit(
-      {
+    edited.edit({
+      actorId: edited.ownerId,
+      terms: {
         remunerationTerms: RemunerationCodec.decode({
           kind: 'CDI_PERCENTAGE',
           rate: '1.1',
         }),
       },
-      at('2026-10-10'),
-    );
+      occurredAt: at('2026-10-10'),
+    });
     expect((await offers.save(edited)).isOk()).toBe(true);
     const changed = await read();
     expect(changed.workspace.isSettled).toBe(false);
@@ -633,11 +817,12 @@ describe('Simulation PostgreSQL persistence', () => {
     expect(changed.listed?.isSettled).toBe(false);
 
     const loaded = await load(simulation.id);
-    loaded.edit(
-      { offerId: edited.id, investment: loaded.investment },
-      EDITED,
-      at('2026-10-11'),
-    );
+    loaded.edit({
+      termsSource: { offerId: edited.id, ownTerms: null, basedOnOfferId: null },
+      investment: loaded.investment,
+      cause: EDITED,
+      occurredAt: at('2026-10-11'),
+    });
     expect((await simulations.save(loaded)).isOk()).toBe(true);
     const queued = await read();
     expect(queued.workspace.calculation).toEqual({
@@ -677,7 +862,12 @@ describe('Simulation PostgreSQL persistence', () => {
       const { simulation, offer, forecast } = await savedSimulation();
       const saved =
         premise === 'offer'
-          ? await offers.save(offer.delete(at('2026-10-10')))
+          ? await offers.save(
+              offer.delete({
+                actorId: offer.ownerId,
+                occurredAt: at('2026-10-10'),
+              }).value,
+            )
           : await forecasts.save(
               forecast.delete({
                 actorId: ownerId,
@@ -703,11 +893,13 @@ describe('Simulation PostgreSQL persistence', () => {
 
   it("reads the result validity of the owner's live simulations only", async () => {
     const { simulation, offer, forecast } = await savedSimulation();
-    const deleted = Simulation.create(
-      { ownerId, offerId: offer.id, investment: investmentOf(forecast) },
-      cause(),
-      at('2026-10-09'),
-    );
+    const deleted = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
     expect((await simulations.save(deleted)).isOk()).toBe(true);
     expect(
       (
@@ -770,16 +962,20 @@ describe('Simulation PostgreSQL persistence', () => {
 
   it('finds the live simulations using an offer', async () => {
     const { simulation, offer, forecast } = await savedSimulation();
-    const sibling = Simulation.create(
-      { ownerId, offerId: offer.id, investment: investmentOf(forecast) },
-      cause(),
-      at('2026-10-09'),
-    );
-    const deleted = Simulation.create(
-      { ownerId, offerId: offer.id, investment: investmentOf(forecast) },
-      cause(),
-      at('2026-10-09'),
-    );
+    const sibling = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
+    const deleted = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
     expect((await simulations.save(sibling)).isOk()).toBe(true);
     expect((await simulations.save(deleted)).isOk()).toBe(true);
     const loaded = await load(deleted.id);
@@ -798,15 +994,13 @@ describe('Simulation PostgreSQL persistence', () => {
     const { offer } = await savedSimulation();
     const inUse = await savedForecast();
     const unused = await savedForecast();
-    const simulation = Simulation.create(
-      {
-        ownerId,
-        offerId: offer.id,
-        investment: investmentOf(inUse),
-      },
-      cause(),
-      at('2026-10-09'),
-    );
+    const simulation = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(inUse),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
     expect((await simulations.save(simulation)).isOk()).toBe(true);
     const found = async (index: EEconomicIndex) =>
       (await forecasts.findIdsInUseByIndex(index)).value.filter((id) =>
@@ -930,11 +1124,13 @@ describe('Simulation PostgreSQL persistence', () => {
   it('lists by net annual return, simulations without a result last', async () => {
     const { offer, forecast } = await savedSimulation(ETitleType.LCI);
     await savedSimulation(ETitleType.CDB);
-    const uncalculated = Simulation.create(
-      { ownerId, offerId: offer.id, investment: investmentOf(forecast) },
-      cause(),
-      at('2026-10-09'),
-    );
+    const uncalculated = Simulation.create({
+      ownerId,
+      termsSource: { offerId: offer.id, ownTerms: null, basedOnOfferId: null },
+      investment: investmentOf(forecast),
+      cause: cause(),
+      occurredAt: at('2026-10-09'),
+    });
     expect((await simulations.save(uncalculated)).isOk()).toBe(true);
     const list = new ListSimulationsQueryHandler(
       prisma,

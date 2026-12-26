@@ -27,7 +27,10 @@ export class DuplicateOfferUseCase
       return Result.err(new OfferNotFoundError(source.value.id));
     }
 
-    const copy = source.value.duplicateFor(command.actorId, this.clock.now());
+    const copy = source.value.duplicateFor({
+      ownerId: command.actorId,
+      occurredAt: this.clock.now(),
+    });
     const saved = await this.offerRepository.save(copy);
     return saved.map(() => ({ offerId: copy.id }));
   }

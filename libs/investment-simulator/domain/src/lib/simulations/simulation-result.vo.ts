@@ -19,13 +19,17 @@ export interface SimulationReferences {
 // was deleted and for what the simulation does not refer to.
 export interface FoundPremises {
   readonly offer: {
-    readonly titleType: ETitleType;
     readonly termsRevision: number;
   } | null;
+  readonly titleType: ETitleType | null;
   readonly forecast: { readonly valuesRevision: number } | null;
 }
 
-const NOTHING_FOUND: FoundPremises = { offer: null, forecast: null };
+const NOTHING_FOUND: FoundPremises = {
+  offer: null,
+  forecast: null,
+  titleType: null,
+};
 
 export interface SimulationResultProps {
   readonly inputFingerprint: InputFingerprint;
@@ -49,8 +53,9 @@ export class SimulationResult extends ValueObject<SimulationResult> {
     { revision, investmentDate, forecastId }: SimulationReferences,
     found: FoundPremises,
   ): InputFingerprint {
+    const { titleType } = found;
     const isComplete =
-      found.offer !== null && (found.forecast !== null || forecastId === null);
+      titleType !== null && (found.forecast !== null || forecastId === null);
     const { offer, forecast } = isComplete ? found : NOTHING_FOUND;
     return InputFingerprint.of(1, {
       simulation: revision,
@@ -58,10 +63,8 @@ export class SimulationResult extends ValueObject<SimulationResult> {
       // Also rises when a published value changes what is read on the forecast,
       // so the published values need no entry of their own.
       forecastValues: forecast?.valuesRevision ?? null,
-      methodology: offer
-        ? TITLE_TYPE_RULES[offer.titleType].methodologyVersionFor(
-            investmentDate,
-          )
+      methodology: isComplete
+        ? TITLE_TYPE_RULES[titleType].methodologyVersionFor(investmentDate)
         : null,
     });
   }

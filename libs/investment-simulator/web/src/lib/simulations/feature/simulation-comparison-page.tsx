@@ -199,11 +199,14 @@ function SimulationLink({
         to={{ pathname: `${LIST}/${simulation.simulation.id}`, search }}
         className="font-medium text-accent underline-offset-4 hover:underline"
       >
-        {offerTermsLabel(simulation.offer)}
+        {offerTermsLabel(simulation.terms)}
       </Link>
       <span className="block text-sm text-muted">
-        {issuerAndNameLabel(simulation.offer)}
-        {simulation.offer.scope === 'SIMULATION' && ' · Termos próprios'}
+        {issuerAndNameLabel({
+          issuerName: simulation.terms.issuerName,
+          name: (simulation.offer ?? simulation.basedOnOffer)?.name ?? null,
+        })}
+        {simulation.offer === null && ' · Termos próprios'}
         {label?.investment && ` · ${label.investment}`}
       </span>
     </>
@@ -356,7 +359,7 @@ function ComparisonCards({
   return (
     <ol className="m-0 grid list-none gap-4 p-0 lg:hidden">
       {rankedOrder(comparison.simulations).map((simulation) => {
-        const { offer, result, standing } = simulation;
+        const { terms, result, standing } = simulation;
         const label = labels.get(simulation.simulation.id);
         return (
           <li
@@ -402,7 +405,7 @@ function ComparisonCards({
                     ? 'IR isento'
                     : 'Com IR'}{' '}
                   · Liquidez{' '}
-                  {REDEMPTION_LABELS[offer.redemptionTerms.kind].toLowerCase()}
+                  {REDEMPTION_LABELS[terms.redemptionTerms.kind].toLowerCase()}
                 </span>
               </div>
             ) : (

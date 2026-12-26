@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { economicIndex } from '../../index-histories/api/index-history.schema';
 import {
   offer,
+  offerReference,
+  titleTerms,
   redemptionKind,
   remunerationKind,
   remunerationTerms,
@@ -33,7 +35,7 @@ const forecastOrigin = z
 export const simulationListItem = z.object({
   id: z.string(),
   offerName: z.string().nullable(),
-  offerScope: z.enum(['CATALOG', 'SIMULATION']),
+  hasOwnTerms: z.boolean(),
   principal: amount,
   investmentDate: calendarDate,
   maturityDate: calendarDate,
@@ -89,16 +91,17 @@ export const simulation = z.object({
       forecastId: z.string().nullable(),
     }),
   }),
-  offer: offer.extend({
-    deleted: z.boolean(),
-    scope: z
-      .enum(['CATALOG', 'SIMULATION'])
-      .describe("SIMULATION: the simulation's own terms, not in the catalog"),
-    basedOn: offer
-      .extend({ deleted: z.boolean() })
-      .nullable()
-      .describe('The offer its own terms came from'),
-  }),
+  terms: titleTerms,
+  offer: offerReference
+    .extend({ deleted: z.boolean() })
+    .nullable()
+    .describe(
+      'The offer this simulation follows, or null when it has own terms',
+    ),
+  basedOnOffer: offer
+    .extend({ deleted: z.boolean() })
+    .nullable()
+    .describe('The offer its own terms came from'),
   forecast: z
     .object({
       id: z.string(),

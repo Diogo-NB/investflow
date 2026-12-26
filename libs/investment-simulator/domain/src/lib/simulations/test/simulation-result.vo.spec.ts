@@ -7,14 +7,18 @@ import {
 } from '../simulation-result.vo';
 
 describe('SimulationResult', () => {
-  const CDB = { titleType: ETitleType.CDB, termsRevision: 3 };
+  const CDB = { termsRevision: 3 };
   const forecast = { valuesRevision: 4 };
   const simulation: SimulationReferences = {
     revision: 2,
     investmentDate: CalendarDate.of('2026-01-02'),
     forecastId: 'forecast',
   };
-  const found: FoundPremises = { offer: CDB, forecast };
+  const found: FoundPremises = {
+    titleType: ETitleType.CDB,
+    offer: CDB,
+    forecast,
+  };
   const recorded = SimulationResult.inputFingerprintFor(simulation, found);
 
   it('has the same input fingerprint for the same premises', () => {
@@ -33,11 +37,7 @@ describe('SimulationResult', () => {
       {},
       { forecast: { valuesRevision: 5 } },
     ],
-    [
-      'the methodology of the title type',
-      {},
-      { offer: { ...CDB, titleType: ETitleType.LCA } },
-    ],
+    ['the methodology of the title type', {}, { titleType: ETitleType.LCA }],
   ])('has another input fingerprint after %s changed', (_, change, now) => {
     expect(
       recorded.equals(
@@ -50,7 +50,7 @@ describe('SimulationResult', () => {
   });
 
   it.each<[string, FoundPremises]>([
-    ['the offer', { ...found, offer: null }],
+    ['the offer', { ...found, offer: null, titleType: null }],
     ['the forecast', { ...found, forecast: null }],
   ])('counts no premise without %s', (_, premises) => {
     expect(
@@ -89,7 +89,7 @@ describe('SimulationResult', () => {
     (titleType, day, version) => {
       const fingerprint = SimulationResult.inputFingerprintFor(
         { ...simulation, investmentDate: CalendarDate.of(day) },
-        { ...found, offer: { ...CDB, titleType } },
+        { ...found, titleType },
       );
       expect(fingerprint.toString()).toContain(`methodology:"${version}"`);
     },

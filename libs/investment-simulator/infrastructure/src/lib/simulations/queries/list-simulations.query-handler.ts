@@ -15,6 +15,11 @@ import { Prisma } from '@prisma/client';
 import type { IndexForecastOrigin } from '../../index-forecasts/queries/index-forecast-projection';
 import { SimulationQueryError } from './simulation-query.error';
 
+import {
+  TitleTermsMapper,
+  titleTermsSelect,
+} from '../../offers/persistence/title-terms.mapper';
+
 export interface ListSimulationsQuery {
   readonly ownerId: string;
   readonly page: number;
@@ -32,12 +37,10 @@ export interface ListSimulationsQuery {
   readonly sort?: 'netAnnualReturn';
 }
 
-// Terms come from the offer the simulation uses.
 export interface SimulationListItem {
   readonly id: string;
   readonly offerName: string | null;
-  // SIMULATION when the terms are the simulation's own.
-  readonly offerScope: 'CATALOG' | 'SIMULATION';
+  readonly hasOwnTerms: boolean;
   readonly principal: string;
   readonly investmentDate: string;
   readonly maturityDate: string;
@@ -73,17 +76,9 @@ const simulationSelect = {
   id: true,
   principal: true,
   investmentDate: true,
-  offer: {
-    select: {
-      name: true,
-      scope: true,
-      titleType: true,
-      issuerName: true,
-      maturityDate: true,
-      remunerationType: true,
-      rateValue: true,
-    },
-  },
+  offer: { select: { name: true, terms: { select: titleTermsSelect } } },
+  ownTerms: { select: titleTermsSelect },
+  basedOnOffer: { select: { name: true } },
   forecast: { select: { name: true, ownerId: true, deletedAt: true } },
   calculation: { select: { status: true } },
   result: {
@@ -98,6 +93,17 @@ const simulationSelect = {
 type SimulationRecord = Prisma.SimulationGetPayload<{
   select: typeof simulationSelect;
 }>;
+
+function simulationTermsWhere(
+  terms: Prisma.TitleTermsWhereInput,
+): Prisma.SimulationWhereInput {
+  return {
+    OR: [
+      { ownTerms: { is: terms } },
+      { offer: { is: { terms: { is: terms } } } },
+    ],
+  };
+}
 
 const newestFirst: Prisma.SimulationOrderByWithRelationInput[] = [
   { createdAt: 'desc' },
@@ -130,14 +136,21 @@ export class ListSimulationsQueryHandler
             query.forecastId ? { forecastId: query.forecastId } : {},
             query.q
               ? {
-                  offer: {
-                    OR: [
-                      { name: { contains: query.q, mode: 'insensitive' } },
-                      {
-                        issuerName: { contains: query.q, mode: 'insensitive' },
+                  OR: [
+                    {
+                      offer: {
+                        name: { contains: query.q, mode: 'insensitive' },
                       },
-                    ],
-                  },
+                    },
+                    {
+                      basedOnOffer: {
+                        name: { contains: query.q, mode: 'insensitive' },
+                      },
+                    },
+                    simulationTermsWhere({
+                      issuerName: { contains: query.q, mode: 'insensitive' },
+                    }),
+                  ],
                 }
               : {},
             query.investmentPlanId
@@ -150,9 +163,13 @@ export class ListSimulationsQueryHandler
                   },
                 }
               : {},
-            query.titleType ? { offer: { titleType: query.titleType } } : {},
+            query.titleType
+              ? simulationTermsWhere({ titleType: query.titleType })
+              : {},
             query.remunerationKind
-              ? { offer: { remunerationType: query.remunerationKind } }
+              ? simulationTermsWhere({
+                  remunerationType: query.remunerationKind,
+                })
               : {},
             query.calculationStatus
               ? { calculation: { status: query.calculationStatus } }
@@ -240,23 +257,21 @@ export class ListSimulationsQueryHandler
     if (!calculation) {
       throw new Error(`Simulation ${record.id} without a calculation row`);
     }
+    const terms = TitleTermsMapper.toOutput(
+      TitleTermsMapper.ofSimulation(record),
+    );
     return {
       id: record.id,
-      offerName: offer.name,
-      offerScope: offer.scope,
+      offerName: (offer ?? record.basedOnOffer)?.name ?? null,
+      hasOwnTerms: record.ownTerms !== null,
       principal: record.principal.toFixed(),
       investmentDate: CalendarDate.fromUtcDate(
         record.investmentDate,
       ).value.toIsoString(),
-      maturityDate: CalendarDate.fromUtcDate(
-        offer.maturityDate,
-      ).value.toIsoString(),
-      titleType: offer.titleType,
-      issuerName: offer.issuerName,
-      remunerationTerms: {
-        kind: offer.remunerationType,
-        rate: offer.rateValue.toFixed(),
-      },
+      maturityDate: terms.maturityDate,
+      titleType: terms.titleType,
+      issuerName: terms.issuerName,
+      remunerationTerms: terms.remunerationTerms,
       forecast: forecast && {
         name: forecast.name,
         origin: forecast.ownerId ? 'OWN' : 'SYSTEM',

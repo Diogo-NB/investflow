@@ -24,7 +24,7 @@ import {
   investmentRequest,
   ownedSimulation,
   OWNER_ID,
-  simulationScopedOffer,
+  ownTermsRequest,
 } from '../shared/simulation-fixture';
 import { SimulationPremisesService } from '../shared/simulation-premises.service';
 import { EditSimulationCommand } from './edit-simulation.command';
@@ -37,7 +37,6 @@ function setup() {
   const simulation = ownedSimulation({ offerId: offer.id });
   const simulations = {
     findOwned: vi.fn().mockResolvedValue(Result.ok(simulation)),
-    findIdsByOffer: vi.fn().mockResolvedValue(Result.ok([])),
     save: vi.fn().mockResolvedValue(Result.ok(undefined)),
   } as unknown as Mocked<SimulationRepository>;
   const offers = {
@@ -48,7 +47,7 @@ function setup() {
   const clock = { now: () => NOW } as unknown as Clock;
   const useCase = new EditSimulationUseCase(
     simulations,
-    new SimulationPremisesService(offers, histories, forecasts, simulations),
+    new SimulationPremisesService(offers, histories, forecasts),
     new SimulationCalculationService(new InvestmentCalculator()),
     clock,
   );
@@ -122,27 +121,45 @@ describe('EditSimulationUseCase', () => {
     expect(simulation.offerId).toBe(other.id);
   });
 
-  it('keeps using its own terms, which only it uses', async () => {
-    const { offers, simulations, useCase } = setup();
-    const own = simulationScopedOffer();
-    offers.findById.mockResolvedValue(Result.ok(own));
-    simulations.findIdsByOffer.mockResolvedValue(Result.ok(['simulation-id']));
+  it('converts a deleted followed offer into own terms and keeps it as the base', async () => {
+    const { offer, offers, simulation, simulations, useCase } = setup();
+    offers.findById.mockResolvedValue(
+      Result.err(new OfferNotFoundError(offer.id)),
+    );
+    const ownTerms = {
+      ownTerms: ownTermsRequest,
+      basedOnOfferId: offer.id,
+      investment: investmentRequest(),
+    };
 
-    const result = await useCase.execute(command(own.id));
+    const first = await useCase.execute(
+      EditSimulationCommand.fromRequest(
+        OWNER_ID,
+        { simulationId: simulation.id },
+        { ...ownTerms, revision: simulation.revision },
+      ),
+    );
+    expect(first.isOk()).toBe(true);
+    expect(simulation.offerId).toBeNull();
+    expect(simulation.basedOnOfferId).toBe(offer.id);
+    simulation.markPersisted();
 
-    expect(result.isOk()).toBe(true);
-  });
-
-  it("rejects another simulation's own terms as a missing offer", async () => {
-    const { offers, simulations, useCase } = setup();
-    const own = simulationScopedOffer();
-    offers.findById.mockResolvedValue(Result.ok(own));
-    simulations.findIdsByOffer.mockResolvedValue(Result.ok(['other-sim']));
-
-    const result = await useCase.execute(command(own.id));
-
-    expect(result.error.code).toBe(EAppErrorCode.OFFER_NOT_FOUND);
-    expect(simulations.save).not.toHaveBeenCalled();
+    const second = await useCase.execute(
+      EditSimulationCommand.fromRequest(
+        OWNER_ID,
+        { simulationId: simulation.id },
+        {
+          ...ownTerms,
+          revision: simulation.revision,
+          ownTerms: { ...ownTermsRequest, issuerName: 'Outro banco' },
+        },
+      ),
+    );
+    expect(second.isOk()).toBe(true);
+    expect(simulation.basedOnOfferId).toBe(offer.id);
+    expect(simulation.ownTerms?.issuerName).toBe('Outro banco');
+    expect(offers.findById).not.toHaveBeenCalled();
+    expect(simulations.save).toHaveBeenCalledTimes(2);
   });
 
   it('reports a stale revision without saving', async () => {
@@ -154,19 +171,30 @@ describe('EditSimulationUseCase', () => {
     expect(simulations.save).not.toHaveBeenCalled();
   });
 
-  it('saves nothing when validation rejects it', async () => {
+  it('keeps the existing terms and investment when a proposed save is refused', async () => {
     const { offer, simulation, simulations, useCase } = setup();
-
+    const previousInvestment = simulation.investment;
     const result = await useCase.execute(
-      command(offer.id, {
-        investment: investmentRequest({ investmentDate: '2026-01-03' }),
-      }),
+      EditSimulationCommand.fromRequest(
+        OWNER_ID,
+        { simulationId: simulation.id },
+        {
+          revision: simulation.revision,
+          ownTerms: ownTermsRequest,
+          basedOnOfferId: offer.id,
+          investment: investmentRequest({ investmentDate: '2026-01-03' }),
+        },
+      ),
     );
 
     expect(result.error.code).toBe(
       EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY,
     );
     expect(simulation.revision).toBe(1);
+    expect(simulation.offerId).toBe(offer.id);
+    expect(simulation.ownTerms).toBeNull();
+    expect(simulation.investment).toBe(previousInvestment);
+    expect(simulation.getDomainEvents()).toHaveLength(0);
     expect(simulations.save).not.toHaveBeenCalled();
   });
 

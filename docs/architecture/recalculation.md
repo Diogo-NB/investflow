@@ -1,18 +1,16 @@
 # Mutable Premises And Asynchronous Recalculation
 
-Decision dated 2026-10-11: offers, and since 2026-12-24 index forecasts, are deliberately mutable, simulations always reference them, and results are recalculated
+Decision dated 2026-10-11: offers, and since 2026-12-24 index forecasts, are deliberately mutable, simulations reference those they follow, and results are recalculated
 asynchronously when anything they depend on changes. This replaces the
 earlier immutable model (copied offer terms, immutable index values, and an append-only calculation history kept for reproducibility). Product rules are in
 `docs/product/investment-simulator-prd.md` and
 `docs/product/index-values.md`.
 
 **Status:** built. `Offer` and `IndexForecast` are independent aggregates with owners, revisions, and events
-in the outbox. `Simulation` references an offer and, when indexed, a forecast, has its own revision, and keeps one current `SimulationResult` recording the input
-fingerprint of what it was calculated from (see "Input fingerprint");
-terms a simulation changes become its own, a simulation-scoped offer saved
-with its own request before the simulation, so each request changes one
-aggregate (decided 2026-10-29; own terms 2026-10-31, see "Simulation-scoped
-offers"). A simulation's own calculation is asynchronous: saving
+in the outbox. `Simulation` follows an offer or holds its own `TitleTerms`, and
+references a forecast when indexed. It has its own revision and keeps one current
+`SimulationResult` with an input fingerprint. See "Model" and "Input fingerprint".
+A simulation's own calculation is asynchronous: saving
 validates, stores `PENDING`, and the `simulation-calculations` consumer
 calculates; a dead-letter consumer records `FAILED`. Offer changes
 recalculate the simulations that use them (built 2026-10-26), and so do changes to a forecast
@@ -44,41 +42,25 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   - A forecast in use is not deleted (`INDEX_FORECAST_IN_USE`). No lock guards the check: a
     simulation saved on it at the same instant is calculated, finds it deleted, and becomes
     `INVALID` with `INDEX_FORECAST_NOT_FOUND`.
-- An offer follows the same single-aggregate model: its title type (fixed,
-  and through it the methodology and taxation), editable name, optional
-  issuer, remuneration and rate, maturity, and liquidity, its owner, and a
-  `revision`. Variants from one issuer are separate offers; screens group
-  offers by title type and origin, and no grouping is stored (decision
-  2026-10-11). Editing an offer recalculates only the simulations that use
-  it. Duplicating copies an offer's terms into a new private offer, with no
-  link back to its source, in the same scope.
-- **Simulation-scoped offers (decided 2026-10-31).** A simulation's own terms
-  are an `Offer` in the `SIMULATION` scope (`EOfferScope`), so terms are still
-  modeled, validated, and calculated in one place and simulations still
-  reference offers instead of copying terms. The `CATALOG` scope is what
-  Ofertas and offer pickers list; a simulation-scoped offer is listed nowhere
-  (`GET /offers/:id` answers 404), has a user owner, and records the catalog
-  offer its terms came from (`basedOnOfferId`, null for terms typed from
-  scratch). At most one live simulation uses it: `SimulationPremisesService`
-  checks this on create and edit through `findIdsByOffer`; two concurrent
-  requests could both pass, but only through calls the screen never makes on
-  the caller's own offer, so no lock guards it. "Salvar como oferta" moves it
-  to the catalog (`OfferMovedToCatalog`), clearing the base; "Voltar à
-  oferta" and "Aplicar à oferta" point the simulation back at the base, the
-  second after editing it. A simulation-scoped offer that no simulation uses
-  any more is kept: it is invisible, and offers are soft deleted while
-  simulations reference them, so a cleanup would free nothing.
+- An offer owns its `TitleTerms`, name, owner, revision, and deletion. Its title
+  type is fixed. Duplicating creates a private offer with the same terms.
+- **Simulation terms (decided 2026-12-25).** A simulation follows an offer or
+  owns a `TitleTerms`, with an optional reference to the offer they came from.
+  That reference can survive deletion of the original offer. `TitleTerms`
+  validates title type, issuer, maturity, remuneration, and liquidity together
+  for both. Saving the simulation and its terms is one request and one
+  aggregate transaction. Applying terms to an offer or creating an offer from
+  them changes the offer. Following it is a separate choice.
 - Ownership is the Keycloak `sub` (`AuthenticatedUser.userId`); `null` means
   system-owned. Users read their own content plus system content and change
   only their own. System content is written by seed and import processes
   through application use cases, never through HTTP. No application roles are
   needed.
-- A simulation references one offer and, when indexed, one forecast, and
-  holds its investment (principal and investment date). Editing any of those
-  increments the simulation's own `revision`. A reference to an offer or
-  forecast that is not visible to the simulation's owner is treated as not
-  found.
-- **The market is what a request leaves out (decided 2026-12-24).** An indexed offer without a forecast follows the
+- A simulation stores its investment (principal and investment date) and, when
+  indexed, one forecast. A change to the investment, forecast, or source or
+  content of its terms increments its revision. The owner must be able to see
+  the followed offer, forecast, and a newly chosen base offer.
+- **The market is what a request leaves out (decided 2026-12-24).** Indexed terms without a forecast use the
   market's forecast of its index, and the simulation stores that forecast's id. The published values come from the history
   of the forecast's index, so a simulation never refers to them.
 - `revision` starts at 1 and increments on every persisted change: once per
@@ -111,8 +93,8 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
 - Events name what happened, never a generic "changed" (decided 2026-10-26):
   an offer raises `OfferTermsChanged` (maturity,
   remuneration), `OfferDetailsChanged` (name, issuer, liquidity), and
-  `OfferDeleted`. Only terms and deletion affect a calculation. Liquidity joins the terms when
-  early redemption is calculated.
+  `OfferDeleted`. Only changes to maturity or remuneration and deletion affect a calculation.
+  `TitleTerms.isCalculatedLike()` compares calculation inputs.
 - Offers and forecasts keep two counters (decided 2026-10-26, for forecasts
   2026-12-25): `revision`, raised by every change, guards concurrent edits (`409`);
   `termsRevision` on offers and `valuesRevision` on forecasts, raised only by
@@ -164,9 +146,9 @@ current versions; for a simulation's result, `SimulationResultValidity`
 compares them, and the result is settled when it is current and its
 calculation `CALCULATED`. One factory on the owner builds it,
 `SimulationResult.inputFingerprintFor()` for simulations, from the
-simulation revision, the offer's `termsRevision`, the `valuesRevision` of its forecast, and the title type's
+simulation revision, the followed offer's `termsRevision` (null for own terms), the `valuesRevision` of its forecast, and the title type's
 methodology version (`null` for a
-premise that could not be read). A deleted offer or forecast makes the premises
+premise that could not be read). A deleted followed offer or forecast makes the premises
 `null`, for the calculation and for every reader, so a result stops being
 current at the deletion.
 

@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import {
-  RemunerationCodec,
-  SimulationAssumptionsReader,
-} from '@investflow/investment-simulator-application';
+import { SimulationAssumptionsReader } from '@investflow/investment-simulator-application';
 import {
   EEconomicIndex,
-  ETitleType,
   SimulationAssumptions,
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate, Result } from '@investflow/shared-domain';
@@ -16,16 +12,15 @@ import {
 } from '@prisma/client';
 import { SimulationQueryError } from '../queries/simulation-query.error';
 
+import {
+  TitleTermsMapper,
+  titleTermsSelect,
+} from '../../offers/persistence/title-terms.mapper';
+
 const assumptionsSelect = {
   id: true,
-  offer: {
-    select: {
-      titleType: true,
-      maturityDate: true,
-      remunerationType: true,
-      rateValue: true,
-    },
-  },
+  offer: { select: { terms: { select: titleTermsSelect } } },
+  ownTerms: { select: titleTermsSelect },
   forecast: { select: { index: true, ownerId: true, surveyEndDate: true } },
 } satisfies Prisma.SimulationSelect;
 
@@ -86,18 +81,19 @@ export class PrismaSimulationAssumptionsReader
   }
 
   private toDomain(
-    { offer, forecast }: SimulationAssumptionsRecord,
+    record: SimulationAssumptionsRecord,
     lastPublishedDates: ReadonlyMap<PersistedEconomicIndex, CalendarDate>,
   ): SimulationAssumptions {
+    const { forecast } = record;
+    const terms = TitleTermsMapper.toDomain(
+      TitleTermsMapper.ofSimulation(record),
+    );
     const lastPublishedDate =
       forecast && lastPublishedDates.get(forecast.index);
     return SimulationAssumptions.of({
-      titleType: offer.titleType as ETitleType,
-      remuneration: RemunerationCodec.decode({
-        kind: offer.remunerationType,
-        rate: offer.rateValue.toString(),
-      }),
-      maturityDate: CalendarDate.fromUtcDate(offer.maturityDate).value,
+      titleType: terms.titleType,
+      remuneration: terms.remunerationTerms,
+      maturityDate: terms.maturityDate,
       indexValues:
         forecast && lastPublishedDate
           ? {

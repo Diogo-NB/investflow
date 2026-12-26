@@ -29,12 +29,12 @@ describe('EditOfferUseCase', () => {
 
     expect(command.revision).toBe(3);
     expect(command.name).toBeUndefined();
-    expect(command.issuerName).toBeNull();
-    expect(command.maturityDate?.toIsoString()).toBe('2031-06-21');
-    expect(command.redemptionTerms).toBeUndefined();
+    expect(command.terms.issuerName).toBeNull();
+    expect(command.terms.maturityDate?.toIsoString()).toBe('2031-06-21');
+    expect(command.terms.redemptionTerms).toBeUndefined();
     expect(
-      command.remunerationTerms &&
-        RemunerationCodec.encode(command.remunerationTerms),
+      command.terms.remunerationTerms &&
+        RemunerationCodec.encode(command.terms.remunerationTerms),
     ).toEqual({ kind: 'IPCA_PLUS', rate: '7.5' });
   });
 

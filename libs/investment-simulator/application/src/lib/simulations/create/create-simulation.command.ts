@@ -1,29 +1,73 @@
-import { InvestmentInputs } from '@investflow/investment-simulator-domain';
+import {
+  InvestmentInputs,
+  RedemptionTerms,
+} from '@investflow/investment-simulator-domain';
 import { CalendarDate, Money } from '@investflow/shared-domain';
+import { RemunerationCodec } from '../../offers/shared/remuneration-codec';
 import {
   CreateSimulationCommandInput,
   InvestmentCommandInput,
+  SimulationTermsInput,
 } from '../shared/simulation-command-input.type';
 
 export class CreateSimulationCommand {
   private constructor(
-    readonly ownerId: string,
-    readonly offerId: string,
-    readonly investment: InvestmentInputs,
+    private readonly props: {
+      readonly ownerId: string;
+      readonly termsSource: SimulationTermsInput;
+      readonly investment: InvestmentInputs;
+    },
   ) {}
+
+  get ownerId() {
+    return this.props.ownerId;
+  }
+  get termsSource() {
+    return this.props.termsSource;
+  }
+  get investment() {
+    return this.props.investment;
+  }
 
   static fromRequest(
     ownerId: string,
     request: CreateSimulationCommandInput,
   ): CreateSimulationCommand {
-    return new CreateSimulationCommand(
+    return new CreateSimulationCommand({
       ownerId,
-      request.offerId,
-      CreateSimulationCommand.toInvestment(request.investment),
-    );
+      termsSource: CreateSimulationCommand.toTermsSource(request),
+      investment: CreateSimulationCommand.toInvestment(request.investment),
+    });
   }
 
-  static toInvestment(investment: InvestmentCommandInput): InvestmentInputs {
+  private static toTermsSource({
+    offerId,
+    ownTerms,
+    basedOnOfferId,
+  }: CreateSimulationCommandInput): SimulationTermsInput {
+    if (offerId !== undefined) {
+      return { offerId, ownTerms: null, basedOnOfferId: null };
+    }
+    if (!ownTerms)
+      throw new Error(
+        'A validated simulation request must specify a terms source',
+      );
+    return {
+      offerId: null,
+      basedOnOfferId: basedOnOfferId ?? null,
+      ownTerms: {
+        titleType: ownTerms.titleType,
+        issuerName: ownTerms.issuerName ?? null,
+        maturityDate: CalendarDate.of(ownTerms.maturityDate),
+        redemptionTerms: RedemptionTerms.create(ownTerms.redemptionTerms.kind),
+        remunerationTerms: RemunerationCodec.decode(ownTerms.remunerationTerms),
+      },
+    };
+  }
+
+  private static toInvestment(
+    investment: InvestmentCommandInput,
+  ): InvestmentInputs {
     return InvestmentInputs.create({
       principal: Money.of(investment.principal),
       investmentDate: CalendarDate.of(investment.investmentDate),

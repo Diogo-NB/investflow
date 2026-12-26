@@ -29,9 +29,9 @@ const TERM_FIELD_BY_CODE: Readonly<Record<string, SimulationField>> = {
   INVESTMENT_PERIOD_INVALID: 'maturityDate',
   INVESTMENT_TERM_TOO_SHORT: 'maturityDate',
   INVALID_RATE: 'rate',
-  OFFER_REMUNERATION_NOT_ALLOWED: 'remunerationKind',
-  OFFER_MATURITY_DAY_NOT_ALLOWED: 'maturityDate',
-  OFFER_REDEMPTION_NOT_ALLOWED: 'redemptionKind',
+  TITLE_REMUNERATION_NOT_ALLOWED: 'remunerationKind',
+  TITLE_MATURITY_DAY_NOT_ALLOWED: 'maturityDate',
+  TITLE_REDEMPTION_NOT_ALLOWED: 'redemptionKind',
 };
 
 function problemField(error: ApiError): SimulationField | null {

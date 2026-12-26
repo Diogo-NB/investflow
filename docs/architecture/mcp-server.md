@@ -121,8 +121,11 @@ Dated 2026-12-21.
   never retried automatically.
 - **Fewer tools where a call is saved.** Duplicating an offer has no tool: the
   assistant reads it and creates the variation. `create_simulation` and
-  `edit_simulation` take an offer or the simulation's own terms, saving the
-  terms first in a request of their own, as the web app does, and
-  `create_investment_plan` takes the plan's simulations in the same request.
+  `edit_simulation` save either an offer (`OFFER`) or the simulation's own terms
+  (`OWN`) with the investment in one request. `get_simulation` returns `terms`,
+  the followed `offer`, and the `basedOnOffer` for own terms when applicable.
+  To turn own terms into an offer, use `create_offer` and then `edit_simulation`
+  if the user wants the simulation to follow it. `create_investment_plan` takes
+  the plan's simulations in the same request.
   `change_plan_simulations` is separate from `edit_investment_plan` because it
   needs no revision.

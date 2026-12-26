@@ -378,7 +378,7 @@ export function CalculationPanel({
           <CalendarIcon className="size-5 shrink-0 text-muted" />
           {describeRemainingTerm(workspace.remainingTerm, {
             investmentDate: workspace.simulation.investment.investmentDate,
-            maturityDate: workspace.offer.maturityDate,
+            maturityDate: workspace.terms.maturityDate,
           })}
         </p>
       )}
@@ -441,7 +441,7 @@ export function CalculationPanel({
           taxRules={taxRules}
           titleTypeRule={
             titleTypes.find(
-              ({ titleType }) => titleType === workspace.offer.titleType,
+              ({ titleType }) => titleType === workspace.terms.titleType,
             )?.incomeTax
           }
         />

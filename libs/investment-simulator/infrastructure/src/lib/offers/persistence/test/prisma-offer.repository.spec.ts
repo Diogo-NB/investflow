@@ -1,7 +1,9 @@
+import { offerInclude } from '../offer.mapper';
 import { RemunerationCodec } from '@investflow/investment-simulator-application';
 import {
   ETitleType,
   Offer,
+  TitleTerms,
   RedemptionTerms,
 } from '@investflow/investment-simulator-domain';
 import {
@@ -18,9 +20,7 @@ import {
   InvestmentRedemptionType,
   InvestmentRemunerationType,
   InvestmentTitleType,
-  Offer as OfferRecord,
   Prisma,
-  OfferScope,
 } from '@prisma/client';
 import { PrismaOfferRepository } from '../prisma-offer.repository';
 
@@ -33,37 +33,38 @@ function fixture() {
     create: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
+  const titleTerms = { update: vi.fn() };
   const events = { record: vi.fn() };
   return {
     offer,
     events,
     repository: new PrismaOfferRepository(
       {
-        client: { offer },
+        client: { offer, titleTerms },
       } as unknown as PrismaService,
       events as unknown as DomainEventRecorder,
     ),
   };
 }
 
-function record(): OfferRecord {
+function record() {
   return {
     id: ID,
     ownerId: 'user-id',
-    titleType: InvestmentTitleType.LCI,
     name: 'LCI 95% do CDI',
-    issuerName: null,
-    maturityDate: new Date('2030-05-20T00:00:00Z'),
-    redemptionType: InvestmentRedemptionType.AT_MATURITY,
-    remunerationType: InvestmentRemunerationType.CDI_PERCENTAGE,
-    rateValue: new Prisma.Decimal('0.123456789012345678901234567891'),
     revision: 3,
     termsRevision: 2,
-    scope: OfferScope.CATALOG,
-    basedOnOfferId: null,
     deletedAt: null,
     createdAt: new Date('2026-10-01T12:00:00Z'),
     updatedAt: new Date('2026-10-01T12:00:00Z'),
+    terms: {
+      titleType: InvestmentTitleType.LCI,
+      issuerName: null,
+      maturityDate: new Date('2030-05-20T00:00:00Z'),
+      redemptionType: InvestmentRedemptionType.AT_MATURITY,
+      remunerationType: InvestmentRemunerationType.CDI_PERCENTAGE,
+      rateValue: new Prisma.Decimal('0.123456789012345678901234567891'),
+    },
   };
 }
 
@@ -76,6 +77,7 @@ describe('PrismaOfferRepository', () => {
 
     expect(test.offer.findUnique).toHaveBeenCalledWith({
       where: { id: ID, deletedAt: null },
+      include: offerInclude,
     });
     expect(offer.titleType).toBe(ETitleType.LCI);
     expect(offer.ownerId).toBe('user-id');
@@ -106,20 +108,21 @@ describe('PrismaOfferRepository', () => {
 
   it('inserts a new offer with its creation event', async () => {
     const test = fixture();
-    const offer = Offer.create(
-      {
-        ownerId: null,
+    const offer = Offer.create({
+      ownerId: null,
+      name: 'CDB prefixado',
+      terms: TitleTerms.create({
         titleType: ETitleType.CDB,
-        name: 'CDB prefixado',
         maturityDate: CalendarDate.of('2030-05-20'),
         redemptionTerms: RedemptionTerms.create('DAILY'),
         remunerationTerms: RemunerationCodec.decode({
           kind: 'PREFIXED',
           rate: '0.12',
         }),
-      },
-      AT,
-    ).value;
+        issuerName: null,
+      }).value,
+      occurredAt: AT,
+    });
 
     expect((await test.repository.save(offer)).isOk()).toBe(true);
 
@@ -128,7 +131,12 @@ describe('PrismaOfferRepository', () => {
         id: offer.id,
         ownerId: null,
         name: 'CDB prefixado',
-        rateValue: '0.12',
+        terms: {
+          create: expect.objectContaining({
+            holderId: offer.id,
+            rateValue: '0.12',
+          }),
+        },
         revision: 1,
       }),
     });
@@ -140,7 +148,11 @@ describe('PrismaOfferRepository', () => {
     const test = fixture();
     test.offer.findUnique.mockResolvedValue(record());
     const offer = (await test.repository.findById(ID)).value;
-    offer.edit({ name: 'LCI 96% do CDI' }, AT);
+    offer.edit({
+      actorId: offer.ownerId,
+      name: 'LCI 96% do CDI',
+      occurredAt: AT,
+    });
 
     expect((await test.repository.save(offer)).isOk()).toBe(true);
 
@@ -167,7 +179,7 @@ describe('PrismaOfferRepository', () => {
     test.offer.findUnique.mockResolvedValue(record());
     test.offer.updateMany.mockResolvedValue({ count: 0 });
     const offer = (await test.repository.findById(ID)).value;
-    offer.edit({ name: 'Outra' }, AT);
+    offer.edit({ actorId: offer.ownerId, name: 'Outra', occurredAt: AT });
 
     const result = await test.repository.save(offer);
 

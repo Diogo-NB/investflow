@@ -155,7 +155,7 @@ contaria o mesmo dinheiro duas vezes.
   [Comparação de Simulações](#comparação-de-simulações)).
 - "Duplicar" uma simulação cria outra com as mesmas escolhas, para comparação.
 
-Uma simulação sempre usa uma oferta. Ela é composta por:
+Uma simulação é composta por:
 
 - a oferta escolhida, ou termos próprios;
 - a previsão, quando a remuneração é indexada, do mesmo índice dela:
@@ -169,10 +169,12 @@ na tela da simulação dá a ela **termos próprios**, baseados na oferta
 escolhida (ou digitados sem oferta): valem só para essa simulação, não
 aparecem em Ofertas nem podem ser usados por outra simulação, e mudanças na
 oferta original não os alcançam. A partir deles, o usuário pode voltar a
-seguir a oferta original, aplicar os termos a ela (quando a oferta é dele, o
-que recalcula as simulações que a usam) ou salvá-los como uma oferta em
-Ofertas, que a simulação passa a seguir. Ofertas do sistema não podem ser
-editadas, mas podem servir de base para termos próprios.
+seguir a oferta original, aplicar os termos a uma oferta original que ele possui
+ou salvá-los como uma oferta em Ofertas. Se a aplicação mudar o vencimento ou a
+remuneração da oferta, as simulações que a seguem são recalculadas. Aplicar ou
+salvar como oferta mantém os termos próprios da simulação.
+O usuário pode escolher seguir a oferta depois. Ofertas do sistema podem servir
+de base para termos próprios e são somente para leitura.
 
 Tipos de remuneração de CDB, LCI e LCA (os do Tesouro Direto estão em
 [Tesouro Direto](#tesouro-direto)):
