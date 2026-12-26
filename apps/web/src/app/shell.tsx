@@ -31,7 +31,6 @@ export function Shell() {
         <div className="mx-auto flex min-h-20 max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-4 sm:px-10">
           <Link
             to="/"
-            aria-label="InvestFlow, página inicial"
             className="flex min-h-11 items-center gap-3 rounded-control text-lg font-semibold tracking-tight text-fg no-underline"
           >
             <span
@@ -40,7 +39,9 @@ export function Shell() {
             >
               if
             </span>
-            InvestFlow
+            <span>
+              InvestFlow<span className="sr-only">, página inicial</span>
+            </span>
           </Link>
 
           {/* On phones the sections get their own row, scrolling rather than
