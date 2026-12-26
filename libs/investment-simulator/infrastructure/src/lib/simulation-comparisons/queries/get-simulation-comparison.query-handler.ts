@@ -101,43 +101,56 @@ export class GetSimulationComparisonQueryHandler
     );
     if (missingId) return Result.err(new SimulationNotFoundError(missingId));
     return Result.ok(
-      this.toOutput(
-        comparison.value,
-        records.value,
-        assumptionsById.value,
-        this.clock.today(),
-      ),
+      this.toOutput({
+        comparison: comparison.value,
+        records: records.value,
+        assumptionsById: assumptionsById.value,
+        today: this.clock.today(),
+      }),
     );
   }
 
-  private toOutput(
-    comparison: SimulationComparison,
-    records: ReadonlyMap<string, SimulationWorkspaceRecord>,
-    assumptionsById: ReadonlyMap<string, SimulationAssumptions>,
-    today: CalendarDate,
-  ): GetSimulationComparisonOutput {
+  private toOutput({
+    comparison,
+    records,
+    assumptionsById,
+    today,
+  }: {
+    readonly comparison: SimulationComparison;
+    readonly records: ReadonlyMap<string, SimulationWorkspaceRecord>;
+    readonly assumptionsById: ReadonlyMap<string, SimulationAssumptions>;
+    readonly today: CalendarDate;
+  }): GetSimulationComparisonOutput {
     return {
       isSettled: comparison.isSettled,
       areAmountsComparable: comparison.areAmountsComparable,
       simulations: comparison.simulations.map((simulation) =>
-        this.toComparedSimulationOutput(
+        this.toComparedSimulationOutput({
           comparison,
           simulation,
-          records.get(simulation.id) as SimulationWorkspaceRecord,
-          assumptionsById.get(simulation.id) as SimulationAssumptions,
+          record: records.get(simulation.id) as SimulationWorkspaceRecord,
+          assumptions: assumptionsById.get(
+            simulation.id,
+          ) as SimulationAssumptions,
           today,
-        ),
+        }),
       ),
     };
   }
 
-  private toComparedSimulationOutput(
-    comparison: SimulationComparison,
-    simulation: ComparedSimulation,
-    record: SimulationWorkspaceRecord,
-    assumptions: SimulationAssumptions,
-    today: CalendarDate,
-  ): ComparedSimulationOutput {
+  private toComparedSimulationOutput({
+    comparison,
+    simulation,
+    record,
+    assumptions,
+    today,
+  }: {
+    readonly comparison: SimulationComparison;
+    readonly simulation: ComparedSimulation;
+    readonly record: SimulationWorkspaceRecord;
+    readonly assumptions: SimulationAssumptions;
+    readonly today: CalendarDate;
+  }): ComparedSimulationOutput {
     const standing = comparison.standingOf(simulation.id);
     return {
       ...toSimulationWorkspace({
