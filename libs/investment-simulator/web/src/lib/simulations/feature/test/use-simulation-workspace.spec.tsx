@@ -157,7 +157,7 @@ describe('useSimulationWorkspace', () => {
       );
     const writes = () => api.calls().filter((call) => call.startsWith('PATCH'));
 
-    act(() => form.current.form.setValue('rate', '112'));
+    act(() => form.current.changeTerms({ rate: '112' }));
     await submit();
     expect(writes()).toEqual([]);
 

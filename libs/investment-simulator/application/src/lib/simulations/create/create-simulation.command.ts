@@ -1,26 +1,14 @@
 import {
   InvestmentInputs,
   RedemptionTerms,
-  type TitleTermsProps,
 } from '@investflow/investment-simulator-domain';
 import { CalendarDate, Money } from '@investflow/shared-domain';
 import { RemunerationCodec } from '../../offers/shared/remuneration-codec';
 import {
   CreateSimulationCommandInput,
   InvestmentCommandInput,
+  SimulationTermsInput,
 } from '../shared/simulation-command-input.type';
-
-type SimulationTermsInput =
-  | {
-      readonly offerId: string;
-      readonly ownTerms: null;
-      readonly basedOnOfferId: null;
-    }
-  | {
-      readonly offerId: null;
-      readonly ownTerms: TitleTermsProps;
-      readonly basedOnOfferId: string | null;
-    };
 
 export class CreateSimulationCommand {
   private constructor(

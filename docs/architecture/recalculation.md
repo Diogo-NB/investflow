@@ -60,7 +60,7 @@ below was settled on 2026-10-12 and revised on 2026-10-26.
   indexed, one forecast. A change to the investment, forecast, or source or
   content of its terms increments its revision. The owner must be able to see
   the followed offer, forecast, and a newly chosen base offer.
-- **The market is what a request leaves out (decided 2026-12-24).** An indexed offer without a forecast follows the
+- **The market is what a request leaves out (decided 2026-12-24).** Indexed terms without a forecast use the
   market's forecast of its index, and the simulation stores that forecast's id. The published values come from the history
   of the forecast's index, so a simulation never refers to them.
 - `revision` starts at 1 and increments on every persisted change: once per

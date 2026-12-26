@@ -121,26 +121,45 @@ describe('EditSimulationUseCase', () => {
     expect(simulation.offerId).toBe(other.id);
   });
 
-  it('keeps the base when the offer is gone and saves the replacement terms', async () => {
+  it('converts a deleted followed offer into own terms and keeps it as the base', async () => {
     const { offer, offers, simulation, simulations, useCase } = setup();
-    const result = await useCase.execute(
+    offers.findById.mockResolvedValue(
+      Result.err(new OfferNotFoundError(offer.id)),
+    );
+    const ownTerms = {
+      ownTerms: ownTermsRequest,
+      basedOnOfferId: offer.id,
+      investment: investmentRequest(),
+    };
+
+    const first = await useCase.execute(
+      EditSimulationCommand.fromRequest(
+        OWNER_ID,
+        { simulationId: simulation.id },
+        { ...ownTerms, revision: simulation.revision },
+      ),
+    );
+    expect(first.isOk()).toBe(true);
+    expect(simulation.offerId).toBeNull();
+    expect(simulation.basedOnOfferId).toBe(offer.id);
+    simulation.markPersisted();
+
+    const second = await useCase.execute(
       EditSimulationCommand.fromRequest(
         OWNER_ID,
         { simulationId: simulation.id },
         {
+          ...ownTerms,
           revision: simulation.revision,
-          ownTerms: ownTermsRequest,
-          basedOnOfferId: offer.id,
-          investment: investmentRequest(),
+          ownTerms: { ...ownTermsRequest, issuerName: 'Outro banco' },
         },
       ),
     );
-
-    expect(result.isOk()).toBe(true);
-    expect(offers.findById).not.toHaveBeenCalled();
-    expect(simulation.offerId).toBeNull();
+    expect(second.isOk()).toBe(true);
     expect(simulation.basedOnOfferId).toBe(offer.id);
-    expect(simulations.save).toHaveBeenCalledOnce();
+    expect(simulation.ownTerms?.issuerName).toBe('Outro banco');
+    expect(offers.findById).not.toHaveBeenCalled();
+    expect(simulations.save).toHaveBeenCalledTimes(2);
   });
 
   it('reports a stale revision without saving', async () => {
@@ -152,19 +171,30 @@ describe('EditSimulationUseCase', () => {
     expect(simulations.save).not.toHaveBeenCalled();
   });
 
-  it('saves nothing when validation rejects it', async () => {
+  it('keeps the existing terms and investment when a proposed save is refused', async () => {
     const { offer, simulation, simulations, useCase } = setup();
-
+    const previousInvestment = simulation.investment;
     const result = await useCase.execute(
-      command(offer.id, {
-        investment: investmentRequest({ investmentDate: '2026-01-03' }),
-      }),
+      EditSimulationCommand.fromRequest(
+        OWNER_ID,
+        { simulationId: simulation.id },
+        {
+          revision: simulation.revision,
+          ownTerms: ownTermsRequest,
+          basedOnOfferId: offer.id,
+          investment: investmentRequest({ investmentDate: '2026-01-03' }),
+        },
+      ),
     );
 
     expect(result.error.code).toBe(
       EAppErrorCode.INVESTMENT_DATE_NOT_BUSINESS_DAY,
     );
     expect(simulation.revision).toBe(1);
+    expect(simulation.offerId).toBe(offer.id);
+    expect(simulation.ownTerms).toBeNull();
+    expect(simulation.investment).toBe(previousInvestment);
+    expect(simulation.getDomainEvents()).toHaveLength(0);
     expect(simulations.save).not.toHaveBeenCalled();
   });
 

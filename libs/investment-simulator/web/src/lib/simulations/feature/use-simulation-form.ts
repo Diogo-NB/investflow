@@ -45,7 +45,9 @@ export function useSimulationForm({
   basedOnOfferId = null,
 }: SimulationFormOptions) {
   const { offers, remunerations, titleTypes } = options;
-  const [selectedTerms, setSelectedTerms] = useState(initialValues);
+  const [followsOffer, setFollowsOffer] = useState(
+    initialValues.offerId !== '',
+  );
   const [savedValues, setSavedValues] = useState(initialValues);
 
   function offerFor(offerId: string): OfferSummary | undefined {
@@ -58,37 +60,30 @@ export function useSimulationForm({
       : listed;
   }
 
-  function followsOffer(values: SimulationFormValues) {
-    return (
-      values.offerId !== '' &&
-      haveSameTerms(selectedTerms, values) &&
-      offerFor(values.offerId) !== undefined
-    );
-  }
-
-  function currentValues(
-    raw: SimulationFormValues,
-    baseline = selectedTerms,
-  ): SimulationFormValues {
+  function resolve(raw: SimulationFormValues, follows: boolean) {
     const offer = offerFor(raw.offerId);
-    if (!offer || !haveSameTerms(baseline, raw)) return raw;
+    if (!offer || !follows) return { values: raw, offer, followsOffer: false };
     const index =
       remunerationOption(remunerations, raw.remunerationKind)?.index ?? null;
     return {
-      ...raw,
-      ...offerTermValues(offer),
-      forecastId: forecastIdFor({
-        kind: offer.remunerationTerms.kind,
-        chosen: index && { id: raw.forecastId, index },
-        remunerations,
-      }),
+      values: {
+        ...raw,
+        ...offerTermValues(offer),
+        forecastId: forecastIdFor({
+          kind: offer.remunerationTerms.kind,
+          chosen: index && { id: raw.forecastId, index },
+          remunerations,
+        }),
+      },
+      offer,
+      followsOffer: true,
     };
   }
 
   const validate = zodResolver(simulationFormSchema(options));
   const form = useForm<SimulationFormValues>({
     resolver: (raw, context, settings) =>
-      validate(currentValues(raw), context, settings),
+      validate(resolve(raw, followsOffer).values, context, settings),
     defaultValues: initialValues,
     mode: 'onTouched',
   });
@@ -97,7 +92,11 @@ export function useSimulationForm({
   const watched = useWatch({ control: form.control });
   // Every field is registered with a default, so the watched values are complete.
   const raw = { ...initialValues, ...watched };
-  const values = currentValues(raw);
+  const {
+    values,
+    offer,
+    followsOffer: isFollowing,
+  } = resolve(raw, followsOffer);
   const remuneration = remunerationOption(
     remunerations,
     values.remunerationKind,
@@ -105,10 +104,7 @@ export function useSimulationForm({
   const index = remuneration?.index ?? null;
   const forecastOptions = remuneration?.forecasts ?? [];
   const isOwnTerms = workspace?.offer === null && values.offerId === '';
-  const offer = offerFor(values.offerId);
-  const isFollowing = followsOffer(raw);
-
-  const baseline = currentValues(savedValues, savedValues);
+  const baseline = resolve(savedValues, savedValues.offerId !== '');
 
   function setValues(next: Partial<SimulationFormValues>) {
     const changed = (
@@ -131,11 +127,9 @@ export function useSimulationForm({
 
   function changeTerms(next: Partial<SimulationFormValues>) {
     const edited = { ...values, ...next };
-    if (offer && haveSameTerms(offerTermValues(offer), edited)) {
-      setSelectedTerms(edited);
-    } else if (isFollowing) {
-      setSelectedTerms(values);
-    }
+    setFollowsOffer(
+      offer !== undefined && haveSameTerms(offerTermValues(offer), edited),
+    );
     setValues(edited);
   }
 
@@ -165,18 +159,17 @@ export function useSimulationForm({
       ...offerTermValues(chosen),
       forecastId: forecastIdOfKind(chosen.remunerationTerms.kind),
     };
-    setSelectedTerms(next);
+    setFollowsOffer(true);
     setValues(next);
   }
 
   function changeForecast(forecastId: string) {
-    if (isFollowing) setSelectedTerms(values);
     setValues({ ...values, forecastId });
   }
 
   function reset(saved: SimulationFormValues) {
     setSavedValues(saved);
-    setSelectedTerms(saved);
+    setFollowsOffer(saved.offerId !== '');
     form.reset(saved);
   }
 
@@ -193,20 +186,18 @@ export function useSimulationForm({
     form,
     values,
     isDirty:
-      values.offerId !== baseline.offerId ||
-      values.principal !== baseline.principal ||
-      values.investmentDate !== baseline.investmentDate ||
-      values.forecastId !== baseline.forecastId ||
-      (offer !== undefined && !isFollowing) ||
-      !haveSameTerms(baseline, values),
-    // The offer the terms came from: a catalog offer or the simulation's own;
-    // undefined for terms typed from scratch or a deleted offer.
+      values.offerId !== baseline.values.offerId ||
+      values.principal !== baseline.values.principal ||
+      values.investmentDate !== baseline.values.investmentDate ||
+      values.forecastId !== baseline.values.forecastId ||
+      isFollowing !== baseline.followsOffer ||
+      !haveSameTerms(baseline.values, values),
     offer,
     // The terms are the saved simulation's own, edited in place on save.
     isOwnTerms,
     // Saving would store terms that differ from the offer they came from.
     termsChanged: isOwnTerms
-      ? !haveSameTerms(selectedTerms, values)
+      ? !haveSameTerms(savedValues, values)
       : !isFollowing,
     toInput: (submitted: SimulationFormValues) =>
       toSimulationInput({

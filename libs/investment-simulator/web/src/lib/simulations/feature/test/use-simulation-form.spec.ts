@@ -126,11 +126,11 @@ describe('useSimulationForm', () => {
     expect(result.current.termsChanged).toBe(false);
     expect(result.current.isOwnTerms).toBe(false);
 
-    act(() => result.current.form.setValue('rate', '110'));
+    act(() => result.current.changeTerms({ rate: '110' }));
     expect(result.current.termsChanged).toBe(true);
 
     // Only the investment changed: the terms still follow the offer.
-    act(() => result.current.form.setValue('rate', '105'));
+    act(() => result.current.changeTerms({ rate: '105' }));
     act(() => result.current.form.setValue('principal', '20.000'));
     expect(result.current.termsChanged).toBe(false);
   });
@@ -195,6 +195,11 @@ describe('useSimulationForm', () => {
 
     act(() => result.current.changeTerms({ rate: '115' }));
     expect(result.current.isDirty).toBe(false);
+    expect(result.current.termsChanged).toBe(false);
+    expect(result.current.toInput(result.current.values)).toHaveProperty(
+      'offerId',
+      cdiOffer.id,
+    );
   });
 
   it('treats terms typed without an offer as changed', () => {

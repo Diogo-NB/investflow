@@ -169,9 +169,10 @@ na tela da simulação dá a ela **termos próprios**, baseados na oferta
 escolhida (ou digitados sem oferta): valem só para essa simulação, não
 aparecem em Ofertas nem podem ser usados por outra simulação, e mudanças na
 oferta original não os alcançam. A partir deles, o usuário pode voltar a
-seguir a oferta original, aplicar os termos a ela (quando a oferta é dele, o
-que recalcula as simulações que a usam) ou salvá-los como uma oferta em
-Ofertas. Aplicar ou salvar como oferta mantém os termos próprios da simulação.
+seguir a oferta original, aplicar os termos a uma oferta original que ele possui
+ou salvá-los como uma oferta em Ofertas. Se a aplicação mudar o vencimento ou a
+remuneração da oferta, as simulações que a seguem são recalculadas. Aplicar ou
+salvar como oferta mantém os termos próprios da simulação.
 O usuário pode escolher seguir a oferta depois. Ofertas do sistema podem servir
 de base para termos próprios e são somente para leitura.
 

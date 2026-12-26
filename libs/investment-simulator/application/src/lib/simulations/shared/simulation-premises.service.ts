@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import {
   IndexForecast,
   Offer,
+  TitleTerms,
+  type TitleTermsNotAllowedError,
   SimulationCalculationService,
   type SimulationTermsSource,
   SimulationCalculationPremises,
@@ -13,6 +15,8 @@ import { OfferRepository } from '../../offers/offer.repository';
 import { IndexForecastNotFoundError } from '../../index-forecasts/index-forecast-not-found.error';
 import { IndexForecastRepository } from '../../index-forecasts/index-forecast.repository';
 
+import type { SimulationTermsInput } from './simulation-command-input.type';
+
 // Finds what a request chose. Premises the owner cannot use are reported as
 // missing, like deleted ones.
 @Injectable()
@@ -22,6 +26,23 @@ export class SimulationPremisesService {
     private readonly historyRepository: IndexHistoryRepository,
     private readonly forecastRepository: IndexForecastRepository,
   ) {}
+
+  static validateTermsSource(
+    source: SimulationTermsInput,
+  ): Result<SimulationTermsSource, TitleTermsNotAllowedError> {
+    if (!source.ownTerms) {
+      return Result.ok({
+        offerId: source.offerId,
+        ownTerms: null,
+        basedOnOfferId: null,
+      });
+    }
+    return TitleTerms.create(source.ownTerms).map((ownTerms) => ({
+      offerId: null,
+      basedOnOfferId: source.basedOnOfferId,
+      ownTerms,
+    }));
+  }
 
   async resolve({
     ownerId,
