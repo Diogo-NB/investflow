@@ -17,8 +17,8 @@ autenticação estão em "Screen mechanics" em
 - Sair volta à página inicial. Enquanto sai, o botão mostra "Saindo…" e ignora
   novos cliques. Uma falha mostra "Não foi possível sair. Tente novamente."
   junto ao botão e permite tentar de novo.
-- A estrutura tem o atalho "Ir para o conteúdo", o link "InvestFlow, página
-  inicial", "Sua conta" com a identificação e "Sair". Cada navegação leva o
+- A estrutura tem o atalho "Ir para o conteúdo", o link "InvestFlow (página
+  inicial)", "Sua conta" com a identificação e "Sair". Cada navegação leva o
   foco ao conteúdo principal sem rolar a página.
 - Início: título "Início | InvestFlow", o rótulo "Início", a saudação "Olá,
   {primeiro nome}." ("Olá." sem primeiro nome) e o subtítulo "Simule, compare

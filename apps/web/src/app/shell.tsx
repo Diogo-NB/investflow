@@ -40,7 +40,7 @@ export function Shell() {
               if
             </span>
             <span>
-              InvestFlow<span className="sr-only">, página inicial</span>
+              InvestFlow <span className="sr-only">(página inicial)</span>
             </span>
           </Link>
 
